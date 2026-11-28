@@ -1,5 +1,9 @@
 package mods.eln.server;
 
+import mods.eln.Eln;
+import mods.eln.ghost.GhostElement;
+import mods.eln.ghost.GhostManager;
+import mods.eln.misc.Coordonate;
 import mods.eln.node.NodeManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -16,6 +20,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -25,13 +30,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ElnWorldSavesTest {
     NodeManager previous = NodeManager.instance;
+    GhostManager previousGhosts = Eln.ghostManager;
 
     @AfterEach
     void restore() {
         NodeManager.instance = previous;
+        Eln.ghostManager = previousGhosts;
     }
 
     static final byte[] GARBAGE = "not a gzipped NBT file".getBytes();
+
+    @Test
+    void reservationsAreAvailableWhenNodesConnectOnColdLoad() {
+        Coordonate owner = new Coordonate(8, 4, 8, 0);
+        Coordonate socket = new Coordonate(9, 5, 8, 0);
+        CompoundTag ghost = new CompoundTag();
+        new GhostElement(socket, owner, 14).writeToNBT(ghost, "");
+        CompoundTag ghosts = new CompoundTag();
+        ghosts.put("n0", ghost);
+        CompoundTag save = new CompoundTag();
+        save.put("ghost", ghosts);
+        Eln.ghostManager = new GhostManager("cold-load test");
+        boolean[] nodesLoaded = {false};
+        new NodeManager("cold-load test") {
+            @Override
+            public void loadFromNbt(CompoundTag nodes, int dim) {
+                GhostElement restored = Eln.ghostManager.getGhost(socket);
+                assertNotNull(restored, "busbar socket lookup must work before node initialization");
+                assertEquals(owner, restored.getObservatorCoordonate());
+                nodesLoaded[0] = true;
+            }
+        };
+
+        ElnWorldSaves.apply(save, 0);
+        assertTrue(nodesLoaded[0]);
+    }
 
     static List<Path> corrupt(Path dir, String name) throws IOException {
         try (Stream<Path> s = Files.list(dir)) {

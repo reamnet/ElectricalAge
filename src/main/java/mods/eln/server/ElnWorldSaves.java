@@ -171,6 +171,13 @@ public final class ElnWorldSaves {
     }
 
     static void apply(CompoundTag nbt, int dim) {
+        // Nodes connect as they initialize. A bar loaded after its equipment must already be able
+        // to find the equipment owner through the saved reservation at the socket's mounting face.
+        try {
+            Eln.ghostManager.loadFromNBT(nbt.getCompoundOrEmpty("ghost"));
+        } catch (Exception e) {
+            Eln.LOG.error("Electrical Age: loading ghosts", e);
+        }
         try {
             NodeManager.instance.loadFromNbt(nbt.getCompoundOrEmpty("nodes"), dim);
         } catch (Exception e) {
@@ -181,11 +188,6 @@ public final class ElnWorldSaves {
             if (nbt.contains("wind")) Eln.wind.readFromNBT(nbt.getCompoundOrEmpty("wind"), "");
         } catch (Exception e) {
             Eln.LOG.error("Electrical Age: loading the save config and wind", e);
-        }
-        try {
-            Eln.ghostManager.loadFromNBT(nbt.getCompoundOrEmpty("ghost"));
-        } catch (Exception e) {
-            Eln.LOG.error("Electrical Age: loading ghosts", e);
         }
     }
 
