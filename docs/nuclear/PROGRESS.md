@@ -23,6 +23,8 @@ Validation used Java 25 and 21 from `/tmp/eln-port-java-env.sh`, with a separate
 
 ## Stage 01 verification
 
+The tested implementation is commit `5cadfedc9e6dd8065a2c386d323b6a525ebd9dec`. The handoff commit adds the version 2 queue.
+
 | Command | Result |
 |---|---|
 | `./gradlew --offline --no-daemon --max-workers=2 :test --tests mods.eln.nuclear.NuclearGradeTest :jar` | Exit 0. Two grade codec tests passed. The production JAR contains the registration and grade classes, recipe, advancement and translations. Evidence in `slice-unit-jar.log`. |

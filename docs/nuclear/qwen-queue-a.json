@@ -1,0 +1,242 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "id": "register-rod-blank",
+      "title": "Register the rod blank",
+      "prompt": "Read docs/nuclear/API.md. Add the DeferredItem<NuclearMaterialItem> field ROD_BLANK to NuclearContent using registerMaterial(\"nuclear_rod_blank\", false). It must register eln:nuclear_rod_blank as an ungraded blank that never carries a grade component, share the existing normal stack limit and creative-tab hook, and leave the model reference and all existing registrations untouched. Keep the change to one declaration. The asset selection already exists in Stage 01.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/NuclearContent.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "register-fuel-rod",
+      "title": "Register the fuel rod",
+      "prompt": "Read docs/nuclear/API.md. Add the DeferredItem<NuclearMaterialItem> field FUEL_ROD to NuclearContent using registerMaterial(\"nuclear_fuel_rod\", true). It must register eln:nuclear_fuel_rod as a graded rod with the prototype grade 1 and shared grade tooltip, share the existing normal stack limit and creative-tab hook, and leave the model reference and all existing registrations untouched. Keep the change to one declaration. The asset selection already exists in Stage 01.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/NuclearContent.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "register-fuel-assembly",
+      "title": "Register the fuel assembly",
+      "prompt": "Read docs/nuclear/API.md. Add the DeferredItem<NuclearMaterialItem> field FUEL_ASSEMBLY to NuclearContent using registerMaterial(\"nuclear_fuel_assembly\", true). It must register eln:nuclear_fuel_assembly as a graded assembly with the prototype grade 1 and shared grade tooltip, share the existing normal stack limit and creative-tab hook, and leave the model reference and all existing registrations untouched. Keep the change to one declaration. The asset selection already exists in Stage 01.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/NuclearContent.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-rod-blank",
+      "title": "Craft rod blanks",
+      "prompt": "Add the manual shapeless misc recipe eln:nuclear_rod_blank. One eln:alloy_plate and one minecraft:iron_nugget yield exactly two eln:nuclear_rod_blank. Use the simple ingredient string representation and put no grade on the result. See the reference concentrate JSON for the recipe envelope. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_rod_blank.json"
+      ],
+      "depends_on": [
+        "register-rod-blank"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-rod-grade-1",
+      "title": "Form a grade 1 fuel rod",
+      "prompt": "Add the manual shapeless misc recipe eln:nuclear_fuel_rod_grade_1. Trade exactly one eln:nuclear_rod_blank and one eln:nuclear_concentrate of grade 1 for one eln:nuclear_fuel_rod with explicit grade 1. Use the exact documented NeoForge component ingredient on the concentrate (neoforge:ingredient_type neoforge:components, items eln:nuclear_concentrate, components eln:nuclear_grade set to 1). Use default partial matching so unrelated display data can differ. An absent or different grade must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_rod_grade_1.json"
+      ],
+      "depends_on": [
+        "register-rod-blank",
+        "register-fuel-rod"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-rod-grade-2",
+      "title": "Form a grade 2 fuel rod",
+      "prompt": "Add the manual shapeless misc recipe eln:nuclear_fuel_rod_grade_2. Trade exactly one eln:nuclear_rod_blank and one eln:nuclear_concentrate of grade 2 for one eln:nuclear_fuel_rod with explicit grade 2. Use the exact documented NeoForge component ingredient on the concentrate (neoforge:ingredient_type neoforge:components, items eln:nuclear_concentrate, components eln:nuclear_grade set to 2). Use default partial matching so unrelated display data can differ. An absent or different grade must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_rod_grade_2.json"
+      ],
+      "depends_on": [
+        "register-rod-blank",
+        "register-fuel-rod"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-rod-grade-3",
+      "title": "Form a grade 3 fuel rod",
+      "prompt": "Add the manual shapeless misc recipe eln:nuclear_fuel_rod_grade_3. Trade exactly one eln:nuclear_rod_blank and one eln:nuclear_concentrate of grade 3 for one eln:nuclear_fuel_rod with explicit grade 3. Use the exact documented NeoForge component ingredient on the concentrate (neoforge:ingredient_type neoforge:components, items eln:nuclear_concentrate, components eln:nuclear_grade set to 3). Use default partial matching so unrelated display data can differ. An absent or different grade must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_rod_grade_3.json"
+      ],
+      "depends_on": [
+        "register-rod-blank",
+        "register-fuel-rod"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-assembly-grade-1",
+      "title": "Craft a grade 1 fuel assembly",
+      "prompt": "Add the manual shaped misc recipe eln:nuclear_fuel_assembly_grade_1. Use only the one-row pattern RPR with eln:alloy_plate for P. For R use the exact documented NeoForge component ingredient on eln:nuclear_fuel_rod with grade 1. Exactly two rods of that grade and one plate yield one eln:nuclear_fuel_assembly with explicit grade 1. Different grades, absent grades and incomplete grids must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_assembly_grade_1.json"
+      ],
+      "depends_on": [
+        "register-fuel-rod",
+        "register-fuel-assembly"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-assembly-grade-2",
+      "title": "Craft a grade 2 fuel assembly",
+      "prompt": "Add the manual shaped misc recipe eln:nuclear_fuel_assembly_grade_2. Use only the one-row pattern RPR with eln:alloy_plate for P. For R use the exact documented NeoForge component ingredient on eln:nuclear_fuel_rod with grade 2. Exactly two rods of that grade and one plate yield one eln:nuclear_fuel_assembly with explicit grade 2. Different grades, absent grades and incomplete grids must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_assembly_grade_2.json"
+      ],
+      "depends_on": [
+        "register-fuel-rod",
+        "register-fuel-assembly"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "recipe-assembly-grade-3",
+      "title": "Craft a grade 3 fuel assembly",
+      "prompt": "Add the manual shaped misc recipe eln:nuclear_fuel_assembly_grade_3. Use only the one-row pattern RPR with eln:alloy_plate for P. For R use the exact documented NeoForge component ingredient on eln:nuclear_fuel_rod with grade 3. Exactly two rods of that grade and one plate yield one eln:nuclear_fuel_assembly with explicit grade 3. Different grades, absent grades and incomplete grids must not match. Add only this recipe.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/recipe/nuclear_fuel_assembly_grade_3.json"
+      ],
+      "depends_on": [
+        "register-fuel-rod",
+        "register-fuel-assembly"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "unlock-rod-blank",
+      "title": "Unlock rod blank recipes",
+      "prompt": "Add one advancement under minecraft:recipes/root using minecraft:inventory_changed for possession of eln:alloy_plate (any grade where applicable). Reward exactly these recipe IDs: eln:nuclear_rod_blank. Use the inventory criterion as the requirement, without a toast or display. Follow the inventory criterion in the reference concentrate advancement. Add only this advancement.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/advancement/recipes/misc/nuclear_rod_blank.json"
+      ],
+      "depends_on": [
+        "recipe-rod-blank"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "unlock-fuel-rod",
+      "title": "Unlock fuel rod recipes",
+      "prompt": "Add one advancement under minecraft:recipes/root using minecraft:inventory_changed for possession of eln:nuclear_concentrate (any grade where applicable). Reward exactly these recipe IDs: eln:nuclear_fuel_rod_grade_1, eln:nuclear_fuel_rod_grade_2, eln:nuclear_fuel_rod_grade_3. Use the inventory criterion as the requirement, without a toast or display. Follow the inventory criterion in the reference concentrate advancement. Add only this advancement.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/advancement/recipes/misc/nuclear_fuel_rod.json"
+      ],
+      "depends_on": [
+        "recipe-rod-grade-1",
+        "recipe-rod-grade-2",
+        "recipe-rod-grade-3"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "unlock-fuel-assembly",
+      "title": "Unlock fuel assembly recipes",
+      "prompt": "Add one advancement under minecraft:recipes/root using minecraft:inventory_changed for possession of eln:nuclear_fuel_rod (any grade where applicable). Reward exactly these recipe IDs: eln:nuclear_fuel_assembly_grade_1, eln:nuclear_fuel_assembly_grade_2, eln:nuclear_fuel_assembly_grade_3. Use the inventory criterion as the requirement, without a toast or display. Follow the inventory criterion in the reference concentrate advancement. Add only this advancement.",
+      "allowed_paths": [
+        "src/main/resources/data/eln/advancement/recipes/misc/nuclear_fuel_assembly.json"
+      ],
+      "depends_on": [
+        "recipe-assembly-grade-1",
+        "recipe-assembly-grade-2",
+        "recipe-assembly-grade-3"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "translate-materials",
+      "title": "Name the three fuel-chain items",
+      "prompt": "Add English item names Reactor Rod Blank, Reactor Fuel Rod and Reactor Fuel Assembly for item.eln.nuclear_rod_blank, item.eln.nuclear_fuel_rod and item.eln.nuclear_fuel_assembly. Update NuclearLang and the same three entries in the sorted generated en_us.json. Keep all existing entries and ordering. Do not run datagen. The two graded items already show the shared Grade tooltip. The blank intentionally has no grade tooltip.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/NuclearLang.java",
+        "src/generated/resources/assets/eln/lang/en_us.json"
+      ],
+      "depends_on": [
+        "register-rod-blank",
+        "register-fuel-rod",
+        "register-fuel-assembly"
+      ],
+      "unit_tests": [],
+      "minutes": 20
+    },
+    {
+      "id": "test-rod-forming",
+      "title": "Test the rod recipes on the server",
+      "prompt": "Append a TestCase with ID nuclear_rod_forming to the existing NuclearMaterialCases.addTo hook. Use the live recipeAccess and normal CraftingInput following ReferenceConcentrate. Check one alloy plate plus one iron nugget yields two ungraded blanks. Check one blank plus one matching concentrate of each of grades 1, 2 and 3 yields exactly one rod of the same grade. Check that a renamed valid concentrate still works, while a concentrate with the grade component removed and an incomplete input fail to form a rod. Build input stacks on the test server using NuclearContent and NuclearGrade; leave the existing test unchanged. The operator runs this GameTest after the queue.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [
+        "recipe-rod-blank",
+        "recipe-rod-grade-1",
+        "recipe-rod-grade-2",
+        "recipe-rod-grade-3"
+      ],
+      "unit_tests": [],
+      "minutes": 30
+    },
+    {
+      "id": "test-fuel-assembly",
+      "title": "Test exact grade requirements for assembly",
+      "prompt": "Append a TestCase with ID nuclear_fuel_assembly to the existing NuclearMaterialCases.addTo hook. Use live recipeAccess and a one-row CraftingInput. Check that for grades 1 through 3 the rod-plate-rod grid yields exactly one assembly of the same grade. Try each ordered mixed-grade pair, one rod with the grade removed, and a missing second rod. Those grids must not produce an assembly. Build inputs with NuclearContent and NuclearGrade, and leave the existing tests unchanged. The operator runs this GameTest after the queue.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [
+        "recipe-assembly-grade-1",
+        "recipe-assembly-grade-2",
+        "recipe-assembly-grade-3"
+      ],
+      "unit_tests": [],
+      "minutes": 30
+    },
+    {
+      "id": "test-recipe-unlocks",
+      "title": "Check packaged recipe unlock references",
+      "prompt": "Add a focused JUnit Jupiter test NuclearRecipeUnlockTest in package mods.eln.nuclear. Read the three new nuclear rod-blank, fuel-rod and fuel-assembly advancement JSON resources using the test class resource loader. Assert that each awards exactly its documented IDs and that every awarded ID has a corresponding readable packaged recipe JSON resource; report the resource path on any failure. The reference concentrate and native recipe behavior have their own GameTests. Avoid a general datapack parser or touching other tests.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/NuclearRecipeUnlockTest.java"
+      ],
+      "depends_on": [
+        "unlock-rod-blank",
+        "unlock-fuel-rod",
+        "unlock-fuel-assembly"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.NuclearRecipeUnlockTest"
+      ],
+      "minutes": 25
+    }
+  ]
+}
