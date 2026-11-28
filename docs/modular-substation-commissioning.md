@@ -55,3 +55,9 @@ The 26.3 client built a distribution bay with three ordinary electrical sources,
 | C | Red | 10.50 kV | 336.0 V | 0.1527 A | 51.31 W |
 
 The simulator reported a separate network for each row. Opening the disconnect or the recloser dropped the downstream current to zero on all three phases. Closing the controls restored the three loaded readings.
+
+The client also exercised side and top placement in the four horizontal orientations for the gang disconnect, distribution transformer and three-phase recloser. Each installation accepted six independent takeoffs. The focused tests measure separate loaded phases on all ten modular variants in all four orientations.
+
+The two adjacent small copper sections at the standalone test feed measured 230 V, 12.5 kV, 69 kV and 230 kV as the source setting changed. These voltage checks were open-circuit. At a separate low-voltage fault setting, 500 A flowed through the 180 A section and its thermometer rose from 25.8 °C to 30.5 °C. The loaded GameTests held approximately 3 A at each of the four voltage levels and exercised the melt-open path.
+
+After the client left and returned to the yard, Minecraft confirmed actual chunk eviction and reloading. The three loads retained their measured voltages. A cold restart also exposed a save-loader ordering problem. Node initialization could run before the ghost reservations were restored, leaving bars loaded after their equipment without socket joints. The loader now restores the reservations before creating node connections. The final packaged server reopened the client-built save and recovered the three colors, six joints per device, and all three load measurements.
