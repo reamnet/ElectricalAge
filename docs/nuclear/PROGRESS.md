@@ -1,0 +1,39 @@
+# Nuclear expansion progress
+
+## Stage 01 baseline
+
+The nuclear worktree branches from `cdc85c88d519d098c7262aa482037055b3cb43d7` (Record final busbar regression and packaging results). Its starting checkout was clean and matched the busbar-circuit base. The legacy ID manifest's Git blob is `8e412fbbe58a754e801b7adf6cab524233c2fc30`.
+
+Validation used Java 25 and 21 from `/tmp/eln-port-java-env.sh`, with a separate cache under `build/nuclear-stage01/gradle`. Commands ran serially. Test worlds and raw evidence are under the ignored `build/nuclear-stage01/` paths.
+
+| Check at the base revision | Result |
+|---|---|
+| `python3 tools/mctest/mctest doctor` | Both JDKs and desktop tools present. RCON settings and live client/server were unavailable in this worktree. The direct Gradle GameTest runner booted a dedicated server. |
+| `./gradlew --offline --no-daemon --max-workers=2 :test :cad:test :fluidcore:test` | The unfiltered root run was interrupted before JUnit wrote a summary. The captured thread dump showed `RouterDifferentialTest.pipesRouteAsBefore` still executing. |
+| `./gradlew --offline --no-daemon --max-workers=2 :test --tests mods.eln.sim.ThermalUnitsTest --tests mods.eln.sim.fluid.FluidCoreTest --tests mods.eln.api.MachineCoreTest :cad:test :fluidcore:test` | Exit 0. 39 focused root tests passed. The existing task reports show 18 CAD passes restored from cache and 102 fluid-core passes with two skips. XML in `baseline-junit/`. |
+| `./gradlew --offline --no-daemon --max-workers=2 -I build/nuclear-stage01/gametest.gradle runGameTestServer` | 2,201 of 2,204 passed. Gradle exit 1, server exit 3. The required failures were `golden_descriptors`, `golden_slots` and `jei_every_item_reachable`. Only `nibble_memory_chip` was unreachable among 936 listed items. The server reported 17.28 minutes. Evidence in `baseline-gametest.log`. |
+
+## Stage 01 files
+
+- `docs/nuclear/ARCHITECTURE.md`, `API.md`, `TEST_PLAN.md`, `ASSETS.md` and `qwen-queue-a.json` define the implementation boundary and handoff.
+- `src/main/java/mods/eln/nuclear/NuclearContent.java`, `NuclearGrade.java`, `NuclearLang.java` and `NuclearMaterialItem.java` add the material, data component, translation source and tooltip.
+- `src/main/java/mods/eln/registry/ElnRegistry.java` adds the registration and tab hooks. `src/main/java/mods/eln/datagen/ElnLang.java` calls the expansion's language map, with output in `src/generated/resources/assets/eln/lang/en_us.json` and its tracked checksum in `src/generated/resources/.cache/23faabe202ebbbe822376d02b4ea7a6d3a181c72`.
+- `src/main/resources/data/eln/recipe/nuclear_concentrate.json` adds the reference survival recipe. `src/main/resources/data/eln/advancement/recipes/misc/nuclear_concentrate.json` unlocks it.
+- `src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java`, its registration in `src/main/java/mods/eln/gametest/ElnGameTests.java`, and `src/test/java/mods/eln/nuclear/NuclearGradeTest.java` cover the reference slice.
+
+## Stage 01 verification
+
+| Command | Result |
+|---|---|
+| `./gradlew --offline --no-daemon --max-workers=2 :test --tests mods.eln.nuclear.NuclearGradeTest :jar` | Exit 0. Two grade codec tests passed. The production JAR contains the registration and grade classes, recipe, advancement and translations. Evidence in `slice-unit-jar.log`. |
+| `./gradlew --offline --no-daemon --max-workers=2 runClientData` | Exit 0. Of 4,511 tracked outputs, datagen wrote only the English language file and updated its checksum. Evidence in `slice-datagen.log`. |
+| `./gradlew --offline --no-daemon --max-workers=2 -I build/nuclear-stage01/slice-gametest.gradle runGameTestServer -PelnGameTests=nuclear_reference_concentrate,recipes_no_two_alike,jei_every_item_reachable,ore_drops_raw,golden_recipes` | Five of six passed. Gradle and the server both exited 1 for the same historical JEI failure. `nibble_memory_chip` remained the only unreachable item, now among 937 listed items. The reference recipe, item-model reference, grade ingredient, stack separation, NBT and network codec all passed. The recipe overlap check found zero clashes across 2,008 recipes. Existing ore drops and historical recipes passed. Evidence in `slice-gametest.log`. |
+| Queue and registry checks | Both recipe JSON files, the generated English JSON and Queue A parsed with no duplicate keys. The kit validator accepted all 17 tasks. The registry manifest, historical goldens, solver and existing assets have no edits. |
+
+## Handoff
+
+Queue A covers material registration, grade-preserving crafting, recipe unlocks, localization and bounded tests. The first pilot task is `register-rod-blank`. Validate the reviewed candidate in the live recipe manager and regenerate the English checksum during hosted integration. Grade 1 is available through the reference recipe. Grades 2 and 3 are testable through stack components now and have a survival route once the centrifuge ships.
+
+Ore registration, loot and worldgen wait for Terra's ore blockstate and models. Once that dependency is available, configured and placed features, mining tags and loot are suitable nonvisual tasks. The kit runner excludes `neoforge/biome_modifier` paths, so enabling the new feature needs a hosted integration edit. The first ore stage should replace the reference concentrate recipe once the survival processing route is ready.
+
+Materials use the vanilla clay-ball item definition pending Terra's asset pass. This slice has no placeable nuclear machine, port, reactor state, hazard, GUI or SCADA control. Client placement, visual inspection and multiplayer remain feature-stage tests.

@@ -36,6 +36,7 @@ public class ElnLang extends LanguageProvider {
 
     @Override
     protected void addTranslations() {
+        mods.eln.nuclear.NuclearLang.EN_US.forEach(this::add);
         add("item.eln.electric_bike.tooltip", "Not a motorcycle");   // (Baughn)
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
         add("container.eln.electric_bike", "Bike Trunk");

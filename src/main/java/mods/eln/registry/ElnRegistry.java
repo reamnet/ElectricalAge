@@ -471,6 +471,7 @@ public final class ElnRegistry {
                 });
                 // JEI lists what the tabs list: the buckets too, so their information pages can be found (JeiPages)
                 TAB_EXTRAS.forEach(i -> out.accept(i.get()));
+                mods.eln.nuclear.NuclearContent.addCreativeItems(out);
             })
             .build());
         BLOCKS.register(modBus);
@@ -481,5 +482,6 @@ public final class ElnRegistry {
         ENTITY_TYPES.register(modBus);
         MENUS.register(modBus);
         TABS.register(modBus);
+        mods.eln.nuclear.NuclearContent.register(modBus);
     }
 }

@@ -1,0 +1,41 @@
+# Nuclear gameplay contracts
+
+Stage 01 supplies internal mod interfaces under `mods.eln.nuclear`. This package is outside the published EA API jar. Values for later machinery below are design constraints for implementation and testing.
+
+## Registered today
+
+| ID | Contract |
+|---|---|
+| Item `eln:nuclear_concentrate` | Reactor Concentrate, maximum 64 per slot. The default stack has grade 1. |
+| Stack component `eln:nuclear_grade` | Integer 1, 2 or 3 in persistent and network data. Missing or invalid grading data on a grade-bearing item is unusable. The grade reader returns empty for ordinary items even if their stack has this component attached. |
+| Recipe `eln:nuclear_concentrate` | One tungsten dust, one amethyst shard and one redstone dust yield one grade 1 concentrate. Its recipe-book entry unlocks from tungsten dust. |
+
+`NuclearContent.registerMaterial` is the local declaration hook. Ungraded materials use the same stack and asset registration route and have no grade component. `NuclearGrade.read(ItemStack)` is the checked shared read for recipes, tooltips and future machines. A stack's normal prototype carries the default grade, so saving a grade 1 stack need not write an explicit component override. Explicit removals stay unusable. Do not infer grade from names, lore, custom model data, counts or stack order. Grade is a discrete rank and has no percentage or material-composition interpretation.
+
+Nuclear English strings live in `NuclearLang.java` and the generated `src/generated/resources/assets/eln/lang/en_us.json`. Hand-authored recipes and corresponding unlocks live in `src/main/resources/data/eln/recipe/` and `advancement/recipes/misc/`. Use `{"neoforge:ingredient_type":"neoforge:components","items":"eln:nuclear_concentrate","components":{"eln:nuclear_grade":1}}` for an exact item and grade match, changing the item and grade for the recipe. The default partial match allows unrelated display components. Specify the grade in all graded recipe results so the data make preservation explicit. A recipe that reads graded inputs must preserve the grade and reject absent grades and mixed graded inputs.
+
+## Queue A materials and recipes
+
+| Item | Recipe or role |
+|---|---|
+| `eln:nuclear_rod_blank` | Ungraded. One `eln:alloy_plate` and one `minecraft:iron_nugget` yield two blanks. A blank carries no fuel budget. |
+| `eln:nuclear_fuel_rod` | Grade-bearing. One blank and one concentrate of the matching grade yield one rod of that grade. |
+| `eln:nuclear_fuel_assembly` | Grade-bearing. Two fuel rods of the same grade and one `eln:alloy_plate` yield one assembly of that grade. |
+| `eln:nuclear_ore`, `eln:nuclear_raw_ore` | Reserved for future ore block plus block item and raw drop. Register together with compatible assets and loot before turning on worldgen. Raw ore is ungraded. |
+
+The reference forming recipes are shaped as a single row for the assembly (rod, plate, rod) and shapeless for blanks and single rods. Use recipe IDs `eln:nuclear_rod_blank`, `eln:nuclear_fuel_rod_grade_1` through `_3`, and `eln:nuclear_fuel_assembly_grade_1` through `_3`. These fixed-grade recipes use the same yield for each grade. Grade 2 and 3 conversion data can be exercised with test-created stacks. Survival access to those grades starts when the centrifuge is implemented.
+
+## Future runtime and save contract
+
+Reserve `eln:nuclear_centrifuge`, `eln:nuclear_rod_former`, `eln:nuclear_reactor`, `eln:nuclear_control_panel`, `eln:nuclear_annunciator` and `eln:nuclear_spent_assembly` as names for future content. Allocate numeric descriptor identities only when each device is registered. Use `eln:nuclear_contamination` for the proposed level saved-data key.
+
+- Only the server decides lifecycle, grade upgrades, paid work, heat, item consumption, exposure and world changes. Vanilla inventory or menu actions present intent. Start requires a valid formed, loaded and cooled reactor, an authorized open menu and a usable active charge or an acceptable fuel assembly. The control panel can request stop while the reactor is running. Check ownership, distance, same dimension, reactor identity and menu/session on every control action.
+- The centrifuge upgrades one concentrate by one grade per completed operation, up to grade 3. Validate source and output first, account for delivered (not requested) EA joules, store work bound to the operation's input, then commit consume and produce together. A blocked output, input swap, cancellation or repeat packet cannot produce fuel or preserve unearned work. Forming and assembly preserve grade.
+- The server-side reactor origin owns the fuel queue, one consumed assembly's active budget and the spent output. Move exactly one assembly from inventory into the active charge when starting a new charge. Resume a partial charge from its existing budget. Store grade and remaining integer game work units in the active charge. Per loaded server tick, subtract no more than the available budget and post no more than the corresponding native heat. Book residual heat from the same finite budget. A spent charge yields at most one spent assembly. If the output is full, keep one saved pending output and refuse another burn. Restarting, reconnecting, breaking and invalidating the footprint must not reissue the consumed assembly or the spent output.
+- `OFF`, `RUNNING`, `COOLDOWN`, `DAMAGED` and `FAILED` are named, stable saved state strings. Stop or unload disables active heat immediately. Residual heat persists through shutdown and the next loaded cooldown. A reload always requires deliberate rearming. A dry controller under active or residual heat accumulates damage with a bounded per-tick change. Damage remains after cooling. Higher grade increases game heat potential, direct-inventory exposure and cooling demand. Running out of water with the reactor cold causes no damage.
+- Store versioned controller fields under one `nuclear` compound in the owning element's NBT. Version 1 adds `version`, `state`, `damage`, `residual_work`, `active_charge` (grade and remaining work), `pending_spent` and the controller binding identity. Use the native inventory, thermal and vessel serialization for those systems. Missing new state loads cold and off; unknown/corrupt active state resolves to a disabled recovery state and cannot award fuel or heat. Do not rewrite old EA keys or infer fuel from a previously rendered state.
+- Control and annunciator bindings include the position and stable controller identity, and are resolved afresh in loaded chunks of the same world. Use a first-layout range cap of 64 blocks and at most one control action per player per 4 ticks. State changes publish promptly, numeric telemetry at most once per 10 ticks. World access, inventory ticking and fluid transfers do not force chunks or simulate an offline backlog.
+- Direct player inventory exposure uses a bounded scan at most once per 20 server ticks. Keep the top-level slot scope explicit in tooltips. Do not recursively traverse arbitrary modded containers. The controller's failure latches once, independently of whether world effects are enabled.
+- Proposed server settings are `nuclear.damageOwnedBlocks` (default false) and `nuclear.contamination` (default true once cleanup ships). Optional breakage is confined to owned reactor blocks, with no repeated effect on restart. Local contamination has a six-block radius, at most 256 active records per level and expiry after 12,000 game ticks. Coalesce repeated effects for the same location and bound each player's lookup to nearby loaded records. Save center, severity and expiry detached from the reactor node. Disabling contamination suppresses new records and active exposure immediately, while saved records continue to age. Provide a documented operator clear and an in-game cleanup route before enabling this default. Effects apply only to the game worlds and game entities.
+
+All work, exposure and damage units in the expansion are fictional. At the solver boundary use EA's existing native joules, watts and fluid quantities. Separate heat generation, residual reserve, measured shell transfer, condensation, venting and unavoidable modeled losses in the accounting. Grade steps, processing cost, coolant demand and failure tuning must be established against in-game balances.
