@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_nuclear_fuel_rod": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "eln:nuclear_fuel_rod"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_nuclear_fuel_rod"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "eln:nuclear_fuel_assembly_grade_1",
+      "eln:nuclear_fuel_assembly_grade_2",
+      "eln:nuclear_fuel_assembly_grade_3"
+    ]
+  }
+}
