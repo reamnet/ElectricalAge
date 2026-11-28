@@ -27,6 +27,7 @@ public final class NuclearMaterialCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ReferenceConcentrate());
+        cases.add(new FuelAssemblyGrade());
     }
 
     private static final class ReferenceConcentrate implements TestCase {
@@ -97,6 +98,70 @@ public final class NuclearMaterialCases {
             impostor.set(NuclearGrade.COMPONENT.get(), NuclearGrade.MAX);
             ctx.check("an ordinary item cannot become nuclear fuel through components",
                 NuclearGrade.read(impostor).isEmpty(), "");
+        }
+    }
+
+    /** Exact-grade forming: one same-grade assembly from a single rod-plate-rod row; nothing else matches. */
+    private static final class FuelAssemblyGrade implements TestCase {
+        public String id() {
+            return "nuclear_fuel_assembly";
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var plate = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("eln", "alloy_plate"));
+
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var grid = CraftingInput.of(3, 1, List.of(rod(grade), new ItemStack(plate), rod(grade)));
+                var result = craft(level, grid);
+                ctx.check("grade " + grade + " rod-plate-rod yields exactly one grade " + grade + " assembly",
+                    result.is(NuclearContent.FUEL_ASSEMBLY.get()) && result.getCount() == 1
+                        && NuclearGrade.read(result).orElse(0) == grade, result.toString());
+            }
+
+            for (int first = NuclearGrade.BASE; first <= NuclearGrade.MAX; first++) {
+                for (int second = NuclearGrade.BASE; second <= NuclearGrade.MAX; second++) {
+                    if (first == second) {
+                        continue;
+                    }
+                    var grid = CraftingInput.of(3, 1, List.of(rod(first), new ItemStack(plate), rod(second)));
+                    ctx.check("mixed-grade rods " + first + "/" + second + " yield no assembly",
+                        !craft(level, grid).is(NuclearContent.FUEL_ASSEMBLY.get()), grid.toString());
+                }
+            }
+
+            var ungraded = rod(NuclearGrade.BASE);
+            ungraded.remove(NuclearGrade.COMPONENT.get());
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var grid = CraftingInput.of(3, 1, List.of(rod(grade), new ItemStack(plate), ungraded));
+                ctx.check("one rod without a grade yields no grade " + grade + " assembly",
+                    !craft(level, grid).is(NuclearContent.FUEL_ASSEMBLY.get()), grid.toString());
+            }
+
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var grid = CraftingInput.of(3, 1, List.of(rod(grade), new ItemStack(plate)));
+                ctx.check("a missing second rod yields no assembly",
+                    !craft(level, grid).is(NuclearContent.FUEL_ASSEMBLY.get()), grid.toString());
+            }
+        }
+
+        private static ItemStack rod(int grade) {
+            var stack = NuclearContent.FUEL_ROD.toStack();
+            stack.set(NuclearGrade.COMPONENT.get(), grade);
+            return stack;
+        }
+
+        private static ItemStack craft(net.minecraft.server.level.ServerLevel level, CraftingInput grid) {
+            return level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
+                .map(holder -> holder.value().assemble(grid))
+                .orElse(ItemStack.EMPTY);
         }
     }
 }
