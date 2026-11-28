@@ -15,6 +15,7 @@ public final class NuclearContent {
     private static final Identifier REFERENCE_ITEM_MODEL = Identifier.withDefaultNamespace("clay_ball");
 
     public static final DeferredItem<NuclearMaterialItem> CONCENTRATE = registerMaterial("nuclear_concentrate", true);
+    public static final DeferredItem<NuclearMaterialItem> ROD_BLANK = registerMaterial("nuclear_rod_blank", false);
 
     private NuclearContent() {
     }
