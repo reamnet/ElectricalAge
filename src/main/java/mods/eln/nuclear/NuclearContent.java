@@ -17,6 +17,7 @@ public final class NuclearContent {
     public static final DeferredItem<NuclearMaterialItem> CONCENTRATE = registerMaterial("nuclear_concentrate", true);
     public static final DeferredItem<NuclearMaterialItem> ROD_BLANK = registerMaterial("nuclear_rod_blank", false);
     public static final DeferredItem<NuclearMaterialItem> FUEL_ROD = registerMaterial("nuclear_fuel_rod", true);
+    public static final DeferredItem<NuclearMaterialItem> FUEL_ASSEMBLY = registerMaterial("nuclear_fuel_assembly", true);
 
     private NuclearContent() {
     }
