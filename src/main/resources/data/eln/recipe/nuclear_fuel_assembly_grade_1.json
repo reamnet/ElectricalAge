@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RPR"
+  ],
+  "ingredients": {
+    "P": "eln:alloy_plate",
+    "R": {
+      "neoforge:ingredient_type": "neoforge:components",
+      "items": "eln:nuclear_fuel_rod",
+      "components": {
+        "eln:nuclear_grade": 1
+      }
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "eln:nuclear_fuel_assembly",
+    "components": {
+      "eln:nuclear_grade": 1
+    }
+  }
+}
