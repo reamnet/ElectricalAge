@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "eln:nuclear_rod_blank",
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "items": "eln:nuclear_concentrate",
+      "components": {
+        "eln:nuclear_grade": 2
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "eln:nuclear_fuel_rod",
+    "components": {
+      "eln:nuclear_grade": 2
+    }
+  }
+}
