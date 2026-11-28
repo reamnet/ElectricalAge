@@ -61,3 +61,10 @@ The client also exercised side and top placement in the four horizontal orientat
 The two adjacent small copper sections at the standalone test feed measured 230 V, 12.5 kV, 69 kV and 230 kV as the source setting changed. These voltage checks were open-circuit. At a separate low-voltage fault setting, 500 A flowed through the 180 A section and its thermometer rose from 25.8 °C to 30.5 °C. The loaded GameTests held approximately 3 A at each of the four voltage levels and exercised the melt-open path.
 
 After the client left and returned to the yard, Minecraft confirmed actual chunk eviction and reloading. The three loads retained their measured voltages. A cold restart also exposed a save-loader ordering problem. Node initialization could run before the ghost reservations were restored, leaving bars loaded after their equipment without socket joints. The loader now restores the reservations before creating node connections. The final packaged server reopened the client-built save and recovered the three colors, six joints per device, and all three load measurements.
+
+## Regression and packaging results
+
+- The final build passed with 1,424 root unit tests, 18 CAD tests and 102 fluid-core tests passing. Eight tests were skipped.
+- All 68 focused GameTests passed. The unfiltered suite passed 2,201 of 2,204, reproducing the documented `golden_descriptors`, `golden_slots` and `jei_every_item_reachable` failures. Historical goldens and all registry mappings are unchanged.
+- Datagen checked 4,511 files and wrote none on its second run. The production archive was compiled with `./gradlew :jar` using an isolated Gradle cache, then checked with SHA-256.
+- A packaged client joined the dedicated server running that archive. The focused cases also checked the server-to-client paint and connection publication.
