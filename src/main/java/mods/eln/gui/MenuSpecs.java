@@ -7,6 +7,8 @@ import mods.eln.item.regulator.IRegulatorDescriptor.RegulatorType;
 import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
 import mods.eln.sixnode.electricaldatalogger.DataLogsPrintDescriptor;
 import mods.eln.sixnode.thermalcable.ThermalCableDescriptor;
+import mods.eln.nuclear.RodFormerDescriptor;
+import mods.eln.nuclear.RodFormerRecipe;
 import net.minecraft.world.item.Items;
 
 import java.util.LinkedHashMap;
@@ -320,6 +322,10 @@ public final class MenuSpecs {
         put(mods.eln.nuclear.CentrifugeDescriptor.class, d -> MenuSpec.of(
             filter(0, 44, 62, 64, st -> !mods.eln.nuclear.NuclearProcessing.upgraded(st).isEmpty(), MEDIUM, tr("Concentrate input")),
             output(1, 116, 62, MEDIUM)).panel(176, 190, 8, 108).publishing(4));
+        put(RodFormerDescriptor.class, d -> MenuSpec.of(
+            filter(RodFormerRecipe.BLANK_SLOT, 35, 62, 64, RodFormerRecipe::acceptsBlank, MEDIUM, tr("Rod blank input")),
+            filter(RodFormerRecipe.CONCENTRATE_SLOT, 61, 62, 64, RodFormerRecipe::acceptsConcentrate, MEDIUM, tr("Concentrate input")),
+            output(RodFormerRecipe.OUTPUT_SLOT, 125, 62, MEDIUM)).panel(176, 190, 8, 108).publishing(4));
         put(mods.eln.transparentnode.wiremachine.WireMachineDescriptor.class, mods.eln.transparentnode.wiremachine.WireMachineMenus::spec);
         put(mods.eln.transparentnode.cord.OutletDescriptor.class,d -> MenuSpec.SCREEN_ONLY.panel(300,176,0,0));
         put(mods.eln.transparentnode.fabricator.FabricatorDescriptor.class, mods.eln.transparentnode.fabricator.FabricatorMenus::spec);

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "eln:alloy_plate",
+    "M": "eln:advanced_machine_block",
+    "E": "eln:advanced_electrical_motor",
+    "R": "minecraft:redstone"
+  },
+  "pattern": ["ARA", "AMA", "AEA"],
+  "result": {"id": "eln:nuclear_rod_former", "count": 1}
+}

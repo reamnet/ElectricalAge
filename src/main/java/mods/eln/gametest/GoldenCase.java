@@ -237,6 +237,7 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@135",   // the Signal-Tapped DC-DC Converter (real-world voltages, Baughn 2026-11-06)
         "eln:transparent_node@5632", "eln:transparent_node@5636",   // the wire-drawing machines (Wires stage 4, Baughn 2026-11-06)
         "eln:shared_item@451", "eln:shared_item@452",   // the better cores' intermediates (Baughn 2026-11-06)
+        "eln:transparent_node@8300", "eln:transparent_node@8301",   // the new nuclear processors
         "eln:ore@7");   // Deepslate Lead Ore: lead in deepslate's middle (Baughn 2026-10-20)
     /** Devices new in 26.x by display name (no 1.12 container to compare slots with). */
     static final java.util.Set<String> NEW_IN_26_NAMES = java.util.Set.of("48V Tar Sand Separator", "230V Tar Sand Separator", "Signal-Tapped DC-DC Converter",
@@ -250,6 +251,7 @@ final class GoldenCase implements TestCase {
         "Computer",   // (its terminal, chips and drives)
         "48V Wire Drawing Machine", "230V Wire Drawing Machine",   // (what to make: Wires stage 4)
         "Utility Pole", "Utility Pole w/DC-DC Converter",   // (its equipment: Baughn 2026-11-08)
+        "Nuclear Centrifuge", "Nuclear Rod Former",
         "Steam Turbine", "LP Steam Turbine");   // (the shaft ones' controls, as the 50V/200V's: Baughn 2026-10-29)
 
     static int compare(TestContext ctx, Map<String, JsonObject> golden, String key, Object descriptor) {

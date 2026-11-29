@@ -37,6 +37,48 @@ The first table records the Stage 01 handoff. The material and ore files above a
 | Registered ID | Model source and generated assets | Item asset | Evidence and remaining inspection |
 |---|---|---|---|
 | `eln:nuclear_centrifuge` | `src/cadmodels/java/mods/eln/cad/models/NuclearCentrifuge.java`; CAD build emits `assets/eln/model/nuclearcentrifuge/` OBJ, atlas, rotation origin and hitbox | `src/main/resources/assets/eln/textures/item/nuclear_centrifuge.png`; generated item definitions under `src/generated/resources/assets/eln/` | Five-angle software preview `build/nuclear-stage01/previews/model-nuclearcentrifuge.png` is from the first geometry version. Native client screenshots `run/screenshots/2026-11-28_22.28.55.png`, `2026-11-28_22.29.45.png` and `2026-11-28_22.32.02.png` show held model, survival placement and menu input after reload before the status-light revision. A menu overlap shown in that run was corrected; re-inspect the corrected version, animation, port alignment and collision. |
-| Planned `eln:nuclear_rod_former` | Terra to supply checked CAD/OBJ, atlas, collision and power-port markers consistent with the EA device frame, plus visible idle and working states | Terra to supply the machine icon and item appearance | The menu needs two distinctly identified inputs (blank and concentrate), one output, paid-work progress and enabled/working feedback. Final device registration and opening/sync wiring are Sol's stage. |
+| `eln:nuclear_rod_former` | The engineering checkpoint uses a stock block model. The checked CAD model and animation are Stage 03V deliverables. | Stock EA machine icon until Stage 03V | The native three-slot menu is wired. See the Stage 03V contract below. |
 
 Terra's Stage 03 visual pass covers the centrifuge's final menu at multiple GUI scales, indicators and rotor under delivered power, collision and the left/right power hookups in each rotation. Reactor, controller, annunciator and later item art follow their respective hosted stages.
+
+## Stage 03V rod former handoff
+
+The server registers `eln:nuclear_rod_former` at EA descriptor ID 8301. The engineering checkpoint uses the vanilla iron-block housing, the existing EA advanced machine icon and the generic EA inventory screen. Terra owns the replacement assets, animation and GUI layout. Sol owns the final model, screen and hit-target registration and their verification against the shipped JAR.
+
+### Model and placement
+
+| Contract | Specification |
+|---|---|
+| CAD source and asset key | Add `src/cadmodels/java/mods/eln/cad/models/NuclearRodFormer.java` to the CAD model catalogue. Export the model as `nuclearrodformer` in `assets/eln/model/nuclearrodformer/`. Use the shared CAD palette and atlas. |
+| Footprint and model origin | One floor-supported 16 × 16 × 16 px cell. CAD coordinates are corner-based, Y up, front XN at X=0, rear at X=16. The OBJ origin is the exact cell centre (8, 8, 8) in CAD coordinates. The floor is Y=−0.5 in the OBJ. All geometry, including the stroke, stays inside the cell. |
+| Housing and collision | Reserve a continuous floor skid from (1, 0, 1) to (15, 2, 15). Maximum housing height is 15 px. Keep the enclosure and control cluster inside the cell. Supply oriented hitboxes from the fixed housing, skid and terminal blocks. Moving hardware and light planes stay inside that collision envelope. |
+| EA left power terminal | Conductor centre (8, 2.25, 0), outward normal −Z. Use the EA flank terminal plate, spanning X=4.5..11.5 and Y=0..4. |
+| EA right power terminal | Conductor centre (8, 2.25, 16), outward normal +Z. Mirror the left terminal plate. The stud reaches the face plane. |
+| Cable clearance | Keep each flank's X=6..10, Y=0..3.5 approach clear of protrusions other than the standard terminal. EA floor lugs extend 2.3 px beyond the face. Both flanks connect to the same 230 V EA input. The six inventory faces are logical automation access. There are no fluid, shaft or signal connectors. |
+| Exported parts | `main` is the fixed housing including both terminals. `press` is the moving tool, with CAD origin (8, 10.5, 8) and a 2 px stroke along −Y from its rest pose. `toggle` uses the standard XN-facing lever, with its mount centred at (1.5, 7, 8) and its +X bound at the pivot. `ledpower`, `ledrun` and `ledfault` are individually addressable front indicators. |
+| Inventory and held item | Add the icon at `src/main/resources/assets/eln/textures/item/nuclear_rod_former.png`, matching the EA item icon set. Use the closed, de-energized model with the tool at rest for hand and dropped views. |
+
+The renderer applies `front.glRotateXnRef()` before drawing the parts. The standard floor lug uses `CableTerminals.FLANKS`. Sol will connect the CAD hitbox and lever to the descriptor and `MachineSwitch`, enable held-model rendering and remove the interim stock model references when the assets land.
+
+### Animation and renderer fields
+
+`RodFormerRender.display()` returns the latest `RodFormerDisplay`. The normal transparent-node header carries facing and burnt status. The device's payload then carries the state ordinal as one unsigned byte, the paid progress fraction as a double in [0, 1], and measured watts as a nonnegative double. Tracking publishes approximately twice per second and an open menu requests updates every five ticks. Inventory artwork reads the normal synced menu stacks. The client eases visual changes in `refresh(dt)` with `mods.eln.anim`. Paid progress and output stay owned by the server.
+
+| Published state and ordinal | Visual target |
+|---|---|
+| `OFF` 0 | Lever down, tool at rest, all lamps dark. Keep any retained paid progress visible in the menu. |
+| `IDLE` 1 | Lever up, enable lamp lit, tool at rest. The menu identifies that the inputs are incomplete or unusable. |
+| `WAITING_FOR_POWER` 2 | Lever up, enable lamp lit, run and fault lamps dark. Freeze the working stroke and show the power wait status. |
+| `BLOCKED` 3 | Lever up, enable lamp lit, run and fault lamps dark. Hold the stroke and show the output obstruction status. |
+| `WORKING` 4 | Lever up, enable and run lamps lit. Animate the 2 px stroke and use the published work fraction for the progress bar. A completed operation resets that fraction. |
+| `FAULT` 5 | Tool at rest, enable and run lamps dark, fault lamp lit where the burnt rendering path permits it. The native burnt-node rules close the menu. |
+
+`enabled()` is true for states 1 through 4. Use it for the lever target and enable lamp. The press may cycle while `WORKING` even at the completion snapshot where progress has reset to zero. Keep the idle, waiting, blocked and fault states distinguishable in text.
+
+### GUI
+
+Use the EA layout engine and `ElnScreen`. Supply `src/main/resources/assets/eln/gui/nuclear_rod_former.json` and the screen presentation for the existing `ElnNodeMenu`. The current backing panel is 176 × 190 px with title, player inventory anchored at (8, 108), and hotbar at Y=166. The default 16 × 16 item-slot origins are (35, 62) for slot 0, (61, 62) for slot 1 and (125, 62) for slot 2. The layout can reposition those three slots together with their captions while keeping the slot indices stable.
+
+- Slot 0 takes reactor rod blanks, slot 1 takes graded concentrate, and slot 2 displays the extract-only fuel rod. Label the two input roles separately. Show the existing grade text via the stack tooltip.
+- Show a paid-work bar driven by `progress()`, the localized machine state, and measured draw formatted with `Meters.watts`. Leave sufficient room for all six state labels and scaled text. The stock sneak-use switch remains available. The world lever uses the same server action.
+- Verify the model, both native floor lugs, collision, lever click, held/dropped icon and working animation in all four horizontal orientations. Check menu slot interaction and spacing at multiple GUI scales. Use native F2 captures and record paths. Run the CAD checker and `LayoutTest`, then hand the assets to Sol for integrated client and dedicated-server checks.

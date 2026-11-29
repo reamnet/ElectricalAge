@@ -12,6 +12,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +49,49 @@ class NuclearRecipeUnlockTest {
                 List.of("eln:nuclear_fuel_assembly_grade_1",
                         "eln:nuclear_fuel_assembly_grade_2",
                         "eln:nuclear_fuel_assembly_grade_3"));
+    }
+
+    @Test
+    void concentrateUnlockAwardsExactlyTheDocumentedConcentrateRecipe() {
+        checkUnlock("nuclear_concentrate", List.of("eln:nuclear_concentrate"));
+        checkInventoryPrerequisite("nuclear_concentrate", "eln:tungsten_dust");
+    }
+
+    @Test
+    void centrifugeUnlockAwardsExactlyTheDocumentedCentrifugeRecipe() {
+        checkUnlock("nuclear_centrifuge", List.of("eln:nuclear_centrifuge"));
+        checkInventoryPrerequisite("nuclear_centrifuge", "eln:advanced_machine_block");
+    }
+
+    @Test
+    void rodFormerUnlockAwardsExactlyTheDocumentedMachineRecipe() {
+        checkUnlock("nuclear_rod_former", List.of("eln:nuclear_rod_former"));
+        checkInventoryPrerequisite("nuclear_rod_former", "eln:advanced_machine_block");
+    }
+
+    /**
+     * The handcrafted nuclear unlocks are gated on actually holding the material the chain
+     * starts from: each advancement must carry an inventory_changed criterion demanding exactly
+     * the documented item.
+     */
+    private static void checkInventoryPrerequisite(String advancementName, String expectedItem) {
+        String advancementPath = DATA_ROOT + "advancement/recipes/misc/" + advancementName + ".json";
+        JsonObject advancement = packagedJson(advancementPath);
+        assertTrue(advancement.get("criteria") instanceof JsonObject,
+                () -> "criteria must be an object in " + advancementPath);
+        boolean found = false;
+        for (Map.Entry<String, JsonElement> e : advancement.getAsJsonObject("criteria").entrySet()) {
+            if (!(e.getValue() instanceof JsonObject criterion)
+                    || !(criterion.get("trigger") instanceof JsonPrimitive t && t.isString()
+                    && t.getAsString().endsWith("inventory_changed"))) {
+                continue;
+            }
+            JsonObject items = criterion.getAsJsonObject("conditions").getAsJsonArray("items").get(0).getAsJsonObject();
+            found = items.get("items") instanceof JsonPrimitive p && p.isString() && p.getAsString().equals(expectedItem);
+            break;
+        }
+        assertTrue(found, () -> advancementName + " must require holding " + expectedItem
+                + " (an inventory_changed criterion) in " + advancementPath);
     }
 
     private static void checkUnlock(String advancementName, List<String> documentedIds) {

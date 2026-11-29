@@ -190,6 +190,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.AutoMinerCases.addTo(l);
         mods.eln.gametest.cases.OreDropCases.addTo(l);
         mods.eln.gametest.cases.NuclearMaterialCases.addTo(l);
+        mods.eln.gametest.cases.NuclearRodFormerCases.addTo(l);
         mods.eln.gametest.cases.RubberCases.addTo(l);
         mods.eln.gametest.cases.GroundRadarCases.addTo(l);
         mods.eln.gametest.cases.ItemCapabilityCases.addTo(l);

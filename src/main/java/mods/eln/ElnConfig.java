@@ -23,6 +23,7 @@ public final class ElnConfig {
     static final ModConfigSpec.DoubleValue ANVIL_POWER, ANVIL_UNIT, ANVIL_NAME, ANVIL_RESUME, ANVIL_SAG, ANVIL_GAP, ANVIL_PLATEAU;
     static final ModConfigSpec.IntValue ANVIL_BURSTS;
     static final ModConfigSpec.DoubleValue BANK_FARADS, BANK_VOLTS, BANK_LEAK, POWER_CAP_LEAK;
+    private static final ModConfigSpec.DoubleValue ROD_FORMER_JOULES;
     static final ModConfigSpec.DoubleValue LAKE_SIZE, FULL_AT, SEEP_SHARE, STEAM_SHARE, STEAM_PER_BUCKET;
 
     public static double sourceLampHours(int technology) {return SPEC.isLoaded()?SOURCE_LAMP_HOURS[technology].get():new double[]{24,12,168,48,672,96}[technology];}
@@ -174,6 +175,12 @@ public final class ElnConfig {
         }
         b.pop();b.pop();
 
+        b.push("nuclear");
+        ROD_FORMER_JOULES = b.comment("Electrical Age joules for one fictional rod-forming operation.",
+                "Changing this cost discards paid progress at the old cost.")
+            .defineInRange("rodFormerJoules", mods.eln.nuclear.RodFormerWork.COST_JOULES, 1.0, 1e9);
+        b.pop();
+
         b.push("introspect");
         INTROSPECT_REMOTE = b.comment("Answer an op's client asking for device reports (eln:describe), for test tools on lab servers.",
                 "/eln describe works for ops either way.")
@@ -187,6 +194,10 @@ public final class ElnConfig {
     public static volatile double heatFurnaceFuelFactor = 2.5;
     /** The six-node Power Capacitor's leak, RC (s): config capacitorBank.powerCapacitorLeakTauSeconds. */
     public static volatile double powerCapacitorLeakTauS = 1800;
+
+    public static double rodFormerJoules() {
+        return SPEC.isLoaded() ? ROD_FORMER_JOULES.get() : mods.eln.nuclear.RodFormerWork.COST_JOULES;
+    }
 
     static void refresh() {
         batteryLifeFactor = BATTERY_LIFE_FACTOR.get();

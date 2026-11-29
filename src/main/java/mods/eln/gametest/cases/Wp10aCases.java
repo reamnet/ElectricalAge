@@ -13,8 +13,11 @@ import mods.eln.misc.LRDU;
 import mods.eln.node.six.SixNodeElement;
 import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.registry.ElnDeviceRegistry;
+import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.nuclear.NuclearContent;
+import mods.eln.nuclear.NuclearGrade;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.ThermalLoad;
 import mods.eln.sim.mna.component.Capacitor;
@@ -36,6 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.BlockPos;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -87,9 +91,12 @@ public final class Wp10aCases {
         cases.add(new SmelterCase());
         cases.add(new MachinesCase());
         cases.add(new MaceratorProcessCase());
+        cases.add(new NuclearMaceratorBackpressureCase());
         cases.add(new MaceratorSwitchCase());
         cases.add(new MaceratorReverseCase());
         cases.add(new MaceratorFieldSpeedCase());
+        cases.add(new NuclearPoweredMaceratorCase());
+        cases.add(new NuclearMaceratorReloadCase());
         cases.add(new SingleUseChargeCase());
         cases.add(new ProtectedEmptyBatteryCase());
         cases.add(new LowVoltageDisconnectCase(false));
@@ -620,6 +627,96 @@ public final class Wp10aCases {
     }
 
     /**
+     * Nuclear macerator backpressure and recovery (abstract fiction, same wiring as MaceratorProcessCase): one
+     * nuclear raw ore in the input, and every output slot occupied by a grade 2 concentrate. A grade 1 result
+     * (the raw ore's recipe output, 2 * 4000 J in ElnMachineRecipes.recipeMacerator) cannot merge into a grade 2
+     * stack (the grade is part of the stack's identity), so the 50 V macerator must not start at all: after at
+     * least 100 powered ticks (inspected at 120) it has zero work joules in progress, drew zero joules from the
+     * line, consumed nothing, and left the grade 2 stacks untouched. ctx.after then clears the obstruction, and
+     * the same machine, still on the same feed, completes the full 8000 J operation: exactly one grade 1
+     * concentrate and no raw ore left. ticks = 120 (blocked inspection) + 800 (8000 J at 200 W) + 120 (margin).
+     */
+    static final class NuclearMaceratorBackpressureCase implements TestCase {
+        ElectricalMachineElement macerator;
+        ItemStack[] blocked = new ItemStack[0];  // the grade 2 obstruction, one snapshot per output slot
+        int outSlots;
+
+        public String name() {
+            return "nuclear_macerator_backpressure";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1040;   // 120 blocked ticks (>= 100 powered) + 8000 J / 200 W grind + margin
+        }
+
+        public void build(TestContext ctx) {
+            Layout l = new Layout(ctx, width());
+            macerator = (ElectricalMachineElement) l.device(MACHINES[0], 2, 1);
+            l.feed(ctx.at(2, 1, 1), macerator.front.left());
+            outSlots = ((mods.eln.transparentnode.electricalmachine.ElectricalMachineDescriptor) field(macerator, "descriptor")).outStackCount;
+            macerator.getInventory().setItem(macerator.inSlotId, NuclearContent.RAW_ORE.toStack());
+            blocked = new ItemStack[outSlots];
+            for (int s = 0; s < outSlots; s++) {
+                ItemStack grade2 = NuclearContent.CONCENTRATE.toStack();
+                grade2.set(NuclearGrade.COMPONENT.get(), 2);
+                macerator.getInventory().setItem(macerator.outSlotId + s, grade2);
+                blocked[s] = macerator.getInventory().getItem(macerator.outSlotId + s).copy();
+            }
+            macerator.getInventory().setChanged();
+            ctx.after(120, () -> inspectBlocked(ctx));
+        }
+
+        /** At least 100 powered ticks with the output blocked: no work, no draw, no consumption, obstruction intact. */
+        void inspectBlocked(TestContext ctx) {
+            mods.eln.sim.ElectricalStackMachineProcess p = field(macerator, "slowRefreshProcess");
+            double workJoules = field(p, "energyCounter");   // work in progress, J (0 while not processing)
+            double drawnW = field(p, "power");               // W taken from the buffer last tick (0: takeJoules never called)
+            ctx.check("qwen macerator-nuclear-output", workJoules == 0.0 && drawnW == 0.0,
+                String.format("blocked output: work %.3f J, taken %.3f W (both must be 0)", workJoules, drawnW));
+            ctx.check("backpressure: blocked macerator draws nothing from the line", macerator.machine.watts() < 1.0,
+                macerator.machine.watts() + " W");
+            ItemStack in = macerator.getInventory().getItem(macerator.inSlotId);
+            ctx.check("backpressure: raw ore not consumed while the output is blocked",
+                !in.isEmpty() && in.getCount() == 1 && in.is(NuclearContent.RAW_ORE.get()), "in " + in);
+            StringBuilder detail = new StringBuilder();
+            boolean intact = true;
+            for (int s = 0; s < outSlots; s++) {
+                ItemStack out = macerator.getInventory().getItem(macerator.outSlotId + s);
+                intact = intact && out.getCount() == blocked[s].getCount()
+                    && out.is(NuclearContent.CONCENTRATE.get()) && NuclearGrade.read(out).orElse(-1) == 2;
+                detail.append(" slot").append(s).append(' ').append(out);
+            }
+            ctx.check("backpressure: grade 2 concentrate stack unchanged while blocked", intact, detail.toString());
+            // Clear the obstruction; from here the machine has time to grind the raw ore through to completion.
+            for (int s = 0; s < outSlots; s++)
+                macerator.getInventory().setItem(macerator.outSlotId + s, ItemStack.EMPTY);
+            macerator.getInventory().setChanged();
+        }
+
+        public void measure(TestContext ctx) {
+            ItemStack in = macerator.getInventory().getItem(macerator.inSlotId);
+            int total = 0;
+            boolean allGradeOne = true;
+            StringBuilder detail = new StringBuilder();
+            for (int s = 0; s < outSlots; s++) {
+                ItemStack out = macerator.getInventory().getItem(macerator.outSlotId + s);
+                if (out.isEmpty()) continue;
+                total += out.getCount();
+                allGradeOne = allGradeOne && out.is(NuclearContent.CONCENTRATE.get())
+                    && NuclearGrade.read(out).orElse(-1) == NuclearGrade.BASE;
+                detail.append(" slot").append(s).append(' ').append(out);
+            }
+            ctx.check("recovery: unblocked macerator yields exactly one grade 1 concentrate",
+                total == 1 && allGradeOne, "in " + in + ";" + detail);
+            ctx.check("recovery: the raw ore was consumed", in.isEmpty(), "in " + in);
+        }
+    }
+
+    /**
      * The macerator's on/off lever (Nero 2026-11-08): switched off by a sneaking right-click, it grinds nothing in the
      * time that grinds a copper ingot, and draws next to nothing; a second sneaking click switches it on again.
      */
@@ -924,6 +1021,136 @@ public final class Wp10aCases {
             ctx.check("3x: about three times the dust (each count rounds down)", b > 0 && a >= 3 * b && a <= 3 * b + 3, a + " vs " + b);
             ctx.check("3x: about three times the power", Math.abs(pw(fast) / pw(normal) - 3) < 0.3,
                 pw(fast) + " W vs " + pw(normal) + " W");
+        }
+    }
+
+    /**
+     * Nuclear raw ore in the powered macerator (nuclear API.md: "The existing powered macerator makes one grade 1
+     * concentrate from one raw ore"; ElnMachineRecipes.recipeMacerator: 2 * 4000 = 8000 J per ore). Two raw ores in the
+     * 48 V macerator's input, fed at nominal voltage: one 8000 J operation takes >= 40 s at up to 200 W (>= 800
+     * ticks), so 1200 ticks finishes exactly one, and the second (16000 J, >= 1600 ticks) cannot. Expect exactly one
+     * raw ore left, exactly one base-grade (1) concentrate out, and >= 8000 J taken from the line.
+     */
+    static final class NuclearPoweredMaceratorCase implements TestCase {
+        ElectricalMachineElement macerator;
+
+        public String id() {
+            return "nuclear_powered_macerator";
+        }
+
+        public String name() {
+            return "nuclear powered macerator grinds raw ore to grade 1 concentrate";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1200;
+        }
+
+        public void build(TestContext ctx) {
+            Layout l = new Layout(ctx, width());
+            macerator = (ElectricalMachineElement) l.device(MACHINES[0], 2, 1);
+            l.feed(ctx.at(2, 1, 1), macerator.front.left());
+            macerator.getInventory().setItem(macerator.inSlotId,
+                new ItemStack(mods.eln.nuclear.NuclearContent.RAW_ORE.get(), 2));
+            macerator.getInventory().setChanged();
+        }
+
+        public void measure(TestContext ctx) {
+            ItemStack in = macerator.getInventory().getItem(macerator.inSlotId);
+            ItemStack out = macerator.getInventory().getItem(macerator.outSlotId);
+            int grade = mods.eln.nuclear.NuclearGrade.read(out).orElse(0);
+            double paid = macerator.machine.joulesTaken();
+            boolean oneOreLeft = in.getCount() == 1 && in.getItem() == mods.eln.nuclear.NuclearContent.RAW_ORE.get();
+            ctx.check("qwen macerator-nuclear-powered", oneOreLeft
+                && out.getItem() == mods.eln.nuclear.NuclearContent.CONCENTRATE.get() && out.getCount() == 1
+                && grade == mods.eln.nuclear.NuclearGrade.BASE,
+                "in " + in + ", out " + out + ", grade " + grade);
+            ctx.check("one 8000 J operation leaves exactly one raw ore", oneOreLeft, "in " + in);
+            ctx.check("one 8000 J operation yields exactly one grade 1 concentrate",
+                out.getCount() == 1 && out.getItem() == mods.eln.nuclear.NuclearContent.CONCENTRATE.get()
+                    && grade == mods.eln.nuclear.NuclearGrade.BASE,
+                "out " + out + ", grade " + grade);
+            ctx.check("the macerator took at least one 8000 J operation of energy", paid >= 8000, "took " + paid + " J");
+        }
+    }
+
+    /**
+     * The nuclear Stage 03 slice on the existing 48 V macerator layout (one nuclear raw ore -> one base-grade
+     * concentrate, 2 x 4000 J of paid work): it runs on the usual LVU feed, and at tick 200 - after paying some but
+     * not all of the 8000 J - the node is saved and reloaded with Reload.node the way the Machine API's MidSaveCase
+     * does it for copper, then the remainder runs on the reconstructed element. The 780 ticks after the reload are
+     * enough for the remainder (about 615-685 ticks, including the paid machine's 0.5 s restart) but shorter than a
+     * full 8000 J restart from zero (about 815 ticks at 10 J a tick), so passing means the saved work came back.
+     * At the end: no raw ore left, exactly one base-grade concentrate.
+     */
+    static final class NuclearMaceratorReloadCase implements TestCase {
+        ElectricalMachineElement m0, m;
+        double progress = -1, restored = -1;
+        int inCount = -1, outCount = -1, restoredIn = -1, restoredOut = -1;
+
+        public String id() {
+            return "nuclear_macerator_reload";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 980; // 200 until the reload, then 780 for the remainder (see above)
+        }
+
+        public void build(TestContext ctx) {
+            Layout l = new Layout(ctx, width());
+            m = (ElectricalMachineElement) l.device(MACHINES[0], 2, 1);
+            l.feed(ctx.at(2, 1, 1), m.front.left());
+            m.getInventory().setItem(m.inSlotId, NuclearContent.RAW_ORE.toStack());
+            m.getInventory().setChanged();
+            BlockPos pos = ctx.at(2, 1, 1);
+            ctx.after(200, () -> {
+                progress = MachineApiCases.process(m).progressJoules();
+                inCount = m.getInventory().getItem(m.inSlotId).getCount();
+                outCount = m.getInventory().getItem(m.outSlotId).getCount();
+                m0 = m;
+                try {
+                    Reload.node(ctx.level(), pos);
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+                m = MachineApiCases.element(ctx, pos);
+                restored = MachineApiCases.process(m).progressJoules();
+                restoredIn = m.getInventory().getItem(m.inSlotId).getCount();
+                restoredOut = m.getInventory().getItem(m.outSlotId).getCount();
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            ItemStack in = m.getInventory().getItem(m.inSlotId);
+            ItemStack out = m.getInventory().getItem(m.outSlotId);
+            ctx.check("qwen macerator-nuclear-reload",
+                m != m0 && progress > 0 && progress < 8000 && restored == progress
+                    && restoredIn == inCount && inCount == 1 && restoredOut == outCount && outCount == 0,
+                "progress " + restored + " vs " + progress + " J of 8000; raw ore in " + restoredIn + " vs " + inCount
+                    + "; output " + restoredOut + " vs " + outCount + "; element "
+                    + System.identityHashCode(m0) + " -> " + System.identityHashCode(m));
+            ctx.check("nuclear_macerator_reload: some paid work, not done, at the reload",
+                progress > 0 && progress < 8000, progress + " J of 8000");
+            ctx.check("nuclear_macerator_reload: serialized progressJ survived the reconstruction",
+                restored == progress, restored + " vs " + progress + " J");
+            ctx.check("nuclear_macerator_reload: serialized inventory survived the reconstruction",
+                restoredIn == inCount && inCount == 1 && restoredOut == outCount && outCount == 0,
+                "raw ore " + restoredIn + " vs " + inCount + "; output " + restoredOut + " vs " + outCount);
+            ctx.check("nuclear_macerator_reload: measured the reconstructed element",
+                m != m0, "before " + System.identityHashCode(m0) + "; after " + System.identityHashCode(m));
+            ctx.check("nuclear_macerator_reload: no raw ore left", in.isEmpty(), in.toString());
+            ctx.check("nuclear_macerator_reload: exactly one base-grade concentrate",
+                out.getCount() == 1 && out.getItem() == NuclearContent.CONCENTRATE.get()
+                    && NuclearGrade.read(out).orElse(-1) == NuclearGrade.BASE,
+                out + ", grade " + NuclearGrade.read(out));
         }
     }
 

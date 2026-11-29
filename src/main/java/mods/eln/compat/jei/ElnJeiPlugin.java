@@ -8,6 +8,8 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mods.eln.Eln;
 import mods.eln.compat.JeiPages;
+import mods.eln.nuclear.NuclearContent;
+import mods.eln.nuclear.NuclearGrade;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -51,6 +53,13 @@ public class ElnJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerItemSubtypes(mezz.jei.api.registration.ISubtypeRegistration registration) {
+        for (var graded : List.of(NuclearContent.CONCENTRATE, NuclearContent.FUEL_ROD, NuclearContent.FUEL_ASSEMBLY)) {
+            registration.registerFromDataComponentTypes(graded.get(), NuclearGrade.COMPONENT.get());
+        }
+    }
+
+    @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         ensureRecipes();
         registration.addRecipeCategories(new FabricatorCategory(registration.getJeiHelpers().getGuiHelper()));
@@ -66,7 +75,12 @@ public class ElnJeiPlugin implements IModPlugin {
         if (!JeiPages.resins().isEmpty()) registration.addRecipeCategories(new ResinCategory(gui, JeiPages.collector()));
         if (!JeiPages.anneals().isEmpty()) registration.addRecipeCategories(new AnnealCategory(gui, JeiPages.furnace()));
         if (!JeiPages.draws().isEmpty()) registration.addRecipeCategories(new WireDrawingCategory(gui, JeiPages.drawers().getLast()));
-        if (!JeiPages.oilSteps().isEmpty()) registration.addRecipeCategories(new OilRubberCategory(gui, JeiPages.oilSteps().get(0).machine()));
+        if (!JeiPages.oilSteps().isEmpty()) {
+            registration.addRecipeCategories(new ProcessingCategory(gui, ProcessingCategory.OIL, "jei.eln.oil_rubber",
+                JeiPages.oilSteps().getFirst().machine()));
+        }
+        registration.addRecipeCategories(new ProcessingCategory(gui, ProcessingCategory.NUCLEAR,
+            "jei.eln.nuclear_processing", Eln.findItemStack("Nuclear Rod Former", 1)));
     }
 
     @Override
@@ -85,7 +99,8 @@ public class ElnJeiPlugin implements IModPlugin {
         registration.addRecipes(ResinCategory.TYPE, JeiPages.resins());
         registration.addRecipes(AnnealCategory.TYPE, JeiPages.anneals());
         registration.addRecipes(WireDrawingCategory.TYPE, JeiPages.draws());
-        registration.addRecipes(OilRubberCategory.TYPE, JeiPages.oilSteps());
+        registration.addRecipes(ProcessingCategory.OIL, JeiPages.oilSteps());
+        registration.addRecipes(ProcessingCategory.NUCLEAR, JeiPages.nuclearSteps());
         // what no recipe makes (ores, oil, fuel cuts, a blown fuse, a print, creative-only items): an information page
         for (JeiPages.Info i : JeiPages.infos()) registration.addItemStackInfo(i.items(), net.minecraft.network.chat.Component.translatable(i.key()));
     }
@@ -123,6 +138,8 @@ public class ElnJeiPlugin implements IModPlugin {
         if (!JeiPages.resins().isEmpty()) registration.addCraftingStation(ResinCategory.TYPE, JeiPages.collector());
         if (!JeiPages.anneals().isEmpty()) registration.addCraftingStation(AnnealCategory.TYPE, JeiPages.furnace());
         for (ItemStack m : JeiPages.drawers()) registration.addCraftingStation(WireDrawingCategory.TYPE, m);
-        for (var st : JeiPages.oilSteps()) registration.addCraftingStation(OilRubberCategory.TYPE, st.machine());
+        for (var st : JeiPages.oilSteps()) registration.addCraftingStation(ProcessingCategory.OIL, st.machine());
+        registration.addCraftingStation(ProcessingCategory.NUCLEAR, Eln.findItemStack("Nuclear Centrifuge", 1));
+        registration.addCraftingStation(ProcessingCategory.NUCLEAR, Eln.findItemStack("Nuclear Rod Former", 1));
     }
 }

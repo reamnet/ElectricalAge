@@ -52,6 +52,8 @@ public class ElnModels implements DataProvider {
     String itemTexture(String name, Item item) {
         // the redrawn icon set: textures/item/<registry id>.png (the schematic set overrides the same paths in a pack)
         if (textureExists("item/" + name)) return "item/" + name;
+        // Use the stock machine icon until the rod former's device art ships.
+        if (name.equals("nuclear_rod_former")) return "item/advanced_machine_block";
         // The work-light GUI uses its original 3D mesh; engine hardware supplies the particle texture.
         if (name.equals("gasoline_construction_work_light")) return itemTexture("200v_fuel_generator",item);
         // Rated supplies use the established native enclosure and its inventory icon.
@@ -164,6 +166,8 @@ public class ElnModels implements DataProvider {
                 // baked from its parts (client/render/VoxelModel)
                 out.add(DataProvider.saveStable(cache, obj("variants", obj("", obj("type", "eln:voxel_node"))), assets.resolve("blockstates/" + name + ".json")));
                 continue;
+            } else if (name.equals("nuclear_rod_former")) {
+                model = "minecraft:block/iron_block";
             } else if (b instanceof mods.eln.sixnode.lampsocket.LightBlock) {
                 model = "eln:block/particle_none";
             } else {

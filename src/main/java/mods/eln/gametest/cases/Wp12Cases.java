@@ -31,6 +31,7 @@ public final class Wp12Cases {
         cases.add(new ForgeEnergy());
         cases.add(new OreVein());
         cases.add(new OreWorldgen());
+        cases.add(new NuclearOreFixedSeed());
         cases.add(new ECoalArmor());
         cases.add(new Replicator());
     }
@@ -228,7 +229,8 @@ public final class Wp12Cases {
 
     /**
      * World generation data (26.x, no 1.12 counterpart): eln:tungsten_ore and eln:lead_ore are placed features added to
-     * overworld biomes by the biome modifier (1.12 defaults: only tungsten; 26.x adds lead, Baughn 2026-10-11), cinnabar
+     * overworld biomes by the biome modifier (1.12 defaults: only tungsten; 26.x adds lead, Baughn 2026-10-11), and the nuclear
+     * expansion adds eln:nuclear_ore to every Overworld biome (data/eln/neoforge/biome_modifier/nuclear_ores.json); cinnabar
      * has none (EA's copper ore is gone), and the ores are pickaxe-mineable and need a tool.
      */
     static final class OreWorldgen implements TestCase {
@@ -266,8 +268,37 @@ public final class Wp12Cases {
                     for (var h : set) if (h.value() == tungsten.get().value()) found = true;
                 ctx.check("worldgen: plains generate tungsten ore (biome modifier)", found, "");
             }
+            // Nuclear expansion stage 03: eln:nuclear_ore is a placed feature added to every Overworld biome by its own
+            // biome modifier, so it must appear in the generation settings of plains and another normal biome (forest).
+            var nuclear = placed.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PLACED_FEATURE,
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "nuclear_ore")));
+            ctx.check("qwen ore-biome-overworld", nuclear.isPresent(), "");
+            if (nuclear.isPresent()) {
+                var biomes = w.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+                for (var biomeKey : List.of(net.minecraft.world.level.biome.Biomes.PLAINS, net.minecraft.world.level.biome.Biomes.FOREST)) {
+                    var biome = biomes.getOrThrow(biomeKey).value();
+                    boolean found = false;
+                    for (var set : biome.getGenerationSettings().features())
+                        for (var h : set) if (h.value() == nuclear.get().value()) found = true;
+                    ctx.check("qwen ore-biome-overworld: " + biomeKey.identifier() + " generate nuclear ore (biome modifier)", found, "");
+                }
+            }
             net.minecraft.world.level.block.state.BlockState ore = mods.eln.registry.batch.Wp12cContent.oreLead.block.defaultBlockState();
             ctx.check("ores: pickaxe-mineable, need a tool", ore.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE) && ore.requiresCorrectToolForDrops(), "");
+            ctx.check("worldgen: placed feature eln:nuclear_ore (nuclear stage)", nuclear.isPresent(), "");
+            if (nuclear.isPresent()) {
+                var biomes = w.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+                boolean inNether = false;
+                for (var set : biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.NETHER_WASTES).value().getGenerationSettings().features())
+                    for (var h : set) if (h.value() == nuclear.get().value()) inNether = true;
+                ctx.check("worldgen: nether wastes do not generate nuclear ore (overworld-only modifier)", !inNether, "");
+                boolean inEnd = false;
+                for (var set : biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.THE_END).value().getGenerationSettings().features())
+                    for (var h : set) if (h.value() == nuclear.get().value()) inEnd = true;
+                ctx.check("worldgen: end does not generate nuclear ore (overworld-only modifier)", !inEnd, "");
+                ctx.check("qwen ore-biome-dimensions", !inNether && !inEnd,
+                    "eln:nuclear_ore in nether_wastes features: " + inNether + ", in the_end features: " + inEnd);
+            }
         }
     }
 
@@ -380,6 +411,102 @@ public final class Wp12Cases {
                 }
             } finally {
                 if (entity != null) entity.discard();
+            }
+        }
+    }
+
+    /**
+     * Fixed-seed nuclear ore placement (26.x, no 1.12 counterpart): resolves the registered ore feature
+     * eln:nuclear_ore from Registries.FEATURE and drives its own placement algorithm on the disposable fixture
+     * (the same stone box as "wp12 ore vein"), so the loaded vein algorithm itself runs in the fixture. Expected:
+     * the same fixed seed at the same origin twice over the reset stone fixture gives identical, nonempty ore
+     * position sets; the vein places no ore on a nonreplaceable (cobblestone) control; a deepslate fixture takes
+     * only the deepslate nuclear ore (never the stone nuclear ore). Fixture blocks are restored afterwards
+     * (OreVein cleanup style).
+     */
+    static final class NuclearOreFixedSeed implements TestCase {
+        private static final long SEED = 123456789L;
+
+        @Override
+        public String name() {
+            return "nuclear ore fixed seed";
+        }
+
+        @Override
+        public int height() {
+            return 6;
+        }
+
+        @Override
+        public void build(TestContext ctx) {
+            ServerLevel w = ctx.world();
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 1, 0), ctx.at(7, 3, 2)))
+                if (!w.getBlockState(p).isAir()) throw new IllegalStateException("not empty: " + p);
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 1, 0), ctx.at(7, 3, 2)))
+                w.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+        }
+
+        /** Fills the box (y 1..3) and the floor row under it (y 0) so the vein cannot reach the structure's stone floor. */
+        private static void fillBox(TestContext ctx, net.minecraft.world.level.block.state.BlockState state) {
+            ServerLevel w = ctx.world();
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 1, 0), ctx.at(7, 3, 2)))
+                w.setBlock(p, state, 2);
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 0, 0), ctx.at(7, 0, 2)))
+                w.setBlock(p, state, 2);
+        }
+
+        /** Places the vein with the fixed seed at origin and collects every nuclear ore position in the case scan area. */
+        private static java.util.Set<net.minecraft.core.BlockPos> placeAndCollect(TestContext ctx, ServerLevel w,
+                net.minecraft.world.level.levelgen.feature.Feature vein, net.minecraft.core.BlockPos origin) {
+            vein.place(w, w.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(SEED), origin);
+            java.util.Set<net.minecraft.core.BlockPos> out = new java.util.TreeSet<>();
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(-1, 0, 0), ctx.at(8, 5, 2))) {
+                net.minecraft.world.level.block.Block b = w.getBlockState(p).getBlock();
+                if (b == mods.eln.nuclear.NuclearContent.ORE.get() || b == mods.eln.nuclear.NuclearContent.DEEPSLATE_ORE.get())
+                    out.add(p.immutable());
+            }
+            return out;
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            ServerLevel w = ctx.world();
+            net.minecraft.core.BlockPos origin = ctx.at(4, 2, 1); // 26.x ore features centre the vein on the origin
+            try {
+                var veinHolder = w.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.FEATURE)
+                    .get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.FEATURE,
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "nuclear_ore")));
+                ctx.check("nuclear ore fixed seed: feature eln:nuclear_ore is registered", veinHolder.isPresent(),
+                    "Registries.FEATURE lookup for eln:nuclear_ore");
+                if (!veinHolder.isPresent()) return;
+                net.minecraft.world.level.levelgen.feature.Feature vein = veinHolder.get().value();
+
+                java.util.Set<net.minecraft.core.BlockPos> run1 = placeAndCollect(ctx, w, vein, origin);
+                fillBox(ctx, Blocks.STONE.defaultBlockState()); // reset the stone fixture, then the same seed again
+                java.util.Set<net.minecraft.core.BlockPos> run2 = placeAndCollect(ctx, w, vein, origin);
+                ctx.check("qwen ore-fixed-seed-vein", !run1.isEmpty() && run1.equals(run2),
+                    "seed " + SEED + " at " + origin + ": run1 " + run1.size() + " position(s), run2 " + run2.size()
+                        + " (expected nonempty and identical: " + (run1.equals(run2) ? "identical" : "DIFFER, run2=" + run2) + ")");
+
+                fillBox(ctx, Blocks.COBBLESTONE.defaultBlockState());
+                java.util.Set<net.minecraft.core.BlockPos> onCobble = placeAndCollect(ctx, w, vein, origin);
+                ctx.check("nuclear ore fixed seed: no ore in the nonreplaceable cobblestone control", onCobble.isEmpty(),
+                    "placed " + onCobble + " (expected none)");
+
+                fillBox(ctx, Blocks.DEEPSLATE.defaultBlockState());
+                placeAndCollect(ctx, w, vein, origin);
+                int deepslate = 0, stoneOre = 0;
+                for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(-1, 0, 0), ctx.at(8, 5, 2))) {
+                    net.minecraft.world.level.block.Block b = w.getBlockState(p).getBlock();
+                    if (b == mods.eln.nuclear.NuclearContent.DEEPSLATE_ORE.get()) deepslate++;
+                    else if (b == mods.eln.nuclear.NuclearContent.ORE.get()) stoneOre++;
+                }
+                ctx.check("nuclear ore fixed seed: deepslate fixture takes only deepslate ore", deepslate > 0 && stoneOre == 0,
+                    deepslate + " deepslate ore (expected > 0), " + stoneOre + " stone nuclear ore (expected 0)");
+            } finally {
+                // OreVein cleanup style: remove the fixture blocks laid by this case and restore the structure's stone floor.
+                for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 1, 0), ctx.at(7, 3, 2))) w.removeBlock(p, false);
+                for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(0, 0, 0), ctx.at(7, 0, 2))) w.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
             }
         }
     }

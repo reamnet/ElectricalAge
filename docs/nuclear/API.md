@@ -11,6 +11,7 @@ Stage 01 supplies internal mod interfaces under `mods.eln.nuclear`. This package
 | Recipe `eln:nuclear_concentrate` | One tungsten dust, one amethyst shard and one redstone dust yield one grade 1 concentrate. Its recipe-book entry unlocks from tungsten dust. |
 | Blocks `eln:nuclear_ore`, `eln:deepslate_nuclear_ore` and item `eln:nuclear_raw_ore` | New Overworld ore veins yield raw ore. The existing powered macerator makes one grade 1 concentrate from one raw ore. |
 | Device `eln:nuclear_centrifuge` | Transparent node 8300. Delivered EA energy upgrades a concentrate by one grade. The server owns its two slots, switch and component-bound paid work. |
+| Device `eln:nuclear_rod_former` | Transparent node 8301. Delivered EA energy forms one rod from a blank and grade-bearing concentrate. |
 
 `NuclearContent.registerMaterial` is the local declaration hook. Ungraded materials use the same stack and asset registration route and have no grade component. `NuclearGrade.read(ItemStack)` is the checked shared read for recipes, tooltips and future machines. A stack's normal prototype carries the default grade, so saving a grade 1 stack need not write an explicit component override. Explicit removals stay unusable. Do not infer grade from names, lore, custom model data, counts or stack order. Grade is a discrete rank and has no percentage or material-composition interpretation.
 
@@ -29,7 +30,7 @@ The reference forming recipes are shaped as a single row for the assembly (rod, 
 
 ## Future runtime and save contract
 
-Reserve `eln:nuclear_rod_former`, `eln:nuclear_reactor`, `eln:nuclear_control_panel`, `eln:nuclear_annunciator` and `eln:nuclear_spent_assembly` as names for future content. Allocate numeric descriptor identities only when each device is registered. Use `eln:nuclear_contamination` for the proposed level saved-data key.
+Reserve `eln:nuclear_reactor`, `eln:nuclear_control_panel`, `eln:nuclear_annunciator` and `eln:nuclear_spent_assembly` as names for future content. Allocate numeric descriptor identities only when each device is registered. Use `eln:nuclear_contamination` for the proposed level saved-data key.
 
 - Only the server decides lifecycle, grade upgrades, paid work, heat, item consumption, exposure and world changes. Vanilla inventory or menu actions present intent. Start requires a valid formed, loaded and cooled reactor, an authorized open menu and a usable active charge or an acceptable fuel assembly. The control panel can request stop while the reactor is running. Check ownership, distance, same dimension, reactor identity and menu/session on every control action.
 - The centrifuge upgrades one concentrate by one grade per completed operation, up to grade 3. Validate source and output first, account for delivered (not requested) EA joules, store work bound to the operation's input, then commit consume and produce together. A blocked output, input swap, cancellation or repeat packet cannot produce fuel or preserve unearned work. Forming and assembly preserve grade.
@@ -44,9 +45,9 @@ All work, exposure and damage units in the expansion are fictional. At the solve
 
 ## Stage 03 powered rod former
 
-`RodFormerRecipe` is the internal material contract. Its slot constants identify the blank at 0, concentrate at 1 and output at 2. It accepts a real blank and a real concentrate of any supported grade. `assemble` yields one fresh fuel rod with the same grade. Item components participate in binding the work to its inputs. The output uses the normal rod's components plus the checked grade. The existing hand recipes continue to work until the powered device is integrated and its survival progression is reviewed.
+`RodFormerRecipe` is the internal material contract. Its slot constants identify the blank at 0, concentrate at 1 and output at 2. It accepts a real blank and a real concentrate of any supported grade. `assemble` yields one fresh fuel rod with the same grade. Item components participate in binding the work to its inputs. The output uses the normal rod's components plus the checked grade. The existing hand recipes remain available through the Stage 03V survival progression review.
 
-Queue B implements the following server-side pieces for later device integration.
+Queue B supplies the following server-side pieces.
 
 - `RodFormerInventory(TransparentNodeElement host)` uses the three slot constants, the existing 64-item inventory limit and the standard transparent-node inventory. Any face may insert the valid item for either input slot and extract only output. Menu slots will reuse the same item predicates.
 - `RodFormerWork()` uses `COST_JOULES = 80_000` as a first fictional game balance. `RodFormerWork(double costJoules)` validates a finite positive work cost. The installed device will choose its cost when it creates the work state.
@@ -54,7 +55,9 @@ Queue B implements the following server-side pieces for later device integration
 - Check the real inputs, full product components and available output capacity against both the item and inventory limits before asking for energy. Ask for at most the unpaid remainder and the supplied per-tick maximum. Ignore nonpositive and nonfinite requests or deliveries and deliveries above the request. Recheck both inputs and output after the energy callback. When fully paid and still valid, consume exactly one of each input, publish one rod and clear the operation before another tick can commit. If only output became blocked, retain paid work and commit once after space returns.
 - `paidJoules()` reports work in progress. `write(CompoundTag tag)` and `read(CompoundTag tag)` manage the operation's own compound. Use `version` integer 1, `blank` and `concentrate` registry-aware stack tags (via `Utils.saveItem` and `loadItem`), and double fields `cost` and `paid`. Write only a valid paid operation. A subsequent write with no work clears those keys. Restore only a known version, two valid bound inputs, the same configured cost and finite `0 < paid <= cost`. Revalidate against the actual inventory on the first tick before any commit. The owning element will persist the inventory and enabled switch separately.
 
-Sol will attach the work and inventory to a registered device, its EA power consumer and the model/menu supplied by Terra. The queue tests the server-owned contracts using real registered stacks and the dedicated GameTest harness.
+The registered element uses a 230 V, 2 kW EA consumer with `Brownout.SLOW`, left and right power flanks and the standard machine switch. It requests only the per-tick rated limit or the smaller unpaid remainder. The synced config `nuclear.rodFormerJoules` defaults to 80,000 and accepts 1 through 1,000,000,000. Changing that cost clears an operation paid at the old cost. The element saves its switch, inventory and versioned work under the existing node, with the work compound at `rodFormerWork`. The standard sided item capability and inventory menu share the item rules. JEI's nuclear processing category uses the live grade transforms and configured energy cost when it builds its rows.
+
+`RodFormerDisplay` publishes the state's ordinal, paid progress fraction and measured draw after the standard node header. Stage 03V supplies compatible presentation under the [asset contract](ASSETS.md#stage-03v-rod-former-handoff). The dedicated GameTests cover both the work contract and the placed machine.
 
 ## Reactor save values
 

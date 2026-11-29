@@ -84,6 +84,8 @@ public final class ElnDeviceRegistry {
         for(var type:mods.eln.transparentnode.fan.FanType.values())transparentNodeItem.addDescriptor(7964+type.ordinal(),new mods.eln.transparentnode.fan.FanDescriptor(type));
 
         transparentNodeItem.addDescriptor(8300, new mods.eln.nuclear.CentrifugeDescriptor(TR_NAME(Type.NONE, "Nuclear Centrifuge")));
+        transparentNodeItem.addDescriptor(mods.eln.nuclear.RodFormerDescriptor.ID,
+            new mods.eln.nuclear.RodFormerDescriptor(TR_NAME(Type.NONE, "Nuclear Rod Former")));
         for (var kind : mods.eln.transparentnode.wiremachine.WireMachineKind.values()) transparentNodeItem.addDescriptor(kind.getId(), new mods.eln.transparentnode.wiremachine.WireMachineDescriptor(TR_NAME(Type.NONE,kind.getTitle()),kind));
         sharedItem.addElement(7552,new mods.eln.item.wiremachine.RollerWheelDescriptor(TR_NAME(Type.NONE,"Iron Roller Wheel"),"ironrollerwheel"));
         sharedItem.addElement(7553,new mods.eln.item.wiremachine.RollerWheelDescriptor(TR_NAME(Type.NONE,"Steel Roller Wheel"),"steelrollerwheel"));

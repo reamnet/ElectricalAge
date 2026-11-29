@@ -5902,5 +5902,11 @@
   "display": "Nuclear Centrifuge",
   "kind": "transparent_node",
   "name": "nuclear_centrifuge"
+ },
+ "eln:transparent_node@8301": {
+  "descriptor": "RodFormerDescriptor",
+  "display": "Nuclear Rod Former",
+  "kind": "transparent_node",
+  "name": "nuclear_rod_former"
  }
 }
