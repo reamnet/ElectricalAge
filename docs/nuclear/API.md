@@ -62,3 +62,12 @@ The registered element uses a 230 V, 2 kW EA consumer with `Brownout.SLOW`, left
 ## Reactor save values
 
 The later controller can use `NuclearReactorState.parseSavedName(String)` for the five exact stable names above and `NuclearActiveCharge(int grade, int remainingWork)` for an immutable active charge. The charge accepts only a checked grade and positive integer work. Its `write(CompoundTag)` and static `read(CompoundTag)` use exact NBT integer fields `grade` and `remaining_work` in the active charge compound. Invalid data returns an empty `Optional`. The controller will own recovery, distinguish a missing field from a corrupt one and handle pending spent output separately.
+
+## Stage 04 proposed internal interfaces
+
+- `NuclearReactorFootprint` takes the owning `BlockPos` and a horizontal EA `Direction`. It provides the 27 positions including the owner and two port records, each pairing an occupied position with its outward face. Use the same `GhostCells` transform for both. Placement, validation and invalidation operate on that one footprint description.
+- `NuclearReactorBinding` identifies the owning position, dimension and saved controller UUID. Location resolution checks the current loaded node and matching UUID on every use. An unloaded or replaced node resolves to an unavailable controller. The controller, external panel and annunciator keep the same binding representation.
+- `NuclearReactorStatus` is an immutable server snapshot with formed/available status, the stable `NuclearReactorState`, and display values for remaining fictional work, shell temperature, water level, steam delivery and condition. The unavailable state hides stale numeric readings. The status snapshot carries the same state for the HUD, menu and model. The first layout publishes state changes immediately and throttles numeric updates to the rate specified above.
+- The controller accepts `START` and `STOP` intents from the existing menu action path. It validates the open menu, permission, distance and binding before applying the action. `START` uses the controller's current inventory, saved charge and footprint validation. `STOP` ends active work and lets the controller book loaded cooldown against its saved residual reserve.
+
+These are internal mod contracts. The owner alone commits inventory and fictional work, books bounded native heat and persists controller state. Water intake and steam delivery use the existing EA fluid endpoints at the footprint's declared ports. The native thermal and fluid solvers determine transfer and delivery.

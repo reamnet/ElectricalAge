@@ -185,3 +185,9 @@ Native client checks used a disposable copy of `Nuclear Visual QA` and two playe
 The dedicated server loaded the production mod from `mods/eln.jar` and reopened the saved QA world. At GUI scale 1, Stage03A saw the former's saved `Off` state. Stage03B used the world lever while Stage03A's menu stayed open. It updated to the idle input status over the network. Stage03A also extracted grade-2 concentrate from the powered centrifuge at scale 1. The client captures are `Stage03A/screenshots/2026-11-29_15.59.49.png`, `Stage03B/screenshots/2026-11-29_16.00.50.png`, and `Stage03A/screenshots/2026-11-29_16.00.53.png`, `2026-11-29_16.01.24.png` and `2026-11-29_16.01.25.png`, under `build/nuclear-stage03i/`.
 
 Client inspection sampled one orientation in the built QA rigs. The other orientations are covered by the native server tests. Visual inspection of every ore and material appearance and all translated menus remains open. Evidence logs are retained locally in `build/nuclear-stage03i/`. The production artifact is `build/libs/eln-26.3-0.1.0-port.jar`.
+
+The clean JAR embeds `66c1540c1735` and has SHA-256 `338a28065281f7fded5f06311561be110ea9f860d716d594dd07749106fda958`. Its models, atlases, hitboxes, item definitions, screen, recipe and registry manifest were checked inside the archive. The packaged dedicated run passed all 11 required tests. Datagen at the clean commit reported zero writes and the worktree stayed clean. GitHub confirmed the Stage 03 commit on `feature/nuclear-power-expansion`.
+
+## Stage 04 preparation
+
+The first reactor has proposed [internal interfaces](API.md#stage-04-proposed-internal-interfaces), a [graphical asset contract](ASSETS.md#stage-04-proposed-asset-contract), and [text-only queue candidates](ARCHITECTURE.md#stage-04-candidates-for-a-text-only-qwen-queue). Implementation and asset production are future work.

@@ -38,4 +38,12 @@ Check every footprint cell for loaded chunks, build permissions, obstruction, pl
 
 ## Stage ownership
 
-GPT-6.2 Sol owns architecture, complex programming, electrical and thermal integration, model-to-code wiring and final review. GPT-6.1 Terra owns graphical assets and code, CAD, animation, GUI layout and in-game visual inspection. Local Qwen3.8 27B handles routine nonvisual programming and automated tests within reviewed exact file paths. Stage 03 registers the rod former beside the centrifuge through the internal contract in [API](API.md). Qwen performs zero graphical work. Stage 03V starts with Terra’s [rod former asset contract](ASSETS.md#stage-03v-rod-former-handoff).
+GPT-6.2 Sol owns architecture, complex programming, simulation, model-to-code wiring and final integration. GPT-6.1 Terra owns graphical assets and visual quality control, including CAD, animation assets, GUI layout and in-game visual inspection. Local Qwen3.8 27B handles text-only programming and automated tests within reviewed exact file paths. Stage 03 integrates the rod former beside the centrifuge through the [internal API](API.md) and Terra's [asset contract](ASSETS.md#stage-03v-rod-former-handoff).
+
+## Stage 04 candidates for a text-only Qwen queue
+
+Sol can scope each candidate as an isolated helper and automated tests before the reactor is registered.
+
+- Footprint enumeration. Test 27 unique cells, two occupied port positions, both outward normals, all four rotations and rejection of vertical facings.
+- Controller binding codec. Round-trip the dimension, position and UUID. Test missing or corrupt data and prove that a stale identity cannot bind a replacement node at the same position.
+- Fictional work accounting. Test a bounded integer ledger for the active charge and its residual reserve. Cover overflow, restart, exhaustion and exactly one transition to a pending spent result. Keep the ledger independent of rendering and the thermal solver.
