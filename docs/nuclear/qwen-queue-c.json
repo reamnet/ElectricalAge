@@ -1,0 +1,645 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "id": "footprint-immutable-origin",
+      "title": "Pin immutable origin and occupied cells",
+      "prompt": "Add only a focused JUnit 5 class ReactorFootprintImmutabilityTest under mods.eln.nuclear. Construct from a MutableBlockPos, mutate the original, and verify origin, saved cells and both ports are unchanged. Verify mutation through the returned cell list is rejected. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorFootprintImmutabilityTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorFootprintImmutabilityTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_formation_xn"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "footprint-exact-domain",
+      "title": "Check the entire local cell domain",
+      "prompt": "Add only a focused JUnit 5 class ReactorFootprintDomainTest under mods.eln.nuclear. For XN and a nonzero negative origin, compare the entire occupied set to independently calculated world bounds. Check every relative cell once and verify that no port is at the origin. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorFootprintDomainTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorFootprintDomainTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_formation_xn"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "footprint-exterior-ports",
+      "title": "Verify exact steam geometry and water normals",
+      "prompt": "Add only a focused JUnit 5 class ReactorPortCoordinatesTest under mods.eln.nuclear. Use an independent expected table for all four facings that includes the top steam cell offset and water outward face. Check the steam exterior position is one cell higher than the footprint in every rotation. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorPortCoordinatesTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorPortCoordinatesTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_formation_xn"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "footprint-probe-complete",
+      "title": "Verify the complete successful recognition scan",
+      "prompt": "Add only a focused JUnit 5 class ReactorRecognitionScanTest under mods.eln.nuclear. Record calls to the cell probe for a formed footprint and for a footprint whose last cell is unloaded. Assert every occupied cell is visited exactly once in both cases and no exterior cell is inspected. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorRecognitionScanTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorRecognitionScanTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_formation_xn"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "footprint-defect-first",
+      "title": "Cover first-cell and origin failures",
+      "prompt": "Add only a focused JUnit 5 class ReactorRecognitionDefectTest under mods.eln.nuclear. Verify a mismatch at the origin invalidates a footprint. A first-cell mismatch followed by unavailable cells is invalid and may short circuit. An unloaded origin with all other cells owned suspends. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorRecognitionDefectTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorRecognitionDefectTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_formation_xn"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "binding-dimension-identity",
+      "title": "Verify all address fields participate in equality",
+      "prompt": "Add only a focused JUnit 5 class ReactorBindingIdentityTest under mods.eln.nuclear. Construct bindings sharing two fields and differing only in dimension, position, or UUID. Assert exact equality and hash semantics including use as a map key, and verify a mutable input position cannot change a binding. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorBindingIdentityTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorBindingIdentityTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "binding-malformed-world",
+      "title": "Reject malformed binding dimension data",
+      "prompt": "Add only a focused JUnit 5 class ReactorBindingDimensionTest under mods.eln.nuclear. Encode a valid binding in NbtOps, then independently replace the dimension with invalid identifier text, an integer, and a missing key. Assert no decoded binding. Include a non-vanilla dimension positive round trip. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorBindingDimensionTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorBindingDimensionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "binding-malformed-position",
+      "title": "Reject malformed binding coordinates",
+      "prompt": "Add only a focused JUnit 5 class ReactorBindingPositionTest under mods.eln.nuclear. Use NbtOps to replace a valid position with the wrong length, the wrong type, and an absent field. Verify decoded position has no fallback. Include negative x/z and positive y in the valid control. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorBindingPositionTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorBindingPositionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "binding-malformed-identity",
+      "title": "Reject malformed binding UUIDs",
+      "prompt": "Add only a focused JUnit 5 class ReactorBindingUuidTest under mods.eln.nuclear. Test a UUID string, an int array of length three and a compound in place of the saved UUID. Assert failure for all, and confirm all four words survive a valid round trip. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorBindingUuidTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorBindingUuidTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-entry-boundaries",
+      "title": "Test arming at each grade's exact water threshold",
+      "prompt": "Add only a focused JUnit 5 class ReactorArmingThresholdTest under mods.eln.nuclear. For each grade in 1..3, reject one representable value below its minimum water and accept equality in a fresh ledger. Verify thresholds increase by grade, and invalid grade arguments to minimumWater are rejected. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorArmingThresholdTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorArmingThresholdTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-nonfinite-coolant",
+      "title": "Reject nonfinite readings in work transitions",
+      "prompt": "Add only a focused JUnit 5 class ReactorWorkCoolantTest under mods.eln.nuclear. Verify NaN and both infinities reject startup and are treated as dry during active work on separate ledgers. An uncooled loaded machine rejects startup regardless of a full water reading. Check rejected attempts remain cold and unconsumed. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorWorkCoolantTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorWorkCoolantTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-reserve-ceiling",
+      "title": "Measure heat credit at the reserve ceiling",
+      "prompt": "Add only a focused JUnit 5 class ReactorReserveLimitTest under mods.eln.nuclear. For grade 2, count heat and reserve changes on the tick before the 180-unit cap, at the cap and on the next tick. Each step must debit exactly heat plus newly retained reserve. Stop and assert each cooldown step debits at most three work. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorReserveLimitTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorReserveLimitTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-residual-last-step",
+      "title": "Prove the last short cooldown step is exact",
+      "prompt": "Add only a focused JUnit 5 class ReactorFinalCooldownTest under mods.eln.nuclear. Use one grade-1 loaded tick to build a one-unit reserve. Stop and confirm one work is credited, residual becomes zero, a second cooldown call credits zero, and the active charge's remaining work never changes during cooldown. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorFinalCooldownTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorFinalCooldownTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-final-active-step",
+      "title": "Prove a short active remainder is charged once",
+      "prompt": "Add only a focused JUnit 5 class ReactorFinalActiveStepTest under mods.eln.nuclear. Create valid OFF save data with a grade-3 active charge at one unit remaining. Resume, step once, then drain the reserve. Assert one unit total heat, one pending output, no active charge and no further heat or additional output after acknowledging. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorFinalActiveStepTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorFinalActiveStepTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-reject-duplicate-arming",
+      "title": "Keep a live charge stable under repeated START",
+      "prompt": "Add only a focused JUnit 5 class ReactorRepeatedArmingTest under mods.eln.nuclear. Start once, tick, then send repeated starts with different supplied grades and water values. After each rejection compare work, residual and damage. Stop, cool, resume with a different supplied grade and assert the active grade stays bound. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorRepeatedArmingTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorRepeatedArmingTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-damage-retains-charge",
+      "title": "Preserve work through a recoverable dry trip",
+      "prompt": "Add only a focused JUnit 5 class ReactorDryRecoveryTest under mods.eln.nuclear. Run grade 2 briefly, run one dry active tick and allow wet cooldown. Verify damage persists, active grade and remaining work survive cooldown, state settles at DAMAGED and intentional rearm resumes without consuming a new assembly. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorDryRecoveryTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorDryRecoveryTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-unavailable-pending",
+      "title": "Keep a pending output across suspension",
+      "prompt": "Add only a focused JUnit 5 class ReactorPendingSuspensionTest under mods.eln.nuclear. Exhaust a short valid charge. Confirm a run of suspended ticks changes no damage or residual, does not clear the output, and does not start a new charge. Save and reload mid-suspension and verify the pending result still blocks start. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorPendingSuspensionTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorPendingSuspensionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-save-version",
+      "title": "Reject old and unknown work versions",
+      "prompt": "Add only a focused JUnit 5 class ReactorWorkVersionTest under mods.eln.nuclear. Create a valid RUNNING save with work and reserve. Replace version with zero, two, a LongTag and a missing key in independent copies. Verify each recovers to FAILED with zero active/residual work and no spent award. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorWorkVersionTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorWorkVersionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-save-numeric-types",
+      "title": "Reject type coercion and out-of-range work fields",
+      "prompt": "Add only a focused JUnit 5 class ReactorWorkFieldTypesTest under mods.eln.nuclear. Change each of damage, residual_work and pending_spent independently to wrong NBT types and out-of-range values using a fresh valid saved tag each time. Verify disabled states cannot produce heat, preserve false outputs or rearm. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorWorkFieldTypesTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorWorkFieldTypesTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-save-active-conflict",
+      "title": "Reject pending spent paired with an active charge",
+      "prompt": "Add only a focused JUnit 5 class ReactorWorkConflictTest under mods.eln.nuclear. Use independently forged version-1 tags for an active charge and pending output conflict, a RUNNING state missing its active charge, and a FAILED state with below-cap damage. Require zero credit and no spent award in all three. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorWorkConflictTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorWorkConflictTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-save-valid-failed",
+      "title": "Keep legitimate failure state and residual on reload",
+      "prompt": "Add only a focused JUnit 5 class ReactorFailedPersistenceTest under mods.eln.nuclear. Construct valid FAILED save data with a partial charge and positive residual. Assert the ledger preserves grade, work and reserve, drains at most the saved residual when loaded, never rearms, and never awards an invented spent result. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorFailedPersistenceTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorFailedPersistenceTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "work-stop-idempotent",
+      "title": "Verify repeated stop preserves accounting",
+      "prompt": "Add only a focused JUnit 5 class ReactorRepeatedStopTest under mods.eln.nuclear. Record a running ledger's remaining and reserve, then call stop repeatedly before and during cooling. Verify held charge stays unchanged, residual drains once, late stops do not change an OFF or DAMAGED ledger, and each stop remains irreversible without a new start. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorRepeatedStopTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorRepeatedStopTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_native_plant"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "status-flags-only",
+      "title": "Check immediate state publication retains the last sample",
+      "prompt": "Add only a focused JUnit 5 class ReactorStatusFlagsTest under mods.eln.nuclear. Exercise package-private withFlags on an available first snapshot and a different current numeric reading. Test flags change immediately, numeric values match the previous sample, and unavailable or unformed flags clear every number. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorStatusFlagsTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorStatusFlagsTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "status-codec-state-names",
+      "title": "Pin public status names and field keys",
+      "prompt": "Add only a focused JUnit 5 class ReactorStatusNamesTest under mods.eln.nuclear. Round-trip each available state with nonzero telemetry and verify the exact stable state string in NBT alongside the expected public field names. Reject an ordinal NBT number and an unknown state text. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorStatusNamesTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorStatusNamesTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "status-codec-bounds",
+      "title": "Verify telemetry bounds at the wire boundary",
+      "prompt": "Add only a focused JUnit 5 class ReactorStatusBoundsTest under mods.eln.nuclear. Encode a valid snapshot. Mutate work, shell temperature, water fraction, steam rate, and damage one at a time to documented out-of-range values. Require failed decoding for each independently and validate inclusive endpoints in a control. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorStatusBoundsTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorStatusBoundsTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "status-availability-normalization",
+      "title": "Validate impossible availability and hidden readings",
+      "prompt": "Add only a focused JUnit 5 class ReactorStatusAvailabilityTest under mods.eln.nuclear. Test a snapshot presented as available but unformed is normalized to unavailable and clears telemetry, including after NBT round trip. Verify sameFlags ignores numeric changes and distinguishes formed, available and lifecycle changes. Use the installed Stage 04 interfaces in docs/nuclear/API.md and leave existing tests and production code intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/ReactorStatusAvailabilityTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.ReactorStatusAvailabilityTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "registry-additive-ids",
+      "title": "Check Stage 04 registry names and Stage 03 identity",
+      "prompt": "Add a separate fixture named nuclear_reactor_registry_additions to NuclearReactorCases and register it in addTo. Check BuiltInRegistries entries for the controller block/item/entity/menu, fragment block/entity and ungraded spent item. Assert no fragment item and verify the Stage 03 centrifuge and rod former transparent-node IDs remain 8300 and 8301. Use real registries. Use a ctx.check exactly labeled 'qwen registry-additive-ids' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_registry_additions",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 24
+    },
+    {
+      "id": "placement-missing-support",
+      "title": "Reject a kit with missing corner support",
+      "prompt": "Add a separate fixture named nuclear_reactor_support_required to NuclearReactorCases and register it in addTo. Remove one non-origin support block under a far bottom corner. Use normal item placement and verify the kit count, origin and every other occupied cell remain unchanged. Restore the support and successfully place the same kit before cleanup. Use a ctx.check exactly labeled 'qwen placement-missing-support' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_support_required",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_support_required",
+      "minutes": 24
+    },
+    {
+      "id": "placement-overlapping-owner",
+      "title": "Reject a second kit overlapping a valid housing",
+      "prompt": "Add a separate fixture named nuclear_reactor_overlap to NuclearReactorCases and register it in addTo. Position a second prospective origin on clear supported ground so its housing intersects the first controller's edge. Test normal item use, exact preservation of both kit counts, the first identity at each shared cell, and an available first reactor after validation. Use a ctx.check exactly labeled 'qwen placement-overlapping-owner' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_overlap",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_overlap",
+      "minutes": 24
+    },
+    {
+      "id": "placement-fluid-obstruction",
+      "title": "Preserve a fluid obstruction during rejected formation",
+      "prompt": "Add a separate fixture named nuclear_reactor_liquid_obstruction to NuclearReactorCases and register it in addTo. Put a water source in one upper occupied cell. Normal kit placement must fail without displacing the source, consuming the kit or adding controller/fragment state anywhere. Use a distinctive isolated fixture and remove the source in cleanup. Use a ctx.check exactly labeled 'qwen placement-fluid-obstruction' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_liquid_obstruction",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_liquid_obstruction",
+      "minutes": 24
+    },
+    {
+      "id": "fragment-foreign-identity",
+      "title": "Reject a foreign fragment at an occupied position",
+      "prompt": "Add a separate fixture named nuclear_reactor_foreign_fragment to NuclearReactorCases and register it in addTo. Save a real fragment's native metadata, replace its binding UUID with a distinct UUID, and reload the entity in place without replacing the block. After validation, the old reactor must be unavailable and its ports absent. Verify the old controller only erases its own reservations. Use a ctx.check exactly labeled 'qwen fragment-foreign-identity' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_foreign_fragment",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_foreign_fragment",
+      "minutes": 24
+    },
+    {
+      "id": "fragment-no-chunk-load",
+      "title": "Verify unloaded binding and port probes add no chunk ticket",
+      "prompt": "Add a separate fixture named nuclear_reactor_unloaded_lookup to NuclearReactorCases and register it in addTo. Pick a fresh far chunk with getChunkNow null. Query the controller resolver and FluidPlacement.portsAt there using a valid-shaped same-dimension binding. Check it remains unavailable and getChunkNow is still null. Do not explicitly load it. Use a ctx.check exactly labeled 'qwen fragment-no-chunk-load' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_unloaded_lookup",
+        "nuclear_reactor_formation_xn"
+      ],
+      "assertion_case": "nuclear_reactor_unloaded_lookup",
+      "minutes": 24
+    },
+    {
+      "id": "fragment-orphan-cleanup",
+      "title": "Age out an orphaned physical reservation",
+      "prompt": "Add a separate fixture named nuclear_reactor_orphan_cleanup to NuclearReactorCases and register it in addTo. Place an unbound fragment using its native blockstate and prepare a second fragment with a saved binding whose owning position is loaded empty. Observe both are removed by normal fragment ticks without producing items or touching an unrelated nearby block. Use a ctx.check exactly labeled 'qwen fragment-orphan-cleanup' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_orphan_cleanup",
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "assertion_case": "nuclear_reactor_orphan_cleanup",
+      "minutes": 24
+    },
+    {
+      "id": "inventory-wrong-component",
+      "title": "Verify sided fuel automation checks the registered stack and grade",
+      "prompt": "Add a separate fixture named nuclear_reactor_automation_grades to NuclearReactorCases and register it in addTo. After forming, use the real NeoForge item capability to test all six directions. Reject a feed assembly with removed grade and a different item with forged grade. Accept all three checked grades using isolated simulations or emptying the slot. Refuse spent insertion and fuel extraction. Use a ctx.check exactly labeled 'qwen inventory-wrong-component' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_automation_grades",
+        "nuclear_reactor_native_plant"
+      ],
+      "assertion_case": "nuclear_reactor_automation_grades",
+      "minutes": 24
+    },
+    {
+      "id": "inventory-transaction-rollback",
+      "title": "Check aborted transfers leave fuel unchanged",
+      "prompt": "Add a separate fixture named nuclear_reactor_automation_rollback to NuclearReactorCases and register it in addTo. Use the installed item capability to show a valid input accepted in an aborted root transaction does not persist or start any work. Repeat with commit and verify one exact component-bearing assembly lands in slot 0. Use a ctx.check exactly labeled 'qwen inventory-transaction-rollback' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_automation_rollback",
+        "nuclear_reactor_native_plant"
+      ],
+      "assertion_case": "nuclear_reactor_automation_rollback",
+      "minutes": 24
+    },
+    {
+      "id": "control-player-authorization",
+      "title": "Reject another player's stale or unauthorized control",
+      "prompt": "Add a separate fixture named nuclear_reactor_control_authorization to NuclearReactorCases and register it in addTo. Use isolated fake player instances with distinct UUIDs to author a dry STOP test and cross-player requests. A menu whose server viewer has neither controller ownership nor game-master permission must reject an otherwise valid token. Verify the owner succeeds and rate counters are per player. Use a ctx.check exactly labeled 'qwen control-player-authorization' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_control_authorization",
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "assertion_case": "nuclear_reactor_control_authorization",
+      "minutes": 24
+    },
+    {
+      "id": "control-distance-and-witness",
+      "title": "Test remote control distance and live access identity",
+      "prompt": "Add a separate fixture named nuclear_reactor_control_access to NuclearReactorCases and register it in addTo. Use a fake nearby player and a same-world synthetic AccessPoint witness. Prove the target may be within the link cap and the initial action can pass. Invalidate the witness or move the player beyond the menu cap, then prove a later correct-token action is refused. Use a ctx.check exactly labeled 'qwen control-distance-and-witness' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_control_access",
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "assertion_case": "nuclear_reactor_control_access",
+      "minutes": 24
+    },
+    {
+      "id": "control-payload-codec",
+      "title": "Round-trip bounded control payloads on the server",
+      "prompt": "Add a separate fixture named nuclear_reactor_action_codec to NuclearReactorCases and register it in addTo. Use NuclearReactorControls.Request.CODEC with a registry-friendly buffer to round-trip varied window IDs and UUIDs with START and STOP. Show an unknown action decoded from the byte is rejected by the real handler, leaves inventory and state unchanged and does not consume the valid request interval. Use a ctx.check exactly labeled 'qwen control-payload-codec' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_action_codec",
+        "nuclear_reactor_reload_and_sync"
+      ],
+      "assertion_case": "nuclear_reactor_action_codec",
+      "minutes": 24
+    },
+    {
+      "id": "port-wrong-face-bucket",
+      "title": "Restrict bucket fill to the rotated intake face",
+      "prompt": "Add a separate fixture named nuclear_reactor_water_face to NuclearReactorCases and register it in addTo. Form a rotated reactor and use BlockState.useItemOn at the correct fragment, a wrong face of that fragment, the steam flange and an ordinary fragment. Count held water and empty buckets and measure the delivered water in a later public snapshot. Use a separate identity from other action tests. Use a ctx.check exactly labeled 'qwen port-wrong-face-bucket' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_water_face",
+        "nuclear_reactor_native_plant"
+      ],
+      "assertion_case": "nuclear_reactor_water_face",
+      "minutes": 24
+    },
+    {
+      "id": "port-native-water-transfer",
+      "title": "Measure native feed mass and preserve foreign species",
+      "prompt": "Add a separate fixture named nuclear_reactor_native_water_filter to NuclearReactorCases and register it in addTo. Couple an actual EA pipe at the water port, introduce measured water and a registered foreign fluid via the existing fluid fixture APIs, and wait. Verify the reactor vessel receives water, the native vessel save has no foreign mass, and aggregate water is conserved within documented solver tolerance. Use a ctx.check exactly labeled 'qwen port-native-water-transfer' for the combined requirement. Keep the existing reactor cases and checks. Use only server state and the existing TestContext fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reactor_native_water_filter",
+        "nuclear_reactor_native_plant"
+      ],
+      "assertion_case": "nuclear_reactor_native_water_filter",
+      "minutes": 30
+    }
+  ]
+}

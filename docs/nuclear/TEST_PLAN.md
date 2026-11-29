@@ -35,3 +35,15 @@ Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCa
 - The rod former work and automation tasks exercise the registered material stacks, both input roles, component-bound payment, output backpressure and exact consumption. Reload restores only valid bindings at the same configured cost. The powered device and its final per-side capabilities get their own real node tests after integration.
 - Fixed-seed placement tests the decoded feature in a disposable fixture. The separate biome and Fortune checks use the loaded biome and loot registries. A fresh-chunk generation check remains part of Stage 03 integration.
 - Review independent candidates individually. The runner's exact-path, build and assertion gates provide evidence for review. Re-run the impacted tests together after integration, especially where multiple candidates extend the same case.
+
+## Stage 04 foundation
+
+| Check | Acceptance |
+|---|---|
+| Focused JUnit | `./gradlew :test --tests 'mods.eln.nuclear.*'` covers the fixed footprint, outward normals, address codec, unavailable status, finite work under each grade, exhaustion and corrupt save recovery. |
+| Formation GameTests | `nuclear_reactor_formation_xn`, `_xp`, `_zn` and `_zp` place a kit through item use, verify all owned cells and exposed ports, replace a fragment, reclaim one kit and reject stale UUIDs. `nuclear_reactor_protected_placement` cancels the standard NeoForge event and verifies that every block and the kit roll back. |
+| Gameplay GameTests | `nuclear_reactor_native_plant` uses real EA pipes, sided transfer, controlled start/stop and observed steam mass in the pipe. `nuclear_reactor_spent_backpressure` holds exactly one spent result through full output and releases it when a slot opens. |
+| Persistence and sync GameTests | `nuclear_reactor_reload_and_sync` replaces the real block entity and checks fuel, charge, session lifetime, linked control and the public tracking tag. `nuclear_reactor_chunk_eviction` evicts both occupied chunk columns and checks loaded identity, disarming and no offline work. |
+| Stage 03 regression | Re-run powered centrifuge, powered rod former, processing and graded item cases on the dedicated server. Check the recipe collision pass and compare the legacy registry manifest and historical goldens to the published checkpoint. |
+| Queue C | Validate the committed manifest and model catalog with the repository runner's dry run. A local candidate needs its offline JAR and exact JUnit selector or named dedicated assertion. Every candidate also runs at least one dedicated server check. Review each candidate's diff and retest the accepted set after integration. |
+| Client handoff | Following Terra's asset delivery, verify normal world interaction, authored port hit targets and collision in four facings, two-client session and telemetry behavior, and annunciation outside target tracking range. A complete turbine-to-load plant and the full dedicated suite remain integration gates. |

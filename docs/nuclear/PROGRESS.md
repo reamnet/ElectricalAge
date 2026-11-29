@@ -188,6 +188,14 @@ Client inspection sampled one orientation in the built QA rigs. The other orient
 
 The clean JAR embeds `66c1540c1735` and has SHA-256 `338a28065281f7fded5f06311561be110ea9f860d716d594dd07749106fda958`. Its models, atlases, hitboxes, item definitions, screen, recipe and registry manifest were checked inside the archive. The packaged dedicated run passed all 11 required tests. Datagen at the clean commit reported zero writes and the worktree stayed clean. GitHub confirmed the Stage 03 commit on `feature/nuclear-power-expansion`.
 
-## Stage 04 preparation
+## Stage 04 foundation
 
-The first reactor has proposed [internal interfaces](API.md#stage-04-proposed-internal-interfaces), a [graphical asset contract](ASSETS.md#stage-04-proposed-asset-contract), and [text-only queue candidates](ARCHITECTURE.md#stage-04-candidates-for-a-text-only-qwen-queue). Implementation and asset production are future work.
+The engineering work starts at the published `1021e5212` checkpoint. The reactor kit now places one controller and 26 UUID-bound fragment reservations with the EA front-XN transform. Permissions can cancel the whole placement. A confirmed mismatch dismantles the reservations, and unloaded chunks suspend the reactor. Reload restores the owned charge and requires rearming.
+
+The controller implements fictional grade-bound work, residual heat, damage and one pending spent result. Its two-slot inventory accepts Stage 03 fuel assemblies and emits spent assemblies. EA's thermal shell and fluid network carry heat and water through the two declared ports. Server control uses a menu ID and a new session identity for each open. External control sessions expose start and stop, while status consumers read a range-checked public snapshot.
+
+The [internal interface](API.md#stage-04-programming-interfaces) covers registration, saves, ports, inventory, control and public status. The [Terra handoff](ASSETS.md#stage-04-terra-handoff) gives the model frame, precise port coordinates, indicator parts, collision boundaries and screen inputs. The engineering JAR provides command-accessible content and the dedicated fixtures. Terra supplies client assets and visual verification. Sol will wire the screen, physical panel and annunciator and complete two-client and plant acceptance. Player exposure and world effects are later gameplay slices.
+
+### Queue C
+
+[Queue C](qwen-queue-c.json) contains 40 independent text-only candidates. It has 26 focused JUnit additions and 14 new named GameTest assertions. All 40 have dedicated-server gates. The tasks cover footprint and registry contracts, stale or malformed bindings, work and status edge cases, inventory transactions, validation of external control, and native water filtering. Assets and solver changes stay with Terra and Sol respectively. The repository runner retains the Queue B path controls, per-task worktrees, local provider check, offline builds and dedicated assertion verification.
