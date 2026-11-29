@@ -132,6 +132,9 @@ public final class ElnMachineRecipes {
 
     public static void recipeMacerator() {
         float f = 4000;
+        // Fictional raw ore becomes one base-grade concentrate through paid machine work.
+        maceratorRecipes.addRecipe(new Recipe(mods.eln.nuclear.NuclearContent.RAW_ORE.toStack(),
+            mods.eln.nuclear.NuclearContent.CONCENTRATE.toStack(), 2.0 * f));
         // 26.x (Baughn, 2026-10-10): vanilla ore blocks macerate to raw chunks about like Fortune II (1-3, mean 1.75;
         // copper 2-5 base), and a chunk to one dust with a 20% chance of two. 1.12 gave 2 dust per ore block. EA's own
         // copper ore is gone (vanilla has copper).

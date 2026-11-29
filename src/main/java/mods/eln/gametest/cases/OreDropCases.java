@@ -57,6 +57,18 @@ public final class OreDropCases {
                 var mac = mods.eln.Eln.maceratorRecipes.getRecipe(new ItemStack(raw));
                 c.check("raw " + m + " macerates to dust", mac != null, String.valueOf(mac));
             }
+            for (Block ore : new Block[]{mods.eln.nuclear.NuclearContent.ORE.get(), mods.eln.nuclear.NuclearContent.DEEPSLATE_ORE.get()}) {
+                var pos = c.at(1, 1, 1);
+                level.setBlock(pos, ore.defaultBlockState(), 3);
+                var plain = Block.getDrops(ore.defaultBlockState(), level, pos, null, null, new ItemStack(Items.IRON_PICKAXE));
+                var silky = Block.getDrops(ore.defaultBlockState(), level, pos, null, null, silk);
+                c.check("nuclear ore drops raw ore", plain.size() == 1 && plain.get(0).is(mods.eln.nuclear.NuclearContent.RAW_ORE.get()), plain.toString());
+                c.check("silk touch preserves nuclear ore", silky.size() == 1 && silky.get(0).is(ore.asItem()), silky.toString());
+                c.check("nuclear ore requires an iron pickaxe", !new ItemStack(Items.STONE_PICKAXE).isCorrectToolForDrops(ore.defaultBlockState())
+                    && new ItemStack(Items.IRON_PICKAXE).isCorrectToolForDrops(ore.defaultBlockState()), "");
+            }
+            var nuclearRecipe = mods.eln.Eln.maceratorRecipes.getRecipe(mods.eln.nuclear.NuclearContent.RAW_ORE.toStack());
+            c.check("raw nuclear ore has a macerator recipe", nuclearRecipe != null, String.valueOf(nuclearRecipe));
             // tungsten needs an iron pickaxe (Baughn: it claimed a wooden one would do)
             var tung = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("eln", "tungsten_ore")).defaultBlockState();
             c.check("tungsten ore: a stone pickaxe can't mine it, an iron one can",

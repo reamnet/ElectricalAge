@@ -98,6 +98,7 @@ public class ElnModels implements DataProvider {
             var id = BuiltInRegistries.BLOCK.getKey(b);
             if (!id.getNamespace().equals(Eln.MODID)) continue;
             String name = id.getPath();
+            if (name.equals("nuclear_ore") || name.equals("deepslate_nuclear_ore")) continue; // Authored nuclear assets.
             String model;
             if (b instanceof mods.eln.ore.OreBlock ore) {
                 String tex = iconTexture(ore.descriptor.getIconName(), true);

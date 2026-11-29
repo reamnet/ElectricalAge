@@ -1,8 +1,10 @@
 package mods.eln.nuclear;
 
 import mods.eln.Eln;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
@@ -12,7 +14,16 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** Plain expansion items, independent of the legacy descriptor IDs and model generator. */
 public final class NuclearContent {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Eln.MODID);
-    private static final Identifier REFERENCE_ITEM_MODEL = Identifier.withDefaultNamespace("clay_ball");
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Eln.MODID);
+    public static final net.neoforged.neoforge.registries.DeferredBlock<Block> ORE = BLOCKS.registerBlock(
+        "nuclear_ore", Block::new, p -> p.mapColor(MapColor.STONE).strength(3.0f, 5.0f)
+            .requiresCorrectToolForDrops().sound(SoundType.STONE));
+    public static final net.neoforged.neoforge.registries.DeferredBlock<Block> DEEPSLATE_ORE = BLOCKS.registerBlock(
+        "deepslate_nuclear_ore", Block::new, p -> p.mapColor(MapColor.DEEPSLATE).strength(4.5f, 5.0f)
+            .requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE));
+    public static final DeferredItem<BlockItem> ORE_ITEM = ITEMS.registerItem("nuclear_ore", p -> new BlockItem(ORE.get(), p));
+    public static final DeferredItem<BlockItem> DEEPSLATE_ORE_ITEM = ITEMS.registerItem("deepslate_nuclear_ore", p -> new BlockItem(DEEPSLATE_ORE.get(), p));
+    public static final DeferredItem<NuclearMaterialItem> RAW_ORE = registerMaterial("nuclear_raw_ore", false);
 
     public static final DeferredItem<NuclearMaterialItem> CONCENTRATE = registerMaterial("nuclear_concentrate", true);
     public static final DeferredItem<NuclearMaterialItem> ROD_BLANK = registerMaterial("nuclear_rod_blank", false);
@@ -28,6 +39,7 @@ public final class NuclearContent {
 
     public static void register(IEventBus modBus) {
         NuclearGrade.register(modBus);
+        BLOCKS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(NuclearContent::materialDefaults);
     }
@@ -36,7 +48,6 @@ public final class NuclearContent {
         for (var holder : ITEMS.getEntries()) {
             if (holder.get() instanceof NuclearMaterialItem material) {
                 event.modify(material, (components, context, item) -> {
-                    components.set(DataComponents.ITEM_MODEL, REFERENCE_ITEM_MODEL);
                     if (material.isGraded()) {
                         components.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE);
                     }

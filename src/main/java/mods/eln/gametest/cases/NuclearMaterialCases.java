@@ -54,8 +54,8 @@ public final class NuclearMaterialCases {
             ctx.check("crafting yields one base-grade concentrate",
                 result.is(NuclearContent.CONCENTRATE.get()) && result.getCount() == 1
                     && NuclearGrade.read(result).orElse(0) == NuclearGrade.BASE, result.toString());
-            ctx.check("default stack uses the existing clay ball item model",
-                Identifier.withDefaultNamespace("clay_ball").equals(result.get(DataComponents.ITEM_MODEL)), result.toString());
+            ctx.check("default stack uses the concentrate item model",
+                Identifier.fromNamespaceAndPath("eln", "nuclear_concentrate").equals(result.get(DataComponents.ITEM_MODEL)), result.toString());
 
             var incomplete = CraftingInput.of(2, 1, List.of(new ItemStack(dust), new ItemStack(Items.AMETHYST_SHARD)));
             ctx.check("incomplete input has no recipe",

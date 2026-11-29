@@ -6,6 +6,8 @@
     "eln:cinnabar_ore",
     "eln:deepslate_lead_ore",
     "eln:arc_clay_block",
-    "eln:arc_metal_block"
+    "eln:arc_metal_block",
+    "eln:nuclear_ore",
+    "eln:deepslate_nuclear_ore"
   ]
 }

@@ -17,3 +17,19 @@ Terra owns the asset pass, all graphical code and the in-game visual audit. Stag
 | Spent fuel, cleanup, protective and containment items | Distinct icons, textures, item definitions and models, blockstates and block models where placeable, and in-game effect/sound treatment. | Pending until runtime IDs and interactions are reviewed. |
 
 For each final asset, record the registered ID, exact source and packaged asset paths, the corresponding interaction or port constraints, and actual Minecraft evidence. Check collision and ports in all rotations. Check UI at multiple scales and annunciator reading from ordinary play distance. Update the registration reference and any datagen exclusion when the authored item definition takes over.
+
+## Stage 03 ore and material implementation
+
+The following authored assets are in `src/main/resources/assets/eln/`. Pixel sources are reproducible with `tools/nuclear/create_textures.py` (Pillow). All still need actual in-game inspection; the dev client launched but the available X11 desktop and window captures were black.
+
+| Registered ID | Texture | Model and item definition |
+|---|---|---|
+| `eln:nuclear_ore` | `textures/block/nuclear_ore.png` | `blockstates/nuclear_ore.json`, `models/block/nuclear_ore.json`, `items/nuclear_ore.json` |
+| `eln:deepslate_nuclear_ore` | `textures/block/deepslate_nuclear_ore.png` | `blockstates/deepslate_nuclear_ore.json`, `models/block/deepslate_nuclear_ore.json`, `items/deepslate_nuclear_ore.json` |
+| `eln:nuclear_raw_ore` | `textures/item/nuclear_raw_ore.png` | `models/item/nuclear_raw_ore.json`, `items/nuclear_raw_ore.json` |
+| `eln:nuclear_concentrate` | `textures/item/nuclear_concentrate.png` | `models/item/nuclear_concentrate.json`, `items/nuclear_concentrate.json` |
+| `eln:nuclear_rod_blank` | `textures/item/nuclear_rod_blank.png` | `models/item/nuclear_rod_blank.json`, `items/nuclear_rod_blank.json` |
+| `eln:nuclear_fuel_rod` | `textures/item/nuclear_fuel_rod.png` | `models/item/nuclear_fuel_rod.json`, `items/nuclear_fuel_rod.json` |
+| `eln:nuclear_fuel_assembly` | `textures/item/nuclear_fuel_assembly.png` | `models/item/nuclear_fuel_assembly.json`, `items/nuclear_fuel_assembly.json` |
+
+The original table records the Stage 01 handoff, not current implementation status. No in-game screenshots were obtained. The centrifuge and all later device families remain pending.
