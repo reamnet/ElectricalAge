@@ -36,6 +36,23 @@
       "assertion_case": "nuclear_rod_former_work"
     },
     {
+      "id": "rod-former-automation",
+      "title": "Implement the rod former sided inventory",
+      "prompt": "Add RodFormerInventory extending TransparentNodeElementInventory with three fixed slots defined in API.md and a constructor accepting a TransparentNodeElement host. Use RodFormerRecipe for input checks on all faces and expose only the product for extraction. Do not register a device or invent a menu. Add nuclear_rod_former_automation to NuclearMaterialCases. Instantiate the inventory with a null host, supported by the existing inventory implementation. Exercise WorldlyContainer for all six faces: each slot is exposed once, both input roles are enforced, missing grade and wrong inputs are refused, and automation cannot insert into output or extract either input.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/RodFormerInventory.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_former_automation",
+        "nuclear_rod_forming"
+      ],
+      "minutes": 36,
+      "assertion_case": "nuclear_rod_former_automation"
+    },
+    {
       "id": "rod-former-interruption",
       "title": "Test interruptions of rod-forming work",
       "prompt": "Add nuclear_rod_former_interruption to NuclearMaterialCases using the RodFormerWork contract. Pay partially, disable with a callback that fails if invoked and assert paid work is retained. In separate fixtures change the blank's custom name or the concentrate's grade and tick with zero energy; each swap must invalidate work. Obstruct output inside a final payment callback; assert both inputs survive, then clear the obstruction and prove exactly one completion without another energy request. Leave production code unchanged.",
@@ -72,21 +89,85 @@
       "assertion_case": "nuclear_rod_former_saves_config"
     },
     {
-      "id": "rod-former-automation",
-      "title": "Implement the rod former sided inventory",
-      "prompt": "Add RodFormerInventory extending TransparentNodeElementInventory with three fixed slots defined in API.md and a constructor accepting a TransparentNodeElement host. Use RodFormerRecipe for input checks on all faces and expose only the product for extraction. Do not register a device or invent a menu. Add nuclear_rod_former_automation to NuclearMaterialCases. Instantiate the inventory with a null host, supported by the existing inventory implementation. Exercise WorldlyContainer for all six faces: each slot is exposed once, both input roles are enforced, missing grade and wrong inputs are refused, and automation cannot insert into output or extract either input.",
+      "id": "macerator-nuclear-powered",
+      "title": "Run raw ore through a wired macerator",
+      "prompt": "Add nuclear_powered_macerator to Wp10aCases. Adapt MaceratorProcessCase and Layout, using the actual macerator and named slots. Supply nominal voltage and two raw ore; allow one 8000 J operation (800\u20131200 powered ticks, or derive from nominal rating). Verify exactly one raw ore remains, output is one base-grade concentrate and at least one operation's energy was taken. Keep the copper case.",
       "allowed_paths": [
-        "src/main/java/mods/eln/nuclear/RodFormerInventory.java",
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_powered_macerator",
+        "ore_drops_raw"
+      ],
+      "minutes": 33,
+      "assertion_case": "nuclear_powered_macerator"
+    },
+    {
+      "id": "macerator-nuclear-output",
+      "title": "Test macerator output backpressure and recovery",
+      "prompt": "Add nuclear_macerator_backpressure to Wp10aCases. Use the wired MaceratorProcessCase fixture with one raw ore and a grade-2 concentrate in output. Inspect after at least 100 powered ticks: zero work joules, no consumption and the grade-2 stack unchanged. Clear the obstruction using ctx.after, allow a complete operation, then verify one grade-1 result and no raw ore. No manual energy injection or changes to production code or existing cases.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_macerator_backpressure",
+        "ore_drops_raw"
+      ],
+      "minutes": 36,
+      "assertion_case": "nuclear_macerator_backpressure"
+    },
+    {
+      "id": "macerator-nuclear-reload",
+      "title": "Test macerator reload during paid work",
+      "prompt": "Add nuclear_macerator_reload to Wp10aCases. Run one raw ore in a supplied macerator with the existing layout. Use ctx.after and Reload.node from MachineApiCases.MidSaveCase after some paid work, before completion. Verify serialized progressJ and inventory survive reconstruction and use the reconstructed element. Leave enough ticks for the remainder but shorter than a full restart; verify exactly one base-grade concentrate and no remaining raw ore. Keep existing checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_macerator_reload",
+        "ore_drops_raw"
+      ],
+      "minutes": 40,
+      "assertion_case": "nuclear_macerator_reload"
+    },
+    {
+      "id": "ore-fixed-seed-vein",
+      "title": "Exercise the registered ore feature with fixed seeds",
+      "prompt": "Add nuclear_ore_fixed_seed to Wp12Cases. Resolve the live eln:nuclear_ore from Registries.FEATURE and call Feature.place(WorldGenLevel, ChunkGenerator, RandomSource, BlockPos) with the test ServerLevel, its chunk generator and a fixed RandomSource seed. Run the same seed at the same origin twice after resetting a stone fixture with enough margins inside the disposable structure. Assert nonempty identical position sets, no ore in a nonreplaceable control, and only deepslate ore in a deepslate fixture. Restore fixture blocks using the existing OreVein cleanup style. This exercises the loaded vein algorithm in the fixture. Do not change worldgen data.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp12Cases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_ore_fixed_seed",
+        "wp12_ore_worldgen_data"
+      ],
+      "minutes": 42,
+      "assertion_case": "nuclear_ore_fixed_seed"
+    },
+    {
+      "id": "recipe-decoder-bad-grade",
+      "title": "Check the native recipe decoder rejects invalid grades",
+      "prompt": "Add nuclear_recipe_decode_grade to NuclearMaterialCases. Use registry-aware JsonOps and Recipe.DIRECT_CODEC to decode small valid and invalid shaped/shapeless samples. A valid graded ingredient and result must decode first. Reject fractional and out-of-range grade result values, and a component-aware input declaring an invalid grade. Keep samples in the test, leaving all shipped recipes and existing tests intact.",
+      "allowed_paths": [
         "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
       ],
       "depends_on": [],
       "unit_tests": [],
       "game_tests": [
-        "nuclear_rod_former_automation",
-        "nuclear_rod_forming"
+        "nuclear_recipe_decode_grade",
+        "nuclear_rod_forming",
+        "recipes_no_two_alike"
       ],
-      "minutes": 36,
-      "assertion_case": "nuclear_rod_former_automation"
+      "minutes": 32,
+      "assertion_case": "nuclear_recipe_decode_grade"
     },
     {
       "id": "ore-biome-overworld",
@@ -479,70 +560,6 @@
       "assertion_case": "nuclear_device_reload"
     },
     {
-      "id": "macerator-nuclear-powered",
-      "title": "Run raw ore through a wired macerator",
-      "prompt": "Add nuclear_powered_macerator to Wp10aCases. Adapt MaceratorProcessCase and Layout, using the actual macerator and named slots. Supply nominal voltage and two raw ore; allow one 8000 J operation (800\u20131200 powered ticks, or derive from nominal rating). Verify exactly one raw ore remains, output is one base-grade concentrate and at least one operation's energy was taken. Keep the copper case.",
-      "allowed_paths": [
-        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
-      ],
-      "depends_on": [],
-      "unit_tests": [],
-      "game_tests": [
-        "nuclear_powered_macerator",
-        "ore_drops_raw"
-      ],
-      "minutes": 33,
-      "assertion_case": "nuclear_powered_macerator"
-    },
-    {
-      "id": "macerator-nuclear-output",
-      "title": "Test macerator output backpressure and recovery",
-      "prompt": "Add nuclear_macerator_backpressure to Wp10aCases. Use the wired MaceratorProcessCase fixture with one raw ore and a grade-2 concentrate in output. Inspect after at least 100 powered ticks: zero work joules, no consumption and the grade-2 stack unchanged. Clear the obstruction using ctx.after, allow a complete operation, then verify one grade-1 result and no raw ore. No manual energy injection or changes to production code or existing cases.",
-      "allowed_paths": [
-        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
-      ],
-      "depends_on": [],
-      "unit_tests": [],
-      "game_tests": [
-        "nuclear_macerator_backpressure",
-        "ore_drops_raw"
-      ],
-      "minutes": 36,
-      "assertion_case": "nuclear_macerator_backpressure"
-    },
-    {
-      "id": "macerator-nuclear-reload",
-      "title": "Test macerator reload during paid work",
-      "prompt": "Add nuclear_macerator_reload to Wp10aCases. Run one raw ore in a supplied macerator with the existing layout. Use ctx.after and Reload.node from MachineApiCases.MidSaveCase after some paid work, before completion. Verify serialized progressJ and inventory survive reconstruction and use the reconstructed element. Leave enough ticks for the remainder but shorter than a full restart; verify exactly one base-grade concentrate and no remaining raw ore. Keep existing checks.",
-      "allowed_paths": [
-        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
-      ],
-      "depends_on": [],
-      "unit_tests": [],
-      "game_tests": [
-        "nuclear_macerator_reload",
-        "ore_drops_raw"
-      ],
-      "minutes": 40,
-      "assertion_case": "nuclear_macerator_reload"
-    },
-    {
-      "id": "ore-fixed-seed-vein",
-      "title": "Exercise the registered ore feature with fixed seeds",
-      "prompt": "Add nuclear_ore_fixed_seed to Wp12Cases. Resolve the live eln:nuclear_ore configured feature from registries and call ConfiguredFeature.place with the world generator and seeded RandomSource. Run the same seed at the same origin twice after resetting a stone fixture with enough margins inside the disposable structure. Assert nonempty identical position sets, no ore in a nonreplaceable control, and only deepslate ore in a deepslate fixture. Restore fixture blocks using the existing OreVein cleanup style. This verifies the loaded vein algorithm, not entire freshly generated chunks. Do not change worldgen data.",
-      "allowed_paths": [
-        "src/main/java/mods/eln/gametest/cases/Wp12Cases.java"
-      ],
-      "depends_on": [],
-      "unit_tests": [],
-      "game_tests": [
-        "nuclear_ore_fixed_seed",
-        "wp12_ore_worldgen_data"
-      ],
-      "minutes": 42,
-      "assertion_case": "nuclear_ore_fixed_seed"
-    },
-    {
       "id": "nuclear-registry-compat",
       "title": "Pin nuclear registry identities and save compatibility",
       "prompt": "Add nuclear_registry_compat to NuclearMaterialCases. Check the regular nuclear items and blocks resolve by their existing registry IDs, including both ore BlockItem identities. Check the centrifuge registry stack and placed TransparentNode descriptor resolve to 8300, including registry-aware stack persistence. Check the historical Nuclear Alarm resolves at six-node ID 6592 and is a different item. Use BuiltInRegistries and existing descriptor/test APIs as references. Keep the manifest, registry and assets unchanged.",
@@ -557,23 +574,6 @@
       ],
       "minutes": 34,
       "assertion_case": "nuclear_registry_compat"
-    },
-    {
-      "id": "recipe-decoder-bad-grade",
-      "title": "Check the native recipe decoder rejects invalid grades",
-      "prompt": "Add nuclear_recipe_decode_grade to NuclearMaterialCases. Use registry-aware JsonOps and Recipe.DIRECT_CODEC to decode small valid and invalid shaped/shapeless samples. A valid graded ingredient and result must decode first. Reject fractional and out-of-range grade result values, and a component-aware input declaring an invalid grade. Keep samples in the test, leaving all shipped recipes and existing tests intact.",
-      "allowed_paths": [
-        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
-      ],
-      "depends_on": [],
-      "unit_tests": [],
-      "game_tests": [
-        "nuclear_recipe_decode_grade",
-        "nuclear_rod_forming",
-        "recipes_no_two_alike"
-      ],
-      "minutes": 32,
-      "assertion_case": "nuclear_recipe_decode_grade"
     },
     {
       "id": "recipe-book-live",
