@@ -200,6 +200,28 @@ public final class NuclearMaterialCases {
                         && NuclearGrade.read(result).orElse(0) == grade, result.toString());
             }
 
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var stack = NuclearContent.CONCENTRATE.toStack();
+                stack.set(NuclearGrade.COMPONENT.get(), grade);
+                stack.setCount(stack.getMaxStackSize());
+                var blanks = NuclearContent.ROD_BLANK.toStack();
+                blanks.setCount(blanks.getMaxStackSize());
+                var fullGrid = CraftingInput.of(2, 1, List.of(blanks, stack));
+                var fullResult = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, fullGrid, level)
+                    .map(holder -> holder.value().assemble(fullGrid)).orElse(ItemStack.EMPTY);
+                ctx.check("full stacks still produce only one grade " + grade + " rod per craft",
+                    fullResult.is(NuclearContent.FUEL_ROD.get()) && fullResult.getCount() == 1
+                        && NuclearGrade.read(fullResult).orElse(0) == grade, fullResult.toString());
+
+                var impostor = new ItemStack(Items.CLAY_BALL);
+                impostor.set(NuclearGrade.COMPONENT.get(), grade);
+                var wrongGrid = CraftingInput.of(2, 1, List.of(NuclearContent.ROD_BLANK.toStack(), impostor));
+                var wrongResult = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, wrongGrid, level)
+                    .map(holder -> holder.value().assemble(wrongGrid)).orElse(ItemStack.EMPTY);
+                ctx.check("a grade " + grade + " component on a different item cannot form fuel",
+                    !wrongResult.is(NuclearContent.FUEL_ROD.get()), wrongResult.toString());
+            }
+
             var renamed = NuclearContent.CONCENTRATE.toStack();
             renamed.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE);
             renamed.set(DataComponents.CUSTOM_NAME, Component.literal("Renamed concentrate"));
