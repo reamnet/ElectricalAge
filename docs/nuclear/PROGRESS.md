@@ -199,3 +199,33 @@ The [internal interface](API.md#stage-04-programming-interfaces) covers registra
 ### Queue C
 
 [Queue C](qwen-queue-c.json) contains 40 independent text-only candidates. It has 26 focused JUnit additions and 14 new named GameTest assertions. All 40 have dedicated-server gates. The tasks cover footprint and registry contracts, stale or malformed bindings, work and status edge cases, inventory transactions, validation of external control, and native water filtering. Assets and solver changes stay with Terra and Sol respectively. The repository runner retains the Queue B path controls, per-task worktrees, local provider check, offline builds and dedicated assertion verification.
+
+The runner dry run validated all 40 entries and the 98,304-token model catalog at commit `c88be54ca1159f5d90b4ffc6bfa06737eaa52786`. It accepted every literal path, exact test selector and named assertion. The command below starts the local candidate queue using the existing dedicated Qwen Gradle cache.
+
+```bash
+cd /home/matthew/projects/electrical-age-port/ElectricalAge-nuclear
+source /tmp/eln-port-java-env.sh
+python3 tools/nuclear/run-qwen-verified.py \
+  --base c88be54ca1159f5d90b4ffc6bfa06737eaa52786 --phase c --hours 24 --limit 40 \
+  --profile local --provider lan-ollama --model qwen3.8:27b \
+  --ollama-url http://192.168.1.217:11434 \
+  --context 98304 --compact 85000 --catalog "$HOME/.codex/qwen96k-model.json" \
+  --gradle-home "$HOME/.gradle-eln-nuclear-qwen-v3" --check-minutes 20 --no-merge
+```
+
+Add `--dry-run` to repeat the preparation check. The runner publishes the local candidate branch names and result paths for review.
+
+### Stage 04 verification
+
+The implementation is `b12577165`. The clean checkout at `c88be54ca115` produced `build/nuclear-stage04/eln-26.3-0.1.0-port.jar`. The archive embeds `c88be54ca115` and has SHA-256 `336515d97f7d6aac5bf7f9ddff3c940c364263601eea8965479372e6f898ebd7`. It includes both generations of nuclear machinery and the byte-identical legacy registry manifest. Evidence is under `build/nuclear-stage04/` in this checkout.
+
+| Check | Result |
+|---|---|
+| Clean offline JAR and focused JUnit | 22 nuclear tests passed, including the seven new foundation checks. |
+| Packaged dedicated server | All 45 selected tests passed from `mods/eln.jar`, including nine reactor cases, the Stage 03 powered machines and their material chain, and existing recipe and pipe checks. The reactor moved measurable steam into a real EA pipe. Both occupied chunks evicted and reloaded with the same binding and remaining charge. |
+| Historical failure comparison | All 611 descriptor and 366 slot assertions matched the Stage 03 baseline exactly. JEI reported the same sole unreachable item, `nibble_memory_chip`. |
+| CAD and fluid-core JUnit | CAD passed 18. Fluid core passed 102 with two skips. |
+| Repeat datagen | Zero writes on the second run. The first run generated the four English names and standard EA particle blockstates for the two new blocks. |
+| Additional unfiltered JUnit | Stopped while running the legacy `RouterDifferentialTest.pipesRouteAsBefore`. The focused tests and packaged regression supply this checkpoint's validation. |
+
+Stage 04 art integration, two-client acceptance and a complete generator-to-load plant remain for the next stage checkpoint.
