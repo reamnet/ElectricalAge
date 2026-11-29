@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 public final class CentrifugeScreen extends ElnScreen {
     private final CentrifugeRender device;
     public CentrifugeScreen(ElnNodeMenu menu, Inventory inventory, Component title, Object render) {
-        super(menu, inventory, title, 176, 166); device = (CentrifugeRender) render;
+        super(menu, inventory, title, 176, 190); device = (CentrifugeRender) render;
     }
     @Override protected void extractDevice(GuiGraphicsExtractor g, int mx, int my, float dt) {
         label(g, 8, 20, Component.translatable(device.enabled ? "eln.nuclear.enabled" : "eln.nuclear.stopped").getString());
