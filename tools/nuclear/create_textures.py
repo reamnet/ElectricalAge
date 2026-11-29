@@ -64,3 +64,17 @@ icon('nuclear_concentrate', concentrate)
 icon('nuclear_rod_blank', lambda d: rod(d,False))
 icon('nuclear_fuel_rod', lambda d: rod(d,True))
 icon('nuclear_fuel_assembly', assembly)
+
+def centrifuge(d):
+    # Isometric blue cabinet and metal chamber, with a lid and small control lamps.
+    d.polygon([(2,9),(8,6),(14,9),(14,13),(8,15),(2,13)], fill='#273541')
+    d.polygon([(3,9),(8,7),(13,9),(8,11)], fill='#7891a1')
+    d.polygon([(3,10),(8,12),(8,14),(3,12)], fill='#315879')
+    d.polygon([(8,12),(13,10),(13,12),(8,14)], fill='#244760')
+    d.polygon([(5,4),(8,3),(11,4),(11,8),(8,9),(5,8)], fill='#777f80')
+    d.polygon([(5,4),(8,3),(11,4),(8,5)], fill='#b9c0b7')
+    d.line([(5,8),(8,9),(11,8)], fill='#303b3c', width=1)
+    d.point((10,12), fill='#e0b64e')
+    d.point((12,11), fill='#91b568')
+
+icon('nuclear_centrifuge', centrifuge)

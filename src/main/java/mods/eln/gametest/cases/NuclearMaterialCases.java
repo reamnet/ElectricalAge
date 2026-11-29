@@ -32,6 +32,7 @@ public final class NuclearMaterialCases {
         cases.add(new RodForming());
         cases.add(new ProcessingBoundary());
         cases.add(new CentrifugeWorkCase());
+        cases.add(new PoweredCentrifuge());
     }
 
     private static final class ReferenceConcentrate implements TestCase {
@@ -326,6 +327,27 @@ public final class NuclearMaterialCases {
             afterLoad.tick(blocked, 0, 1, true, cost, requested -> { throw new AssertionError("work already paid"); });
             ctx.check("paid completion resumes after output obstruction and reload", blocked.getItem(0).isEmpty()
                 && NuclearGrade.read(blocked.getItem(1)).orElse(0) == 2, blocked.getItem(1).toString());
+        }
+    }
+
+
+    private static final class PoweredCentrifuge implements TestCase {
+        private mods.eln.nuclear.CentrifugeElement machine;
+        public String id() { return "nuclear_powered_centrifuge"; }
+        public int width() { return 6; }
+        public int ticks() { return 1100; }
+        public void build(TestContext ctx) {
+            var layout = new Wp10aCases.Layout(ctx, width());
+            machine = (mods.eln.nuclear.CentrifugeElement) layout.device(8300, 2, 1);
+            layout.feed(ctx.at(2, 1, 1), machine.front.left(), 8 + (32 << 6), mods.eln.Eln.MVU);
+            machine.getInventory().setItem(0, NuclearContent.CONCENTRATE.toStack());
+            machine.getInventory().setChanged();
+        }
+        public void measure(TestContext ctx) {
+            var result = machine.getInventory().getItem(1);
+            ctx.check("powered centrifuge consumes one concentrate and produces grade 2", machine.getInventory().getItem(0).isEmpty()
+                && result.getCount() == 1 && NuclearGrade.read(result).orElse(0) == 2 && machine.machine.joulesTaken() >= mods.eln.nuclear.CentrifugeWork.COST_JOULES,
+                "output=" + result + ", paid=" + machine.machine.joulesTaken());
         }
     }
 

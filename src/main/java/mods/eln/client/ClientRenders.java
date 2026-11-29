@@ -11,6 +11,7 @@ public final class ClientRenders {
     }
 
     public static void registerAll() {
+        ElnRenders.transparent(mods.eln.nuclear.CentrifugeDescriptor.class, mods.eln.nuclear.CentrifugeRender::new);
         ElnRenders.transparent(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerRender::new);
         ElnRenders.transparent(mods.eln.utility.SubstationDescriptor.class,mods.eln.utility.SubstationRender::new);
         ElnRenders.transparent(mods.eln.utility.modular.BusbarDescriptor.class,mods.eln.utility.modular.BusbarRender::new);

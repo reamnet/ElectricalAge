@@ -317,6 +317,9 @@ public final class MenuSpecs {
         put(mods.eln.transparentnode.solarpanel.SolarPanelDescriptor.class, d -> !d.canRotate ? MenuSpec.SCREEN_ONLY : MenuSpec.of(
             descriptor(mods.eln.transparentnode.solarpanel.SolarPanelContainer.trackerSlotId, 176 / 2 - 20, 35, 1,
                 SolarTrackerDescriptor.class, MEDIUM, tr("Solar tracker slot"))).publishing(0));
+        put(mods.eln.nuclear.CentrifugeDescriptor.class, d -> MenuSpec.of(
+            filter(0, 44, 62, 64, st -> !mods.eln.nuclear.NuclearProcessing.upgraded(st).isEmpty(), MEDIUM, tr("Concentrate input")),
+            output(1, 116, 62, MEDIUM)).publishing(4));
         put(mods.eln.transparentnode.wiremachine.WireMachineDescriptor.class, mods.eln.transparentnode.wiremachine.WireMachineMenus::spec);
         put(mods.eln.transparentnode.cord.OutletDescriptor.class,d -> MenuSpec.SCREEN_ONLY.panel(300,176,0,0));
         put(mods.eln.transparentnode.fabricator.FabricatorDescriptor.class, mods.eln.transparentnode.fabricator.FabricatorMenus::spec);

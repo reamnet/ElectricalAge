@@ -11,6 +11,7 @@ final class ClientScreens {
     }
 
     static void registerAll() {
+        ElnScreens.register(mods.eln.nuclear.CentrifugeDescriptor.class, mods.eln.nuclear.CentrifugeScreen::new);
         ElnScreens.register(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerScreen::new);
         ElnScreens.register(mods.eln.utility.SubstationDescriptor.class,mods.eln.utility.SubstationScreen::new);
         ElnScreens.register(mods.eln.utility.modular.ModularTransformerDescriptor.class,mods.eln.utility.modular.ModularTransformerScreen::new);

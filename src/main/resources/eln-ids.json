@@ -5896,5 +5896,11 @@
   "display": "Heavy Duty Substation Recloser",
   "kind": "transparent_node",
   "name": "heavy_duty_substation_recloser"
+ },
+ "eln:transparent_node@8300": {
+  "descriptor": "CentrifugeDescriptor",
+  "display": "Nuclear Centrifuge",
+  "kind": "transparent_node",
+  "name": "nuclear_centrifuge"
  }
 }

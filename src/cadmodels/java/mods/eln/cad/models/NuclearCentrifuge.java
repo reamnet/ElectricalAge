@@ -25,17 +25,18 @@ public final class NuclearCentrifuge {
         main.add(box(1.75, 2.1, 10.6, 2.0, 4.2, 13.4, "steel"));
         main.add(box(5.0, 1.5, 0.8, 11.0, 3.6, 2.0, "castiron"));
         // Control plate on the front with two contrasting indicators.
-        main.add(box(1.6, 4.5, 6.0, 2.0, 6.1, 10.0, "castiron"));
-        main.add(box(1.45, 4.8, 6.5, 1.6, 5.2, 7.2, "brass"));
-        main.add(box(1.45, 4.8, 8.8, 1.6, 5.2, 9.5, "steel"));
+        List<List<Mesh>> controls = MachineKit.controlBox(main, 2.4, 5.3, 8.0);
         List<Mesh> rotor = new ArrayList<>();
         rotor.add(prism('y', 8, 8, 3.1, 14.3, 14.9, "castiron", 12));
         rotor.add(box(7.5, 14.9, 5.8, 8.5, 15.2, 10.2, "brass"));
         NodeModel model = new NodeModel("nuclearcentrifuge", OilKit.PAINT_200V);
         model.part("main", main);
         model.part("rotor", rotor);
+        model.part("ledpower", controls.get(0));
+        model.part("ledrun", controls.get(1));
+        model.part("toggle", controls.get(2));
         model.origin("rotor", 8, 14.3, 8).spin("rotor", 'y');
-        model.hitbox(1, 0, 1, 15, 15.2, 15);
+        model.hitbox(0.25, 0, 0.8, 15.4, 15.2, 15);
         return List.of(model);
     }
 }
