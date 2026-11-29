@@ -280,6 +280,90 @@
         "nuclear_centrifuge_work"
       ],
       "minutes": 30
+    },
+    {
+      "id": "device-unpowered",
+      "title": "Check unpowered centrifuge",
+      "prompt": "Append a new TestCase with ID nuclear_device_unpowered to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place the actual centrifuge with one grade-1 concentrate and no source. After at least 100 ticks assert the input is still present, output empty, and machine.joulesTaken() is zero.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_unpowered"
+      ],
+      "minutes": 40
+    },
+    {
+      "id": "device-blocked-output",
+      "title": "Check a blocked powered output",
+      "prompt": "Append a new TestCase with ID nuclear_device_blocked to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place and wire the actual centrifuge at nominal power using the existing fixture, fill output with an incompatible item, and insert grade-1 concentrate. After at least 100 ticks assert the input and output counts remain unchanged and no machine work joules were taken.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_blocked"
+      ],
+      "minutes": 40
+    },
+    {
+      "id": "device-invalid-grade",
+      "title": "Check max grade is rejected",
+      "prompt": "Append a new TestCase with ID nuclear_device_max_grade to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place and wire the actual centrifuge at nominal power. Insert a grade-3 concentrate. After at least 100 ticks assert no item was consumed, no product was made and machine work joules remain zero.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_max_grade"
+      ],
+      "minutes": 40
+    },
+    {
+      "id": "device-upgrade-grade-two",
+      "title": "Check grade two becomes grade three",
+      "prompt": "Append a new TestCase with ID nuclear_device_grade_two to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place and wire the actual centrifuge at nominal power, insert a single grade-2 concentrate and wait long enough for one operation. Assert exactly one grade-3 concentrate results, input is empty, and at least the fictional work cost was paid.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_grade_two"
+      ],
+      "minutes": 40
+    },
+    {
+      "id": "device-automation",
+      "title": "Check centrifuge sided inventory rules",
+      "prompt": "Append a new TestCase with ID nuclear_device_automation to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place the actual centrifuge; inspect its sided inventory interface on each face. Assert grade-1 and grade-2 concentrate can enter only input slot, grade-3 and ordinary items cannot be inserted, only output slot can be extracted, and no side exposes a way to insert the output slot.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_automation"
+      ],
+      "minutes": 40
+    },
+    {
+      "id": "device-reload-midwork",
+      "title": "Check machine reload during paid work",
+      "prompt": "Append a new TestCase with ID nuclear_device_reload to NuclearMaterialCases.addTo; leave all existing cases and production code unchanged. Use the existing PoweredCentrifuge case, Wp10aCases.Layout and TestContext hooks as references. Place and wire the actual centrifuge with grade-1 concentrate, save and reload the node partway through paid work using existing Reload.node and TestContext.after patterns from MachineApiCases.MidSaveCase. Assert progress is retained, exactly one grade-2 output eventually appears, and input is consumed exactly once. Use bounded ticks and avoid modifying solver or existing fixtures.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_device_reload"
+      ],
+      "minutes": 40
     }
   ]
 }
