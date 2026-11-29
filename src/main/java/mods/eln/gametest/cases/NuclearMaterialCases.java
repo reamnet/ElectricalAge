@@ -30,6 +30,7 @@ public final class NuclearMaterialCases {
         cases.add(new ReferenceConcentrate());
         cases.add(new FuelAssemblyGrade());
         cases.add(new RodForming());
+        cases.add(new ProcessingBoundary());
     }
 
     private static final class ReferenceConcentrate implements TestCase {
@@ -243,4 +244,39 @@ public final class NuclearMaterialCases {
                 level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, incomplete, level).isEmpty(), incomplete.toString());
         }
     }
+
+    private static final class ProcessingBoundary implements TestCase {
+        public String id() { return "nuclear_processing_boundary"; }
+        public int ticks() { return 1; }
+        public void build(TestContext ctx) { }
+        public void measure(TestContext ctx) {
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var input = NuclearContent.CONCENTRATE.toStack();
+                input.set(NuclearGrade.COMPONENT.get(), grade);
+                input.set(DataComponents.CUSTOM_NAME, Component.literal("sample"));
+                input.setCount(3);
+                var product = mods.eln.nuclear.NuclearProcessing.upgraded(input);
+                if (grade == NuclearGrade.MAX) {
+                    ctx.check("maximum grade cannot be upgraded", product.isEmpty(), "");
+                    continue;
+                }
+                ctx.check("upgrade preserves grade and name without consuming input", product.getCount() == 1
+                    && NuclearGrade.read(product).orElse(0) == grade + 1 && input.getCount() == 3
+                    && Component.literal("sample").equals(product.get(DataComponents.CUSTOM_NAME)), product.toString());
+                ctx.check("empty output accepts product", mods.eln.nuclear.NuclearProcessing.acceptsOutput(ItemStack.EMPTY, product), "");
+                var full = product.copyWithCount(product.getMaxStackSize());
+                ctx.check("full output rejects product", !mods.eln.nuclear.NuclearProcessing.acceptsOutput(full, product), "");
+                var altered = product.copy();
+                altered.set(DataComponents.CUSTOM_NAME, Component.literal("different"));
+                ctx.check("different output components cannot merge", !mods.eln.nuclear.NuclearProcessing.acceptsOutput(altered, product), "");
+            }
+            var absent = NuclearContent.CONCENTRATE.toStack();
+            absent.remove(NuclearGrade.COMPONENT.get());
+            ctx.check("missing grade cannot be upgraded", mods.eln.nuclear.NuclearProcessing.upgraded(absent).isEmpty(), "");
+            var forged = new ItemStack(Items.CLAY_BALL);
+            forged.set(NuclearGrade.COMPONENT.get(), 1);
+            ctx.check("unrelated item cannot be upgraded", mods.eln.nuclear.NuclearProcessing.upgraded(forged).isEmpty(), "");
+        }
+    }
+
 }
