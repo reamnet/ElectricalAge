@@ -1634,6 +1634,15 @@ public final class NuclearMaterialCases {
         }
 
         public void measure(TestContext ctx) {
+            var orePageItems = mods.eln.compat.JeiPages.infos().stream()
+                .filter(page -> page.key().equals("jei.eln.info.nuclear_ore"))
+                .flatMap(page -> page.items().stream()).map(ItemStack::getItem)
+                .collect(java.util.stream.Collectors.toSet());
+            ctx.check("JEI explains acquisition of both nuclear ores and raw ore",
+                orePageItems.equals(Set.of(NuclearContent.ORE_ITEM.get(), NuclearContent.DEEPSLATE_ORE_ITEM.get(),
+                    NuclearContent.RAW_ORE.get()))
+                    && net.minecraft.locale.Language.getInstance().has("jei.eln.info.nuclear_ore"),
+                orePageItems.toString());
             double cost = mods.eln.nuclear.CentrifugeWork.COST_JOULES;
             var rows = mods.eln.compat.JeiPages.centrifugeUpgrades();
             ctx.check("qwen jei-processing-data",

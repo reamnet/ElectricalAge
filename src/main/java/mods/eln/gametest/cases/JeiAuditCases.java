@@ -213,8 +213,10 @@ public final class JeiAuditCases {
             slots.add(drawers);
             ways.add(new Way("wire drawing", slots, one(d.out())));
         }
-        // the oil route to rubber (Baughn 2026-11-09): its item outputs from its item inputs and machine (fluids come by pipe)
-        for (var st : mods.eln.compat.JeiPages.oilSteps()) {
+        // Item outputs from processing inputs and a station. Oil fluids arrive by pipe.
+        var processing = new ArrayList<>(mods.eln.compat.JeiPages.oilSteps());
+        processing.addAll(mods.eln.compat.JeiPages.nuclearSteps());
+        for (var st : processing) {
             List<Set<Item>> slots = new ArrayList<>(List.of(one(st.machine())));
             for (var in : st.in()) if (!in.items().isEmpty()) {
                 Set<Item> alt = new LinkedHashSet<>();
@@ -223,7 +225,7 @@ public final class JeiAuditCases {
             }
             Set<Item> out = new LinkedHashSet<>();
             for (var o : st.out()) for (ItemStack x : o.items()) out.addAll(one(x));
-            ways.add(new Way("oil route", slots, out));
+            ways.add(new Way(st.key(), slots, out));
         }
         for (var i : mods.eln.compat.JeiPages.infos()) {
             Set<Item> out = new LinkedHashSet<>();

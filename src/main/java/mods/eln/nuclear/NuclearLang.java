@@ -12,6 +12,7 @@ public final class NuclearLang {
         Map.entry("eln.nuclear.progress", "Progress: %s%%"),
         Map.entry("eln.nuclear.power", "Power: %s W"),
         Map.entry("eln.nuclear.toggle_hint", "Sneak-click to switch"),
+        Map.entry("jei.eln.info.nuclear_ore", "Uranium Ore generates in new Overworld terrain. Mine either variant with an iron pickaxe or better for raw ore, or use Silk Touch to collect the block. A powered macerator turns raw ore into grade 1 Reactor Concentrate."),
         Map.entry("jei.eln.nuclear_processing", "Nuclear Processing"),
         Map.entry("jei.eln.nuclear_centrifuge.step", "Upgrades concentrate by one grade."),
         Map.entry("jei.eln.nuclear_rod_former.step", "Forms a rod of the concentrate's grade."),

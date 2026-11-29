@@ -266,6 +266,7 @@ public final class JeiPages {
         List<Info> l = new ArrayList<>();
         info(l, "lead_ore", "lead_ore", "deepslate_lead_ore");
         info(l, "tungsten_ore", "tungsten_ore");
+        info(l, "nuclear_ore", "nuclear_ore", "deepslate_nuclear_ore", "nuclear_raw_ore");
         info(l, "tar_sand", "tar_sand");
         info(l, "sulfur_dust", "sulfur_dust");
         info(l, "soul_dust", "soul_dust");
