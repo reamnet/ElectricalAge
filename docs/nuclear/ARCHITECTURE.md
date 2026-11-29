@@ -4,7 +4,13 @@ The expansion is a fictional Minecraft production chain. Mine Reactor Ore, proce
 
 ## Stage 01
 
-The branch adds a grade component, a craftable reference concentrate and normal server recipe and stack tests. Queue A can add material items and grade-preserving recipe data through the same registration hook. The reference route supplies grade 1 while the mine-to-concentrate chain is being developed. Replace that route when processing and ore acquisition are available in survival. No existing item, node, recipe, port, save or registry mapping is repurposed.
+The branch adds a grade component, a craftable reference concentrate and normal server recipe and stack tests. Queue A adds material items and grade-preserving recipe data through the same registration hook. The reference route supplied grade 1 before the mine-to-concentrate chain was available. No existing item, node, recipe, port, save or registry mapping is repurposed.
+
+## Stage 03 survival progression
+
+Keep the existing hand recipes available. Stone and deepslate Reactor Ore yield raw ore. The powered macerator turns one raw ore into one grade-1 concentrate, and the reference recipe supplies the same grade from existing items. The powered centrifuge is required for each grade increase in survival, from 1 to 2 and then from 2 to 3. Grade 3 is the cap. It retains the concentrate's other components and consumes one concentrate for each upgraded concentrate.
+
+Crafted blanks and graded concentrate can feed the powered rod former or the existing hand recipes. Both consume one blank and one concentrate per fresh rod and carry the checked grade into that rod. Assembly remains a crafting-grid step using two rods of matching grade and one alloy plate. The hand recipes remain a supported manual route while reactor demand and processing costs are being established. Maceration provides an ore-based supply, the centrifuge gates higher grades, and the rod former provides repeatable automation. Existing recipe IDs and unlocks stay compatible with saves. Revisit mandatory forming after there is a powered reactor loop to balance against.
 
 ## Reuse audit
 

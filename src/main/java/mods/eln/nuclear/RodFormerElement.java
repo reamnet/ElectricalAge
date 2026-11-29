@@ -80,7 +80,7 @@ public final class RodFormerElement extends TransparentNodeElement {
 
     @Override
     public boolean onBlockActivated(Player player, Direction side, float x, float y, float z) {
-        return onOff.activated(this, player, null, x, y, z);
+        return onOff.activated(this, player, ((RodFormerDescriptor) transparentNodeDescriptor).toggle, x, y, z);
     }
 
     @Override public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) { return machine.electricalLoad(side, lrdu); }

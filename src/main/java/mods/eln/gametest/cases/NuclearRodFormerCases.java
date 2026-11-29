@@ -2,8 +2,11 @@ package mods.eln.gametest.cases;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import mods.eln.Eln;
 import mods.eln.ElnConfig;
+import mods.eln.cable.CableTerminals;
 import mods.eln.compat.JeiPages;
 import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
@@ -12,7 +15,11 @@ import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
 import mods.eln.node.NodeMenus;
 import mods.eln.node.six.SixNodeElement;
+import mods.eln.node.transparent.MachineSwitch;
+import mods.eln.node.transparent.ModelHitbox;
 import mods.eln.node.transparent.TransparentNode;
+import mods.eln.node.transparent.TransparentNodeElement;
+import mods.eln.nuclear.CentrifugeElement;
 import mods.eln.nuclear.NuclearContent;
 import mods.eln.nuclear.NuclearGrade;
 import mods.eln.nuclear.RodFormerDescriptor;
@@ -21,9 +28,11 @@ import mods.eln.nuclear.RodFormerElement;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 import static mods.eln.nuclear.RodFormerRecipe.BLANK_SLOT;
 import static mods.eln.nuclear.RodFormerRecipe.CONCENTRATE_SLOT;
@@ -37,6 +46,99 @@ public final class NuclearRodFormerCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new PoweredFormer());
         cases.add(new ProcessingPages());
+        cases.add(new MachinePresentation(Direction.ZN, 0));
+        cases.add(new MachinePresentation(Direction.XP, 90));
+        cases.add(new MachinePresentation(Direction.ZP, 180));
+        cases.add(new MachinePresentation(Direction.XN, 270));
+    }
+
+    private record MachinePresentation(Direction front, float yaw) implements TestCase {
+        @Override public String id() { return "nuclear_machine_presentation_" + front.name().toLowerCase(Locale.ROOT); }
+        @Override public int width() { return 13; }
+        @Override public int ticks() { return 100; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var layout = new Wp10aCases.Layout(ctx, width());
+            for (int x : new int[]{3, 9}) {
+                boolean former = x == 3;
+                BlockPos pos = ctx.at(x, 1, 1);
+                layout.used.add(pos);
+                int id = former ? RodFormerDescriptor.ID : 8300;
+                var machine = Objects.requireNonNull(ctx.placeByPlayer(id, pos, yaw));
+                ctx.check("machine placed toward " + front, machine.front == front, machine.front.toString());
+                checkGeometry(ctx, machine, pos, former);
+                boolean useLeft = former == (front == Direction.ZN || front == Direction.XP);
+                layout.feed(pos, useLeft ? front.left() : front.right(), 8 + (32 << 6), Eln.MVU);
+                if (former) machine.getInventory().setItem(BLANK_SLOT, NuclearContent.ROD_BLANK.toStack());
+                int feedSlot = former ? CONCENTRATE_SLOT : 0;
+                machine.getInventory().setItem(feedSlot, NuclearContent.CONCENTRATE.toStack());
+            }
+        }
+
+        private void checkGeometry(TestContext ctx, TransparentNodeElement machine, BlockPos pos, boolean former) {
+            var descriptor = machine.transparentNodeDescriptor;
+            String name = descriptor.name;
+            var state = ctx.level().getBlockState(pos);
+            var outline = state.getShape(ctx.level(), pos);
+            var collision = state.getCollisionShape(ctx.level(), pos);
+            ctx.check(name + " uses the authored single-cell collision and selection envelope",
+                outline.bounds().maxY < 1 && collision.bounds().maxY < 1 && descriptor.hasItemDraw(),
+                "outline=" + outline.bounds() + ", collision=" + collision.bounds());
+
+            for (int flank : new int[]{-1, 1}) {
+                double y = CableTerminals.CONDUCTOR_HEIGHT_PX / 16;
+                Vec3 from = point(pos, .5, y, .5 + flank);
+                Vec3 to = point(pos, .5, y, .5);
+                Vec3 terminal = point(pos, .5, y, .5 + flank * .5);
+                var hit = outline.clip(from, to, pos);
+                var bump = collision.clip(from, to, pos);
+                ctx.check(name + " terminal collision and selection reach the cable face " + flank,
+                    hit != null && bump != null && hit.getLocation().distanceToSqr(terminal) < 1e-12
+                        && bump.getLocation().distanceToSqr(terminal) < 1e-12, "");
+            }
+            for (Direction face : Direction.values()) {
+                boolean power = face == front.left() || face == front.right();
+                ctx.check(name + " floor-lug height and native electrical mask on " + face,
+                    descriptor.cableTerminals.heightAt(front, face) == (power ? CableTerminals.CONDUCTOR_HEIGHT_PX : 0)
+                        && (machine.getConnectionMask(face, LRDU.Down) != 0) == power, "");
+            }
+
+            double switchY = (former ? 7 : 4.95) / 16;
+            double switchZ = (former ? 8 : 8.7) / 16;
+            var hit = outline.clip(point(pos, -.5, switchY, switchZ), point(pos, .5, switchY, switchZ), pos);
+            var player = ctx.player();
+            ctx.check(name + " housing click leaves the switch alone",
+                !player.isShiftKeyDown() && !machine.onBlockActivated(player, front, .5f, .5f, .5f), "");
+            ctx.check(name + " switch is reachable through native selection", hit != null, "");
+            if (hit != null) {
+                Vec3 local = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
+                for (boolean on : new boolean[]{false, true}) {
+                    boolean clicked = machine.onBlockActivated(player, front, (float) local.x, (float) local.y, (float) local.z);
+                    var tag = new CompoundTag();
+                    machine.writeToNBT(tag);
+                    ctx.check(name + " lever click sets the saved switch to " + on,
+                        clicked && tag.getBooleanOr(MachineSwitch.NBT, true) == on, "");
+                }
+            }
+        }
+
+        private Vec3 point(BlockPos pos, double x, double y, double z) {
+            double[] rotated = ModelHitbox.turnedPoint(x - .5, y - .5, z - .5, front);
+            return Vec3.atCenterOf(pos).add(rotated[0], rotated[1], rotated[2]);
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            for (int x : new int[]{3, 9}) {
+                var node = (TransparentNode) ctx.nodeAt(ctx.at(x, 1, 1));
+                var device = node.element;
+                double joules = device instanceof RodFormerElement former
+                    ? former.machine.joulesTaken() : ((CentrifugeElement) device).machine.joulesTaken();
+                ctx.check(device.transparentNodeDescriptor.name + " draws through its connected floor cable",
+                    joules > 0, "paid=" + joules);
+            }
+        }
     }
 
     private static final class PoweredFormer implements TestCase {

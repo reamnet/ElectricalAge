@@ -26,7 +26,7 @@ Nuclear English strings live in `NuclearLang.java` and the generated `src/genera
 | `eln:nuclear_fuel_assembly` | Grade-bearing. Two fuel rods of the same grade and one `eln:alloy_plate` yield one assembly of that grade. |
 | `eln:nuclear_ore`, `eln:nuclear_raw_ore` | Stage 03 adds the ore, block item and raw drop together with loot and worldgen. Raw ore is ungraded. |
 
-The reference forming recipes are shaped as a single row for the assembly (rod, plate, rod) and shapeless for blanks and single rods. Use recipe IDs `eln:nuclear_rod_blank`, `eln:nuclear_fuel_rod_grade_1` through `_3`, and `eln:nuclear_fuel_assembly_grade_1` through `_3`. These fixed-grade recipes use the same yield for each grade. Grade 2 and 3 conversion data can be exercised with test-created stacks. Survival access to those grades starts when the centrifuge is implemented.
+The hand recipes are shaped as a single row for the assembly (rod, plate, rod) and shapeless for blanks and single rods. Recipe IDs are `eln:nuclear_rod_blank`, `eln:nuclear_fuel_rod_grade_1` through `_3`, and `eln:nuclear_fuel_assembly_grade_1` through `_3`. These fixed-grade recipes use the same yield for each grade. The centrifuge provides survival access to grades 2 and 3.
 
 ## Future runtime and save contract
 
@@ -45,7 +45,7 @@ All work, exposure and damage units in the expansion are fictional. At the solve
 
 ## Stage 03 powered rod former
 
-`RodFormerRecipe` is the internal material contract. Its slot constants identify the blank at 0, concentrate at 1 and output at 2. It accepts a real blank and a real concentrate of any supported grade. `assemble` yields one fresh fuel rod with the same grade. Item components participate in binding the work to its inputs. The output uses the normal rod's components plus the checked grade. The existing hand recipes remain available through the Stage 03V survival progression review.
+`RodFormerRecipe` is the internal material contract. Its slot constants identify the blank at 0, concentrate at 1 and output at 2. It accepts a real blank and a real concentrate of any supported grade. `assemble` yields one fresh fuel rod with the same grade. Item components participate in binding the work to its inputs. The output uses the normal rod's components plus the checked grade. Stage 03 retains hand forming as described in the [survival progression decision](ARCHITECTURE.md#stage-03-survival-progression).
 
 Queue B supplies the following server-side pieces.
 
@@ -57,7 +57,7 @@ Queue B supplies the following server-side pieces.
 
 The registered element uses a 230 V, 2 kW EA consumer with `Brownout.SLOW`, left and right power flanks and the standard machine switch. It requests only the per-tick rated limit or the smaller unpaid remainder. The synced config `nuclear.rodFormerJoules` defaults to 80,000 and accepts 1 through 1,000,000,000. Changing that cost clears an operation paid at the old cost. The element saves its switch, inventory and versioned work under the existing node, with the work compound at `rodFormerWork`. The standard sided item capability and inventory menu share the item rules. JEI's nuclear processing category uses the live grade transforms and configured energy cost when it builds its rows.
 
-`RodFormerDisplay` publishes the state's ordinal, paid progress fraction and measured draw after the standard node header. Stage 03V supplies compatible presentation under the [asset contract](ASSETS.md#stage-03v-rod-former-handoff). The dedicated GameTests cover both the work contract and the placed machine.
+`RodFormerDisplay` publishes the state's ordinal, paid progress fraction and measured draw after the standard node header. `RodFormerRender` uses the same snapshot for the model and the registered screen, and the normal menu synchronizes all three inventory slots. The [asset contract](ASSETS.md#stage-03v-rod-former-handoff) defines the presentation. The dedicated GameTests cover both the work contract and the placed machine.
 
 ## Reactor save values
 

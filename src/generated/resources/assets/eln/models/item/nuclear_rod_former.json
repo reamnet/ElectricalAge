@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "eln:item/advanced_machine_block"
+    "layer0": "eln:item/nuclear_rod_former"
   }
 }

@@ -49,7 +49,7 @@ public final class NuclearRodFormer {
         model.origin("toggle", 1.5, 7, 8);
         model.hitbox(1, 0, 1, 15, 2, 15);
         model.hitbox(2, 2, 2, 14, 15, 14);
-        model.hitbox(1.3, 6, 6.5, 2, 9, 9.5);
+        model.hitbox(.5, 6, 6.5, 2, 9, 9.5);
         model.hitbox(4.25, 0, 0, 11.75, 4.5, 1);
         model.hitbox(4.25, 0, 15, 11.75, 4.5, 16);
         return List.of(model);

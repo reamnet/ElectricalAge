@@ -157,3 +157,31 @@ The powered rod former has a checked, one-cell CAD asset, palette atlas, termina
 The centrifuge CAD now has both standard floor terminals matching its two powered flanks, with terminal hitboxes specified. Its runtime descriptor still needs the visual cable-lug and hitbox opt-ins. Five-angle CAD previews show both models with textures. A magnified pixel review of the existing material and ore textures found them present and consistent. No material or ore files were regenerated or changed.
 
 The checked CAD build and focused `LayoutTest` plus `DeviceModelPreviewTest` passed. The first preview invocation failed because its output directory did not exist; creating it resolved the failure. A dev client reached resource loading, but its window was not exposed to the available X11 input tool, so no new native F2 screenshot, live animation, menu interaction, power terminal, rotated collision or material-in-game evidence is claimed. These checks remain for the integrated model and screen. The `mctest doctor` also reported absent server properties in this worktree. This stage does not implement Stage 04 or alter machine simulation, recipes, inventory behavior or persistence.
+
+## Stage 03I final integration
+
+Started from `30c34a5ca`. The rod former now uses the supplied CAD housing, press, toggle, indicators, status renderer, item icon and two-input screen. Both processors use their CAD hitboxes and native flank floor lugs. The first dedicated run exposed vanilla's cached full-block collision and a rod former lever tip outside the supplied selection box. Both blocks now request dynamic shapes. The former's control hitbox extends 0.8 px farther toward the lever tip. The rendered meshes, textures and GUI artwork retain the handoff assets.
+
+The [survival review](ARCHITECTURE.md#stage-03-survival-progression) keeps the existing hand recipe IDs and unlocks. Maceration is the powered ore route, the centrifuge gates grades 2 and 3, and the former supports automation. The grade and item counts agree across both rod-forming routes. The registry manifest and historical golden files match the checkpoint.
+
+| Check | Result |
+|---|---|
+| Focused JUnit | 66 passed. Covers nuclear codecs, recipe unlocks, EA machine accounting, layout and hitbox rotation. |
+| `build test` | Passed. Root JUnit passed 1,439 with six skips. CAD passed 18. Fluid core passed 102 with two skips. |
+| Focused dedicated GameTests | 35 passed. Both machines took actual EA power through native floor cables. All four facings passed collision, selection, lever, terminal height and electrical mask checks. The powered former preserved paid work and input grade across reload and extracted exactly one result for one operation. The recipe audit found zero collisions among 2,017 crafting recipes. |
+| Full dedicated GameTests | 2,232 of 2,235 passed. `golden_descriptors` had the same 611 failed assertions as the Stage 01 baseline and `golden_slots` had the same 366. `jei_every_item_reachable` still listed only `nibble_memory_chip` as unreachable. |
+| Repeat datagen | Zero writes and identical generated-tree SHA-256 listings on the repeat. |
+
+Native client checks used a disposable copy of `Nuclear Visual QA` and two player-built 230 V circuits. Mouse events sent through X11 did not reliably reach the WSLg client. The Windows input bridge reached the running app, and a local keyboard binding supplied world use. Minecraft wrote native F2 screenshots under `build/nuclear-stage03i/client/screenshots/`. At GUI scale 2, the former accepted both stacks through its menu, reported 1.98 kW while working and returned eight grade-1 rods through the output slot. Its world lever published `Off` on the next menu open. The centrifuge accepted grade-1 concentrate and reported 1,969 W with progress. The two frames of each working device show the moving press or rotor and lit indicators.
+
+| Native capture | File |
+|---|---|
+| Former in hand and placed | `2026-11-29_12.11.15.png` |
+| Former working menu and two tool positions | `2026-11-29_12.14.59.png`, `2026-11-29_12.15.24.png`, `2026-11-29_12.15.26.png` |
+| Centrifuge working menu and two rotor positions | `2026-11-29_15.56.16.png`, `2026-11-29_15.56.39.png`, `2026-11-29_15.56.40.png` |
+| Former output tooltip, output transfer and lever-off status | `2026-11-29_15.56.45.png`, `2026-11-29_15.56.46.png`, `2026-11-29_15.56.52.png` |
+| Former dropped, centrifuge held and both flank lugs in the world | `2026-11-29_15.57.28.png` |
+
+The dedicated server loaded the production mod from `mods/eln.jar` and reopened the saved QA world. At GUI scale 1, Stage03A saw the former's saved `Off` state. Stage03B used the world lever while Stage03A's menu stayed open. It updated to the idle input status over the network. Stage03A also extracted grade-2 concentrate from the powered centrifuge at scale 1. The client captures are `Stage03A/screenshots/2026-11-29_15.59.49.png`, `Stage03B/screenshots/2026-11-29_16.00.50.png`, and `Stage03A/screenshots/2026-11-29_16.00.53.png`, `2026-11-29_16.01.24.png` and `2026-11-29_16.01.25.png`, under `build/nuclear-stage03i/`.
+
+Client inspection sampled one orientation in the built QA rigs. The other orientations are covered by the native server tests. Visual inspection of every ore and material appearance and all translated menus remains open. Evidence logs are retained locally in `build/nuclear-stage03i/`. The production artifact is `build/libs/eln-26.3-0.1.0-port.jar`.

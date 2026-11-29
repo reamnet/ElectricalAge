@@ -1,8 +1,11 @@
 package mods.eln.nuclear;
 
 import mods.eln.Eln;
+import mods.eln.cable.CableTerminals;
 import mods.eln.misc.Obj3D;
+import mods.eln.node.transparent.ModelHitbox;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** A one-block fictional concentrate processor. */
 public final class CentrifugeDescriptor extends TransparentNodeDescriptor {
@@ -10,6 +13,7 @@ public final class CentrifugeDescriptor extends TransparentNodeDescriptor {
     private final Obj3D.Obj3DPart rotor;
     private final Obj3D.Obj3DPart ledPower, ledRun;
     public final Obj3D.Obj3DPart toggle;
+    private final ModelHitbox hitbox;
 
     public CentrifugeDescriptor(String name) {
         super(name, CentrifugeElement.class, null);
@@ -17,6 +21,14 @@ public final class CentrifugeDescriptor extends TransparentNodeDescriptor {
         main = java.util.Objects.requireNonNull(model.getPart("main"));
         rotor = java.util.Objects.requireNonNull(model.getPart("rotor"));
         ledPower = model.getPart("ledpower"); ledRun = model.getPart("ledrun"); toggle = model.getPart("toggle");
+        hitbox = java.util.Objects.requireNonNull(ModelHitbox.of(model));
+        cableTerminals = CableTerminals.FLANKS;
+    }
+
+    @Override public ModelHitbox modelHitbox() { return hitbox; }
+
+    @Override public BlockBehaviour.Properties blockProperties(BlockBehaviour.Properties properties) {
+        return super.blockProperties(properties).dynamicShape();
     }
 
     public void draw(float angle, boolean enabled, boolean running) {

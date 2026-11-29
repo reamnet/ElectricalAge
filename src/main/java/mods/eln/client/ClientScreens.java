@@ -12,6 +12,7 @@ final class ClientScreens {
 
     static void registerAll() {
         ElnScreens.register(mods.eln.nuclear.CentrifugeDescriptor.class, mods.eln.nuclear.CentrifugeScreen::new);
+        ElnScreens.register(mods.eln.nuclear.RodFormerDescriptor.class, mods.eln.nuclear.RodFormerScreen::new);
         ElnScreens.register(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerScreen::new);
         ElnScreens.register(mods.eln.utility.SubstationDescriptor.class,mods.eln.utility.SubstationScreen::new);
         ElnScreens.register(mods.eln.utility.modular.ModularTransformerDescriptor.class,mods.eln.utility.modular.ModularTransformerScreen::new);
@@ -50,6 +51,7 @@ final class ClientScreens {
         ElnScreens.register(mods.eln.transparentnode.floodlight.FloodlightDescriptor.class,mods.eln.transparentnode.floodlight.FloodlightScreen::new);
         ElnScreens.register(mods.eln.transparentnode.worklight.WorkLightDescriptor.class,mods.eln.transparentnode.worklight.WorkLightScreen::new);
         // screen layouts (assets/eln/gui/<name>.json)
+        mods.eln.client.gui.ElnLayouts.register(mods.eln.nuclear.RodFormerDescriptor.class, "nuclear_rod_former");
         layout("transparentnode.electricalfurnace.ElectricalFurnaceDescriptor", "electrical_furnace");
         layout("transparentnode.smelter.SmelterDescriptor", "smelter");
         layout("oil.SteamOvenDescriptor", "steam_oven");

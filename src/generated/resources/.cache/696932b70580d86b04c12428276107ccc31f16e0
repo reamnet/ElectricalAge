@@ -1,4 +1,4 @@
-// 26.3	2026-11-29T10:57:44.079651071	eln-global/EA models
+// 26.3	2026-11-29T12:02:20.812193438	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -196,7 +196,7 @@ f0ed42296ed8f581741e53ea14400c53a04c1ba2 assets/eln/blockstates/light_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/multicolor_fairy_lights_on_green_wire.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/north_american_meter_base.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_centrifuge.json
-fdd533c54a61104bda67a6e4ac2c93817e2e810c assets/eln/blockstates/nuclear_rod_former.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_rod_former.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/off_grid_inverter_charger.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/old_480v_arc_furnace.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/one_way_boost_buck_vdc_dc_converter.json
@@ -1017,7 +1017,7 @@ e363d24aaf57486aefd22d95779993fba7fe0bc9 assets/eln/items/not_chip.json
 5a694008da144640df5342681302bd76899342f3 assets/eln/items/ntc_thermistor.json
 3c80ace7c9bea6e5eaaac4653ce61a2e50337c06 assets/eln/items/nuclear_alarm.json
 7895a84a0bd3174527a7b1f518c576b228f47447 assets/eln/items/nuclear_centrifuge.json
-928b26591c86287a89b017ad84e83b4ba2ef450e assets/eln/items/nuclear_rod_former.json
+d3ca3e35bcceb19e08651085074d0a104e4b1e89 assets/eln/items/nuclear_rod_former.json
 95f6fa285f54d392a41d6773ab15c540ab373183 assets/eln/items/off_grid_inverter_charger.json
 ef55732d8c58a555217acbecf56a99497d114c6c assets/eln/items/offset_twin_arm_parking_lot_light.json
 521736c1458abfb8136ba07c8905d4add33de638 assets/eln/items/offshore_caged_wellglass_light.json
@@ -2314,7 +2314,8 @@ b26e2895f72767691c3d20efac86795a9357c477 assets/eln/models/item/nuclear_alarm.js
 ace2c039086f3a5da29581dda4c0bf8581831f84 assets/eln/models/item/nuclear_alarm_3d.json
 c0ab5e013829a932dcb31acf6f0ccfdd98a3bc34 assets/eln/models/item/nuclear_centrifuge.json
 0133fa08d62f95dc947b00d5b34e719ba570104d assets/eln/models/item/nuclear_centrifuge_3d.json
-e7302203eb2906a6f1805720b52f08e88f92495d assets/eln/models/item/nuclear_rod_former.json
+8b710c5ec25e4feebb7441dad203b38ce85d6330 assets/eln/models/item/nuclear_rod_former.json
+81ed8b9d2d54df2f8f1f23d078b80b2911099862 assets/eln/models/item/nuclear_rod_former_3d.json
 3127447f898cad19a492ffce359f01bf45589547 assets/eln/models/item/off_grid_inverter_charger.json
 1bc039984f7091166395d0511ffe588a3066afc8 assets/eln/models/item/off_grid_inverter_charger_3d.json
 8b3e8217af4269b6f151339f2982cd69cf6da946 assets/eln/models/item/offset_twin_arm_parking_lot_light.json

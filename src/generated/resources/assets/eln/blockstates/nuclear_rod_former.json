@@ -2,7 +2,7 @@
   "multipart": [
     {
       "apply": {
-        "model": "minecraft:block/iron_block"
+        "model": "eln:block/particle_iron"
       }
     }
   ]
