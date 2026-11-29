@@ -204,6 +204,7 @@ nema1030plug/nema1030plug.obj
 nema520plug/nema520plug.obj
 nema620plug/nema620plug.obj
 northamericanmeterbase/northamericanmeterbase.obj
+nuclearcentrifuge/nuclearcentrifuge.obj
 offgrid_charger/offgrid_charger.obj
 offgrid_inverter/offgrid_inverter.obj
 offgrid_mppt/offgrid_mppt.obj
