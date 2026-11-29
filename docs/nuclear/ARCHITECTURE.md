@@ -32,4 +32,4 @@ Check every footprint cell for loaded chunks, build permissions, obstruction, pl
 
 ## Stage ownership
 
-Sol owns these contracts, integration, reactor lifecycle and hazards. Qwen may extend only the literal nonvisual paths of a reviewed queue. Terra owns all visuals, graphical client code and in-game visual inspection. This stage supplies only an existing vanilla item-model reference for material registration. See [Assets](ASSETS.md) and [API](API.md).
+GPT-6.2 Sol owns architecture, complex programming, electrical and thermal integration, model-to-code wiring and final review. GPT-6.1 Terra owns graphical assets and code, CAD, animation, GUI layout and in-game visual inspection. Local Qwen3.8 27B handles routine nonvisual programming and automated tests within reviewed exact file paths. Stage 03 keeps the existing centrifuge and advances powered forming through the internal contract in [API](API.md). See [Assets](ASSETS.md) for the visual handoff.

@@ -2,6 +2,93 @@
   "version": 2,
   "tasks": [
     {
+      "id": "rod-recipe-contract",
+      "title": "Verify the powered rod material contract",
+      "prompt": "Register a separate case nuclear_rod_recipe_contract in NuclearMaterialCases for RodFormerRecipe. Require exactly one rod with the original grade for each grade 1, 2 and 3, using full stacks once. A custom-named concentrate still matches and yields a normal rod with the same grade. Test wrong and swapped inputs, missing inputs, an explicitly removed grade, and an unrelated item with a forged grade. Verify both inputs stay unchanged and mutating the returned stack does not change the next result. Keep the existing crafting cases.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_recipe_contract",
+        "nuclear_rod_forming"
+      ],
+      "minutes": 24,
+      "assertion_case": "nuclear_rod_recipe_contract"
+    },
+    {
+      "id": "rod-former-work",
+      "title": "Implement paid two-input rod-forming work",
+      "prompt": "Implement the RodFormerWork contract in docs/nuclear/API.md using CentrifugeWork and RodFormerRecipe as references. Implement tick, paidJoules, constructors, and NBT read/write, including independent input bindings and a commit-time recheck. Do not refactor CentrifugeWork. Add nuclear_rod_former_work to NuclearMaterialCases. With a SimpleContainer(3), grade-3 concentrate and multiple blanks, assert partial payment changes no counts, excessive delivery is rejected, the last request is capped, and completion spends one of each input and adds exactly one grade-3 rod. Empty one input, tick again and verify no duplicate output. Do not register a device.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/RodFormerWork.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_former_work",
+        "nuclear_centrifuge_work",
+        "nuclear_rod_forming"
+      ],
+      "minutes": 48,
+      "assertion_case": "nuclear_rod_former_work"
+    },
+    {
+      "id": "rod-former-interruption",
+      "title": "Test interruptions of rod-forming work",
+      "prompt": "Add nuclear_rod_former_interruption to NuclearMaterialCases using the RodFormerWork contract. Pay partially, disable with a callback that fails if invoked and assert paid work is retained. In separate fixtures change the blank's custom name or the concentrate's grade and tick with zero energy; each swap must invalidate work. Obstruct output inside a final payment callback; assert both inputs survive, then clear the obstruction and prove exactly one completion without another energy request. Leave production code unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [
+        "rod-former-work"
+      ],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_former_interruption",
+        "nuclear_rod_former_work"
+      ],
+      "minutes": 32,
+      "assertion_case": "nuclear_rod_former_interruption"
+    },
+    {
+      "id": "rod-former-saves-config",
+      "title": "Test saved two-input work and cost validation",
+      "prompt": "Add nuclear_rod_former_saves_config to NuclearMaterialCases. Round-trip a partially paid operation at a small explicit cost using registry-backed NBT and named inputs, then finish with exactly the remaining work. Check restore with changed cost, missing input binding, unset grade, unknown version, and nonfinite or excessive paid value all discard saved progress. Check the custom-cost constructor rejects zero, negative, NaN and infinity. Show invalid state cannot yield a rod on a zero-power tick. Use the keys in API.md and leave production code unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [
+        "rod-former-work"
+      ],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_former_saves_config",
+        "nuclear_rod_former_work"
+      ],
+      "minutes": 39,
+      "assertion_case": "nuclear_rod_former_saves_config"
+    },
+    {
+      "id": "rod-former-automation",
+      "title": "Implement the rod former sided inventory",
+      "prompt": "Add RodFormerInventory extending TransparentNodeElementInventory with three fixed slots defined in API.md and a constructor accepting a TransparentNodeElement host. Use RodFormerRecipe for input checks on all faces and expose only the product for extraction. Do not register a device or invent a menu. Add nuclear_rod_former_automation to NuclearMaterialCases. Instantiate the inventory with a null host, supported by the existing inventory implementation. Exercise WorldlyContainer for all six faces: each slot is exposed once, both input roles are enforced, missing grade and wrong inputs are refused, and automation cannot insert into output or extract either input.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/RodFormerInventory.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_rod_former_automation",
+        "nuclear_rod_forming"
+      ],
+      "minutes": 36,
+      "assertion_case": "nuclear_rod_former_automation"
+    },
+    {
       "id": "ore-biome-overworld",
       "title": "Check ore biome registration",
       "prompt": "Extend existing OreWorldgen case. Assert eln:nuclear_ore placed feature exists and occurs in both plains and another normal Overworld biome generation settings. Follow the existing tungsten registry lookup and ctx.check patterns. Preserve all existing checks.",
@@ -13,7 +100,8 @@
       "game_tests": [
         "wp12_ore_worldgen_data"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "wp12_ore_worldgen_data"
     },
     {
       "id": "ore-biome-dimensions",
@@ -27,12 +115,13 @@
       "game_tests": [
         "wp12_ore_worldgen_data"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "wp12_ore_worldgen_data"
     },
     {
       "id": "ore-fortune-drops",
       "title": "Check fortune drops stay bounded",
-      "prompt": "Extend DropCase in OreDropCases. For both nuclear ore variants, obtain real server Block.getDrops using an iron pickaxe with Fortune III using the same registry and loot mechanisms already in the case. Sample a deterministic bounded set, assert each result contains only raw nuclear ore, counts between 1 and 4 inclusive, and at least one sample exceeds one. Do not modify production loot data.",
+      "prompt": "Extend DropCase in OreDropCases. For both nuclear ore variants use the actual block loot table and a BLOCK LootParams context with BLOCK_STATE, ORIGIN and TOOL set. Resolve the table from the ore's loot-table key and the server reloadable registries. Reuse the case's registry holder to enchant an iron pickaxe with Fortune III. Use the seeded LootTable.getRandomItems(LootParams, long) over a fixed, bounded sequence of nonzero seeds (e.g. 1\u201364); assert every result is only raw nuclear ore, counts are within 1\u20134, and each variant yields a count above one on at least one seed. Keep existing normal and Silk Touch Block.getDrops assertions and loot data.",
       "allowed_paths": [
         "src/main/java/mods/eln/gametest/cases/OreDropCases.java"
       ],
@@ -41,7 +130,8 @@
       "game_tests": [
         "ore_drops_raw"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "ore_drops_raw"
     },
     {
       "id": "ore-macerator-output",
@@ -55,7 +145,8 @@
       "game_tests": [
         "ore_drops_raw"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "ore_drops_raw"
     },
     {
       "id": "ore-macerator-stack",
@@ -69,7 +160,8 @@
       "game_tests": [
         "ore_drops_raw"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "ore_drops_raw"
     },
     {
       "id": "graded-stack-persistence",
@@ -83,7 +175,8 @@
       "game_tests": [
         "nuclear_reference_concentrate"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_reference_concentrate"
     },
     {
       "id": "graded-stack-network",
@@ -97,7 +190,8 @@
       "game_tests": [
         "nuclear_reference_concentrate"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_reference_concentrate"
     },
     {
       "id": "upgrade-output-capacity",
@@ -111,7 +205,8 @@
       "game_tests": [
         "nuclear_processing_boundary"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_processing_boundary"
     },
     {
       "id": "upgrade-input-purity",
@@ -125,7 +220,8 @@
       "game_tests": [
         "nuclear_processing_boundary"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_processing_boundary"
     },
     {
       "id": "upgrade-removal-roundtrip",
@@ -139,7 +235,8 @@
       "game_tests": [
         "nuclear_processing_boundary"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_processing_boundary"
     },
     {
       "id": "work-no-power",
@@ -153,7 +250,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-output-full",
@@ -167,7 +265,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-different-output",
@@ -181,7 +280,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-name-swap",
@@ -195,7 +295,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-reload-swap",
@@ -209,7 +310,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-invalid-delivery",
@@ -223,7 +325,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-corrupt-saves",
@@ -237,7 +340,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-disabled-stalls",
@@ -251,7 +355,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-final-step",
@@ -265,7 +370,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "work-merge-product",
@@ -279,7 +385,8 @@
       "game_tests": [
         "nuclear_centrifuge_work"
       ],
-      "minutes": 30
+      "minutes": 30,
+      "assertion_case": "nuclear_centrifuge_work"
     },
     {
       "id": "device-unpowered",
@@ -293,7 +400,8 @@
       "game_tests": [
         "nuclear_device_unpowered"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_unpowered"
     },
     {
       "id": "device-blocked-output",
@@ -307,7 +415,8 @@
       "game_tests": [
         "nuclear_device_blocked"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_blocked"
     },
     {
       "id": "device-invalid-grade",
@@ -321,7 +430,8 @@
       "game_tests": [
         "nuclear_device_max_grade"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_max_grade"
     },
     {
       "id": "device-upgrade-grade-two",
@@ -335,7 +445,8 @@
       "game_tests": [
         "nuclear_device_grade_two"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_grade_two"
     },
     {
       "id": "device-automation",
@@ -349,7 +460,8 @@
       "game_tests": [
         "nuclear_device_automation"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_automation"
     },
     {
       "id": "device-reload-midwork",
@@ -363,7 +475,159 @@
       "game_tests": [
         "nuclear_device_reload"
       ],
-      "minutes": 40
+      "minutes": 40,
+      "assertion_case": "nuclear_device_reload"
+    },
+    {
+      "id": "macerator-nuclear-powered",
+      "title": "Run raw ore through a wired macerator",
+      "prompt": "Add nuclear_powered_macerator to Wp10aCases. Adapt MaceratorProcessCase and Layout, using the actual macerator and named slots. Supply nominal voltage and two raw ore; allow one 8000 J operation (800\u20131200 powered ticks, or derive from nominal rating). Verify exactly one raw ore remains, output is one base-grade concentrate and at least one operation's energy was taken. Keep the copper case.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_powered_macerator",
+        "ore_drops_raw"
+      ],
+      "minutes": 33,
+      "assertion_case": "nuclear_powered_macerator"
+    },
+    {
+      "id": "macerator-nuclear-output",
+      "title": "Test macerator output backpressure and recovery",
+      "prompt": "Add nuclear_macerator_backpressure to Wp10aCases. Use the wired MaceratorProcessCase fixture with one raw ore and a grade-2 concentrate in output. Inspect after at least 100 powered ticks: zero work joules, no consumption and the grade-2 stack unchanged. Clear the obstruction using ctx.after, allow a complete operation, then verify one grade-1 result and no raw ore. No manual energy injection or changes to production code or existing cases.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_macerator_backpressure",
+        "ore_drops_raw"
+      ],
+      "minutes": 36,
+      "assertion_case": "nuclear_macerator_backpressure"
+    },
+    {
+      "id": "macerator-nuclear-reload",
+      "title": "Test macerator reload during paid work",
+      "prompt": "Add nuclear_macerator_reload to Wp10aCases. Run one raw ore in a supplied macerator with the existing layout. Use ctx.after and Reload.node from MachineApiCases.MidSaveCase after some paid work, before completion. Verify serialized progressJ and inventory survive reconstruction and use the reconstructed element. Leave enough ticks for the remainder but shorter than a full restart; verify exactly one base-grade concentrate and no remaining raw ore. Keep existing checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp10aCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_macerator_reload",
+        "ore_drops_raw"
+      ],
+      "minutes": 40,
+      "assertion_case": "nuclear_macerator_reload"
+    },
+    {
+      "id": "ore-fixed-seed-vein",
+      "title": "Exercise the registered ore feature with fixed seeds",
+      "prompt": "Add nuclear_ore_fixed_seed to Wp12Cases. Resolve the live eln:nuclear_ore configured feature from registries and call ConfiguredFeature.place with the world generator and seeded RandomSource. Run the same seed at the same origin twice after resetting a stone fixture with enough margins inside the disposable structure. Assert nonempty identical position sets, no ore in a nonreplaceable control, and only deepslate ore in a deepslate fixture. Restore fixture blocks using the existing OreVein cleanup style. This verifies the loaded vein algorithm, not entire freshly generated chunks. Do not change worldgen data.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp12Cases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_ore_fixed_seed",
+        "wp12_ore_worldgen_data"
+      ],
+      "minutes": 42,
+      "assertion_case": "nuclear_ore_fixed_seed"
+    },
+    {
+      "id": "nuclear-registry-compat",
+      "title": "Pin nuclear registry identities and save compatibility",
+      "prompt": "Add nuclear_registry_compat to NuclearMaterialCases. Check the regular nuclear items and blocks resolve by their existing registry IDs, including both ore BlockItem identities. Check the centrifuge registry stack and placed TransparentNode descriptor resolve to 8300, including registry-aware stack persistence. Check the historical Nuclear Alarm resolves at six-node ID 6592 and is a different item. Use BuiltInRegistries and existing descriptor/test APIs as references. Keep the manifest, registry and assets unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_registry_compat",
+        "nuclear_powered_centrifuge"
+      ],
+      "minutes": 34,
+      "assertion_case": "nuclear_registry_compat"
+    },
+    {
+      "id": "recipe-decoder-bad-grade",
+      "title": "Check the native recipe decoder rejects invalid grades",
+      "prompt": "Add nuclear_recipe_decode_grade to NuclearMaterialCases. Use registry-aware JsonOps and Recipe.DIRECT_CODEC to decode small valid and invalid shaped/shapeless samples. A valid graded ingredient and result must decode first. Reject fractional and out-of-range grade result values, and a component-aware input declaring an invalid grade. Keep samples in the test, leaving all shipped recipes and existing tests intact.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_recipe_decode_grade",
+        "nuclear_rod_forming",
+        "recipes_no_two_alike"
+      ],
+      "minutes": 32,
+      "assertion_case": "nuclear_recipe_decode_grade"
+    },
+    {
+      "id": "recipe-book-live",
+      "title": "Verify nuclear unlocks reference live recipe IDs",
+      "prompt": "Add nuclear_recipe_book_live to NuclearMaterialCases. Resolve the five shipped nuclear unlock advancements through the server advancement manager, following PipeCases.GuideAdvancements. Assert the exact expected reward recipe set for each and each ID resolves through RecipeManager. Check the centrifuge reward is a crafting recipe; assemble it from its loaded ingredients and verify the result. Extend NuclearRecipeUnlockTest for the packaged concentrate and centrifuge advancements and their inventory prerequisites. Keep all existing pack data and assertions.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java",
+        "src/test/java/mods/eln/nuclear/NuclearRecipeUnlockTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.NuclearRecipeUnlockTest"
+      ],
+      "game_tests": [
+        "nuclear_recipe_book_live",
+        "nuclear_rod_forming",
+        "recipes_no_two_alike"
+      ],
+      "minutes": 38,
+      "assertion_case": "nuclear_recipe_book_live"
+    },
+    {
+      "id": "jei-processing-data",
+      "title": "Verify JEI's macerator data and expose centrifuge examples",
+      "prompt": "Add a pure centrifugeUpgrades() method and small input/output/joules record to JeiPages. Build fresh grade 1 to 2 and 2 to 3 examples using NuclearProcessing.upgraded and CentrifugeWork. Add nuclear_jei_processing_data to NuclearMaterialCases. Verify the existing macerator route in JeiPages.MACHINES lists a station and exactly one explicit raw-ore recipe with the actual cost and base-grade output. Check both new data rows match live conversion and cost; mutating returned stacks must not affect a later call. No category registration, client code, layouts or visuals.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/compat/JeiPages.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_jei_processing_data",
+        "nuclear_powered_centrifuge",
+        "ore_drops_raw"
+      ],
+      "minutes": 35,
+      "assertion_case": "nuclear_jei_processing_data"
+    },
+    {
+      "id": "reactor-save-values",
+      "title": "Implement validated standalone reactor save values",
+      "prompt": "Implement NuclearReactorState and NuclearActiveCharge following API.md. State names are exact stable strings, not ordinals; parseSavedName returns Optional.empty for missing, lowercase or unknown names. The charge is a valid grade and positive integer remaining work; use exact CompoundTag int types and keys grade and remaining_work, returning Optional.empty when fields are absent or corrupt. Write a focused JUnit test for valid saves, invalid names, wrong NBT types and nonpositive work. No lifecycle, world logic, energy, consumption or device registration.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/NuclearReactorState.java",
+        "src/main/java/mods/eln/nuclear/NuclearActiveCharge.java",
+        "src/test/java/mods/eln/nuclear/NuclearReactorSaveValuesTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.NuclearReactorSaveValuesTest"
+      ],
+      "game_tests": [],
+      "minutes": 35
     }
   ]
 }

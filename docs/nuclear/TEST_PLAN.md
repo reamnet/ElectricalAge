@@ -28,3 +28,10 @@ Keep test worlds and reports disposable. Build with the two pinned JDKs and a de
 | Packaging integration | Re-run the full unit and dedicated GameTest suites and compare failure identities against the recorded baseline. Validate save/reload and asset/data pack decoding with the packaged JAR on dedicated server and matching client. Check the embedded revision and SHA-256. |
 
 Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCases`, `HpPlantCases`, `ShaftPlantCases` and `GuiPacketFuzzCases`. GameTests prove state and conservation. Client placement, rendering, sound and multiplayer each require their own evidence.
+
+## Stage 03 overnight queue
+
+- Queue B keeps all 26 tasks present at `e44437305` and adds 14. Each server test task has a named passing assertion so a pre-existing check or a misspelled case cannot satisfy its gate. Recipe data changes also trigger the native server recipe load and collision check. The queue's negative recipe test exercises the native codec with malformed grade data.
+- The rod former work and automation tasks exercise the registered material stacks, both input roles, component-bound payment, output backpressure and exact consumption. Reload restores only valid bindings at the same configured cost. The powered device and its final per-side capabilities get their own real node tests after integration.
+- Fixed-seed placement tests the decoded feature in a disposable fixture. The separate biome and Fortune checks use the loaded biome and loot registries. A fresh-chunk generation check remains part of Stage 03 integration.
+- Review independent candidates individually. The runner's exact-path, build and assertion gates provide evidence for review. Re-run the impacted tests together after integration, especially where multiple candidates extend the same case.

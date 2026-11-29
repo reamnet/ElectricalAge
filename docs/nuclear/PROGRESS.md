@@ -82,11 +82,29 @@ Commits `684e4eb0d` and `4977422b2` add component-aware fictional grade conversi
 
 ### Supplementary local Qwen queue
 
-`docs/nuclear/qwen-queue-b.json` contains 20 nonvisual tasks using existing ore, stack and work-state interfaces. Both the original kit runner and `tools/nuclear/run-qwen-verified.py` accepted it with `--dry-run`. The repository runner extends the V2 format with `game_tests`: after the normal offline `:jar` and optional JUnit checks, it runs the named dedicated GameTests in a separate task worktree and refuses a candidate if a named case emits no checks. The original kit runner ignores `game_tests`; use the repository runner. Candidate work still requires hosted review; no Qwen tasks were run in this session. Prime the dedicated Qwen Gradle cache including GameTest dependencies before an offline run, without concurrent builds in this worktree. Exact launch from the nuclear worktree:
-
-```bash
-source /tmp/eln-port-java-env.sh
-python3 tools/nuclear/run-qwen-verified.py --base 873d50413340bff25a371376a175875cf1291c2f --phase b --hours 18 --limit 20 --gradle-home "$HOME/.gradle-eln-nuclear-qwen"
-```
+`docs/nuclear/qwen-queue-b.json` began as the nonvisual processor verification queue and reached 26 tasks at `e44437305`. The repository runner extends version 2 with dedicated server validation. Use the current launch below.
 
 Remaining Stage 03: powered rod manufacturing through a component-aware two-input machine path, configurable options and JEI support, powered interaction and automation/reload tests on the actual node, final client GUI/model/port and multiplayer checks, fixed-seed ore-generation and fortune validation, repeat datagen, full regression versus the baseline, and push. The existing plate/macerator recipe path matches item identity but not grade; do not use it for graded inputs without solving that contract. Run the final pre-push checks and investigate failures before publishing.
+
+## V3 transition and overnight handoff
+
+Stage 01 and Queue A are complete. Stage 03 has the full material/ore slice, macerator registration and the wired centrifuge through the final menu-spacing checkpoint `e44437305`. The actual powered rod former still needs a node, EA Machine consumer and presentation. `RodFormerRecipe` supplies its component-aware material and slot contract. Queue B adds the independently testable work and inventory pieces, automation and reload tests, powered macerator tests, ore verification, recipe and JEI data checks, and small reactor save values. It has 40 tasks with two direct dependencies on the rod work task. The V3 Stage 03q run uses Queue B. Later reactor and hazards work can use new named queues without reusing B.
+
+Use the repository runner from this clean branch. Each task gets a fresh Codex session in its own worktree. `--no-merge` leaves candidates on their individual local task branches. The two rod follow-ups start from the validated work candidate. Logs, exact prompts, candidate SHAs and `results.jsonl` are under the printed run directory. Review the diffs and integrate accepted patches before wiring the device. Multiple independent test patches to the same fixture may need conflict resolution during review.
+
+```bash
+cd ~/projects/electrical-age-port/ElectricalAge-nuclear
+source /tmp/eln-port-java-env.sh
+python3 tools/nuclear/run-qwen-verified.py \
+  --base HEAD --phase b --hours 20 --limit 40 \
+  --profile local --provider lan-ollama --model qwen3.8:27b \
+  --ollama-url http://192.168.1.217:11434 \
+  --context 98304 --compact 85000 --catalog "$HOME/.codex/qwen96k-model.json" \
+  --gradle-home "$HOME/.gradle-eln-nuclear-qwen-v3" --check-minutes 20 --no-merge
+```
+
+Use this command on the committed preparation checkpoint. Adding `--dry-run` validates the committed queue and catalog without starting model sessions. The 20-hour cap is an upper bound. With the previous local task pace and dedicated server worktree checks, allow roughly 4–8 hours if tasks finish normally. Long retries and individual timeouts can extend the run. The Windows Ollama server must expose the requested 98,304-token context. The runner verifies it through the same API used for inference.
+
+The first Qwen cache lacked offline JUnit resolution metadata. A separate cache cloned from the validated Stage 03 Gradle home passed the offline production JAR, five focused JUnit tests and nine required dedicated server tests. Evidence is in ignored `build/nuclear-overnight/cache-prime-v3.log`. The previous full baseline failures remain documented above.
+
+Next hosted work starts with Sol reviewing Queue B and establishing the rod-former power and registration handoff. Terra then supplies its CAD, icon, indicators and two-input menu layout and checks the shipped Stage 03 art. Sol completes device wiring, powered progression, the JEI handoff, fresh-chunk/survival verification and the Stage 03 integration gate before moving to the reactor core.
