@@ -39,3 +39,20 @@ Queue A covers material registration, grade-preserving crafting, recipe unlocks,
 Ore registration, loot and worldgen wait for Terra's ore blockstate and models. Once that dependency is available, configured and placed features, mining tags and loot are suitable nonvisual tasks. The kit runner excludes `neoforge/biome_modifier` paths, so enabling the new feature needs a hosted integration edit. The first ore stage should replace the reference concentrate recipe once the survival processing route is ready.
 
 Materials use the vanilla clay-ball item definition pending Terra's asset pass. This slice has no placeable nuclear machine, port, reactor state, hazard, GUI or SCADA control. Client placement, visual inspection and multiplayer remain feature-stage tests.
+
+## Queue A integration checkpoint
+
+The reviewed candidate consists of 15 commits from `9a555b273` through `b86879db46fe50cd8cb5e3acd5a9b664ccfac05f`, based on `18f51e48a`. The correction and recovered test commit is `ad30957fd` (see `git rev-parse ad30957fd` for its full identity). All 17 queue tasks are represented: three material registrations, seven recipes, three unlock advancements, translations, and three test tasks. Candidate paths were checked against the literal queue allowlists; there are no Qwen-authored graphics. Existing IDs, native solver and historical goldens were unchanged.
+
+Review found that the three assembly recipes used `ingredients` where this Minecraft version requires `key`; the initial dedicated-server run failed registry loading on all three. The correction uses `key`. The rod-blank advancement had an extra recipe criterion and was corrected to the requested inventory criterion. The assembly test's missing-rod grid lacked its third slot and was corrected. The failed rod-forming worktree contained an extra blank line at EOF; its test was recovered and corrected, including a direct component-absence check. The failed unlock-test worktree failed offline dependency resolution; its Java pattern-variable scoping also required correction. No tests or snapshots were weakened.
+
+Changed files comprise `NuclearContent.java`, `NuclearLang.java`, the generated English language file and checksum, `NuclearMaterialCases.java`, `NuclearRecipeUnlockTest.java`, the seven `nuclear_rod_blank`, `nuclear_fuel_rod_grade_1` through `_3`, and `nuclear_fuel_assembly_grade_1` through `_3` recipe JSONs, and the three matching blank, rod and assembly advancement JSONs.
+
+| Check | Actual result |
+|---|---|
+| Baseline `:test --tests mods.eln.nuclear.NuclearGradeTest` at `18f51e48a` | Passed: 2 tests. |
+| `./gradlew --offline --no-daemon --max-workers=2 :test --tests mods.eln.nuclear.NuclearGradeTest --tests mods.eln.nuclear.NuclearRecipeUnlockTest :jar` | Passed: 5 JUnit tests and production JAR, after corrections. |
+| `./gradlew --offline --no-daemon --max-workers=2 runClientData` | Passed; one generated checksum refreshed. |
+| `./gradlew --offline --no-daemon --max-workers=2 -I build/nuclear-stage01/slice-gametest.gradle runGameTestServer -PelnGameTests=nuclear_reference_concentrate,nuclear_rod_forming,nuclear_fuel_assembly,recipes_no_two_alike,golden_recipes` | Initial run failed to load the three assembly recipes; corrected retry passed all 6 required tests. Recipe overlap reported 0 clashes among 2,015 recipes. Dedicated-server dev runtime; evidence in ignored `build/nuclear-stage01/queue-a-gametest*.log`. |
+
+The full suites were not rerun at this checkpoint. The previous full GameTest baseline had three named failures and the unfiltered root unit run was interrupted, as documented above. Queue A materials still use the vanilla placeholder model; no visual, survival placement, multiplayer, ore, machine, or save/reload gameplay validation was performed here. Next: Stage 03 Terra asset inventory and finished material/ore artwork, registration and worldgen, then powered centrifuge with dedicated tests and actual client evidence. Rod forming machinery remains a later checkpoint if the centrifuge fills the stage. Run the required full integration and pre-push checks before publishing.
