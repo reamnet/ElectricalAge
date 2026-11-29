@@ -1,0 +1,117 @@
+package mods.eln.nuclear;
+
+import mods.eln.fluid.FluidSaves;
+import mods.eln.fluid.FluidWorld;
+import mods.eln.sim.PhysicalConstant;
+import mods.eln.sim.fluid.EaUnits;
+import mods.eln.sim.fluid.FluidDevice;
+import mods.eln.sim.fluid.FluidEdge;
+import mods.eln.sim.fluid.FluidNode;
+import mods.eln.sim.fluid.Water;
+import mods.eln.sim.nbt.NbtThermalLoad;
+import net.minecraft.nbt.CompoundTag;
+
+import java.util.List;
+
+/** Books the reactor's game heat against the existing EA shell load and fluid network. */
+final class NuclearReactorFluid {
+    static final double REARM_K = 333.15;
+    static final double RATED_WATER_KG = 2;
+    private static final double PORT_K = 6e-11;
+    private static final double MAX_INTAKE_KG = 0.03;
+    private static final double VESSEL_VOLUME = 0.008;
+    private static final double STUB_VOLUME = 0.001;
+
+    final NbtThermalLoad shell = new NbtThermalLoad("shell", 0, 0.1, 1, 700);
+    final FluidNode vessel;
+    private final FluidNode feed;
+    private final FluidNode dome;
+    private final FluidDevice.Link steamCheck;
+    private double steamRate;
+
+    NuclearReactorFluid(int y) {
+        vessel = new FluidNode(VESSEL_VOLUME, y, 2.5, false);
+        feed = FluidNode.air(STUB_VOLUME, y, 1);
+        dome = new FluidNode(STUB_VOLUME, y + 2, 1, false);
+        steamCheck = new FluidDevice.Link(vessel, 1, dome, 1, PORT_K).kind(FluidEdge.Kind.CHECK);
+        steamCheck.open = 0;
+    }
+
+    List<FluidDevice.FluidPort> ports(NuclearReactorFootprint footprint) {
+        return List.of(port(feed, footprint.waterInlet(), 0.5), port(dome, footprint.steamOutlet(), 1));
+    }
+
+    private static FluidDevice.FluidPort port(FluidNode node, NuclearReactorFootprint.Port location, double draw) {
+        return new FluidDevice.FluidPort(node, location.position().asLong(), location.outward().toEnumFacing().get3DDataValue(),
+            draw, PORT_K);
+    }
+
+    List<FluidDevice.Link> links() { return List.of(steamCheck); }
+
+    double water() { return Math.clamp(vessel.mLiquid() / RATED_WATER_KG, 0, 1); }
+    double shellKelvin() { return shell.Tc + PhysicalConstant.Tref; }
+    double steamRate() { return steamRate; }
+
+    boolean fillWaterBucket() {
+        double kg = 1000 * EaUnits.KG_PER_MB_WATER;
+        if (waterRoom() < kg) return false;
+        EaUnits.addWater(vessel, kg, shell.ambient + PhysicalConstant.Tref, false);
+        return true;
+    }
+
+    private double waterRoom() { return Math.max(0, RATED_WATER_KG - vessel.mWater); }
+
+    void beforeStep() {
+        // The intake stub may see a mixed network. Transfer only its measured liquid water and the exact enthalpy removed.
+        double energy = feed.energy;
+        double water = EaUnits.drainLiquid(feed, Math.min(MAX_INTAKE_KG, waterRoom()));
+        if (water > 0) {
+            vessel.mWater += water;
+            vessel.energy += energy - feed.energy;
+            vessel.update();
+        }
+        steamCheck.open = vessel.T() >= Water.TB && vessel.mVapour() > 0 ? 1 : 0;
+    }
+
+    void exchangeHeat(int work) {
+        shell.integrateEnergy((double) work * NuclearReactorWork.JOULES_PER_WORK);
+        vessel.wallT = shellKelvin();
+        vessel.wallUA = 200 * (0.05 + 0.95 * Math.min(1, water() / 0.25));
+    }
+
+    void afterStep() {
+        shell.integrateEnergy(-vessel.wallJ);
+        double vapour = 0;
+        for (FluidEdge edge : FluidWorld.edgesOf(dome)) {
+            if (edge != steamCheck.edge) vapour += edge.a == dome ? edge.fVapour : -edge.fVapour;
+        }
+        steamRate = Math.max(0, vapour) / EaUnits.KG_PER_MB_STEAM;
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        shell.writeToNBT(tag, "");
+        FluidSaves.put(tag, "vessel", vessel);
+        FluidSaves.put(tag, "feed", feed);
+        FluidSaves.put(tag, "dome", dome);
+        return tag;
+    }
+
+    void load(CompoundTag tag) {
+        shell.readFromNBT(tag, "");
+        if (shellKelvin() <= 0 || shellKelvin() > NuclearReactorStatus.MAX_SHELL_K) shell.Tc = 0;
+        restore(tag, "vessel", vessel);
+        restore(tag, "feed", feed);
+        restore(tag, "dome", dome);
+        // The vessel can receive only water. A foreign/corrupt save must not supply that material to the outlet.
+        if (vessel.mAir != 0 || vessel.extra != null) vessel.fill(0, 0, Water.T_AMBIENT);
+    }
+
+    private static void restore(CompoundTag tag, String name, FluidNode node) {
+        var saved = FluidSaves.array(tag, name);
+        if (saved != null) {
+            FluidSaves.restore(node, saved);
+            node.update();
+        }
+    }
+}

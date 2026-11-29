@@ -75,6 +75,10 @@ public final class FluidPlacement {
 
     /** The fluid ports on a block: a voxel block's pipe ends, a device's ports, a multiblock's ports on that block. */
     public static java.util.List<FluidDevice.FluidPort> portsAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            var chunk = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk != null && chunk.getBlockEntity(pos) instanceof GhostPortHost host) return host.portsAt(pos.asLong());
+        }
         java.util.List<FluidDevice.FluidPort> ports = new java.util.ArrayList<>();
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         if (n instanceof mods.eln.node.voxel.VoxelNode v) ports.addAll(v.fluidPorts());

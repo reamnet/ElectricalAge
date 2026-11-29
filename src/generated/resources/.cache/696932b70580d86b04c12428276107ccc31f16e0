@@ -1,4 +1,4 @@
-// 26.3	2026-11-29T12:02:20.812193438	eln-global/EA models
+// 26.3	2026-11-29T16:43:13.695144986	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -196,6 +196,8 @@ f0ed42296ed8f581741e53ea14400c53a04c1ba2 assets/eln/blockstates/light_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/multicolor_fairy_lights_on_green_wire.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/north_american_meter_base.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_centrifuge.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_reactor.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_reactor_fragment.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/nuclear_rod_former.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/off_grid_inverter_charger.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/old_480v_arc_furnace.json

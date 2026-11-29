@@ -31,7 +31,11 @@ public final class NuclearLang {
         Map.entry("item.eln.nuclear_concentrate", "Reactor Concentrate"),
         Map.entry("item.eln.nuclear_fuel_assembly", "Reactor Fuel Assembly"),
         Map.entry("item.eln.nuclear_fuel_rod", "Reactor Fuel Rod"),
-        Map.entry("item.eln.nuclear_rod_blank", "Reactor Rod Blank"));
+        Map.entry("item.eln.nuclear_rod_blank", "Reactor Rod Blank"),
+        Map.entry("block.eln.nuclear_reactor", "Reactor Controller"),
+        Map.entry("block.eln.nuclear_reactor_fragment", "Reactor Housing"),
+        Map.entry("item.eln.nuclear_reactor", "Reactor Kit"),
+        Map.entry("item.eln.nuclear_spent_assembly", "Spent Reactor Assembly"));
 
     private NuclearLang() {
     }
