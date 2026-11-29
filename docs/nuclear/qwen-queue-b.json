@@ -140,6 +140,146 @@
         "nuclear_processing_boundary"
       ],
       "minutes": 30
+    },
+    {
+      "id": "work-no-power",
+      "title": "Check zero delivered power",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. For valid input, call tick repeatedly with a callback returning zero. Assert the paid amount remains zero and neither inventory slot changes.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-output-full",
+      "title": "Check a full output stalls work",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Put a compatible full product stack in output. Assert tick never invokes its energy callback, does not consume input and leaves paid work unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-different-output",
+      "title": "Check incompatible output stalls work",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Put a different item in output with valid input. Assert tick never invokes its energy callback, does not consume input and leaves inventory unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-name-swap",
+      "title": "Check a component swap cancels work",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Pay half the work against a named concentrate, replace it with a differently named concentrate of the same grade, then tick with zero delivered power. Assert paid work is reset and no output was produced.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-reload-swap",
+      "title": "Check reload against a changed input",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Pay half the work, save to CompoundTag and reload into a fresh CentrifugeWork, replace the input with another valid grade, and tick with zero delivered power. Assert no paid work survives and no output appears.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-invalid-delivery",
+      "title": "Reject invalid energy reports",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. For separate fresh valid inventories, test callbacks returning negative, NaN, infinity and more than requested. Assert no paid progress and no inventory output or consumption.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-corrupt-saves",
+      "title": "Reject corrupt saved work",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Write a partial valid operation to a tag; for separate tag copies replace paid with negative, NaN, infinity, and more than COST_JOULES. Read each in a new CentrifugeWork and assert paidJoules is zero. Do not alter implementation.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-disabled-stalls",
+      "title": "Check disabled operation never requests power",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. With a valid input and no previous work, call tick disabled with a callback that throws if invoked. Assert no progress and unchanged inventory; then enable and pay part of the operation to show it can start.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-final-step",
+      "title": "Check final step caps its power request",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Pay all but one joule in a valid operation, then request a much larger maximum. Capture the callback request and assert it equals one, exactly one product is made and exactly one input is consumed.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "work-merge-product",
+      "title": "Check compatible output merges once",
+      "prompt": "Extend CentrifugeWorkCase in NuclearMaterialCases. Use the existing SimpleContainer fixture and CentrifugeWork public methods. Keep all existing checks and production code unchanged. Place one matching grade-2 product in output, one grade-1 concentrate in input, and pay the complete cost. Assert output count is exactly two, input is empty, and a repeated tick cannot create a third output.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_centrifuge_work"
+      ],
+      "minutes": 30
     }
   ]
 }
