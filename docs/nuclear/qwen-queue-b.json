@@ -1,0 +1,145 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "id": "ore-biome-overworld",
+      "title": "Check ore biome registration",
+      "prompt": "Extend existing OreWorldgen case. Assert eln:nuclear_ore placed feature exists and occurs in both plains and another normal Overworld biome generation settings. Follow the existing tungsten registry lookup and ctx.check patterns. Preserve all existing checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp12Cases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "wp12_ore_worldgen_data"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "ore-biome-dimensions",
+      "title": "Check other dimensions exclude ore",
+      "prompt": "Extend existing OreWorldgen case. Verify the eln:nuclear_ore placed feature is absent from Nether wastes and End biome generation settings. Resolve actual registered feature and use the existing iteration pattern. Preserve all existing checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/Wp12Cases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "wp12_ore_worldgen_data"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "ore-fortune-drops",
+      "title": "Check fortune drops stay bounded",
+      "prompt": "Extend DropCase in OreDropCases. For both nuclear ore variants, obtain real server Block.getDrops using an iron pickaxe with Fortune III using the same registry and loot mechanisms already in the case. Sample a deterministic bounded set, assert each result contains only raw nuclear ore, counts between 1 and 4 inclusive, and at least one sample exceeds one. Do not modify production loot data.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/OreDropCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "ore_drops_raw"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "ore-macerator-output",
+      "title": "Check raw ore maceration output",
+      "prompt": "Extend existing DropCase in OreDropCases. Inspect the actual registered macerator recipe for nuclear raw ore and assert one input produces one nuclear concentrate of grade 1, with finite positive work and no random bonus; reject unrelated inputs as matching this exact recipe. Preserve the current recipe-existence check.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/OreDropCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "ore_drops_raw"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "ore-macerator-stack",
+      "title": "Check macerator recipe count bounds",
+      "prompt": "Extend existing DropCase in OreDropCases. Check the actual nuclear raw ore macerator recipe accepts a stack at count 1 and a full stack, rejects ItemStack.EMPTY and a different item, and its output copy is independent from the registered template (mutating a copy must not mutate a later copy). Leave machine code untouched.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/OreDropCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "ore_drops_raw"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "graded-stack-persistence",
+      "title": "Check rod and assembly stack persistence",
+      "prompt": "Extend ReferenceConcentrate in NuclearMaterialCases with NBT ItemStack.CODEC round trips for nuclear fuel rod and assembly at grades 1, 2, 3, preserving count and a custom name. Reuse its existing registry-aware NBT operations. Keep current checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reference_concentrate"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "graded-stack-network",
+      "title": "Check rod and assembly stack synchronization",
+      "prompt": "Extend ReferenceConcentrate in NuclearMaterialCases with RegistryFriendlyByteBuf ItemStack.STREAM_CODEC round trips for fuel rod and assembly at grades 1, 2, 3, preserving count and a custom name. Release every buffer in finally. Keep current checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_reference_concentrate"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "upgrade-output-capacity",
+      "title": "Check processor output capacity",
+      "prompt": "Extend ProcessingBoundary in NuclearMaterialCases to assert output with matching components and one remaining slot accepts a product, a different grade rejects it, an unrelated item rejects it, and an empty product is rejected. Leave NuclearProcessing unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_processing_boundary"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "upgrade-input-purity",
+      "title": "Check processor input isolation",
+      "prompt": "Extend ProcessingBoundary in NuclearMaterialCases. For valid named grade 1 and 2 inputs verify returned product changes do not mutate the original, and original changes after creation do not mutate the product. Reject rod and assembly stacks even when graded. Leave NuclearProcessing unchanged.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_processing_boundary"
+      ],
+      "minutes": 30
+    },
+    {
+      "id": "upgrade-removal-roundtrip",
+      "title": "Check missing grades remain invalid",
+      "prompt": "Extend ProcessingBoundary in NuclearMaterialCases. Save and reload a concentrate with its grade explicitly removed using registry-aware ItemStack.CODEC and verify NuclearProcessing.upgraded rejects the reloaded stack. Reuse NbtOps and registry access patterns from ReferenceConcentrate.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearMaterialCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "game_tests": [
+        "nuclear_processing_boundary"
+      ],
+      "minutes": 30
+    }
+  ]
+}
