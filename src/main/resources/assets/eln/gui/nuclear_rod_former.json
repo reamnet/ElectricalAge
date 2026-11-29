@@ -1,0 +1,18 @@
+{
+  "width": 176,
+  "height": 190,
+  "absolute": [
+    {"text": "title", "rect": [8, 6, 160, 9]},
+    {"text": "status", "rect": [8, 20, 160, 9]},
+    {"text": "power", "rect": [8, 32, 160, 9]},
+    {"text": "blank", "rect": [15, 49, 34, 9]},
+    {"text": "concentrate", "rect": [53, 49, 70, 9]},
+    {"text": "rod", "rect": [132, 49, 25, 9]},
+    {"slot": "0", "rect": [22, 61, 18, 18]},
+    {"slot": "1", "rect": [70, 61, 18, 18]},
+    {"progress": "work", "rect": [101, 62, 24, 16]},
+    {"slot": "2", "rect": [137, 61, 18, 18]},
+    {"text": "inventory", "rect": [8, 95, 160, 9]},
+    {"inventory": true, "rect": [7, 107, 162, 76]}
+  ]
+}

@@ -78,3 +78,21 @@ def centrifuge(d):
     d.point((12,11), fill='#91b568')
 
 icon('nuclear_centrifuge', centrifuge)
+
+def rod_former(d):
+    # Open-front press, two uprights, suspended ram and the green fictional blank.
+    d.polygon([(1,11),(8,8),(15,11),(15,13),(8,15),(1,13)], fill='#202d36')
+    d.polygon([(2,11),(8,9),(14,11),(8,13)], fill='#788a8d')
+    d.polygon([(2,12),(8,14),(8,15),(2,13)], fill='#315879')
+    d.polygon([(8,14),(14,12),(14,13),(8,15)], fill='#244760')
+    d.polygon([(3,5),(5,4),(5,11),(3,12)], fill='#34434a')
+    d.polygon([(11,4),(13,5),(13,12),(11,11)], fill='#35464e')
+    d.polygon([(3,4),(8,2),(13,4),(8,6)], fill='#3b515a')
+    d.polygon([(4,4),(8,3),(12,4),(8,5)], fill='#a4b4b0')
+    d.line([(8,5),(8,8)], fill='#c2c9bb', width=2)
+    d.line([(7,8),(9,8)], fill='#d2a749', width=2)
+    d.line([(8,9),(8,11)], fill='#92ac63', width=1)
+    d.point((3,10), fill='#76cc79')
+    d.point((4,10), fill='#edb746')
+
+icon('nuclear_rod_former', rod_former)

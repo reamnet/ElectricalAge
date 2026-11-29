@@ -23,7 +23,11 @@ public final class NuclearCentrifuge {
         // Input and output access hatches and the electrical terminal on the side.
         main.add(box(1.75, 2.1, 2.6, 2.0, 4.2, 5.4, "steel"));
         main.add(box(1.75, 2.1, 10.6, 2.0, 4.2, 13.4, "steel"));
-        main.add(box(5.0, 1.5, 0.8, 11.0, 3.6, 2.0, "castiron"));
+        // Both powered flanks use the standard EA floor-lug terminal.
+        main.add(box(5, .2, .8, 11, 1.3, 1.2, "darksteel"));
+        main.add(box(5, .2, 14.8, 11, 1.3, 15.2, "darksteel"));
+        main.addAll(OilKit.turned(OilKit.terminalPlate(), 1));
+        main.addAll(OilKit.turned(OilKit.terminalPlate(), 3));
         // Control plate on the front with two contrasting indicators.
         List<List<Mesh>> controls = MachineKit.controlBox(main, 2.4, 5.3, 8.0);
         List<Mesh> rotor = new ArrayList<>();
@@ -36,7 +40,9 @@ public final class NuclearCentrifuge {
         model.part("ledrun", controls.get(1));
         model.part("toggle", controls.get(2));
         model.origin("rotor", 8, 14.3, 8).spin("rotor", 'y');
-        model.hitbox(0.25, 0, 0.8, 15.4, 15.2, 15);
+        model.hitbox(0.25, 0, 1, 15.4, 15.2, 15);
+        model.hitbox(4.25, 0, 0, 11.75, 4.5, 1);
+        model.hitbox(4.25, 0, 15, 11.75, 4.5, 16);
         return List.of(model);
     }
 }
