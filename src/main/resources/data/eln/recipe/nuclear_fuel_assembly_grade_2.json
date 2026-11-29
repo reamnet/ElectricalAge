@@ -4,7 +4,7 @@
   "pattern": [
     "RPR"
   ],
-  "ingredients": {
+  "key": {
     "P": "eln:alloy_plate",
     "R": {
       "neoforge:ingredient_type": "neoforge:components",

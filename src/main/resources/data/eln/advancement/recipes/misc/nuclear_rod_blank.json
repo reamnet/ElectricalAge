@@ -10,18 +10,11 @@
           }
         ]
       }
-    },
-    "has_the_recipe": {
-      "trigger": "minecraft:recipe_unlocked",
-      "conditions": {
-        "recipes": "eln:nuclear_rod_blank"
-      }
     }
   },
   "requirements": [
     [
-      "has_alloy_plate",
-      "has_the_recipe"
+      "has_alloy_plate"
     ]
   ],
   "rewards": {

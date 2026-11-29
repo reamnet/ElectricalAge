@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +29,7 @@ public final class NuclearMaterialCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new ReferenceConcentrate());
         cases.add(new FuelAssemblyGrade());
+        cases.add(new RodForming());
     }
 
     private static final class ReferenceConcentrate implements TestCase {
@@ -146,7 +148,7 @@ public final class NuclearMaterialCases {
             }
 
             for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
-                var grid = CraftingInput.of(3, 1, List.of(rod(grade), new ItemStack(plate)));
+                var grid = CraftingInput.of(3, 1, List.of(rod(grade), new ItemStack(plate), ItemStack.EMPTY));
                 ctx.check("a missing second rod yields no assembly",
                     !craft(level, grid).is(NuclearContent.FUEL_ASSEMBLY.get()), grid.toString());
             }
@@ -162,6 +164,61 @@ public final class NuclearMaterialCases {
             return level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
                 .map(holder -> holder.value().assemble(grid))
                 .orElse(ItemStack.EMPTY);
+        }
+    }
+
+    private static final class RodForming implements TestCase {
+        public String id() {
+            return "nuclear_rod_forming";
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var plate = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("eln", "alloy_plate"));
+            var blankGrid = CraftingInput.of(2, 1, List.of(new ItemStack(plate), new ItemStack(Items.IRON_NUGGET)));
+            var blankResult = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, blankGrid, level)
+                .map(holder -> holder.value().assemble(blankGrid)).orElse(ItemStack.EMPTY);
+            ctx.check("plate plus iron nugget yields two ungraded blanks",
+                blankResult.is(NuclearContent.ROD_BLANK.get()) && blankResult.getCount() == 2
+                    && !blankResult.has(NuclearGrade.COMPONENT.get()), blankResult.toString());
+
+            for (var grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var concentrate = NuclearContent.CONCENTRATE.toStack();
+                concentrate.set(NuclearGrade.COMPONENT.get(), grade);
+                var grid = CraftingInput.of(2, 1, List.of(NuclearContent.ROD_BLANK.toStack(), concentrate));
+                var result = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
+                    .map(holder -> holder.value().assemble(grid)).orElse(ItemStack.EMPTY);
+                ctx.check("blank plus grade " + grade + " concentrate yields exactly one rod of that grade",
+                    result.is(NuclearContent.FUEL_ROD.get()) && result.getCount() == 1
+                        && NuclearGrade.read(result).orElse(0) == grade, result.toString());
+            }
+
+            var renamed = NuclearContent.CONCENTRATE.toStack();
+            renamed.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE);
+            renamed.set(DataComponents.CUSTOM_NAME, Component.literal("Renamed concentrate"));
+            var renamedGrid = CraftingInput.of(2, 1, List.of(NuclearContent.ROD_BLANK.toStack(), renamed));
+            var renamedResult = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, renamedGrid, level)
+                .map(holder -> holder.value().assemble(renamedGrid)).orElse(ItemStack.EMPTY);
+            ctx.check("a renamed valid concentrate still forms a rod",
+                renamedResult.is(NuclearContent.FUEL_ROD.get()) && renamedResult.getCount() == 1
+                    && NuclearGrade.read(renamedResult).orElse(0) == NuclearGrade.BASE, renamedResult.toString());
+
+            var stripped = NuclearContent.CONCENTRATE.toStack();
+            stripped.remove(NuclearGrade.COMPONENT.get());
+            var strippedGrid = CraftingInput.of(2, 1, List.of(NuclearContent.ROD_BLANK.toStack(), stripped));
+            ctx.check("a concentrate with the grade component removed does not form a rod",
+                level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, strippedGrid, level).isEmpty(), strippedGrid.toString());
+
+            var incomplete = CraftingInput.of(1, 1, List.of(NuclearContent.ROD_BLANK.toStack()));
+            ctx.check("a blank without a matching concentrate does not form a rod",
+                level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, incomplete, level).isEmpty(), incomplete.toString());
         }
     }
 }
