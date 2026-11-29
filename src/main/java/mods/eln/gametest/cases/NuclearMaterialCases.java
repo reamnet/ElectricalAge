@@ -31,6 +31,7 @@ public final class NuclearMaterialCases {
         cases.add(new FuelAssemblyGrade());
         cases.add(new RodForming());
         cases.add(new ProcessingBoundary());
+        cases.add(new CentrifugeWorkCase());
     }
 
     private static final class ReferenceConcentrate implements TestCase {
@@ -276,6 +277,55 @@ public final class NuclearMaterialCases {
             var forged = new ItemStack(Items.CLAY_BALL);
             forged.set(NuclearGrade.COMPONENT.get(), 1);
             ctx.check("unrelated item cannot be upgraded", mods.eln.nuclear.NuclearProcessing.upgraded(forged).isEmpty(), "");
+        }
+    }
+
+
+    private static final class CentrifugeWorkCase implements TestCase {
+        public String id() { return "nuclear_centrifuge_work"; }
+        public int ticks() { return 1; }
+        public void build(TestContext ctx) { }
+        public void measure(TestContext ctx) {
+            var inventory = new net.minecraft.world.SimpleContainer(2);
+            var work = new mods.eln.nuclear.CentrifugeWork();
+            var input = NuclearContent.CONCENTRATE.toStack();
+            input.set(DataComponents.CUSTOM_NAME, Component.literal("sample"));
+            inventory.setItem(0, input.copyWithCount(2));
+            double cost = mods.eln.nuclear.CentrifugeWork.COST_JOULES;
+            work.tick(inventory, 0, 1, true, cost / 2, requested -> requested);
+            ctx.check("partial paid work does not consume input", inventory.getItem(0).getCount() == 2 && work.paidJoules() == cost / 2, "");
+            var saved = new net.minecraft.nbt.CompoundTag();
+            work.write(saved);
+            var restored = new mods.eln.nuclear.CentrifugeWork();
+            restored.read(saved);
+            restored.tick(inventory, 0, 1, false, cost, requested -> { throw new AssertionError("disabled machine requested energy"); });
+            ctx.check("disabled work survives reload", restored.paidJoules() == cost / 2, "");
+            restored.tick(inventory, 0, 1, true, cost, requested -> requested);
+            var result = inventory.getItem(1);
+            ctx.check("paid work consumes once and preserves metadata", inventory.getItem(0).getCount() == 1
+                && result.getCount() == 1 && NuclearGrade.read(result).orElse(0) == 2
+                && Component.literal("sample").equals(result.get(DataComponents.CUSTOM_NAME)), result.toString());
+            restored.tick(inventory, 0, 1, true, cost / 2, requested -> requested);
+            var swapped = inventory.getItem(0).copy();
+            swapped.set(NuclearGrade.COMPONENT.get(), 2);
+            inventory.setItem(0, swapped);
+            restored.tick(inventory, 0, 1, true, cost, requested -> 0);
+            ctx.check("swapping grade discards paid work", restored.paidJoules() == 0 && inventory.getItem(1).getCount() == 1, "");
+            var blocked = new net.minecraft.world.SimpleContainer(2);
+            blocked.setItem(0, NuclearContent.CONCENTRATE.toStack());
+            var ready = new mods.eln.nuclear.CentrifugeWork();
+            ready.tick(blocked, 0, 1, true, cost, requested -> {
+                blocked.setItem(1, new ItemStack(Items.STONE));
+                return requested;
+            });
+            var pending = new net.minecraft.nbt.CompoundTag();
+            ready.write(pending);
+            var afterLoad = new mods.eln.nuclear.CentrifugeWork();
+            afterLoad.read(pending);
+            blocked.setItem(1, ItemStack.EMPTY);
+            afterLoad.tick(blocked, 0, 1, true, cost, requested -> { throw new AssertionError("work already paid"); });
+            ctx.check("paid completion resumes after output obstruction and reload", blocked.getItem(0).isEmpty()
+                && NuclearGrade.read(blocked.getItem(1)).orElse(0) == 2, blocked.getItem(1).toString());
         }
     }
 
