@@ -58,7 +58,7 @@ The server registers `eln:nuclear_rod_former` at EA descriptor ID 8301. The engi
 | Exported parts | `main` is the fixed housing including both terminals. `press` is the moving tool, with CAD origin (8, 10.5, 8) and a 2 px stroke along −Y from its rest pose. `toggle` uses the standard XN-facing lever, with its mount centred at (1.5, 7, 8) and its +X bound at the pivot. `ledpower`, `ledrun` and `ledfault` are individually addressable front indicators. |
 | Inventory and held item | Add the icon at `src/main/resources/assets/eln/textures/item/nuclear_rod_former.png`, matching the EA item icon set. Use the closed, de-energized model with the tool at rest for hand and dropped views. |
 
-The renderer applies `front.glRotateXnRef()` before drawing the parts. The standard floor lug uses `CableTerminals.FLANKS`. Sol will connect the CAD hitbox and lever to the descriptor and `MachineSwitch`, enable held-model rendering and remove the interim stock model references when the assets land.
+The renderer applies `front.glRotateXnRef()` before drawing the parts. The standard floor lug uses `CableTerminals.FLANKS`. Sol will connect the CAD hitbox and lever to the descriptor and `MachineSwitch`, enable held-model rendering and remove the interim baked block and item model references when the assets land.
 
 ### Animation and renderer fields
 
