@@ -229,3 +229,65 @@ The implementation is `b12577165`. The clean checkout at `c88be54ca115` produced
 | Additional unfiltered JUnit | Stopped while running the legacy `RouterDifferentialTest.pipesRouteAsBefore`. The focused tests and packaged regression supply this checkpoint's validation. |
 
 Stage 04 art integration, two-client acceptance and a complete generator-to-load plant remain for the next stage checkpoint.
+
+## Stage 04Q integration and recovery
+
+Commit `b95e6590def91ea0a5bd6a099e12a665bf8e5488` integrates all 40 Queue C requirements from `c88be54ca1159f5d90b4ffc6bfa06737eaa52786`. It retains coverage from the 24 passing candidates and recovers the 16 failed candidates. The 26 focused JUnit classes and 14 named dedicated cases are integrated together. The shared `NuclearReactorCases` additions were reconciled at their imports, registration points and fixture helpers. The candidate diffs were checked against each literal allowlist and reviewed against the live server contracts. The original worktrees and logs remain in `../ElectricalAge-nuclear-qwen-runs/c-20261129-170451-1107738/`.
+
+### Failure causes
+
+The offline gate reported 11 compilation failures and three JUnit assertion failures. Two more candidates reached the dedicated server and failed there. All 40 model sessions produced candidate source. Queue C recorded zero validation timeouts, missing dependency failures or blocked tasks. Gameplay implementation, V3 runner, dependencies, legacy IDs and historical golden snapshots retain the Stage 04 base.
+
+| Task | Underlying cause and recovery |
+|---|---|
+| `footprint-immutable-origin` | `cells::remove` needs an argument. The draft also expected a copy of an immutable list to be the same object. The recovered test checks values after actual mutation of the source position and exercises list mutation with valid calls. |
+| `binding-dimension-identity` | The installed `BlockPos` has no taking-`BlockPos` constructor, and its base type has no setter. The recovered mutable-position test asserts stable equality and hash while the source remains changed. |
+| `binding-malformed-world` | The test compared a required string to an `Optional` and used `not-a-valid-identifier`, a valid bare path in the default namespace. It now uses genuinely invalid identifier text and unwraps the valid control. |
+| `binding-malformed-position` | Java array initializers omitted `[]`, and the test chained NBT setters as if they returned the parent compound. It now replaces the native field and checks rejection of incorrect lengths, type and absence, with an exact signed position control. |
+| `work-entry-boundaries` | The adjacent floating-point value is `Math.nextDown`. The recovered test uses it before verifying exact threshold equality for each grade. |
+| `work-save-version` | A shared fixture compared required NBT strings and integers to `Optional`, so every case failed before its intended check. The repaired fixture reaches all four version mutations and the valid load. |
+| `work-save-valid-failed` | Two assertions compared the saved state string to `Optional<String>`. The recovered tests exercise both crafted and runtime-produced failed ledgers, retaining their legitimate reserve and partial charge. |
+| `status-codec-state-names` | The draft used `getKeys` and treated the typed getters as primitive or direct string values. `keySet` and checked unwraps verify the precise public schema and state names. |
+| `status-availability-normalization` | The draft treated `Optional<Boolean>` as `boolean` and integers as direct values. It now also supplies the inconsistent availability flags on the wire and verifies normalized re-encoding. |
+| `placement-fluid-obstruction` | The draft relied on a nonexistent `ChunkPos(BlockPos)` constructor. A local GameTest footprint supplies isolation and support. The source is explicitly replaced with air for the same-footprint positive control. |
+| `fragment-orphan-cleanup` | Missing `ServerLevel` import and nonexistent `ctx.at(BlockPos)` overload. The draft's new NBT compound also lacked the block-entity type ID. The combined fixture reuses the native full-metadata fragment reload path and verifies both cleanup paths and the untouched neighbour. |
+| `inventory-wrong-component` | Missing `NuclearGrade` import. The combined fixture waits for live formation, then checks all six sides, exact accepted components for each grade and both slot directions. |
+| `control-distance-and-witness` | Unsupported `ChunkPos(BlockPos)` construction hid an additional wrong ticket-removal call. The live linked fixture uses matched temporary ticket APIs and independently verifies the witness and player range after a successful start. |
+| `control-payload-codec` | One bucket supplies about 3.4% of rated coolant. Grade 1 requires 15%, so the supposedly valid START stayed OFF. A wet positive control proves an unknown action leaves state intact and the same-tick valid request can still start. |
+| `port-wrong-face-bucket` | The status method reference lacked its class import. The recovered test compares actual bucket exchanges, exact persisted water mass and the later public fill fraction in their respective units. |
+| `port-native-water-transfer` | The named transfer assertion passed. The standard persistence check failed because direct mass mutation injected the legacy crude alias, which normal restore expands into its constituent species. The fixture now supplies a registered diesel species through `EaUnits.add`, which also books its enthalpy. The native persistence check runs unchanged. |
+
+### Future local queues
+
+Queue A passed 15/17 at the original gate, Queue B passed 28/40 with two tasks withheld after a dependency failed, and Queue C passed 24/40 with all tasks attempted. The gates and workloads differ. Queue A ran no dedicated server validations. Queue B specified dedicated coverage for 39 tasks and Queue C for all 40. Queue C passed 17/26 unit candidates and 7/14 dedicated-fixture candidates. Both test types repeatedly used APIs from the wrong Minecraft version or assumed incorrect fixture preconditions. The source logs support supplying more precise API signatures and setup conditions as tasks become more involved. All failed sessions completed within their budgets. The earlier Queue A offline metadata miss and Queue B preflight cache miss were real environment issues. Queue C found the needed metadata and reached Java compilation, JUnit or the actual server.
+
+- Pin a small, compiled 26.3 example in each prompt that uses an unfamiliar API. Include optional NBT reads, exact tag checks and full-metadata entity reload, or the native chunk, bucket, fluid and transaction fixture that matches the task. The [native fixture conventions](API.md#native-fixture-conventions) identify the regression points.
+- Specify known-good preconditions and an independently observed effect in each negative test. Give live tasks the setup tick, required coolant/authorization, relevant units, poll or publish cadence and cleanup. Name the persistence pass whenever a fixture mutates live native fluid or inventory.
+- Pilot one save/codec task and one native fixture from a clean offline worktree before starting an overnight batch. Reuse the proven fixture, split tasks that mix multiple new runtime surfaces, and keep shared class additions independently registered for easy composition. Feed exact compiler or named assertion diagnostics into a targeted repair task when needed.
+- Keep the verified cache preflight and report compile, assertion, dependency, timeout and scope failures separately. Retain the V3 runner, independent worktrees, named dedicated gates, 98,304-token context, 85,000-token compaction and the graphical path constraints. Qwen has zero graphical assignments.
+
+### Engineering review
+
+| Area | Verified contract |
+|---|---|
+| Formation and ownership | Normal placement reserves 27 loaded cells only after clearance, nine supports and permissions are checked. Cancellation rolls back the placement and kit. Confirmed defects release matching UUID reservations. Unavailable cells suspend the owner and passive lookup leaves chunks unloaded. |
+| Persistence and inventory | Native reload preserves a legitimate bound partial charge, bounded reserve, inventory and pending spend. Invalid work data cannot create heat or spend. Native transactions reject wrong item components and roll back uncommitted insertions. A blocked spent slot retains one result and resumes its delivery once space returns. |
+| Control and synchronization | START/STOP uses the open menu ID, new session UUID, loaded dimension and controller identity, player authorization, range and live access witness. Flag changes are immediate and numeric tracking is sampled. Private inventory and save fields stay out of the public update tag. |
+| Fictional resource accounting | The work ledger spends integer game work into credited heat and finite residual reserve. The real EA feed pipe supplies measured water without putting the foreign species into the vessel. The native steam port supplies a real EA pipe. The full turbine-to-load game balance is a separate acceptance test. |
+
+### Verification
+
+Logs, the per-candidate audit, focused JUnit XML and disposable test worlds are under ignored `build/nuclear-stage04q/`. Both the combined dev run and the packaged run included all 14 named Queue C assertions and the Stage 03 and Stage 04 regression selection.
+
+| Check | Result |
+|---|---|
+| Focused root JUnit | 119 passed across 30 classes. |
+| Unfiltered `build test` | Passed in a clean checkout of the integration commit. Root JUnit passed 1,543 with six skips. CAD passed 18. Fluid core passed 102 with two skips. |
+| Combined dedicated GameTests | 59/59 passed. The mixed-fluid fixture conserved 0.5000 native kg of water within 0.1%, with about 0.4690 in the vessel. The vessel contained no foreign species and the native pipe persistence check passed. The recipe audit found zero clashes among 2,017 recipes. |
+| Packaged dedicated GameTests | 59/59 passed from `mods/eln.jar` using the exact verified production archive. |
+| Full pre-push dedicated GameTests | 2,255/2,258 passed, including all 14 Queue C assertions. The server exited 3 with the exact baseline failures. `golden_descriptors` and `golden_slots` reproduced all 611 and 366 failing assertions, and `jei_every_item_reachable` still lists only `nibble_memory_chip`. |
+| Repeat datagen | Both runs wrote zero files. All 4,521 generated outputs had identical hashes after both runs, and the verification checkout stayed clean. |
+| Production archive | `build/libs/eln-26.3-0.1.0-port.jar` embeds `b95e6590def9`. SHA-256 is `36fe0864a4ffe70ecaa551649348d2cc4f2d8c07ffe53926f264cf2d533d6318`. The archive contains the controller, reservation, menu, request, generated blockstates, translations and powered processor entries. The legacy registry manifest is byte-identical to `1021e5212`. |
+| Stage 05 layout dimensions | All 15 reactor and nine linked-console rectangles fit within the specified frames without overlap. Rendered appearance and translated label widths await the assets and client integration. |
+
+Stage 05 starts with the [Terra assignment](ASSETS.md#stage-04-terra-handoff). Terra designs the assets. Sol wires native blocks, screens, target bounds and linked status. Client captures, two-player dedicated acceptance and the complete turbine-to-load plant remain open before proceeding to Stage 06.

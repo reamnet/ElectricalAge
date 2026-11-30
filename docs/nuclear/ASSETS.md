@@ -147,7 +147,7 @@ Use the facing from the host block state and one `NuclearReactorStatus` from ser
 | COOLDOWN | Illuminate `led_cool` only | Link lamp on. Show Cooldown and the available readings. |
 | DAMAGED or FAILED | Illuminate `led_fault` only | Link lamp on. Show the distinct Damaged or Failed label and the available readings. |
 
-Use legible shapes or text to distinguish the four active lamp cues independently of color. Housing, collars and annunciator stay stationary. Each console button has a rest pose and moves separately in +X by up to 1 px during a press, returning on release. Its origin is the corresponding front centre in the model table, exported at (−7/16,−1/16,−3/16) for `start` and (−7/16,−1/16,3/16) for `stop`. Keep both travel envelopes within the console cell and keep their front selection boxes distinct. Press animation acknowledges local input. Lifecycle indicators follow the server snapshot. The first layout uses these visual cues and the existing block feedback.
+Use legible shapes or text to distinguish the four active lamp cues independently of color. Static mesh parts share their model origin. Housing, collars and annunciator stay stationary. Each console button has a rest pose and moves separately in +X by up to 1 px during a press, returning on release. Its origin is the corresponding front centre in the model table, exported at (−7/16,−1/16,−3/16) for `start` and (−7/16,−1/16,3/16) for `stop`. Keep both travel envelopes within the console cell and keep their front selection boxes distinct. Press animation acknowledges local input. Lifecycle indicators follow the server snapshot. The first layout uses these visual cues and the existing block feedback.
 
 ### Screen dimensions and data
 
@@ -155,12 +155,12 @@ Coordinates are EA layout rectangles `[left, top, width, height]` in GUI pixels.
 
 | Panel | Size | Layout |
 |---|---|---|
-| Reactor | 196 × 200 | Fuel label `[8,71,44,9]`, spent label `[50,71,43,9]`, slot 0 frame `[17,83,18,18]`, slot 1 frame `[61,83,18,18]`. Start action 0 `[100,83,42,18]`, Stop action 1 `[146,83,42,18]`. Inventory label `[17,104,162,9]` and inventory area `[17,117,162,76]`. |
+| Reactor | 196 × 200 | Fuel label `[8,71,42,9]`, spent label `[53,71,43,9]`, slot 0 frame `[17,83,18,18]`, slot 1 frame `[61,83,18,18]`. Start action 0 `[100,83,42,18]`, Stop action 1 `[146,83,42,18]`. Inventory label `[17,104,162,9]` and inventory area `[17,117,162,76]`. |
 | Linked control panel | 196 × 100 | Start action 0 `[8,75,86,18]` and Stop action 1 `[102,75,86,18]`. This menu has zero item slots. |
 
 The local menu's 16 × 16 item anchors are (18,84) and (62,84). Player slots 2–28 start at (18,118), with 18 px row and column pitch over three rows. Hotbar slots 29–37 start at (18,176). Text uses translations and the EA unit formatters. Check scaled GUI 1 and 2, including long state labels and the widest telemetry values. Remaining work is an integer game value, shell temperature is absolute kelvin, water is a fraction, steam is outward EA mB/s, and damage is a score from 0 to 100. The local slots show native synced item stacks. The annunciator has no screen.
 
-Sol supplies a server-published status view at the linked console and annunciator so either can display a loaded target outside client tracking range. Local menu actions and linked controls send the current menu ID, session UUID and Start/Stop action. The server remains responsible for authorization, binding, availability and lifecycle decisions. The screen has no server-side fuel simulation.
+Sol supplies a server-published status view at the linked console and annunciator so either can display a loaded target outside client tracking range. Show Start as enabled for an available OFF or DAMAGED target. Show Stop as enabled whenever the target is available. The server still checks current fuel, coolant, heat, pending output and authorization on each request. Local menu actions and linked controls send the current menu ID, session UUID and Start/Stop action. Use the same unavailable cue for an unlinked console and one whose target can no longer be resolved.
 
 ### Acceptance
 
