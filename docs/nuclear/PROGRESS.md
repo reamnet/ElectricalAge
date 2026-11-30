@@ -291,3 +291,7 @@ Logs, the per-candidate audit, focused JUnit XML and disposable test worlds are 
 | Stage 05 layout dimensions | All 15 reactor and nine linked-console rectangles fit within the specified frames without overlap. Rendered appearance and translated label widths await the assets and client integration. |
 
 Stage 05 starts with the [Terra assignment](ASSETS.md#stage-04-terra-handoff). Terra designs the assets. Sol wires native blocks, screens, target bounds and linked status. Client captures, two-player dedicated acceptance and the complete turbine-to-load plant remain open before proceeding to Stage 06.
+
+## Stage 05 graphical assets
+
+The reactor housing, linked console, annunciator, four item icons, two layouts, button motion helper and conservative per-cell geometry are authored. Paths, renderer inputs, exact boxes and Sol's integration checklist are recorded in [ASSETS](ASSETS.md#stage-05-graphical-delivery). These assets are not integrated into the server-published status or new panel registrations; native client and dedicated-server acceptance remain open. Stage 06 has not started.

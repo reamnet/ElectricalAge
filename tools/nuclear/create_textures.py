@@ -96,3 +96,32 @@ def rod_former(d):
     d.point((4,10), fill='#edb746')
 
 icon('nuclear_rod_former', rod_former)
+
+# Stage 05: inventory silhouettes, matching the blue industrial equipment palette.
+def reactor(d):
+    d.polygon([(1,5),(7,2),(14,5),(14,12),(8,15),(1,12)], fill='#202c35')
+    d.polygon([(2,5),(7,3),(13,5),(8,7)], fill='#a1b0ae')
+    d.polygon([(2,6),(7,8),(7,14),(2,12)], fill='#41627a')
+    d.polygon([(8,8),(13,6),(13,12),(8,14)], fill='#305069')
+    d.line([(3,7),(3,12)],fill='#8c9da0'); d.line([(6,8),(6,13)],fill='#8c9da0')
+    d.line([(9,8),(9,13)],fill='#85999c'); d.line([(12,7),(12,12)],fill='#85999c')
+    d.rectangle((3,9,5,11),fill='#26363d'); d.point((4,10),fill='#e5ba53')
+    d.line([(9,4),(11,5)],fill='#d6ded3')
+def console(d):
+    d.polygon([(3,4),(9,2),(13,4),(13,13),(7,15),(3,13)],fill='#26343d')
+    d.polygon([(4,5),(9,3),(12,5),(7,7)],fill='#9faeab')
+    d.polygon([(4,6),(7,8),(7,14),(4,12)],fill='#466c85')
+    d.polygon([(8,8),(12,6),(12,12),(8,14)],fill='#31536a')
+    d.rectangle((4,7,6,11),fill='#26343b'); d.point((5,8),fill='#e5bd55'); d.point((5,10),fill='#79c46f'); d.point((6,10),fill='#dc6350')
+def annunciator(d):
+    d.rectangle((3,2,12,14),fill='#26343d'); d.rectangle((4,3,11,13),fill='#486b80')
+    d.rectangle((4,5,11,10),fill='#202e35');
+    for x,c in [(5,'#80c77c'),(7,'#d6b655'),(9,'#d65e4f'),(11,'#ccd1c3')]: d.point((x,7),fill=c)
+    d.line((4,12,11,12),fill='#a1aeaa')
+def spent(d):
+    d.polygon([(4,2),(11,2),(12,4),(12,12),(10,14),(4,14),(3,12),(3,4)],fill='#28343a')
+    for x in (5,7,9,11): d.line((x,4,x,12),fill='#6d7970')
+    d.rectangle((4,2,11,3),fill='#a5aaa0'); d.rectangle((4,12,11,13),fill='#a5aaa0')
+    d.line((4,8,11,8),fill='#d9a849',width=2); d.line((5,7,7,9),fill='#2c3030'); d.line((9,7,11,9),fill='#2c3030')
+for name, painter in [('nuclear_reactor',reactor),('nuclear_control_panel',console),('nuclear_annunciator',annunciator),('nuclear_spent_assembly',spent)]:
+    icon(name,painter)

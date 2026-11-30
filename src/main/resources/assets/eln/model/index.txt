@@ -410,3 +410,7 @@ wirelesspaddleswitch/wirelesspaddleswitch.obj
 wirelesstoggleswitch/wirelesstoggleswitch.obj
 substation_stock/substation_stock.obj
 nuclearrodformer/nuclearrodformer.obj
+
+nuclearreactor/nuclearreactor.obj
+nuclearcontrolpanel/nuclearcontrolpanel.obj
+nuclearannunciator/nuclearannunciator.obj
