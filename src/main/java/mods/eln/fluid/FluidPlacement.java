@@ -78,6 +78,8 @@ public final class FluidPlacement {
         if (level instanceof net.minecraft.server.level.ServerLevel server) {
             var chunk = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk != null && chunk.getBlockEntity(pos) instanceof GhostPortHost host) return host.portsAt(pos.asLong());
+        } else if (level.isClientSide() && level.getBlockEntity(pos) instanceof GhostPortHost host) {
+            return host.portsAt(pos.asLong());
         }
         java.util.List<FluidDevice.FluidPort> ports = new java.util.ArrayList<>();
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));

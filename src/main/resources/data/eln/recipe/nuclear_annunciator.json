@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "eln:alloy_plate",
+    "L": "minecraft:redstone_lamp",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "ALA",
+    "ARA"
+  ],
+  "result": {
+    "id": "eln:nuclear_annunciator",
+    "count": 1
+  }
+}

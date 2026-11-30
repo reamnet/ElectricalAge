@@ -47,3 +47,10 @@ Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCa
 | Stage 03 regression | Re-run powered centrifuge, powered rod former, processing and graded item cases on the dedicated server. Check the recipe collision pass and compare the legacy registry manifest and historical goldens to the published checkpoint. |
 | Queue C | Validate the committed manifest and model catalog with the repository runner's dry run. A local candidate needs its offline JAR and exact JUnit selector or named dedicated assertion. Every candidate also runs at least one dedicated server check. Review each candidate's diff and retest the accepted set after integration. |
 | Client handoff | Following Terra's asset delivery, verify normal world interaction, authored port hit targets and collision in four facings, two-client session and telemetry behavior, and annunciation outside target tracking range. A complete turbine-to-load plant and the full dedicated suite remain integration gates. |
+
+## Stage 05I integration
+
+- Run `nuclear_reactor_formation_xn`, `_xp`, `_zn` and `_zp` for the rotated solid cell shapes, exact two face centres and public fragment routing metadata.
+- Run `nuclear_reactor_linked_panels` for binding through normal item use, button hit actions, authorization, independent telemetry, saved identity and rejection after replacement at the same coordinates.
+- Run `nuclear_reactor_turbine_load` for an initially cold existing steam turbine, an EA pipe route from the placed reactor and a 48 V heater. Compare positive measured steam output, turbine consumption, generated power and heater temperature against the dry baseline.
+- Record the two clients' native F2 views and distinguish actual menu, inventory and remote interactions from server-side tests. Keep visual defects with Terra and compare dedicated regression failure identities with the Stage 04Q baseline.

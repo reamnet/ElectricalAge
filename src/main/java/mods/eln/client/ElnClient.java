@@ -64,6 +64,10 @@ public final class ElnClient {
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.GAS, mods.eln.oil.Butadiene.GAS_FLOWING);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
+            e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearReactorContent.CONTROLLER_TYPE.get(),
+                ctx -> new mods.eln.nuclear.NuclearDeviceRenderer<>(true));
+            e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearReactorContent.PANEL_TYPE.get(),
+                ctx -> new mods.eln.nuclear.NuclearDeviceRenderer<>(false));
             e.registerBlockEntityRenderer(ElnRegistry.SIX_NODE_ENTITY.get(), ctx -> new SixNodeRender<>());
             e.registerBlockEntityRenderer(ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), ctx -> new TransparentNodeRender());
             // voxel nodes: parts baked in the chunk mesh by VoxelModel; six-node elements hosted there drawn as in six-node blocks
@@ -163,6 +167,7 @@ public final class ElnClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered.class, ClientKeys::beforeClick);
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent.class,
             e -> {
+                e.register(mods.eln.nuclear.NuclearReactorContent.MENU.get(), mods.eln.nuclear.NuclearReactorScreen::new);
                 e.register(ElnRegistry.NODE_MENU.get(), mods.eln.client.gui.ElnScreens::create);
                 e.register(ElnRegistry.XRAY_MENU.get(), mods.eln.client.gui.XRayScannerScreen::new);
                 e.register(ElnRegistry.BELT_MENU.get(), mods.eln.client.gui.BeltScreen::new);

@@ -43,7 +43,7 @@ public final class ElnLayouts {
         return null;
     }
 
-    static JsonObject json(String name) {
+    public static JsonObject json(String name) {
         var rm = Minecraft.getInstance().getResourceManager();
         var res = rm.getResource(Identifier.fromNamespaceAndPath(Eln.MODID, "gui/" + name + ".json"));
         if (res.isEmpty()) return null;

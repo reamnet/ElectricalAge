@@ -59,5 +59,6 @@ public final class NuclearContent {
 
     public static void addCreativeItems(CreativeModeTab.Output output) {
         ITEMS.getEntries().forEach(holder -> output.accept(holder.get()));
+        NuclearReactorContent.addCreativeItems(output);
     }
 }

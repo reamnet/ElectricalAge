@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-/** Shared range, identity and authorization checks for the local menu and future external devices. */
+/** Shared range, identity and authorization checks for the local menu and external controls. */
 public final class NuclearReactorControls {
     public static final int MAX_LINK_DISTANCE = 64;
     public static final int ACTION_INTERVAL = 4;
@@ -58,8 +58,19 @@ public final class NuclearReactorControls {
         };
         if (action == null) return false;
         var controller = menu.controller(player);
-        if (controller == null) return false;
+        return controller != null && apply(player, controller, action);
+    }
 
+    /** A physical button arrives through vanilla's validated block interaction. */
+    static boolean press(ServerPlayer player, NuclearPanelEntity panel, Action action) {
+        var world = player.level();
+        var pos = panel.getBlockPos();
+        if (!NuclearReactorMenu.nearAccess(player, pos) || !panel.isPresent(world, pos)) return false;
+        var controller = linked(world, pos, panel.target());
+        return controller != null && controller.authorized(player) && apply(player, controller, action);
+    }
+
+    private static boolean apply(ServerPlayer player, NuclearReactorController controller, Action action) {
         int tick = player.level().getServer().getTickCount();
         Integer last = LAST_ACTION.get(player);
         if (last != null && tick - last < ACTION_INTERVAL) return false;

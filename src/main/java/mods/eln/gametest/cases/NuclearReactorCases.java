@@ -12,6 +12,9 @@ import mods.eln.misc.Direction;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.nuclear.NuclearContent;
 import mods.eln.nuclear.NuclearGrade;
+import mods.eln.nuclear.NuclearPanelEntity;
+import mods.eln.oil.ElectricHeaterElement;
+import mods.eln.oil.SteamGeneratorElement;
 import mods.eln.nuclear.NuclearReactorBinding;
 import mods.eln.nuclear.NuclearReactorContent;
 import mods.eln.nuclear.NuclearReactorController;
@@ -36,6 +39,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -45,6 +49,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -73,6 +78,8 @@ public final class NuclearReactorCases {
         cases.add(new Formation(Direction.ZN, 0));
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Plant());
+        cases.add(new TurbinePlant());
+        cases.add(new LinkedPanels());
         cases.add(new Reload());
         cases.add(new ProtectedPlacement());
         cases.add(new SpentBackpressure());
@@ -131,6 +138,13 @@ public final class NuclearReactorCases {
             var prior = reactor.binding();
             var footprint = reactor.footprint();
             ctx.check("complete footprint becomes available", reactor.status().formed() && reactor.status().available(), reactor.status().toString());
+            ctx.check("every rotated cell has Terra's solid shape for collision and selection", footprint.cells().stream()
+                .allMatch(pos -> {
+                    var state = ctx.level().getBlockState(pos);
+                    var full = new AABB(BlockPos.ZERO);
+                    return state.getShape(ctx.level(), pos).bounds().equals(full)
+                        && state.getCollisionShape(ctx.level(), pos).bounds().equals(full);
+                }), front.name());
             checkPort(ctx, footprint.waterInlet());
             checkPort(ctx, footprint.steamOutlet());
             ctx.check("owner and ordinary fragments have no pipe ports",
@@ -160,7 +174,17 @@ public final class NuclearReactorCases {
         var ports = FluidPlacement.portsAt(ctx.level(), location.position());
         ctx.check("native port points out of " + location.position(),
             ports.size() == 1 && ports.getFirst().pos() == location.position().asLong()
-                && ports.getFirst().face() == location.outward().toEnumFacing().get3DDataValue(), ports.toString());
+                && ports.getFirst().face() == location.outward().toEnumFacing().get3DDataValue()
+                && ports.getFirst().at() == mods.eln.sim.fluid.FluidDevice.FluidPort.CENTRE, ports.toString());
+        var fragment = (NuclearReactorFragment) ctx.level().getBlockEntity(location.position());
+        var tag = fragment.getUpdateTag(ctx.level().registryAccess());
+        var receiver = (NuclearReactorFragment) NuclearReactorContent.FRAGMENT.get()
+            .newBlockEntity(location.position(), fragment.getBlockState());
+        receiver.onDataPacket(null, TagValueInput.create(ProblemReporter.DISCARDING, ctx.level().registryAccess(), tag));
+        var received = receiver.portsAt(location.position().asLong());
+        ctx.check("the fragment update packet publishes the routing face without owner data",
+            received.size() == 1 && received.getFirst().face() == location.outward().toEnumFacing().get3DDataValue()
+                && receiver.binding() == null && tag.keySet().equals(java.util.Set.of("cell", "port_face")), tag.toString());
     }
 
     private static final class Plant implements Fixture {
@@ -223,6 +247,169 @@ public final class NuclearReactorCases {
                 && reactor.inventory().getItem(NuclearReactorInventory.FUEL).getCount() == 1, reactor.status().toString());
             player.containerMenu = player.inventoryMenu;
             ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class TurbinePlant implements Fixture {
+        private NuclearReactorController reactor;
+        private SteamGeneratorElement turbine;
+        private ElectricHeaterElement heater;
+        private double peakWatts;
+        private double peakSteam;
+        private double peakExhaust;
+        private double initialHeaterTemperature;
+
+        @Override public String id() { return "nuclear_reactor_turbine_load"; }
+        @Override public int ticks() { return 580; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            turbine = (SteamGeneratorElement) ctx.placeTransparent(12 + (82 << 6), ctx.at(2, 1, 3));
+            heater = (ElectricHeaterElement) ctx.placeTransparent(82 << 6, ctx.at(3, 1, 3));
+            turbine.front = Direction.XN;
+            turbine.reconnect();
+            heater.front = Direction.ZN;
+            heater.reconnect();
+            PipeCases.lay(ctx, ctx.at(5, 4, 3), 1, 8, 0, 8, 8, 8, 8, 0, 8, 8);
+            for (int x = 3; x <= 4; x++) PipeCases.lay(ctx, ctx.at(x, 4, 3), 1, 0, 8, 8, 16, 8, 8);
+            PipeCases.lay(ctx, ctx.at(2, 4, 3), 1, 16, 8, 8, 8, 8, 8, 8, 0, 8);
+            for (int y = 2; y <= 3; y++) PipeCases.lay(ctx, ctx.at(2, y, 3), 1, 8, 0, 8, 8, 16, 8);
+
+            ctx.after(4, () -> {
+                initialHeaterTemperature = heater.thermal.Tc;
+                ctx.check("cold turbine starts with zero delivered power", Math.abs(turbine.source.getEffectiveP()) < 0.001, "");
+                for (int i = 0; i < 20; i++) fillBucket(ctx, reactor);
+                var fuel = NuclearContent.FUEL_ASSEMBLY.toStack();
+                fuel.set(NuclearGrade.COMPONENT.get(), NuclearGrade.MAX);
+                reactor.inventory().setItem(NuclearReactorInventory.FUEL, fuel);
+                var menu = attachMenu(ctx, reactor, player);
+                ctx.check("wet cold reactor starts with a grade-three assembly", action(player, menu, 0), reactor.status().toString());
+                player.containerMenu = player.inventoryMenu;
+            });
+            for (int tick = 20; tick < ticks(); tick += 20) {
+                ctx.after(tick, () -> {
+                    peakWatts = Math.max(peakWatts, turbine.source.getEffectiveP());
+                    peakSteam = Math.max(peakSteam, reactor.status().steamMbPerSecond());
+                    peakExhaust = Math.max(peakExhaust, turbine.steamRate);
+                });
+            }
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            String result = String.format(Locale.ROOT, "%.3f mB/s out of reactor, %.3f mB/s used by turbine, %.3f W, heater %+.3f K",
+                peakSteam, peakExhaust, peakWatts, heater.thermal.Tc - initialHeaterTemperature);
+            ctx.check("reactor steam drives an existing turbine and delivers electrical power to the heater",
+                peakSteam > 0 && peakExhaust > 0 && peakWatts > 0.1 && heater.thermal.Tc > initialHeaterTemperature
+                    && !turbine.isBurnt() && !heater.isBurnt(), result);
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class LinkedPanels implements Fixture {
+        private NuclearReactorController reactor;
+        private ServerPlayer player;
+        private BlockPos consolePos;
+        private BlockPos annunciatorPos;
+        private boolean started;
+        private boolean stopped;
+
+        @Override public String id() { return "nuclear_reactor_linked_panels"; }
+        @Override public int ticks() { return 26; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            consolePos = ctx.at(2, 1, 3);
+            annunciatorPos = ctx.at(2, 1, 5);
+            placePanel(ctx, consolePos, NuclearReactorContent.CONTROL_PANEL_ITEM.toStack(), 270);
+            placePanel(ctx, annunciatorPos, NuclearReactorContent.ANNUNCIATOR_ITEM.toStack(), 0);
+            ctx.after(4, () -> {
+                var console = panel(ctx, consolePos);
+                var announcer = panel(ctx, annunciatorPos);
+                ctx.check("normal panel item use links both devices to the live owner",
+                    reactor.binding().equals(console.target()) && reactor.binding().equals(announcer.target())
+                        && console.status().available() && announcer.status().available(), "");
+                for (int i = 0; i < 12; i++) fillBucket(ctx, reactor);
+                reactor.inventory().setItem(NuclearReactorInventory.FUEL, NuclearContent.FUEL_ASSEMBLY.toStack());
+                var viewer = ctx.player();
+                viewer.setPos(Vec3.atCenterOf(consolePos.west()));
+                press(ctx, viewer, 5);
+                ctx.check("a nearby unauthorized physical start leaves fuel and state alone",
+                    reactor.status().state() == NuclearReactorState.OFF && !reactor.inventory().getItem(0).isEmpty(), "");
+                press(ctx, player, 5);
+                started = reactor.status().state() == NuclearReactorState.RUNNING;
+                ctx.check("owner's Start button reaches the running state", started, reactor.status().toString());
+            });
+            ctx.after(9, () -> {
+                for (var pos : List.of(consolePos, annunciatorPos)) {
+                    var panel = panel(ctx, pos);
+                    var tag = panel.getUpdateTag(ctx.level().registryAccess());
+                    var block = panel.getBlockState().getBlock();
+                    var receiver = (NuclearPanelEntity) ((net.minecraft.world.level.block.EntityBlock) block)
+                        .newBlockEntity(pos, panel.getBlockState());
+                    receiver.onDataPacket(null, TagValueInput.create(ProblemReporter.DISCARDING, ctx.level().registryAccess(), tag));
+                    ctx.check("the panel update packet delivers running status without a target address",
+                        tag.keySet().equals(java.util.Set.of("status"))
+                            && receiver.status().state() == NuclearReactorState.RUNNING && receiver.target() == null, tag.toString());
+                    var saved = panel.saveWithFullMetadata(ctx.level().registryAccess());
+                    var restored = (NuclearPanelEntity) BlockEntity.loadStatic(pos, panel.getBlockState(), saved,
+                        ctx.level().registryAccess());
+                    ctx.check("panel save restores identity without persisting telemetry",
+                        restored != null && reactor.binding().equals(restored.target()) && !restored.status().available(), saved.toString());
+                }
+                press(ctx, player, 11);
+                stopped = reactor.status().state() == NuclearReactorState.COOLDOWN;
+            });
+            ctx.after(16, () -> {
+                ctx.level().removeBlock(reactor.getBlockPos(), false);
+                tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            });
+        }
+
+        private void placePanel(TestContext ctx, BlockPos pos, ItemStack stack, float yaw) {
+            player.setYRot(yaw);
+            player.setPos(Vec3.atCenterOf(pos.west()));
+            player.setItemInHand(HAND, stack);
+            var front = net.minecraft.core.Direction.WEST;
+            var ownerPos = reactor.getBlockPos();
+            var ownerHit = new BlockHitResult(Vec3.atCenterOf(ownerPos).relative(front, .5), front, ownerPos, false);
+            player.setShiftKeyDown(true);
+            try {
+                ctx.check("sneak-use programs the panel item", stack.useOn(new UseOnContext(player, HAND, ownerHit)).consumesAction(), "");
+            } finally {
+                player.setShiftKeyDown(false);
+            }
+            var below = pos.below();
+            var placeHit = new BlockHitResult(Vec3.atCenterOf(below).relative(UP, .5), UP, below, false);
+            ctx.check("normal item use places the bound panel", stack.useOn(new UseOnContext(player, HAND, placeHit)).consumesAction(), "");
+            player.setItemInHand(HAND, ItemStack.EMPTY);
+        }
+
+        private void press(TestContext ctx, ServerPlayer player, int zPixels) {
+            player.setPos(Vec3.atCenterOf(consolePos.west()));
+            var hit = new BlockHitResult(Vec3.atLowerCornerOf(consolePos).add(.7 / 16, 7.0 / 16, zPixels / 16.0),
+                net.minecraft.core.Direction.WEST, consolePos, false);
+            ctx.level().getBlockState(consolePos).useWithoutItem(ctx.level(), player, hit);
+        }
+
+        private NuclearPanelEntity panel(TestContext ctx, BlockPos pos) {
+            return (NuclearPanelEntity) Objects.requireNonNull(ctx.level().getBlockEntity(pos));
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            ctx.check("physical buttons act separately and both devices reject a replacement at the same coordinates",
+                started && stopped && List.of(consolePos, annunciatorPos).stream().map(pos -> panel(ctx, pos))
+                    .allMatch(panel -> !panel.status().available() && panel.status().remainingWork() == 0), "");
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+            ctx.level().removeBlock(consolePos, false);
+            ctx.level().removeBlock(annunciatorPos, false);
         }
     }
 
@@ -1351,7 +1538,8 @@ public final class NuclearReactorCases {
             var footprint = reactor.footprint();
             var water = footprint.waterInlet();
             var feedPos = water.position().relative(water.outward().toEnumFacing());
-            PipeCases.lay(ctx, feedPos, 1, 8, 8, 0, 8, 8, 16);
+            // A large pipe holds this water charge and the foreign liquid below capacity.
+            PipeCases.lay(ctx, feedPos, 2, 8, 8, 0, 8, 8, 16);
             feed = pipe(ctx, feedPos);
             ctx.after(4, () -> {
                 var node = FluidWorld.nodeFor(feed.fluid);
@@ -1359,7 +1547,11 @@ public final class NuclearReactorCases {
                 introducedWater = node.mass(SpeciesRegistry.WATER);
                 var reg = SpeciesRegistry.get();
                 foreign = reg.id("eln:diesel");
-                foreignKilograms = 0.6 * node.volume * reg.byId(foreign).rhoL;
+                foreignKilograms = 0.25 * node.volume * reg.byId(foreign).rhoL;
+                ctx.check("the mixed charge leaves room for a gas cap",
+                    introducedWater / Water.RHO_L + foreignKilograms / reg.byId(foreign).rhoL < 0.9 * node.volume, "");
+                ctx.check("the feed pipe couples to the reactor's intake",
+                    !FluidPlacement.partners(ctx.level(), reactor.fluidPorts().getFirst()).isEmpty(), "");
                 EaUnits.add(node, foreign, foreignKilograms, Water.T_AMBIENT, false);
                 ctx.check("the feed pipe holds the measured water beside a registered foreign species",
                     introducedWater > 0 && node.mass(foreign) > 0, String.format("%.4f kg water, %.4f kg %s",

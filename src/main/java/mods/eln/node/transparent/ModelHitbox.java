@@ -92,6 +92,12 @@ public final class ModelHitbox {
         return collisions.computeIfAbsent(front, f -> turnedShape(collisionBoxes, f));
     }
 
+    /** Authored boxes in cell-local pixels, using the same shape for selection and collision. */
+    public static ModelHitbox fromPixels(List<double[]> pixels) {
+        List<double[]> blocks = pixels.stream().map(box -> java.util.Arrays.stream(box).map(v -> v / 16).toArray()).toList();
+        return new ModelHitbox(blocks, blocks);
+    }
+
     static VoxelShape turnedShape(List<double[]> boxes, Direction f) {
         VoxelShape s = Shapes.empty();
         for (double[] b : boxes) {

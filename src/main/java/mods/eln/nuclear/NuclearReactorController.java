@@ -12,6 +12,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -133,6 +134,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         fluid.shell.ambient = Ambient.relative(level, worldPosition);
         Eln.simulator.addThermalLoad(fluid.shell);
         FluidWorld.add(this);
+        publishPorts();
         publish();
     }
 
@@ -142,6 +144,16 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         CONNECTED.remove(this);
         FluidWorld.remove(this);
         Eln.simulator.removeThermalLoad(fluid.shell);
+        publishPorts();
+    }
+
+    private void publishPorts() {
+        if (level instanceof ServerLevel server) {
+            for (var port : ports) {
+                var pos = BlockPos.of(port.pos());
+                if (isLoaded(server, pos)) server.getChunkSource().blockChanged(pos);
+            }
+        }
     }
 
     void suspend() {
@@ -276,6 +288,11 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        handleUpdateTag(input);
+    }
 
     @Override
     public void handleUpdateTag(ValueInput input) {

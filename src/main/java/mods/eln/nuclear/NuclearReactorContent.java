@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -25,7 +26,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Additive registrations for the fixed reactor. The art handoff will enable creative and menu presentation. */
+/** Additive registrations for the fixed reactor. The reactor and panels use native registry identities. */
 public final class NuclearReactorContent {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Eln.MODID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Eln.MODID);
@@ -34,9 +35,9 @@ public final class NuclearReactorContent {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Eln.MODID);
 
     public static final DeferredBlock<NuclearReactorBlock> CONTROLLER =
-        BLOCKS.registerBlock("nuclear_reactor", p -> new NuclearReactorBlock(p, true), NuclearReactorContent::properties);
+        BLOCKS.registerBlock("nuclear_reactor", p -> new NuclearReactorBlock(p.dynamicShape(), true), NuclearReactorContent::properties);
     public static final DeferredBlock<NuclearReactorBlock> FRAGMENT =
-        BLOCKS.registerBlock("nuclear_reactor_fragment", p -> new NuclearReactorBlock(p, false), NuclearReactorContent::properties);
+        BLOCKS.registerBlock("nuclear_reactor_fragment", p -> new NuclearReactorBlock(p.dynamicShape(), false), NuclearReactorContent::properties);
     public static final DeferredItem<NuclearReactorItem> KIT =
         ITEMS.registerItem("nuclear_reactor", NuclearReactorItem::new);
     public static final DeferredItem<Item> SPENT_ASSEMBLY =
@@ -46,6 +47,16 @@ public final class NuclearReactorContent {
         CONTROLLER_TYPE = ENTITIES.register("nuclear_reactor", () -> new BlockEntityType<>(NuclearReactorController::new, CONTROLLER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NuclearReactorFragment>>
         FRAGMENT_TYPE = ENTITIES.register("nuclear_reactor_fragment", () -> new BlockEntityType<>(NuclearReactorFragment::new, FRAGMENT.get()));
+    public static final DeferredBlock<NuclearPanelBlock> CONTROL_PANEL = BLOCKS.registerBlock(
+        "nuclear_control_panel", p -> new NuclearPanelBlock(p.dynamicShape(), true), NuclearReactorContent::properties);
+    public static final DeferredBlock<NuclearPanelBlock> ANNUNCIATOR = BLOCKS.registerBlock(
+        "nuclear_annunciator", p -> new NuclearPanelBlock(p.dynamicShape(), false), NuclearReactorContent::properties);
+    public static final DeferredItem<NuclearPanelItem> CONTROL_PANEL_ITEM =
+        ITEMS.registerItem("nuclear_control_panel", p -> new NuclearPanelItem(CONTROL_PANEL.get(), p));
+    public static final DeferredItem<NuclearPanelItem> ANNUNCIATOR_ITEM =
+        ITEMS.registerItem("nuclear_annunciator", p -> new NuclearPanelItem(ANNUNCIATOR.get(), p));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NuclearPanelEntity>> PANEL_TYPE =
+        ENTITIES.register("nuclear_panel", () -> new BlockEntityType<>(NuclearPanelEntity::new, CONTROL_PANEL.get(), ANNUNCIATOR.get()));
     public static final DeferredHolder<MenuType<?>, MenuType<NuclearReactorMenu>> MENU =
         MENUS.register("nuclear_reactor", () -> new MenuType<>(
             (IContainerFactory<NuclearReactorMenu>) NuclearReactorMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -54,6 +65,12 @@ public final class NuclearReactorContent {
 
     private static BlockBehaviour.Properties properties(BlockBehaviour.Properties p) {
         return p.strength(3.5f, 8f).sound(SoundType.METAL).pushReaction(PushReaction.IMMOVEABLE).noLootTable();
+    }
+
+    static void addCreativeItems(CreativeModeTab.Output output) {
+        output.accept(KIT.get());
+        output.accept(CONTROL_PANEL_ITEM.get());
+        output.accept(ANNUNCIATOR_ITEM.get());
     }
 
     static void register(IEventBus bus) {

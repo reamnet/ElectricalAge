@@ -3,12 +3,14 @@ package mods.eln.nuclear;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -21,6 +23,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 
@@ -58,7 +62,7 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
-        if (controller || !stack.is(Items.WATER_BUCKET)) return InteractionResult.PASS;
+        if (controller || !stack.is(Items.WATER_BUCKET)) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (!(level instanceof ServerLevel server) || !server.mayInteract(player, pos)) return InteractionResult.PASS;
         if (!(NuclearReactorController.loadedEntity(server, pos) instanceof NuclearReactorFragment part)) {
             return InteractionResult.PASS;
@@ -67,6 +71,30 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
         if (owner == null || !owner.fillWaterBucket(pos, hit.getDirection())) return InteractionResult.PASS;
         if (!player.hasInfiniteMaterials()) player.setItemInHand(hand, new ItemStack(Items.BUCKET));
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!controller || !(level.getBlockEntity(pos) instanceof NuclearReactorController reactor)) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer sender && reactor.binding() != null) {
+            NuclearReactorMenu.open(sender, pos, reactor.binding(), NuclearReactorControls.LOCAL);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return NuclearGeometry.housing(NuclearGeometry.front(state), offset(level, pos), false);
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return NuclearGeometry.housing(NuclearGeometry.front(state), offset(level, pos), true);
+    }
+
+    private BlockPos offset(BlockGetter level, BlockPos pos) {
+        if (controller) return BlockPos.ZERO;
+        return level.getBlockEntity(pos) instanceof NuclearReactorFragment part ? part.cellOffset() : null;
     }
 
     @Override

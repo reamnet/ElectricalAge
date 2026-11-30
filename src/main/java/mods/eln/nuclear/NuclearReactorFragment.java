@@ -3,6 +3,11 @@ package mods.eln.nuclear;
 import mods.eln.fluid.GhostPortHost;
 import mods.eln.sim.fluid.FluidDevice.FluidPort;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,6 +19,8 @@ import java.util.List;
 /** A physical reservation with only the original owner's address. No inventory, work or fluid state lives here. */
 public final class NuclearReactorFragment extends BlockEntity implements GhostPortHost {
     private NuclearReactorBinding binding;
+    private BlockPos clientOffset;
+    private int clientFace = -1;
 
     NuclearReactorFragment(BlockPos pos, BlockState state) {
         super(NuclearReactorContent.FRAGMENT_TYPE.get(), pos, state);
@@ -26,6 +33,34 @@ public final class NuclearReactorFragment extends BlockEntity implements GhostPo
     }
 
     public NuclearReactorBinding binding() { return binding; }
+
+    BlockPos cellOffset() {
+        return binding == null ? clientOffset : worldPosition.subtract(binding.position());
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = new CompoundTag();
+        var offset = cellOffset();
+        if (offset != null) tag.put("cell", BlockPos.CODEC.encodeStart(NbtOps.INSTANCE, offset).getOrThrow());
+        var ports = portsAt(worldPosition.asLong());
+        if (!ports.isEmpty()) tag.putInt("port_face", ports.getFirst().face());
+        return tag;
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
+
+    @Override
+    public void onDataPacket(Connection connection, ValueInput input) {
+        handleUpdateTag(input);
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        clientOffset = input.read("cell", BlockPos.CODEC).orElse(null);
+        clientFace = input.getIntOr("port_face", -1);
+    }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
@@ -69,7 +104,11 @@ public final class NuclearReactorFragment extends BlockEntity implements GhostPo
 
     @Override
     public List<FluidPort> portsAt(long pos) {
-        if (worldPosition.asLong() != pos || !(level instanceof ServerLevel server)) return List.of();
+        if (worldPosition.asLong() != pos) return List.of();
+        if (!(level instanceof ServerLevel server)) {
+            // Only routing geometry is published. Client preview ports never participate in the solver.
+            return clientFace >= 0 && clientFace < 6 ? List.of(new FluidPort(null, pos, clientFace, 0, 0)) : List.of();
+        }
         var controller = NuclearReactorController.resolve(server, binding);
         return controller != null && controller.claims(worldPosition) ? controller.portsAt(pos) : List.of();
     }

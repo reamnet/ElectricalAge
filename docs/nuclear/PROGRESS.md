@@ -295,3 +295,13 @@ Stage 05 starts with the [Terra assignment](ASSETS.md#stage-04-terra-handoff). T
 ## Stage 05 graphical assets
 
 The reactor housing, linked console, annunciator, four item icons, two layouts, button motion helper and conservative per-cell geometry are authored. Paths, renderer inputs, exact boxes and Sol's integration checklist are recorded in [ASSETS](ASSETS.md#stage-05-graphical-delivery). These assets are not integrated into the server-published status or new panel registrations; native client and dedicated-server acceptance remain open. Stage 06 has not started.
+
+## Stage 05I integration
+
+The integration starts from `c2f1b7ab5`. It connects Terra's CAD, collision, particle and inventory assets to the native reactor and two new placeable devices. The owner menu and linked console use the authored layouts. Both remote devices publish their own server-sampled status. The kit, console and annunciator are craftable. The [player and programming contract](API.md#stage-05i-panels-and-client-interaction) describes linking and controls.
+
+The first packaged run passed both new named cases. Steam from the installed reactor reached the existing 48 V turbine and generated a peak 1,085 W for an electrical heater. The heater rose 16.8 K. The recipe audit reported zero collisions across 2,020 crafting recipes. The focused JUnit run and two datagen passes completed successfully, and the second datagen wrote zero files.
+
+The mixed-liquid Queue C test exposed an overloaded pipe fixture. A retry against the exact Stage 04Q JAR reproduced the stall, and one Stage 05I retry transferred water but missed conservation. The original fixture put 0.500 kg of water plus diesel into a 0.0675 L pipe. A larger pipe gives the same water charge and a larger diesel charge a gas cap. The correction retains the original transfer, purity and 0.1% conservation assertions, adds coupling and capacity preconditions, and passed its isolated packaged retry.
+
+The first native client captured the reactor and local menu. It revealed a dark housing from light sampled inside an opaque cell, and absent live telemetry from Minecraft's incremental packet handler. The runtime now samples the exposed front and explicitly decodes both chunk and incremental update paths. Full and final-package checks are tracked below as they complete.
