@@ -1,12 +1,17 @@
 package mods.eln.gametest.cases;
 
+import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
+import java.util.Optional;
 import mods.eln.fluid.FluidPlacement;
+import mods.eln.fluid.FluidSaves;
 import mods.eln.fluid.FluidWorld;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.nuclear.NuclearContent;
+import mods.eln.nuclear.NuclearGrade;
 import mods.eln.nuclear.NuclearReactorBinding;
 import mods.eln.nuclear.NuclearReactorContent;
 import mods.eln.nuclear.NuclearReactorController;
@@ -16,13 +21,21 @@ import mods.eln.nuclear.NuclearReactorFragment;
 import mods.eln.nuclear.NuclearReactorInventory;
 import mods.eln.nuclear.NuclearReactorMenu;
 import mods.eln.nuclear.NuclearReactorState;
+import mods.eln.nuclear.NuclearReactorStatus;
+import mods.eln.sim.fluid.EaUnits;
+import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -37,6 +50,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -63,6 +77,20 @@ public final class NuclearReactorCases {
         cases.add(new ProtectedPlacement());
         cases.add(new SpentBackpressure());
         cases.add(new ChunkEviction());
+        cases.add(new RegistryAdditions());
+        cases.add(new SupportRequired());
+        cases.add(new Overlap());
+        cases.add(new LiquidObstruction());
+        cases.add(new ForeignFragment());
+        cases.add(new UnloadedLookup());
+        cases.add(new FragmentOrphanCleanup());
+        cases.add(new AutomationGrades());
+        cases.add(new AutomationRollback());
+        cases.add(new ControlAuthorization());
+        cases.add(new ControlAccess());
+        cases.add(new ActionCodec());
+        cases.add(new WaterFace());
+        cases.add(new NativeWaterFilter());
     }
 
     private interface Fixture extends TestCase {
@@ -240,7 +268,7 @@ public final class NuclearReactorCases {
                     && status.state() != NuclearReactorState.RUNNING && status.remainingWork() == remaining
                     && reactor.inventory().getItem(0).getCount() == 1, status.toString());
                 var wire = reactor.getUpdateTag(ctx.level().registryAccess());
-                var snapshot = mods.eln.nuclear.NuclearReactorStatus.CODEC.parse(NbtOps.INSTANCE, wire.get("status")).result().orElse(null);
+                var snapshot = NuclearReactorStatus.CODEC.parse(NbtOps.INSTANCE, wire.get("status")).result().orElse(null);
                 ctx.check("public update carries status and has no private save or inventory content",
                     wire.keySet().equals(java.util.Set.of("status")) && status.equals(snapshot), wire.toString());
                 var crossDimension = new NuclearReactorBinding(Identifier.parse("minecraft:the_nether"), binding.position(), binding.identity());
@@ -422,6 +450,957 @@ public final class NuclearReactorCases {
                 else chunks.removeTicketWithRadius(TicketType.FORCED, chunk, 2);
             }
         }
+    }
+
+    /**
+     * Registry additions: Stage 04 adds the controller's block, item, entity type and menu under
+     * eln:nuclear_reactor, the fragment's block and entity type under eln:nuclear_reactor_fragment and the
+     * ungraded spent assembly under eln:nuclear_spent_assembly, adds no fragment item, and the Stage 03
+     * processors keep their transparent nodes 8300 and 8301.
+     */
+    private static final class RegistryAdditions implements Fixture {
+        @Override public String id() { return "nuclear_reactor_registry_additions"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var controller = Identifier.fromNamespaceAndPath("eln", "nuclear_reactor");
+            var fragment = Identifier.fromNamespaceAndPath("eln", "nuclear_reactor_fragment");
+            var spentId = Identifier.fromNamespaceAndPath("eln", "nuclear_spent_assembly");
+
+            boolean controllerBlock = BuiltInRegistries.BLOCK.containsKey(controller)
+                && BuiltInRegistries.BLOCK.getValue(controller) == NuclearReactorContent.CONTROLLER.get();
+            boolean controllerItem = BuiltInRegistries.ITEM.containsKey(controller)
+                && BuiltInRegistries.ITEM.getValue(controller) == NuclearReactorContent.KIT.get()
+                && BuiltInRegistries.ITEM.getValue(controller) instanceof mods.eln.nuclear.NuclearReactorItem;
+            boolean controllerType = BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(controller)
+                && BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(controller) == NuclearReactorContent.CONTROLLER_TYPE.get();
+            boolean controllerMenu = BuiltInRegistries.MENU.containsKey(controller)
+                && BuiltInRegistries.MENU.getValue(controller) == NuclearReactorContent.MENU.get();
+            boolean fragmentBlock = BuiltInRegistries.BLOCK.containsKey(fragment)
+                && BuiltInRegistries.BLOCK.getValue(fragment) == NuclearReactorContent.FRAGMENT.get();
+            boolean fragmentType = BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(fragment)
+                && BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(fragment) == NuclearReactorContent.FRAGMENT_TYPE.get();
+            var spent = BuiltInRegistries.ITEM.getOptional(spentId).orElse(null);
+            boolean spentItem = spent == NuclearReactorContent.SPENT_ASSEMBLY.get()
+                && !(spent instanceof mods.eln.nuclear.NuclearMaterialItem);
+            boolean ungraded = spent != null && mods.eln.nuclear.NuclearGrade.read(new ItemStack(spent)).isEmpty();
+            boolean noFragmentItem = !BuiltInRegistries.ITEM.containsKey(fragment);
+            var d8300 = mods.eln.Eln.transparentNodeItem.getDescriptor(8300);
+            var d8301 = mods.eln.Eln.transparentNodeItem.getDescriptor(8301);
+            boolean nodes = d8300 instanceof mods.eln.nuclear.CentrifugeDescriptor && d8300.parentItemDamage == 8300
+                && d8301 instanceof mods.eln.nuclear.RodFormerDescriptor && d8301.parentItemDamage == 8301
+                && "Nuclear Centrifuge".equals(d8300.name) && "Nuclear Rod Former".equals(d8301.name)
+                && "nuclear_centrifuge".equals(mods.eln.registry.ElnRegistry.nameOf("eln:transparent_node", 8300))
+                && "nuclear_rod_former".equals(mods.eln.registry.ElnRegistry.nameOf("eln:transparent_node", 8301));
+
+            ctx.check("qwen registry-additive-ids", controllerBlock && controllerItem && controllerType
+                    && controllerMenu && fragmentBlock && fragmentType && spentItem && ungraded
+                    && noFragmentItem && nodes,
+                "controller block/item/type/menu=" + controllerBlock + "/" + controllerItem + "/" + controllerType
+                    + "/" + controllerMenu + " fragment block/type=" + fragmentBlock + "/" + fragmentType
+                    + " spent=" + spentItem + " ungraded=" + ungraded + " noFragmentItem=" + noFragmentItem
+                    + " nodes=" + nodes);
+            ctx.check("the controller's block, item, entity type and menu are registered under eln:nuclear_reactor",
+                controllerBlock && controllerItem && controllerType && controllerMenu,
+                "block=" + controllerBlock + " item=" + controllerItem + " type=" + controllerType + " menu=" + controllerMenu);
+            ctx.check("the fragment's block and entity type are registered under eln:nuclear_reactor_fragment",
+                fragmentBlock && fragmentType, "block=" + fragmentBlock + " type=" + fragmentType);
+            ctx.check("the spent assembly is registered ungraded under eln:nuclear_spent_assembly",
+                spentItem && ungraded, "spent=" + spentItem + " ungraded=" + ungraded);
+            ctx.check("no fragment item is registered", noFragmentItem,
+                "eln:nuclear_reactor_fragment item=" + BuiltInRegistries.ITEM.getOptional(fragment).orElse(null));
+            ctx.check("the Stage 03 centrifuge and rod former keep transparent nodes 8300 and 8301", nodes,
+                "d8300=" + d8300 + " d8301=" + d8301);
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+        }
+    }
+
+    private static final class SupportRequired implements Fixture {
+        @Override public String id() { return "nuclear_reactor_support_required"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var origin = origin(ctx);
+            var footprint = new NuclearReactorFootprint(origin, Direction.XN);
+            var support = footprint.at(2, -1, 1);
+            var supportState = ctx.level().getBlockState(support);
+            ctx.check("far bottom corner starts on a sturdy non-origin support",
+                !support.equals(origin.below()) && supportState.isFaceSturdy(ctx.level(), support, UP), supportState.toString());
+            ctx.check("origin and every footprint cell start empty", footprint.cells().stream().allMatch(ctx.level()::isEmptyBlock), "");
+            var kit = NuclearReactorContent.KIT.toStack();
+            ctx.level().removeBlock(support, false);
+            tryPlace(ctx, origin, 270, kit, false);
+            ctx.check("qwen placement-missing-support",
+                kit.getCount() == 1
+                    && ctx.level().isEmptyBlock(origin) && ctx.level().getBlockEntity(origin) == null
+                    && footprint.cells().stream().filter(p -> !p.equals(origin))
+                        .allMatch(p -> ctx.level().isEmptyBlock(p) && ctx.level().getBlockEntity(p) == null), "");
+            ctx.level().setBlockAndUpdate(support, supportState);
+            tryPlace(ctx, origin, 270, kit, true);
+            ctx.check("restored support accepts the same kit and consumes exactly one",
+                kit.getCount() == 0 && owner(ctx, origin).footprint().front() == Direction.XN, "");
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var origin = origin(ctx);
+            var footprint = new NuclearReactorFootprint(origin, Direction.XN);
+            ctx.check("restored reactor forms on the full footprint", owner(ctx, origin).status().formed(), "");
+            for (BlockPos cell : footprint.cells()) {
+                if (!cell.equals(origin)) ctx.level().removeBlock(cell, false);
+            }
+            ctx.level().removeBlock(origin, false);
+            ctx.check("cleanup clears every footprint cell", footprint.cells().stream().allMatch(ctx.level()::isEmptyBlock), "");
+        }
+    }
+
+    private static final class Overlap implements Fixture {
+        private NuclearReactorController firstOwner;
+        private BlockPos second;
+        private NuclearReactorFootprint secondFootprint;
+        private ItemStack firstKit;
+        private ItemStack secondKit;
+        private int firstKitCount;
+
+        @Override public String id() { return "nuclear_reactor_overlap"; }
+        @Override public int ticks() { return 5; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var player = ctx.listener();
+            var first = origin(ctx);
+            firstKit = NuclearReactorContent.KIT.toStack();
+            tryPlace(ctx, player, first, 270, firstKit, true);
+            firstOwner = owner(ctx, first);
+            firstKitCount = firstKit.getCount();
+
+            // The second origin sits on clear supported ground three cells east of the first origin:
+            // the origin cell and its support are outside the first housing, but a front-XP housing
+            // extends two cells back toward -X, so its edge columns intersect the first housing.
+            second = first.east(3);
+            secondFootprint = new NuclearReactorFootprint(second, Direction.XP);
+            ctx.check("the second origin is clear supported ground outside the first housing",
+                ctx.level().isEmptyBlock(second)
+                    && ctx.level().getBlockEntity(second) == null
+                    && ctx.level().getBlockState(second.below()).isFaceSturdy(ctx.level(), second.below(), UP)
+                    && !new NuclearReactorFootprint(first, Direction.XN).cells().contains(second), second.toString());
+            secondKit = NuclearReactorContent.KIT.toStack();
+            tryPlace(ctx, player, second, 90, secondKit, false);
+            ctx.check("the rejected overlap preserves both kit counts exactly",
+                firstKit.getCount() == firstKitCount && secondKit.getCount() == 1,
+                "first " + firstKit.getCount() + ", second " + secondKit.getCount());
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var firstCells = new java.util.HashSet<>(new NuclearReactorFootprint(origin(ctx), Direction.XN).cells());
+            var shared = new java.util.HashSet<BlockPos>();
+            for (BlockPos pos : secondFootprint.cells()) if (firstCells.contains(pos)) shared.add(pos);
+            ctx.check("the second footprint really intersects the first housing", !shared.isEmpty(), shared.size() + " shared cells");
+            ctx.check("every shared cell keeps the first reactor's identity",
+                shared.stream().allMatch(pos -> firstIdentity(ctx, pos)), shared.size() + " cells");
+            boolean untouched = secondFootprint.cells().stream()
+                .filter(pos -> !shared.contains(pos))
+                .allMatch(pos -> level.isEmptyBlock(pos) && level.getBlockEntity(pos) == null);
+            ctx.check("the rejected placement leaves no second housing behind", untouched, "");
+            ctx.check("the first reactor stays the available owner after the rejected overlap",
+                NuclearReactorController.resolve(level, firstOwner.binding()) == firstOwner && firstOwner.status().available(),
+                firstOwner.status().toString());
+            ctx.check("qwen placement-overlapping-owner",
+                firstKit.getCount() == firstKitCount && secondKit.getCount() == 1
+                    && !shared.isEmpty()
+                    && shared.stream().allMatch(pos -> firstIdentity(ctx, pos))
+                    && secondFootprint.cells().stream()
+                        .filter(pos -> !shared.contains(pos))
+                        .allMatch(pos -> level.isEmptyBlock(pos) && level.getBlockEntity(pos) == null)
+                    && NuclearReactorController.resolve(level, firstOwner.binding()) == firstOwner
+                    && firstOwner.status().available(),
+                "shared " + shared.size() + " cells, " + firstOwner.status());
+        }
+
+        private boolean firstIdentity(TestContext ctx, BlockPos pos) {
+            var entity = ctx.level().getBlockEntity(pos);
+            if (pos.equals(firstOwner.getBlockPos())) return entity == firstOwner;
+            return entity instanceof NuclearReactorFragment fragment
+                && firstOwner.binding().equals(fragment.binding());
+        }
+    }
+
+    private static final class LiquidObstruction implements Fixture {
+        @Override public String id() { return "nuclear_reactor_liquid_obstruction"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var origin = origin(ctx);
+            var footprint = new NuclearReactorFootprint(origin, Direction.XN);
+            var water = footprint.at(0, 2, -1);
+            var level = ctx.level();
+            var kit = NuclearReactorContent.KIT.toStack();
+            level.setBlockAndUpdate(water, Blocks.WATER.defaultBlockState());
+            try {
+                tryPlace(ctx, origin, 270, kit, false);
+                ctx.check("qwen placement-fluid-obstruction",
+                    kit.getCount() == 1 && level.getFluidState(water).isSource()
+                        && footprint.cells().stream().allMatch(p -> level.getBlockEntity(p) == null
+                            && (p.equals(water) || level.isEmptyBlock(p))),
+                    "kit=" + kit.getCount() + ", water=" + level.getFluidState(water));
+            } finally {
+                level.setBlockAndUpdate(water, Blocks.AIR.defaultBlockState());
+            }
+            tryPlace(ctx, origin, 270, kit, true);
+            ctx.check("the same footprint forms when its water obstruction is removed",
+                kit.isEmpty() && owner(ctx, origin).footprint().front() == Direction.XN, "");
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            ctx.level().removeBlock(origin(ctx), false);
+        }
+    }
+
+    private static final class ForeignFragment implements Fixture {
+        private NuclearReactorController reactor;
+        private NuclearReactorBinding binding;
+        private BlockPos foreignPos;
+        private UUID forgedIdentity;
+
+        @Override public String id() { return "nuclear_reactor_foreign_fragment"; }
+        @Override public int ticks() { return 16; }
+
+        @Override
+        public void build(TestContext ctx) {
+            tryPlace(ctx, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            binding = reactor.binding();
+            foreignPos = reactor.footprint().at(2, 2, 1);
+            forgedIdentity = UUID.randomUUID();
+            ctx.after(2, () -> forgeAtSafeTick(ctx));
+        }
+
+        /**
+         * A fragment re-checks its owner whenever (gameTime + its position) % 20 == 0 and drops a save whose owner
+         * will not claim it. To prove the old controller left the forged cell untouched, forge only when that
+         * self-check cannot run through the observation tick.
+         */
+        private void forgeAtSafeTick(TestContext ctx) {
+            int phase = Math.floorMod(ctx.level().getGameTime() + foreignPos.asLong(), 20);
+            if (phase == 0 || phase >= 17) {
+                ctx.after(1, () -> forgeAtSafeTick(ctx));
+                return;
+            }
+            var level = ctx.level();
+            ctx.check("the placed reactor is available before the foreign fragment",
+                reactor.status().formed() && reactor.status().available(), reactor.status().toString());
+            var part = (NuclearReactorFragment) Objects.requireNonNull(level.getBlockEntity(foreignPos), "fragment at " + foreignPos);
+            var saved = part.saveWithFullMetadata(level.registryAccess());
+            var forged = new NuclearReactorBinding(binding.dimension(), binding.position(), forgedIdentity);
+            NuclearReactorBinding.CODEC.encodeStart(NbtOps.INSTANCE, forged).result()
+                .ifPresent(tag -> saved.put("binding", tag));
+            var reloaded = reloadFragment(ctx, part, saved);
+            ctx.check("the forged fragment reloaded in place keeps its block and the new binding",
+                level.getBlockState(foreignPos).is(NuclearReactorContent.FRAGMENT.get())
+                    && level.getBlockEntity(foreignPos) == reloaded && forged.equals(reloaded.binding()),
+                level.getBlockState(foreignPos) + " " + reloaded.binding());
+            ctx.after(2, () -> observe(ctx));
+        }
+
+        private void observe(TestContext ctx) {
+            var level = ctx.level();
+            var footprint = reactor.footprint();
+            var status = reactor.status();
+            boolean ownGone = ownReservationsGone(ctx, footprint);
+            boolean portsGone = portsAbsent(ctx, footprint);
+            boolean foreignKept = level.getBlockEntity(foreignPos) instanceof NuclearReactorFragment f
+                && forgedIdentity.equals(f.binding().identity());
+            ctx.check("qwen fragment-foreign-identity",
+                level.getBlockEntity(footprint.origin()) == reactor && !status.available() && !status.formed()
+                    && portsGone && ownGone && foreignKept, status.toString());
+            ctx.check("the old reactor is unavailable after the foreign fragment",
+                !status.available() && !status.formed(), status.toString());
+            ctx.check("the old reactor's ports are absent", portsGone,
+                "inlet " + FluidPlacement.portsAt(level, footprint.waterInlet().position())
+                    + " outlet " + FluidPlacement.portsAt(level, footprint.steamOutlet().position()));
+            ctx.check("the old controller erased only its own reservations", ownGone && foreignKept,
+                "foreign cell: " + level.getBlockEntity(foreignPos));
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var status = reactor.status();
+            ctx.check("the old reactor stays unavailable with its ports absent",
+                !status.available() && !status.formed() && portsAbsent(ctx, reactor.footprint()), status.toString());
+            ctx.check("the old controller keeps none of its own reservations",
+                ownReservationsGone(ctx, reactor.footprint()), "");
+        }
+
+        private boolean ownReservationsGone(TestContext ctx, NuclearReactorFootprint footprint) {
+            return footprint.cells().stream()
+                .filter(p -> !p.equals(footprint.origin()) && !p.equals(foreignPos))
+                .allMatch(p -> ctx.level().isEmptyBlock(p) && ctx.level().getBlockEntity(p) == null);
+        }
+
+        private boolean portsAbsent(TestContext ctx, NuclearReactorFootprint footprint) {
+            return FluidPlacement.portsAt(ctx.level(), footprint.waterInlet().position()).isEmpty()
+                && FluidPlacement.portsAt(ctx.level(), footprint.steamOutlet().position()).isEmpty();
+        }
+    }
+
+    private static final class UnloadedLookup implements Fixture {
+        private static final BlockPos PROBE = new BlockPos(1_041_600, 200, 1_041_610);
+        private final ChunkPos chunk = new ChunkPos(PROBE.getX() >> 4, PROBE.getZ() >> 4);
+        private NuclearReactorBinding binding;
+        private NuclearReactorController resolved;
+        private java.util.List<mods.eln.sim.fluid.FluidDevice.FluidPort> ports;
+
+        @Override public String id() { return "nuclear_reactor_unloaded_lookup"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            var source = level.getChunkSource();
+            ctx.check("far probe chunk is unloaded before any lookup",
+                source.getChunkNow(chunk.x(), chunk.z()) == null, "");
+            binding = new NuclearReactorBinding(level.dimension().identifier(), PROBE, UUID.randomUUID());
+            resolved = NuclearReactorController.resolve(level, binding);
+            ports = FluidPlacement.portsAt(level, PROBE);
+            ctx.check("qwen fragment-no-chunk-load",
+                resolved == null && ports.isEmpty() && source.getChunkNow(chunk.x(), chunk.z()) == null,
+                "resolved " + resolved + ", ports " + ports);
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var source = level.getChunkSource();
+            ctx.check("unloaded lookup stays unavailable and leaves no ticket behind",
+                NuclearReactorController.resolve(level, binding) == null
+                    && FluidPlacement.portsAt(level, PROBE).isEmpty()
+                    && source.getChunkNow(chunk.x(), chunk.z()) == null, "");
+        }
+    }
+
+    private static final class FragmentOrphanCleanup implements Fixture {
+
+        @Override public String id() { return "nuclear_reactor_orphan_cleanup"; }
+        @Override public int ticks() { return 60; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            BlockPos unbound = ctx.at(1, 1, 1);
+            BlockPos bound = ctx.at(4, 1, 1);
+            BlockPos bystander = ctx.at(5, 1, 1);
+            BlockPos emptyOwner = ctx.at(7, 1, 1);
+
+            // An unbound fragment, placed through its own native blockstate.
+            level.setBlockAndUpdate(unbound, NuclearReactorContent.FRAGMENT.get().defaultBlockState());
+
+            // A second fragment whose owner binding is persisted and points at a loaded but empty position.
+            level.setBlockAndUpdate(bound, NuclearReactorContent.FRAGMENT.get().defaultBlockState());
+            var binding = new NuclearReactorBinding(level.dimension().identifier(), emptyOwner, UUID.randomUUID());
+            var part = (NuclearReactorFragment) Objects.requireNonNull(level.getBlockEntity(bound));
+            var saved = part.saveWithFullMetadata(level.registryAccess());
+            saved.put("binding", NuclearReactorBinding.CODEC.encodeStart(NbtOps.INSTANCE, binding).getOrThrow());
+            reloadFragment(ctx, part, saved);
+
+            // An unrelated nearby block the cleanup must not touch.
+            level.setBlockAndUpdate(bystander, Blocks.OBSIDIAN.defaultBlockState());
+
+            ctx.check("unbound fragment keeps the native blockstate and no owner",
+                level.getBlockState(unbound).is(NuclearReactorContent.FRAGMENT.get())
+                    && level.getBlockEntity(unbound) instanceof NuclearReactorFragment unboundPart && unboundPart.binding() == null, "");
+            ctx.check("bound fragment persists a binding to a loaded empty owner",
+                level.getBlockState(bound).is(NuclearReactorContent.FRAGMENT.get())
+                    && level.getBlockEntity(bound) instanceof NuclearReactorFragment boundPart && binding.equals(boundPart.binding())
+                    && NuclearReactorController.isLoaded(level, emptyOwner) && level.isEmptyBlock(emptyOwner), "");
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            BlockPos unbound = ctx.at(1, 1, 1);
+            BlockPos bound = ctx.at(4, 1, 1);
+            BlockPos bystander = ctx.at(5, 1, 1);
+            BlockPos emptyOwner = ctx.at(7, 1, 1);
+            var removedBoth = level.isEmptyBlock(unbound) && level.getBlockEntity(unbound) == null
+                && level.isEmptyBlock(bound) && level.getBlockEntity(bound) == null;
+            var noItems = level.getEntitiesOfClass(ItemEntity.class, new AABB(bound).inflate(4)).isEmpty();
+            var bystanderIntact = level.getBlockState(bystander).is(Blocks.OBSIDIAN);
+            ctx.check("both orphan fragments are removed by their own tick", removedBoth, "");
+            ctx.check("orphan cleanup produces no items", noItems, "");
+            ctx.check("the unrelated nearby block is untouched", bystanderIntact, "");
+            ctx.check("qwen fragment-orphan-cleanup",
+                removedBoth && noItems && bystanderIntact && level.isEmptyBlock(emptyOwner), "");
+        }
+    }
+
+    private static final class AutomationGrades implements Fixture {
+        private NuclearReactorController reactor;
+
+        @Override public String id() { return "nuclear_reactor_automation_grades"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            tryPlace(ctx, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            ctx.after(3, () -> verifyAutomation(ctx));
+        }
+
+        private void verifyAutomation(TestContext ctx) {
+            var pos = reactor.getBlockPos();
+            var caps = new java.util.ArrayList<net.neoforged.neoforge.transfer.ResourceHandler<ItemResource>>();
+            for (var side : net.minecraft.core.Direction.values()) {
+                caps.add(Objects.requireNonNull(
+                    ctx.level().getCapability(Capabilities.Item.BLOCK, pos, side),
+                    "missing item capability on " + side));
+            }
+            ctx.check("all six faces expose the controller item capability", caps.size() == 6, caps.toString());
+
+            var stripped = NuclearContent.FUEL_ASSEMBLY.toStack();
+            stripped.remove(NuclearGrade.COMPONENT.get());
+            var impostor = NuclearContent.FUEL_ROD.toStack();
+            impostor.set(NuclearGrade.COMPONENT.get(), NuclearGrade.MAX);
+            var wrongRejected = caps.stream().allMatch(cap -> {
+                try (var tx = Transaction.openRoot()) {
+                    return cap.insert(0, ItemResource.of(stripped), 1, tx) == 0
+                        && cap.insert(0, ItemResource.of(impostor), 1, tx) == 0;
+                }
+            });
+            ctx.check("ungraded assembly and forged grade on another item are refused", wrongRejected
+                && reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty()
+                && reactor.inventory().getItem(NuclearReactorInventory.SPENT).isEmpty(),
+                "stripped=" + stripped + ", impostor=" + impostor);
+
+            var grades = new java.util.ArrayList<Boolean>();
+            var gradeDetail = new StringBuilder();
+            for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+                var assembly = NuclearContent.FUEL_ASSEMBLY.toStack();
+                assembly.set(NuclearGrade.COMPONENT.get(), grade);
+                boolean allFaces = caps.stream().allMatch(cap -> {
+                    try (var tx = Transaction.openRoot()) {
+                        return cap.insert(0, ItemResource.of(assembly), 1, tx) == 1;
+                    }
+                });
+                boolean committed;
+                try (var tx = Transaction.openRoot()) {
+                    committed = caps.get(0).insert(0, ItemResource.of(assembly), 1, tx) == 1;
+                    tx.commit();
+                }
+                var inSlot = reactor.inventory().getItem(NuclearReactorInventory.FUEL);
+                boolean stored = committed && inSlot.getCount() == 1
+                    && ItemStack.isSameItemSameComponents(inSlot, assembly);
+                grades.add(allFaces && stored);
+                gradeDetail.append(grade).append('=').append(allFaces && stored).append(' ');
+                reactor.inventory().setItem(NuclearReactorInventory.FUEL, ItemStack.EMPTY);
+            }
+            ctx.check("checked grades 1, 2 and 3 each enter the fuel slot, then the slot empties",
+                grades.size() == 3 && grades.stream().allMatch(Boolean::booleanValue), gradeDetail.toString());
+
+            var spent = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            var spentRefused = caps.stream().allMatch(cap -> {
+                try (var tx = Transaction.openRoot()) {
+                    return cap.insert(NuclearReactorInventory.FUEL, ItemResource.of(spent), 1, tx) == 0
+                        && cap.insert(NuclearReactorInventory.SPENT, ItemResource.of(spent), 1, tx) == 0;
+                }
+            });
+            ctx.check("spent assembly insertion is refused on every face", spentRefused
+                && reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty()
+                && reactor.inventory().getItem(NuclearReactorInventory.SPENT).isEmpty(), spent.toString());
+
+            var loaded = NuclearContent.FUEL_ASSEMBLY.toStack();
+            loaded.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE);
+            reactor.inventory().setItem(NuclearReactorInventory.FUEL, loaded);
+            var extractRefused = caps.stream().allMatch(cap -> {
+                try (var tx = Transaction.openRoot()) {
+                    return cap.extract(0, ItemResource.of(loaded), 1, tx) == 0;
+                }
+            });
+            var stillLoaded = reactor.inventory().getItem(NuclearReactorInventory.FUEL);
+            ctx.check("fuel extraction is refused on every face and the assembly stays loaded", extractRefused
+                && stillLoaded.getCount() == 1 && ItemStack.isSameItemSameComponents(stillLoaded, loaded),
+                stillLoaded.toString());
+            ctx.check("qwen inventory-wrong-component",
+                wrongRejected && grades.size() == 3 && grades.stream().allMatch(Boolean::booleanValue)
+                    && spentRefused && extractRefused && stillLoaded.getCount() == 1, gradeDetail.toString());
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            reactor.inventory().clearContent();
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class AutomationRollback implements Fixture {
+        private NuclearReactorController reactor;
+
+        @Override public String id() { return "nuclear_reactor_automation_rollback"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            tryPlace(ctx, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            ctx.after(3, () -> {
+                var item = ctx.level().getCapability(Capabilities.Item.BLOCK, reactor.getBlockPos(), UP);
+                ctx.check("the controller exposes a live sided item capability", item != null, "");
+                if (item == null) return;
+                int accepted;
+                try (var tx = Transaction.openRoot()) {
+                    accepted = item.insert(NuclearReactorInventory.FUEL,
+                        ItemResource.of(NuclearContent.FUEL_ASSEMBLY.toStack()), 1, tx);
+                }
+                ctx.check("qwen inventory-transaction-rollback",
+                    accepted == 1
+                        && reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty()
+                        && reactor.status().state() == NuclearReactorState.OFF
+                        && reactor.status().remainingWork() == 0,
+                    "accepted " + accepted + ", fuel slot " + reactor.inventory().getItem(NuclearReactorInventory.FUEL) + ", " + reactor.status());
+                try (var tx = Transaction.openRoot()) {
+                    ctx.check("a committed probe accepts the same valid assembly",
+                        item.insert(NuclearReactorInventory.FUEL, ItemResource.of(NuclearContent.FUEL_ASSEMBLY.toStack()), 1, tx) == 1, "");
+                    tx.commit();
+                }
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var fuel = reactor.inventory().getItem(NuclearReactorInventory.FUEL);
+            ctx.check("commit lands one exact component-bearing assembly in slot 0",
+                fuel.getCount() == 1
+                    && fuel.is(NuclearContent.FUEL_ASSEMBLY.get())
+                    && NuclearReactorInventory.fuelGrade(fuel) > 0
+                    && ItemStack.isSameItemSameComponents(fuel, NuclearContent.FUEL_ASSEMBLY.toStack()),
+                fuel.toString());
+            ctx.check("committing the fuel starts no work on its own",
+                reactor.status().state() == NuclearReactorState.OFF && reactor.status().remainingWork() == 0,
+                reactor.status().toString());
+            reactor.inventory().clearContent();
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class ControlAuthorization implements Fixture {
+        private static final UUID OWNER_ID = UUID.nameUUIDFromBytes("eln-reactor-owner".getBytes());
+        private static final UUID GAMEMASTER_ID = UUID.nameUUIDFromBytes("eln-reactor-gamemaster".getBytes());
+        private static final UUID VIEWER_ID = UUID.nameUUIDFromBytes("eln-reactor-viewer".getBytes());
+
+        private FakePlayer ownerPlayer;
+        private FakePlayer gamemaster;
+        private FakePlayer viewer;
+        private NuclearReactorMenu ownerMenu;
+        private NuclearReactorMenu gamemasterMenu;
+        private NuclearReactorMenu viewerMenu;
+        private NuclearReactorController reactor;
+        private boolean ownerDryStop;
+        private boolean ownerRateLimited;
+        private boolean gamemasterCrossStop;
+        private boolean viewerOwnToken;
+        private boolean viewerOwnerToken;
+        private boolean ownerSecondRound;
+        private boolean viewerNeverAuthorized;
+
+        @Override public String id() { return "nuclear_reactor_control_authorization"; }
+        @Override public int ticks() { return 12; }
+
+        @Override
+        public void build(TestContext ctx) {
+            ownerPlayer = new FakePlayer(ctx.level(), new GameProfile(OWNER_ID, "eln_reactor_owner"));
+            gamemaster = new FakePlayer(ctx.level(), new GameProfile(GAMEMASTER_ID, "eln_reactor_gamemaster"));
+            viewer = new FakePlayer(ctx.level(), new GameProfile(VIEWER_ID, "eln_reactor_viewer"));
+            ctx.check("three isolated control players keep distinct identities",
+                !ownerPlayer.getUUID().equals(gamemaster.getUUID())
+                    && !ownerPlayer.getUUID().equals(viewer.getUUID())
+                    && !gamemaster.getUUID().equals(viewer.getUUID()), "");
+            tryPlace(ctx, ownerPlayer, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            ownerMenu = attachMenu(ctx, reactor, ownerPlayer);
+            gamemasterMenu = attachSession(ctx, reactor, gamemaster);
+            viewerMenu = attachSession(ctx, reactor, viewer);
+            ctx.after(4, () -> {
+                try {
+                    opGamemaster(ctx, gamemaster);
+                    ownerDryStop = !ownerPlayer.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+                        && action(ownerPlayer, ownerMenu, 1) && reactor.status().state() == NuclearReactorState.OFF;
+                    ctx.check("dry STOP by the owner is accepted and leaves the reactor off", ownerDryStop, reactor.status().toString());
+                    ownerRateLimited = !action(ownerPlayer, ownerMenu, 1);
+                    ctx.check("owner repeat in the same tick is rate limited", ownerRateLimited, "");
+                    boolean gmPermission = gamemaster.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+                        && !gamemaster.getUUID().equals(ownerPlayer.getUUID());
+                    gamemasterCrossStop = gmPermission && action(gamemaster, gamemasterMenu, 1)
+                        && reactor.status().state() == NuclearReactorState.OFF;
+                    ctx.check("game-master cross-player STOP succeeds on the owner's rate tick",
+                        gamemasterCrossStop, reactor.status().toString());
+                    viewerOwnToken = !action(viewer, viewerMenu, 1);
+                    ctx.check("viewer with a valid own token is rejected without ownership or game-master",
+                        viewerOwnToken, reactor.status().toString());
+                    viewer.containerMenu = ownerMenu;
+                    boolean rejected = !NuclearReactorControls.handle(viewer,
+                        new NuclearReactorControls.Request(ownerMenu.containerId, ownerMenu.session(), 1));
+                    viewer.containerMenu = viewerMenu;
+                    viewerOwnerToken = rejected;
+                    ctx.check("viewer presenting the owner's otherwise-valid token is rejected", viewerOwnerToken, reactor.status().toString());
+                } finally {
+                    deop(ctx, gamemaster);
+                }
+            });
+            ctx.after(8, () -> {
+                try {
+                    opGamemaster(ctx, gamemaster);
+                    ownerSecondRound = action(ownerPlayer, ownerMenu, 1)
+                        && reactor.status().state() == NuclearReactorState.OFF;
+                    ctx.check("owner STOP succeeds once its rate window elapses", ownerSecondRound, reactor.status().toString());
+                    viewerNeverAuthorized = !action(viewer, viewerMenu, 1);
+                    ctx.check("viewer with no rate history is still refused, so refusal is authorization not rate",
+                        viewerNeverAuthorized, reactor.status().toString());
+                } finally {
+                    deop(ctx, gamemaster);
+                }
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            try {
+                ctx.check("qwen control-player-authorization",
+                    ownerDryStop && ownerRateLimited && gamemasterCrossStop && viewerOwnToken && viewerOwnerToken
+                        && ownerSecondRound && viewerNeverAuthorized
+                        && reactor.status().state() == NuclearReactorState.OFF
+                        && reactor.inventory().getItem(NuclearReactorInventory.FUEL).getCount() == 0
+                        && reactor.inventory().getItem(NuclearReactorInventory.SPENT).getCount() == 0, reactor.status().toString());
+            } finally {
+                ownerPlayer.containerMenu = ownerPlayer.inventoryMenu;
+                gamemaster.containerMenu = gamemaster.inventoryMenu;
+                viewer.containerMenu = viewer.inventoryMenu;
+                deop(ctx, gamemaster);
+                ctx.level().removeBlock(reactor.getBlockPos(), false);
+            }
+        }
+
+        /** Attach a session menu without asserting authorization (a viewer must attach cleanly and be refused later). */
+        private static NuclearReactorMenu attachSession(TestContext ctx, NuclearReactorController controller, ServerPlayer player) {
+            var at = controller.getBlockPos();
+            var near = at.relative(controller.footprint().front().toEnumFacing(), 2);
+            player.setPos(near.getX() + 0.5, near.getY(), near.getZ() + 0.5);
+            var menu = new NuclearReactorMenu(23, player.getInventory(), controller, at, UUID.randomUUID(), NuclearReactorControls.LOCAL);
+            player.containerMenu = menu;
+            return menu;
+        }
+
+        private static void opGamemaster(TestContext ctx, ServerPlayer player) {
+            ctx.level().getServer().getPlayerList().op(new NameAndId(player.getGameProfile()),
+                Optional.of(LevelBasedPermissionSet.GAMEMASTER), Optional.empty());
+        }
+
+        private static void deop(TestContext ctx, ServerPlayer player) {
+            ctx.level().getServer().getPlayerList().deop(new NameAndId(player.getGameProfile()));
+        }
+    }
+
+    private static final class ControlAccess implements Fixture {
+        private ServerPlayer player;
+        private NuclearReactorController reactor;
+        private NuclearReactorMenu menu;
+        private BlockPos access;
+        private boolean witnessLive = true;
+        private boolean withinLinkCap;
+        private boolean initialActionPassed;
+        private boolean refusedAfterWitnessInvalidation;
+        private boolean refusedBeyondMenuCap;
+
+        @Override public String id() { return "nuclear_reactor_control_access"; }
+        @Override public int ticks() { return 22; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            var binding = reactor.binding();
+            // A linked panel position: inside the 64-block link cap, far outside the 8-block menu cap.
+            access = binding.position().west(40);
+            ctx.level().getChunkSource().addTicketWithRadius(TicketType.FORCED, new ChunkPos(access.getX() >> 4, access.getZ() >> 4), 0);
+            // A synthetic same-world witness: like a linked panel it rechecks live identity on every use.
+            NuclearReactorControls.AccessPoint witness = (level, pos, target) ->
+                level == ctx.level() && pos.equals(access) && target.equals(binding) && witnessLive;
+            // The fake player stands right beside the panel.
+            player.setPos(access.getX() + 0.5, access.getY(), access.getZ() + 0.5);
+            menu = new NuclearReactorMenu(25, player.getInventory(), reactor, access, UUID.randomUUID(), witness);
+            player.containerMenu = menu;
+            ctx.after(4, () -> {
+                for (int i = 0; i < 12; i++) fillBucket(ctx, reactor);
+                reactor.inventory().setItem(0, NuclearContent.FUEL_ASSEMBLY.toStack().copyWithCount(2));
+                withinLinkCap = access.distSqr(binding.position()) <= NuclearReactorControls.MAX_LINK_DISTANCE * NuclearReactorControls.MAX_LINK_DISTANCE
+                    && NuclearReactorControls.read(ctx.level(), access, binding).available();
+                ctx.check("a linked target inside the link cap stays readable", withinLinkCap,
+                    "distance-squared " + access.distSqr(binding.position()) + ", " + NuclearReactorControls.read(ctx.level(), access, binding));
+                initialActionPassed = action(player, menu, 0) && reactor.status().state() == NuclearReactorState.RUNNING;
+                ctx.check("the initial action passes through the same-world witness", initialActionPassed, reactor.status().toString());
+            });
+            ctx.after(10, () -> {
+                witnessLive = false;
+                refusedAfterWitnessInvalidation = !action(player, menu, 1) && reactor.status().state() == NuclearReactorState.RUNNING;
+                ctx.check("a correct-token action is refused once the witness is invalidated",
+                    refusedAfterWitnessInvalidation, reactor.status().toString());
+            });
+            ctx.after(16, () -> {
+                witnessLive = true;
+                player.setPos(access.getX() - 10.5, access.getY(), access.getZ() + 0.5);
+                refusedBeyondMenuCap = !action(player, menu, 1) && reactor.status().state() == NuclearReactorState.RUNNING;
+                ctx.check("a correct-token action is refused beyond the menu cap",
+                    refusedBeyondMenuCap, reactor.status().toString());
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            ctx.check("qwen control-distance-and-witness", withinLinkCap && initialActionPassed
+                && refusedAfterWitnessInvalidation && refusedBeyondMenuCap,
+                "cap=" + withinLinkCap + ", initial=" + initialActionPassed
+                    + ", witness-refused=" + refusedAfterWitnessInvalidation + ", menu-refused=" + refusedBeyondMenuCap);
+            player.containerMenu = player.inventoryMenu;
+            ctx.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, new ChunkPos(access.getX() >> 4, access.getZ() >> 4), 0);
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class ActionCodec implements Fixture {
+        private ServerPlayer player;
+        private NuclearReactorController reactor;
+
+        @Override public String id() { return "nuclear_reactor_action_codec"; }
+        @Override public int ticks() { return 12; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            ctx.check("the request codec round-trips varied window ids, sessions, START and STOP",
+                roundTrips(ctx,
+                    new NuclearReactorControls.Request(0, UUID.randomUUID(), NuclearReactorControls.Action.START.wireId()),
+                    new NuclearReactorControls.Request(23, UUID.randomUUID(), NuclearReactorControls.Action.STOP.wireId()),
+                    new NuclearReactorControls.Request(17, UUID.randomUUID(), NuclearReactorControls.Action.START.wireId()),
+                    new NuclearReactorControls.Request(4095, UUID.randomUUID(), NuclearReactorControls.Action.STOP.wireId())), "");
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            ctx.after(4, () -> {
+                for (int i = 0; i < 12; i++) fillBucket(ctx, reactor);
+                reactor.inventory().setItem(NuclearReactorInventory.FUEL, NuclearContent.FUEL_ASSEMBLY.toStack().copyWithCount(2));
+                var menu = attachMenu(ctx, reactor, player);
+                var before = reactor.saveWithFullMetadata(ctx.level().registryAccess());
+                int fuelBefore = reactor.inventory().getItem(NuclearReactorInventory.FUEL).getCount();
+                var unknown = wire(ctx, menu.containerId, menu.session(), 2);
+                ctx.check("qwen control-payload-codec",
+                    unknown.action() == 2 && !NuclearReactorControls.handle(player, unknown)
+                        && reactor.saveWithFullMetadata(ctx.level().registryAccess()).equals(before)
+                        && NuclearReactorControls.handle(player, wire(ctx, menu.containerId, menu.session(), 0))
+                        && reactor.status().state() == NuclearReactorState.RUNNING
+                        && reactor.inventory().getItem(NuclearReactorInventory.FUEL).getCount() == fuelBefore - 1
+                        && !NuclearReactorControls.handle(player, wire(ctx, menu.containerId, menu.session(), 1)),
+                    reactor.status().toString());
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            player.containerMenu = player.inventoryMenu;
+            reactor.inventory().clearContent();
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+
+        private static boolean roundTrips(TestContext ctx, NuclearReactorControls.Request... requests) {
+            for (var request : requests) {
+                if (!wire(ctx, request.containerId(), request.session(), request.action()).equals(request)) return false;
+            }
+            return true;
+        }
+
+        private static NuclearReactorControls.Request wire(TestContext ctx, int window, UUID session, int action) {
+            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), ctx.level().registryAccess());
+            var request = new NuclearReactorControls.Request(window, session, action);
+            try {
+                NuclearReactorControls.Request.CODEC.encode(buffer, request);
+                return NuclearReactorControls.Request.CODEC.decode(buffer);
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    private static final class WaterFace implements Fixture {
+        private NuclearReactorController reactor;
+        private ServerPlayer player;
+        private double baselineWater;
+        private int waterBucketsHeld;
+        private int emptyBucketsHeld;
+        private InteractionResult ordinaryResult;
+        private InteractionResult flangeResult;
+        private InteractionResult wrongFaceResult;
+        private InteractionResult intakeResult;
+
+        @Override public String id() { return "nuclear_reactor_water_face"; }
+        @Override public int ticks() { return 24; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 90, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            var binding = reactor.binding();
+            var forged = new NuclearReactorBinding(binding.dimension(), binding.position(), UUID.randomUUID());
+            ctx.check("the reactor forms under its own identity and another identity cannot address it",
+                binding.identity() != null
+                    && NuclearReactorController.resolve(ctx.level(), binding) == reactor
+                    && NuclearReactorController.resolve(ctx.level(), forged) != reactor, binding.toString());
+            ctx.after(4, () -> {
+                var footprint = reactor.footprint();
+                var inletPos = footprint.waterInlet().position();
+                var intakeFace = footprint.waterInlet().outward().toEnumFacing();
+                var flangePos = footprint.steamOutlet().position();
+                var flangeFace = footprint.steamOutlet().outward().toEnumFacing();
+                var ordinaryPos = footprint.cells().stream()
+                    .filter(p -> !p.equals(footprint.origin()) && !p.equals(inletPos) && !p.equals(flangePos))
+                    .findFirst().orElseThrow();
+                var wrongFace = UP;
+                player.setPos(inletPos.getX() + 0.5, inletPos.getY() + 0.5, inletPos.getZ() + 0.5);
+                baselineWater = publicWater(ctx);
+                ctx.check("nothing is delivered before any bucket is spent", baselineWater == 0.0,
+                    "baseline=" + baselineWater + " " + reactor.status());
+                ordinaryResult = bucketAttempt(ctx, ordinaryPos, net.minecraft.core.Direction.UP);
+                flangeResult = bucketAttempt(ctx, flangePos, flangeFace);
+                wrongFaceResult = bucketAttempt(ctx, inletPos, wrongFace);
+                intakeResult = bucketAttempt(ctx, inletPos, intakeFace);
+                ctx.check("an ordinary fragment refuses the water bucket", ordinaryResult == InteractionResult.PASS
+                    && waterBucketsHeld >= 1, ordinaryResult + " held=" + waterBucketsHeld + " empty=" + emptyBucketsHeld);
+                ctx.check("the steam flange refuses the water bucket even on its outward face",
+                    flangeResult == InteractionResult.PASS, flangeResult + " held=" + waterBucketsHeld + " empty=" + emptyBucketsHeld);
+                ctx.check("a wrong face of the inlet fragment refuses the water bucket",
+                    wrongFaceResult == InteractionResult.PASS && waterBucketsHeld == 3,
+                    wrongFaceResult + " held=" + waterBucketsHeld + " empty=" + emptyBucketsHeld);
+                ctx.check("only the rotated intake face spends the bucket",
+                    intakeResult == InteractionResult.SUCCESS && emptyBucketsHeld == 1 && waterBucketsHeld == 3,
+                    intakeResult + " held=" + waterBucketsHeld + " empty=" + emptyBucketsHeld);
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var later = publicWater(ctx);
+            double delivered = later - baselineWater;
+            // Public water is a liquid fraction, while the persisted native vessel holds liquid plus vapour mass.
+            double oneBucket = 1000 * EaUnits.KG_PER_MB_WATER;
+            var saved = reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("reactor_vessel");
+            var vessel = FluidSaves.get(saved, "vessel");
+            boolean oneBucketStored = vessel != null && Math.abs(vessel.water() - oneBucket) < 1e-9;
+            boolean publishedRise = baselineWater == 0.0 && delivered > 0.0;
+            ctx.check("one bucket is booked in the vessel and raises the later public water fraction",
+                oneBucketStored && publishedRise,
+                "baseline=" + baselineWater + " later=" + later + " delivered=" + delivered + " " + reactor.status());
+            ctx.check("qwen port-wrong-face-bucket",
+                intakeResult == InteractionResult.SUCCESS
+                    && ordinaryResult == InteractionResult.PASS
+                    && flangeResult == InteractionResult.PASS
+                    && wrongFaceResult == InteractionResult.PASS
+                    && waterBucketsHeld == 3 && emptyBucketsHeld == 1
+                    && oneBucketStored && publishedRise,
+                "intake=" + intakeResult + " ordinary=" + ordinaryResult + " flange=" + flangeResult
+                    + " wrongFace=" + wrongFaceResult + " held=" + waterBucketsHeld + " empty=" + emptyBucketsHeld
+                    + " baseline=" + baselineWater + " delivered=" + delivered);
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+
+        private InteractionResult bucketAttempt(TestContext ctx, BlockPos pos, net.minecraft.core.Direction face) {
+            var p = player;
+            p.setItemInHand(HAND, new ItemStack(Items.WATER_BUCKET));
+            var hit = new BlockHitResult(Vec3.atCenterOf(pos).relative(face, 0.5), face, pos, false);
+            var result = ctx.level().getBlockState(pos).useItemOn(p.getItemInHand(HAND), ctx.level(), p, HAND, hit);
+            var hand = p.getItemInHand(HAND);
+            if (hand.is(Items.WATER_BUCKET)) waterBucketsHeld++;
+            else if (hand.is(Items.BUCKET)) emptyBucketsHeld++;
+            p.setItemInHand(HAND, ItemStack.EMPTY);
+            return result;
+        }
+
+        private double publicWater(TestContext ctx) {
+            var wire = reactor.getUpdateTag(ctx.level().registryAccess());
+            return NuclearReactorStatus.CODEC.parse(NbtOps.INSTANCE, wire.get("status")).result()
+                .map(NuclearReactorStatus::water)
+                .orElseThrow(() -> new IllegalStateException("no public status on " + reactor.getBlockPos()));
+        }
+    }
+
+    private static final class NativeWaterFilter implements Fixture {
+        private ServerPlayer player;
+        private NuclearReactorController reactor;
+        private PipePart feed;
+        private double introducedWater;
+        private int foreign;
+        private double foreignKilograms;
+
+        @Override public String id() { return "nuclear_reactor_native_water_filter"; }
+        @Override public int ticks() { return 400; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            var footprint = reactor.footprint();
+            var water = footprint.waterInlet();
+            var feedPos = water.position().relative(water.outward().toEnumFacing());
+            PipeCases.lay(ctx, feedPos, 1, 8, 8, 0, 8, 8, 16);
+            feed = pipe(ctx, feedPos);
+            ctx.after(4, () -> {
+                var node = FluidWorld.nodeFor(feed.fluid);
+                node.fill(0.5, 3e5, Water.T_AMBIENT);
+                introducedWater = node.mass(SpeciesRegistry.WATER);
+                var reg = SpeciesRegistry.get();
+                foreign = reg.id("eln:diesel");
+                foreignKilograms = 0.6 * node.volume * reg.byId(foreign).rhoL;
+                EaUnits.add(node, foreign, foreignKilograms, Water.T_AMBIENT, false);
+                ctx.check("the feed pipe holds the measured water beside a registered foreign species",
+                    introducedWater > 0 && node.mass(foreign) > 0, String.format("%.4f kg water, %.4f kg %s",
+                        introducedWater, node.mass(foreign), reg.byId(foreign).key));
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var vesselTag = reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("reactor_vessel");
+            var vessel = FluidSaves.get(vesselTag, "vessel");
+            var feedStub = FluidSaves.get(vesselTag, "feed");
+            var dome = FluidSaves.get(vesselTag, "dome");
+            double vesselWater = vessel == null ? 0 : vessel.water();
+            double aggregate = vesselWater
+                + (feedStub == null ? 0 : feedStub.water())
+                + (dome == null ? 0 : dome.water())
+                + FluidWorld.nodeFor(feed.fluid).mWater;
+            boolean foreignFree = vessel != null && (vessel.extra() == null
+                || java.util.Arrays.stream(vessel.extra()).allMatch(m -> m == 0));
+            boolean conserved = Math.abs(aggregate - introducedWater) < 1e-3 * introducedWater;
+            ctx.check("the reactor vessel received water drawn in through the native pipe", vesselWater > 0,
+                String.format("%.4f kg, %s", vesselWater, reactor.status()));
+            ctx.check("the native vessel save has no foreign species mass", foreignFree, String.valueOf(vessel));
+            ctx.check("aggregate water is conserved within the fixture solver tolerance", conserved,
+                String.format("%.4f of %.4f kg", aggregate, introducedWater));
+            ctx.check("qwen port-native-water-transfer", vesselWater > 0 && foreignFree && conserved,
+                String.format("vessel %.4f of %.4f kg, stub %.4f kg, dome %.4f kg, foreign %s, %.4f kg",
+                    vesselWater, introducedWater, feedStub == null ? 0 : feedStub.water(),
+                    dome == null ? 0 : dome.water(), vessel == null ? "absent" : String.valueOf(vessel.extra()), foreignKilograms));
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static NuclearReactorFragment reloadFragment(TestContext ctx, NuclearReactorFragment prior, CompoundTag saved) {
+        var world = ctx.level();
+        var pos = prior.getBlockPos();
+        world.removeBlockEntity(pos);
+        var fresh = BlockEntity.loadStatic(pos, world.getBlockState(pos), saved, world.registryAccess());
+        world.setBlockEntity(Objects.requireNonNull(fresh));
+        return (NuclearReactorFragment) fresh;
     }
 
     private static NuclearReactorController restore(TestContext ctx, NuclearReactorController prior, CompoundTag saved) {

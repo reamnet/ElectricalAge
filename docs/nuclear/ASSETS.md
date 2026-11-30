@@ -1,6 +1,6 @@
 # Nuclear assets
 
-Terra owns the asset pass, all graphical code and the in-game visual audit. Stage 01 creates no art files. The material registry points its default item model to vanilla's existing `minecraft:clay_ball` definition. Replace that reference with distinct final assets before release.
+Terra exclusively designs the graphical assets and owns their visual audit. Sol wires the models, hitboxes, screens and renderer inputs into the game. Qwen is strictly text-only and has zero graphical assignments. The table below records the Stage 01 starting point, when the material registry used vanilla's `minecraft:clay_ball` definition.
 
 | Registry ID or planned family | Terra deliverables | Stage 01 status |
 |---|---|---|
@@ -106,6 +106,8 @@ The integrated former `.hitbox` contains `(1,0,1,15,2,15)`, `(2,2,2,14,15,14)`, 
 
 ## Stage 04 Terra handoff
 
+This is the Stage 05 art assignment. Its input is the verified Stage 04 server contract. Terra delivers the three models, four icons, two layouts and the resource definitions below. Sol integrates them with the block entities, control witnesses, menu, status publication and native port hit targets.
+
 The housing occupies 3 × 3 × 3 blocks. In source CAD pixels, its origin is the lower corner of the bottom front centre cell. Source X increases toward the back, Y increases up and Z increases right. The shell bounds are X=0..48, Y=0..48, Z=−16..32. Export relative to the centre of the owning cell at **(8,8,8)** with front XN. Divide source offsets from this point by 16 for exported OBJ coordinates. Use the same XN rotation for the shell, indicators, ports, hitboxes and pick targets. Components remain in their assigned cells in all four orientations.
 
 | Attachment | Occupied cell | Source centre | Exported centre | Outward normal |
@@ -115,17 +117,53 @@ The housing occupies 3 × 3 × 3 blocks. In source CAD pixels, its origin is the
 
 Both connectors are native EA centred pipe endpoints at the face centre (8,8). Keep a clear 8 × 8 px connection envelope centred on the flange and leave the adjacent cell clear of artwork and collision. Keep outer controls on the front face of the owner, away from both pipe collars. The runtime has full-cell collision and selection until Sol integrates the authored shapes. Supply per-cell local box bounds in pixels from each cell corner, with the owning-cell offset and min/max coordinates. An outline or collision box stays within 0..16 on each axis of its cell. Include a closed floor on walkable areas and preserve selection at both port faces. List any visible cutout that changes gameplay reach.
 
+| Front | Intake cell offset and outward face | Outlet cell offset and outward face |
+|---|---|---|
+| XN (west) | (1,0,−1), north | (1,2,0), up |
+| XP (east) | (−1,0,1), south | (−1,2,0), up |
+| ZN (north) | (1,0,1), east | (0,2,1), up |
+| ZP (south) | (−1,0,−1), west | (0,2,−1), up |
+
 | Deliverable | Asset path or CAD key | Required parts and origin |
 |---|---|---|
 | Controller housing | `src/cadmodels/java/mods/eln/cad/models/NuclearReactor.java`, key `nuclearreactor` | `main` and separately drawable `led_run`, `led_cool`, `led_fault`, `led_unavailable`. The four front indicator centres in source pixels are (0.5,10,4), (0.5,10,6.5), (0.5,10,9), (0.5,10,11.5), with normal −X. Aim the two stationary collars at the table attachments. |
 | External control console | `src/cadmodels/java/mods/eln/cad/models/NuclearControlPanel.java`, key `nuclearcontrolpanel` | One 16 × 16 × 16 px envelope, origin (8,8,8), front XN. Supply `main`, `start`, `stop` and `led_link`. Put their front centres at (1,7,5), (1,7,11), and (1,11,8) respectively, with normal −X. The button rest positions lie within the envelope and travel up to 1 px in +X. Supply front selection boxes for both actions. |
 | Annunciator | `src/cadmodels/java/mods/eln/cad/models/NuclearAnnunciator.java`, key `nuclearannunciator` | One 16 × 16 × 16 px envelope, origin (8,8,8), front XN. Supply `main`, `led_run`, `led_cool`, `led_fault` and `led_unavailable`, with front centres at (1,10,4), (1,10,6.5), (1,10,9), (1,10,11.5). The first layout has no external physical connectors on either panel device. |
-| CAD outputs | Add keys to the CAD model list and model index | Deliver OBJ, MTL, texture atlas, part metadata and per-cell boxes with the existing checked CAD build. State the source and exported origin of each moving or interactive part. |
+| CAD outputs | Add the three keys to the CAD model list and model index. The checked build packages to `assets/eln/model/<key>/`. | Deliver named OBJ parts, MTL, 16 px cell texture atlas, part-origin metadata and collision and selection boxes. Include one row per occupied cell with its local boxes, or explicitly mark it purposefully empty. Use the standard single-cell `.hitbox` format for the panel and annunciator. |
 | Inventory artwork | `src/main/resources/assets/eln/textures/item/nuclear_reactor.png`, `nuclear_control_panel.png`, `nuclear_annunciator.png`, `nuclear_spent_assembly.png` | Provide 16 × 16 RGBA icons for these four items. The spent assembly needs a distinct spent silhouette or marking. A reservation has no inventory item. |
-| Screen layouts | `src/main/resources/assets/eln/gui/nuclear_reactor.json` and `nuclear_control_panel.json` | Supply the housing screen with device slot IDs 0 fuel and 1 spent, action IDs 0 start and 1 stop, then Minecraft slots 2–28 and hotbar slots 29–37. Use 16 × 16 item areas with 18 px pitch. State the exact frame size and slot anchors in the handoff. Give the console a focused control/status layout without inventory. |
+| Block resources | `assets/eln/blockstates/<id>.json` and `assets/eln/models/block/<id>.json` under `src/main/resources` | Supply particle/model references for `nuclear_reactor`, `nuclear_reactor_fragment`, `nuclear_control_panel` and `nuclear_annunciator`. The fragment uses the matching shell particles and no rendered shell. Draw the 27-cell model once from the controller block entity and provide its rotated render bounds to Sol. Resolve the generated particle fallback when authored blockstates are wired. |
+| Item resources | `assets/eln/items/<id>.json` and `assets/eln/models/item/<id>.json` under `src/main/resources` | Match the four icons above. Keep the reactor kit a compact item depiction. The two small devices use their unlit rest pose in any model-based hand or dropped view. The spent assembly uses its flat item art. |
+| Screen layouts | `src/main/resources/assets/eln/gui/nuclear_reactor.json` and `nuclear_control_panel.json` | Use the panel sizes, frame-relative coordinates and stable IDs below. Supply any custom sprite named by the layout with its UV rectangle and rest/hover/press/disabled states. Use the standard EA panel, widgets and slot frames where they fit. |
 
-Use `NuclearReactorStatus` for indicators and telemetry. Unavailable is the highest priority cue and hides numeric fields. With an available target, `RUNNING` lights run, `COOLDOWN` lights cooling, and `DAMAGED` or `FAILED` lights fault. `OFF` uses the neutral housing and no active indicator. Shape or text distinguishes all four active cues independently of color. Keep the housing and annunciator stationary. The control buttons return from their pressed pose on input release. Button animation acknowledges interaction locally and uses server status for the actual lifecycle.
+### Moving parts and renderer inputs
 
-The controller screen needs state, remaining work, shell temperature, water level, steam delivery and damage, as well as the fuel, spent, start and stop roles. Use translations and the existing EA unit formatters. It must work at GUI scales 1 and 2. The remote console reads status from its own server-published linked view when the target is outside client tracking range. The client sends only the menu ID, session UUID and bounded action. Sol connects assets to the registered block entities, menu and status fields.
+Use the facing from the host block state and one `NuclearReactorStatus` from server publication. `formed` and `available` are separate inputs. Treat either false as unavailable. The models use the following poses and cues.
 
-Terra verifies the housing, correct attachment, collision, selection and icon in all four facings and confirms the screen, button states and annunciator cues. Hand off exact resources, boxes, coordinates, animation elements and native screenshot paths. Sol verifies the integrated gameplay and item and fluid directions against the dedicated server.
+| State | Housing and annunciator | Console and screen |
+|---|---|---|
+| Unavailable | Illuminate `led_unavailable` only | Link lamp off. Show unavailable and hide all numeric readings. Disable Start and Stop. |
+| OFF | Neutral, all lamps off | Link lamp on. Show Off and the available readings. |
+| RUNNING | Illuminate `led_run` only | Link lamp on. Show Running and the available readings. |
+| COOLDOWN | Illuminate `led_cool` only | Link lamp on. Show Cooldown and the available readings. |
+| DAMAGED or FAILED | Illuminate `led_fault` only | Link lamp on. Show the distinct Damaged or Failed label and the available readings. |
+
+Use legible shapes or text to distinguish the four active lamp cues independently of color. Housing, collars and annunciator stay stationary. Each console button has a rest pose and moves separately in +X by up to 1 px during a press, returning on release. Its origin is the corresponding front centre in the model table, exported at (−7/16,−1/16,−3/16) for `start` and (−7/16,−1/16,3/16) for `stop`. Keep both travel envelopes within the console cell and keep their front selection boxes distinct. Press animation acknowledges local input. Lifecycle indicators follow the server snapshot. The first layout uses these visual cues and the existing block feedback.
+
+### Screen dimensions and data
+
+Coordinates are EA layout rectangles `[left, top, width, height]` in GUI pixels. Both panels use title `[8,6,180,9]`, state `[8,19,180,9]`, work `[8,32,86,9]`, shell `[102,32,86,9]`, water `[8,44,86,9]`, steam `[102,44,86,9]` and damage `[8,56,180,9]`.
+
+| Panel | Size | Layout |
+|---|---|---|
+| Reactor | 196 × 200 | Fuel label `[8,71,44,9]`, spent label `[50,71,43,9]`, slot 0 frame `[17,83,18,18]`, slot 1 frame `[61,83,18,18]`. Start action 0 `[100,83,42,18]`, Stop action 1 `[146,83,42,18]`. Inventory label `[17,104,162,9]` and inventory area `[17,117,162,76]`. |
+| Linked control panel | 196 × 100 | Start action 0 `[8,75,86,18]` and Stop action 1 `[102,75,86,18]`. This menu has zero item slots. |
+
+The local menu's 16 × 16 item anchors are (18,84) and (62,84). Player slots 2–28 start at (18,118), with 18 px row and column pitch over three rows. Hotbar slots 29–37 start at (18,176). Text uses translations and the EA unit formatters. Check scaled GUI 1 and 2, including long state labels and the widest telemetry values. Remaining work is an integer game value, shell temperature is absolute kelvin, water is a fraction, steam is outward EA mB/s, and damage is a score from 0 to 100. The local slots show native synced item stacks. The annunciator has no screen.
+
+Sol supplies a server-published status view at the linked console and annunciator so either can display a loaded target outside client tracking range. Local menu actions and linked controls send the current menu ID, session UUID and Start/Stop action. The server remains responsible for authorization, binding, availability and lifecycle decisions. The screen has no server-side fuel simulation.
+
+### Acceptance
+
+Terra supplies the checked CAD results, exact asset and box paths, state/animation specimens, UI coordinates and native Minecraft screenshot paths from the integrated build. Capture the assembled housing, pipe attachment, outline and collision, console targets, annunciator cues and held and dropped items in the four facings where applicable. Capture both menus at GUI scales 1 and 2.
+
+Sol verifies the same production JAR with two clients on a dedicated server. Open both menus, move fuel and spent stacks, issue near-simultaneous Start and Stop from owner and authorized second viewer, and verify an unauthorized viewer cannot control either position. Reopen and reconnect to check stale-session refusal. Move out of menu range, unload or replace the target, and verify immediate unavailable feedback, cleared readings and safe recovery. Observe the remote console and annunciator while the target is outside client tracking but loaded, then unload the target. Run the separate turbine, generator and electrical load acceptance with measured resource flow.
