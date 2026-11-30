@@ -105,3 +105,44 @@ The controller, item, menu and packet are registered on both distributions. The 
 - Empty-hand use opens the owner menu at the controller or the slotless remote menu from the console case. The new session records its access position and current controller instance. A read-only console view can remain open while a target disappears. Control is enabled for players with a live authorized session. Reopening establishes a fresh session after target reload. The annunciator reports its state in the action bar and has no menu.
 - Menu actions use the existing session request. The world console's Start and Stop use their native block interaction hit and share the controller authorization and rate limit with menu actions. The client plays button motion locally. The lamps and readings follow published server status.
 - Housing shapes use Terra's authored cell table packaged under `assets/eln/model/nuclearreactor/`. The owner's renderer draws the entire assembly with rotated footprint bounds. Fragment update tags carry the cell offset and active pipe face, so the client's pipe preview can target the same centred flange as the server.
+
+## Stage 06 programming contracts
+
+Stage 06 uses a fictional exposure meter, protective equipment and containment. A point is an invented game score between 0 and 1,000. The game clock supplies the only timebase. The contracts below define the first data and test tasks. They reserve neither registry entries nor artwork.
+
+| Surface | Contract |
+|---|---|
+| Exposure | A checked integer score, saved with version 1. A server sampler later applies a bounded change to online survival/adventure players at a fixed game-tick interval. Reset or clamp corrupt owner state at the load boundary. The pure value and codec reject values outside their domain. Player sync is a copy for presentation. |
+| Source | An immutable `NuclearReactorBinding`, a strength from 0 to 1,000 and a radius up to 8 blocks. A local sample uses Manhattan distance, is zero outside the radius, and cannot read or create chunks. Use loaded source cells only. Cross-dimension matching happens before a sample reaches this value object. Sources do not spread. |
+| Protection | A validated rating removes up to its value in points from the current incoming sample. Prevent a negative result. Equipment lookup, stacking rules, maintenance and damage belong to the later server adapter. Protection can never increase exposure. |
+| Detector | A read-only sample with a nonnegative server tick, checked points and an explicit available flag. Unavailable carries zero points. A client can discard samples from an older tick. Packets are presentation only. Codecs are independent of channel registration in the first slice. |
+| Waste | A sealed container's sole input accepts the exact existing spent assembly. The release path transfers only existing stacks, with native inventory size/predicate/transaction rules. Start with a shared stack predicate. The physical container, its appearance and acquisition follow the art handoff. |
+| Failure | A receipt keyed by the reactor UUID with the game tick that latched it. Sol owns the loaded-only world application: mark receipt, attach one bounded hazard marker, and persist both in the same per-level saved record before later ticks can reconsider it. A repaired or reloaded controller cannot emit a second event for the same UUID. An administrator can disable creation of new markers. Effects stay within loaded cells and never request tickets. The first contract has no destructive world operation. |
+| Configuration | Validate interval and caps before a server configuration can be applied. Configuration and scenario adapters may use smaller bounds. The documented hard ceilings apply even to malformed saves or packets. |
+
+### Verified Minecraft 26.3 examples for local tasks
+
+The snippets below match the working calls in `ReactorBindingDimensionTest`, `NuclearReactorCases` and the native menu. Use explicit preconditions and a valid control before each refusal path.
+
+```java
+var address = new NuclearReactorBinding(
+    Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+    new BlockPos(-12, 63, 8), UUID.fromString("00000000-0000-0000-0000-000000000123"));
+var tag = (CompoundTag) NuclearReactorBinding.CODEC.encodeStart(NbtOps.INSTANCE, address).getOrThrow();
+assertEquals("minecraft:overworld", tag.getString("dimension").orElseThrow());
+assertEquals(address, NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow());
+var invalid = tag.copy();
+invalid.putString("dimension", "Invalid Dimension");
+assertTrue(NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, invalid).result().isEmpty());
+```
+
+```java
+var saved = panel.saveWithFullMetadata(ctx.level().registryAccess());
+var restored = (NuclearPanelEntity) BlockEntity.loadStatic(pos, panel.getBlockState(),
+    saved, ctx.level().registryAccess());
+ctx.check("round trip keeps the binding", restored != null && panel.target().equals(restored.target()), "");
+```
+
+`CompoundTag.putInt/putString` are mutations. `getInt/getString/getBoolean` return `Optional` and `keySet()` enumerates keys. `CompoundTag.get(String)` returns a nullable `Tag`. `BlockPos.MutableBlockPos#set(int,int,int)` mutates, while `BlockPos.immutable()` returns an owned position. A bare identifier can be valid in the default namespace. For a packet round trip use `new RegistryFriendlyByteBuf(Unpooled.buffer(), ctx.level().registryAccess())` and release it in `finally`. A GameTest uses `ctx.at(int,int,int)`; it must place its real supports before the device and wait for the initial server tick. Exclude unrelated failures using the existing case gates. A retry should include the exact failing compiler signature or named assertion and its observed values.
+
+Sol owns world sampling, saved-data ownership, registration, compatibility and failure scheduling. Terra owns the equipment and containment appearance. Qwen handles reviewed text-only value classes, codecs and tests. Items requiring new artwork will follow a Terra handoff.

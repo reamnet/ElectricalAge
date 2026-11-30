@@ -1,0 +1,138 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "id": "exposure-value-codec",
+      "title": "Validate and round-trip saved exposure points",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearExposure(int points), with public CompoundTag write() and public static Optional<NuclearExposure> read(CompoundTag tag). Write integer version=1 and points 0..1000 using standalone putInt calls. Follow the exact type checks in NuclearActiveCharge.read: if (!(tag.get(\"points\") instanceof IntTag)) return Optional.empty(); after checking both points and version are IntTag, read with getInt(key).orElseThrow(). The constructor rejects out-of-range points; read returns Optional.empty() for malformed data. Positive controls at 0, 1 and 1000 round-trip. Copy the encoded positive tag before each independent mutation. Reject versions 0 and 2, missing fields, string and double-valued points tags, -1 and 1001. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearExposureTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearExposure.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearExposureTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearExposureTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "panel-live-reload-fixture",
+      "title": "Prove bound panel reattaches on native block-entity reload",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Modify only LinkedPanels in NuclearReactorCases.java. Its build uses real panel items, an owner, 12 water fills, and starts at tick 4. The existing tick-9 callback proves both panels report RUNNING and each save has the exact target. Within that callback replace only the annunciator block entity with its saveWithFullMetadata round trip using BlockEntity.loadStatic(pos, panel.getBlockState(), saved, ctx.level().registryAccess()), then ctx.level().removeBlockEntity(pos) and ctx.level().setBlockEntity(restored). Immediate status is unavailable but the saved target equals the original. By tick 14 the same new entity displays available COOLDOWN after the owner stops at tick 9. Preserve the tick-16 controller replacement and all existing checks and cleanup. At tick 14 assert identity of the installed entity, the reattached target, available state and COOLDOWN in one named check. No fake packet capture.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "assertion_case": "nuclear_reactor_linked_panels",
+      "game_tests": [
+        "nuclear_reactor_linked_panels"
+      ],
+      "minutes": 20
+    },
+    {
+      "id": "hazard-source-sample",
+      "title": "Bound a source sample by cell distance",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearHazardSource(NuclearReactorBinding binding, int strength, int radius), constructor requires non-null binding, strength 0..1000, radius 0..8. Public int sample(BlockPos position) returns 0 outside radius, otherwise strength * (radius + 1 - distance) / (radius + 1) using integer division. Calculate Manhattan distance with long differences to avoid integer overflow. Center, radius, radius+1, radius zero and far signed coordinates get explicit expected values. This class reads no level. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearHazardSourceTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearHazardSource.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearHazardSourceTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearHazardSourceTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "equipment-point-protection",
+      "title": "Implement bounded protection for one sample",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearProtection(int rating) with rating 0..1000 and public int apply(int incoming), requiring incoming 0..1000 and returning Math.max(0,incoming-rating). Reject invalid constructor and method arguments. Test zero incoming, no equipment (rating=0), partial protection, exact match, and saturation at zero. Keep armor registration for the later adapter. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearProtectionTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearProtection.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearProtectionTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearProtectionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "detector-payload-validation",
+      "title": "Encode and validate read-only detector samples",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearDetectorReading(long sampledAt, boolean available, int points). Reject negative sampledAt, points outside 0..1000 and nonzero points with available=false. Public static final StreamCodec<ByteBuf,NuclearDetectorReading> STREAM_CODEC uses Netty ByteBuf readLong/readBoolean/readInt through StreamCodec.of. The decoder validates via the constructor. Follow NuclearReactorControls.Request for the StreamCodec.of lambda order. Test with Unpooled.buffer() and release in finally. For positive controls encode/decode both valid states and compare record equality; for each negative independently write a raw ordered stream and verify decode rejects it. No packet registration. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearDetectorReadingTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearDetectorReading.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearDetectorReadingTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearDetectorReadingTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "failure-receipt-codec",
+      "title": "Keep one stable receipt for a fictional failure",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearFailureReceipt(NuclearReactorBinding binding,long occurredAt) and CODEC fields binding and occurred_at. Reject null binding and negative game tick. Use NuclearReactorBinding.CODEC and Codec.longRange(0,Long.MAX_VALUE). Public UUID eventId() returns binding.identity(). Test NbtOps positive round-trip, invalid tick, a genuinely malformed nested dimension, and stable ID when decoding an identical record. Do not write any world or scheduler code. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearFailureReceiptTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearFailureReceipt.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearFailureReceiptTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearFailureReceiptTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "hazard-config-values",
+      "title": "Validate bounded server settings for the later adapter",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement public record NuclearHazardSettings(boolean enabled, boolean failureMarkers, int intervalTicks, int pointCap, int radiusCap). Require intervalTicks 5..200, pointCap 1..1000, radiusCap 0..8. Implement Codec with required fields enabled, failure_markers, interval_ticks, point_cap, radius_cap. Set public DEFAULT = new NuclearHazardSettings(false,false,20,1000,8). Verify defaults, both inclusive numeric ends, corrupt types and each adjacent invalid bound. Do not wire into NeoForge config. Put the class in mods.eln.nuclear.hazard. Add the named JUnit 5 class NuclearHazardSettingsTest with working positive and failing-input examples.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearHazardSettings.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearHazardSettingsTest.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearHazardSettingsTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 16
+    },
+    {
+      "id": "waste-stack-predicate",
+      "title": "Share exact spent-assembly containment rules",
+      "prompt": "Read API.md Stage 06 and its verified Minecraft 26.3 examples. Use only invented gameplay scores. Implement NuclearWasteInputs.accepts(ItemStack) in mods.eln.nuclear.hazard. A valid nonempty stack is exactly NuclearReactorContent.SPENT_ASSEMBLY.get(), has no NuclearGrade.COMPONENT value and has count no higher than stack.getMaxStackSize(). Use stack.isEmpty(), stack.is(...), stack.get(NuclearGrade.COMPONENT.get()), getCount() and getMaxStackSize(). Do not mutate the incoming stack. Add the named check inside RegistryAdditions.build in NuclearReactorCases, where both real items are registered. Use the positive control NuclearReactorContent.SPENT_ASSEMBLY.toStack() and test empty stack, fresh NuclearContent.FUEL_ASSEMBLY.toStack(), a spent assembly marked using stack.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE), and a copied spent stack with setCount(getMaxStackSize() + 1). Check input components/count remain unchanged. No registrations or assets.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteInputs.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "minutes": 18
+    }
+  ]
+}
