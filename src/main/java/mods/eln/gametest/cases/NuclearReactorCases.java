@@ -572,6 +572,7 @@ public final class NuclearReactorCases {
         private final ChunkPos left = new ChunkPos(ORIGIN.getX() >> 4, ORIGIN.getZ() >> 4);
         private final ChunkPos right = new ChunkPos((ORIGIN.getX() + 2) >> 4, ORIGIN.getZ() >> 4);
         private NuclearReactorController prior;
+        private NuclearReactorFragment priorInlet;
         private NuclearReactorBinding binding;
         private int savedWork;
 
@@ -580,35 +581,51 @@ public final class NuclearReactorCases {
 
         @Override
         public void build(TestContext ctx) {
-            tickets(ctx, true);
+            loadHousing(ctx);
             for (BlockPos pos : footprint.cells()) {
                 if (pos.getY() == ORIGIN.getY()) ctx.floor(pos.below());
             }
             var player = ctx.listener();
             tryPlace(ctx, player, ORIGIN, 270, NuclearReactorContent.KIT.toStack(), true);
             prior = owner(ctx, ORIGIN);
+            priorInlet = (NuclearReactorFragment) ctx.level().getBlockEntity(footprint.waterInlet().position());
             binding = prior.binding();
             ctx.after(30, () -> {
                 var menu = attachMenu(ctx, prior, player);
+                ctx.check("both housing columns are ready for native operation", prior.status().available()
+                    && priorInlet != null && binding.equals(priorInlet.binding()), prior.status().toString());
                 for (int i = 0; i < 12; i++) fillBucket(ctx, prior);
                 prior.inventory().setItem(0, NuclearContent.FUEL_ASSEMBLY.toStack());
                 ctx.check("cross-chunk housing starts while both chunks are loaded", !left.equals(right) && action(player, menu, 0), "");
             });
             ctx.after(65, () -> {
+                var status = prior.status();
+                ctx.check("active work remains when both fixture tickets are released",
+                    status.state() == NuclearReactorState.RUNNING && status.remainingWork() > 0, status.toString());
                 player.containerMenu = player.inventoryMenu;
-                tickets(ctx, false);
+                releaseHousing(ctx);
             });
             ctx.after(220, () -> {
                 var chunks = ctx.level().getChunkSource();
-                ctx.check("both housing chunks really evict and passive lookup keeps them unloaded", prior.isRemoved()
-                    && chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null
-                    && NuclearReactorController.resolve(ctx.level(), binding) == null
+                // Flush Minecraft's pending saves and unloads even if the test batch consumed the tick's idle time.
+                chunks.save(true);
+                boolean leftUnloaded = chunks.getChunkNow(left.x(), left.z()) == null;
+                boolean rightUnloaded = chunks.getChunkNow(right.x(), right.z()) == null;
+                ctx.check("both housing chunks really evict", prior.isRemoved() && priorInlet != null
+                    && priorInlet.isRemoved() && leftUnloaded && rightUnloaded,
+                    "controller removed=" + prior.isRemoved() + ", left unloaded=" + leftUnloaded
+                        + ", right unloaded=" + rightUnloaded);
+                var resolved = NuclearReactorController.resolve(ctx.level(), binding);
+                ctx.check("passive lookup keeps both housing chunks unloaded", resolved == null
                     && chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null, "");
                 savedWork = prior.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("nuclear")
                     .getCompoundOrEmpty("active_charge").getIntOr("remaining_work", 0);
-                tickets(ctx, true);
-                ctx.level().getChunk(left.x(), left.z());
-                ctx.level().getChunk(right.x(), right.z());
+            });
+            ctx.after(245, () -> {
+                var chunks = ctx.level().getChunkSource();
+                ctx.check("both housing columns stay unloaded across offline ticks",
+                    chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null, "");
+                loadHousing(ctx);
             });
         }
 
@@ -626,15 +643,25 @@ public final class NuclearReactorCases {
                 for (BlockPos pos : footprint.cells()) {
                     if (pos.getY() == ORIGIN.getY()) ctx.level().removeBlock(pos.below(), false);
                 }
-                tickets(ctx, false);
+                releaseHousing(ctx);
             }
         }
 
-        private void tickets(TestContext ctx, boolean add) {
-            var chunks = ctx.level().getChunkSource();
+        private void loadHousing(TestContext ctx) {
+            var world = ctx.level();
+            var chunks = world.getChunkSource();
+            // A full chunk can exist before its block entities are eligible to tick.
             for (ChunkPos chunk : List.of(left, right)) {
-                if (add) chunks.addTicketWithRadius(TicketType.FORCED, chunk, 2);
-                else chunks.removeTicketWithRadius(TicketType.FORCED, chunk, 2);
+                var ready = chunks.addTicketAndLoadWithRadius(TicketType.FORCED, chunk, 2);
+                world.getServer().managedBlock(ready::isDone);
+                ready.join();
+                world.waitForEntities(chunk, 0);
+            }
+        }
+
+        private void releaseHousing(TestContext ctx) {
+            for (ChunkPos chunk : List.of(left, right)) {
+                ctx.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 2);
             }
         }
     }
@@ -1565,11 +1592,12 @@ public final class NuclearReactorCases {
             var vessel = FluidSaves.get(vesselTag, "vessel");
             var feedStub = FluidSaves.get(vesselTag, "feed");
             var dome = FluidSaves.get(vesselTag, "dome");
+            var feedNode = FluidWorld.nodeFor(feed.fluid);
             double vesselWater = vessel == null ? 0 : vessel.water();
             double aggregate = vesselWater
                 + (feedStub == null ? 0 : feedStub.water())
                 + (dome == null ? 0 : dome.water())
-                + FluidWorld.nodeFor(feed.fluid).mWater;
+                + feedNode.mWater;
             boolean foreignFree = vessel != null && (vessel.extra() == null
                 || java.util.Arrays.stream(vessel.extra()).allMatch(m -> m == 0));
             boolean conserved = Math.abs(aggregate - introducedWater) < 1e-3 * introducedWater;
@@ -1582,6 +1610,8 @@ public final class NuclearReactorCases {
                 String.format("vessel %.4f of %.4f kg, stub %.4f kg, dome %.4f kg, foreign %s, %.4f kg",
                     vesselWater, introducedWater, feedStub == null ? 0 : feedStub.water(),
                     dome == null ? 0 : dome.water(), vessel == null ? "absent" : String.valueOf(vessel.extra()), foreignKilograms));
+            ctx.line(String.format("mixed feed network progress: %.2f s longest stall, %.2f s dropped",
+                feedNode.longestStall, feedNode.droppedTime));
             ctx.level().removeBlock(reactor.getBlockPos(), false);
         }
     }
