@@ -47,6 +47,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -611,10 +612,12 @@ public final class NuclearReactorCases {
                 chunks.save(true);
                 boolean leftUnloaded = chunks.getChunkNow(left.x(), left.z()) == null;
                 boolean rightUnloaded = chunks.getChunkNow(right.x(), right.z()) == null;
+                var ticketStorage = chunks.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
                 ctx.check("both housing chunks really evict", prior.isRemoved() && priorInlet != null
                     && priorInlet.isRemoved() && leftUnloaded && rightUnloaded,
                     "controller removed=" + prior.isRemoved() + ", left unloaded=" + leftUnloaded
-                        + ", right unloaded=" + rightUnloaded);
+                        + ", right unloaded=" + rightUnloaded + ", left tickets=" + ticketStorage.getTickets(left.pack())
+                        + ", right tickets=" + ticketStorage.getTickets(right.pack()));
                 var resolved = NuclearReactorController.resolve(ctx.level(), binding);
                 ctx.check("passive lookup keeps both housing chunks unloaded", resolved == null
                     && chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null, "");

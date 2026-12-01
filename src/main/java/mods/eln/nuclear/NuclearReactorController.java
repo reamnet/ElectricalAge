@@ -160,8 +160,16 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         var wasRunning = work.state() == NuclearReactorState.RUNNING;
         work.stop();
         detach();
-        if (wasRunning) setChanged();
+        if (wasRunning) markOperatingStateDirty();
         publish();
+    }
+
+    private void markOperatingStateDirty() {
+        if (level instanceof ServerLevel server) {
+            // setChanged() can renew temporary chunk tickets through vanilla's save and neighbour lookups.
+            var chunk = server.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
+            if (chunk != null) chunk.markUnsaved();
+        }
     }
 
     void invalidate() {
@@ -259,7 +267,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     @Override
     public void afterFluidStep(double dt) {
         fluid.afterStep();
-        setChanged();
+        markOperatingStateDirty();
         publish();
     }
 
