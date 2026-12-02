@@ -36,8 +36,9 @@ public final class KitOutline {
             if (b[0] > b[3] || b[1] > b[4] || b[2] > b[5]) throw new IOException("Invalid route preview bounds");
         // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old;
         // decided by the plan and kit now, not the preview's last tick: after a lay the server's outline is current)
-        var p = Minecraft.getInstance().player;
-        if (p != null && mods.eln.node.voxel.ClientRoutePreview.owns(p, mods.eln.client.RouteClient.plan())) return;
+        var client = Minecraft.getInstance();
+        var player = client == null ? null : client.player;
+        if (player != null && mods.eln.node.voxel.ClientRoutePreview.owns(player, mods.eln.client.RouteClient.plan())) return;
         state = k;
         boxes = l;
         // (the route debug kit: say when this outline is first drawn; RouteDebug)
