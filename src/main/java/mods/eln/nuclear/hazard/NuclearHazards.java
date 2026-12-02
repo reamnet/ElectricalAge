@@ -72,8 +72,10 @@ public final class NuclearHazards {
     }
 
     private static void tick(ServerTickEvent.Post event) {
-        var settings = ElnConfig.nuclearHazards();
         var server = event.getServer();
+        // Server tick events still fire while vanilla freezes the world clock.
+        if (!server.tickRateManager().runsNormally()) return;
+        var settings = ElnConfig.nuclearHazards();
         if (!settings.enabled() || server.overworld().getGameTime() % settings.intervalTicks() != 0) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             applySample(player, settings);
