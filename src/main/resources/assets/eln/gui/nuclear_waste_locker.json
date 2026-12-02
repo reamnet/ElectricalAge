@@ -1,0 +1,33 @@
+{
+  "width": 176,
+  "height": 136,
+  "absolute": [
+    {
+      "text": "title",
+      "rect": [
+        8,
+        6,
+        160,
+        9
+      ]
+    },
+    {
+      "slot": "spent",
+      "rect": [
+        79,
+        22,
+        18,
+        18
+      ]
+    },
+    {
+      "inventory": true,
+      "rect": [
+        7,
+        51,
+        162,
+        76
+      ]
+    }
+  ]
+}

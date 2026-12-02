@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "eln:block/nuclear_waste_locker"
+  }
+}
