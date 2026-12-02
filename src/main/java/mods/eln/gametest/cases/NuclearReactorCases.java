@@ -10,11 +10,13 @@ import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
 import mods.eln.node.voxel.PipePart;
+import mods.eln.node.voxel.SafetyValvePart;
 import mods.eln.nuclear.NuclearContent;
 import mods.eln.nuclear.NuclearGrade;
 import mods.eln.nuclear.NuclearPanelEntity;
 import mods.eln.oil.ElectricHeaterElement;
 import mods.eln.oil.SteamGeneratorElement;
+import mods.eln.oil.SubmersiblePumpElement;
 import mods.eln.nuclear.NuclearReactorBinding;
 import mods.eln.nuclear.NuclearReactorContent;
 import mods.eln.nuclear.hazard.NuclearWasteInputs;
@@ -98,7 +100,8 @@ public final class NuclearReactorCases {
         cases.add(new Formation(Direction.ZN, 0));
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Plant());
-        cases.add(new TurbinePlant());
+        cases.add(new TurbinePlant(0));
+        for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) cases.add(new TurbinePlant(grade));
         cases.add(new LinkedPanels());
         cases.add(new Reload());
         cases.add(new ProtectedPlacement());
@@ -272,16 +275,28 @@ public final class NuclearReactorCases {
     }
 
     private static final class TurbinePlant implements Fixture {
+        private final int qualificationGrade;
         private NuclearReactorController reactor;
         private SteamGeneratorElement turbine;
         private ElectricHeaterElement heater;
+        private SubmersiblePumpElement pump;
         private double peakWatts;
         private double peakSteam;
         private double peakExhaust;
         private double initialHeaterTemperature;
+        private double peakInlet;
+        private double peakHeaterTemperature;
+        private int stoppedWork;
 
-        @Override public String id() { return "nuclear_reactor_turbine_load"; }
-        @Override public int ticks() { return 580; }
+        TurbinePlant(int qualificationGrade) {
+            this.qualificationGrade = qualificationGrade;
+        }
+
+        @Override public String id() {
+            return qualificationGrade == 0 ? "nuclear_reactor_turbine_load" : "nuclear_qualified_plant_grade_" + qualificationGrade;
+        }
+
+        @Override public int ticks() { return qualificationGrade == 0 ? 580 : 1040; }
 
         @Override
         public void build(TestContext ctx) {
@@ -299,22 +314,78 @@ public final class NuclearReactorCases {
             PipeCases.lay(ctx, ctx.at(2, 4, 3), 1, 16, 8, 8, 8, 8, 8, 8, 0, 8);
             for (int y = 2; y <= 3; y++) PipeCases.lay(ctx, ctx.at(2, y, 3), 1, 8, 0, 8, 8, 16, 8);
 
+            if (qualificationGrade != 0) {
+                var steamLine = ctx.voxelByEntity(ctx.at(3, 4, 3));
+                String rejected = steamLine.addSafetyValveNear(.5, .64, .5);
+                ctx.check("the native steam line accepts an upward relief fitting", rejected == null, String.valueOf(rejected));
+                if (rejected == null) {
+                    var valve = steamLine.parts.stream().filter(SafetyValvePart.class::isInstance)
+                        .map(SafetyValvePart.class::cast).findFirst().orElseThrow();
+                    valve.setPa = 12e5;
+                }
+                // Supply the side intake through a native pump so the charge needs no player refills.
+                var water = reactor.footprint().waterInlet();
+                var inletPipe = water.position().relative(water.outward().toEnumFacing());
+                var pumpPos = inletPipe.east();
+                var layout = new Wp10aCases.Layout(ctx, width());
+                pump = PipeCases.pumpInWater(ctx, layout, 6, 1);
+                layout.used.add(inletPipe);
+                layout.feed(pumpPos, pump.front.left());
+                PipeCases.lay(ctx, pumpPos.above(), 1, 8, 0, 8, 8, 8, 8, 0, 8, 8);
+                PipeCases.lay(ctx, inletPipe.above(), 1, 16, 8, 8, 8, 8, 8, 8, 0, 8);
+                PipeCases.lay(ctx, inletPipe, 1, 8, 16, 8, 8, 8, 8, 8, 8, 16);
+            }
+
             ctx.after(4, () -> {
                 initialHeaterTemperature = heater.thermal.Tc;
                 ctx.check("cold turbine starts with zero delivered power", Math.abs(turbine.source.getEffectiveP()) < 0.001, "");
                 for (int i = 0; i < 20; i++) fillBucket(ctx, reactor);
                 var fuel = NuclearContent.FUEL_ASSEMBLY.toStack();
-                fuel.set(NuclearGrade.COMPONENT.get(), NuclearGrade.MAX);
+                int grade = qualificationGrade == 0 ? NuclearGrade.MAX : qualificationGrade;
+                fuel.set(NuclearGrade.COMPONENT.get(), grade);
                 reactor.inventory().setItem(NuclearReactorInventory.FUEL, fuel);
                 var menu = attachMenu(ctx, reactor, player);
-                ctx.check("wet cold reactor starts with a grade-three assembly", action(player, menu, 0), reactor.status().toString());
+                ctx.check(qualificationGrade == 0 ? "wet cold reactor starts with a grade-three assembly"
+                    : "wet cold reactor starts with the selected grade", action(player, menu, 0), reactor.status().toString());
+                if (qualificationGrade != 0) {
+                    ctx.check("one assembly is consumed and a repeated Start does not issue more work",
+                        reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty()
+                            && !action(player, menu, 0), reactor.status().toString());
+                }
                 player.containerMenu = player.inventoryMenu;
             });
-            for (int tick = 20; tick < ticks(); tick += 20) {
+            if (qualificationGrade != 0) {
+                ctx.after(30, () -> ctx.check("the paid work reflects the selected assembly grade",
+                    reactor.status().remainingWork() > qualificationGrade * (NuclearReactorWork.WORK_PER_GRADE - 160)
+                        && reactor.status().remainingWork() < qualificationGrade * NuclearReactorWork.WORK_PER_GRADE,
+                    reactor.status().toString()));
+            }
+            if (qualificationGrade == NuclearGrade.BASE) {
+                ctx.after(44, () -> {
+                    var menu = attachMenu(ctx, reactor, player);
+                    ctx.check("manual Stop leaves paid work for a later start", action(player, menu, 1)
+                        && reactor.status().state() == NuclearReactorState.COOLDOWN, reactor.status().toString());
+                    player.containerMenu = player.inventoryMenu;
+                });
+                // Wait for the published telemetry to include the stopped work count.
+                ctx.after(70, () -> stoppedWork = reactor.status().remainingWork());
+                ctx.after(130, () -> {
+                    var menu = attachMenu(ctx, reactor, player);
+                    ctx.check("a cooled plant resumes its original charge with an empty fuel slot",
+                        stoppedWork > 0 && reactor.status().remainingWork() == stoppedWork
+                            && action(player, menu, 0) && reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty(),
+                        reactor.status().toString());
+                    player.containerMenu = player.inventoryMenu;
+                });
+            }
+            int interval = qualificationGrade == 0 ? 20 : 5;
+            for (int tick = 20; tick < ticks(); tick += interval) {
                 ctx.after(tick, () -> {
                     peakWatts = Math.max(peakWatts, turbine.source.getEffectiveP());
                     peakSteam = Math.max(peakSteam, reactor.status().steamMbPerSecond());
                     peakExhaust = Math.max(peakExhaust, turbine.steamRate);
+                    if (turbine.inlet != null) peakInlet = Math.max(peakInlet, turbine.inlet.P());
+                    peakHeaterTemperature = Math.max(peakHeaterTemperature, heater.thermal.Tc);
                 });
             }
         }
@@ -326,6 +397,19 @@ public final class NuclearReactorCases {
             ctx.check("reactor steam drives an existing turbine and delivers electrical power to the heater",
                 peakSteam > 0 && peakExhaust > 0 && peakWatts > 0.1 && heater.thermal.Tc > initialHeaterTemperature
                     && !turbine.isBurnt() && !heater.isBurnt(), result);
+            if (qualificationGrade != 0) {
+                ctx.check("the existing feed pump runs from a separate supply",
+                    pump.submerged && pump.speed == 1 && pump.motor.getP() > 50, pump.getWaila().toString());
+                var status = reactor.status();
+                var spent = reactor.inventory().getItem(NuclearReactorInventory.SPENT);
+                ctx.check("the loaded relieved plant completes one charge with both machines present",
+                    status.formed() && status.state() == NuclearReactorState.OFF && status.damage() == 0
+                        && status.remainingWork() == 0 && spent.is(NuclearReactorContent.SPENT_ASSEMBLY.get())
+                        && spent.getCount() == 1 && ctx.nodeAt(ctx.at(2, 1, 3)) != null && ctx.nodeAt(ctx.at(3, 1, 3)) != null
+                        && peakInlet < 23e5 && !turbine.isBurnt() && !heater.isBurnt(),
+                    String.format(Locale.ROOT, "%s, peak inlet %.2f bar, peak heater %.2f C, spent %s",
+                        status, peakInlet / 1e5, peakHeaterTemperature, spent));
+            }
             ctx.level().removeBlock(reactor.getBlockPos(), false);
         }
     }
