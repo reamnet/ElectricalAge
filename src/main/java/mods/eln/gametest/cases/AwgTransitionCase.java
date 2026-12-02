@@ -43,6 +43,7 @@ final class AwgTransitionCase implements TestCase {
     private ItemStack spool;
     private BlockPos corner;
     private ResistorElement load;
+    private double refunded;
 
     AwgTransitionCase(boolean reverse) {
         this(reverse, Direction.DOWN);
@@ -155,7 +156,15 @@ final class AwgTransitionCase implements TestCase {
         ctx.after(55, () -> {
             checkElectrical(ctx, rise);
             var node = (VoxelNode) ((VoxelNodeEntity) ctx.level().getBlockEntity(corner)).getNode();
+            var dropBounds = new AABB(corner);
+            var before = ctx.level().getEntitiesOfClass(ItemEntity.class, dropBounds);
             node.removePart(0, true);
+            // Sample the native drops before their random launch velocity can carry them away.
+            var spools = ctx.level().getEntitiesOfClass(ItemEntity.class, dropBounds,
+                entity -> entity.getItem().is(wire.parentItem) && !before.contains(entity));
+            refunded = spools.stream().map(ItemEntity::getItem).mapToDouble(wire::getRemainingLengthMeters).sum();
+            ctx.check("the cut emits exactly one new paid-meter spool", spools.size() == 1 && refunded == 1,
+                spools.size() + " spool(s), " + refunded + " m");
         });
     }
 
@@ -219,8 +228,6 @@ final class AwgTransitionCase implements TestCase {
     }
 
     @Override public void measure(TestContext ctx) {
-        double refunded = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(corner).expandTowards(0, -5, 0).inflate(1.5)).stream()
-            .map(ItemEntity::getItem).filter(s -> s.is(wire.parentItem)).mapToDouble(wire::getRemainingLengthMeters).sum();
         ctx.check("one surviving corner arm is open and only the removed paid meter returns",
             AwgCablePart.at(ctx.level(), corner).size() == 1 && Math.abs(current(flatMount.getOpposite())) < 1e-6
                 && refunded == 1 && refunded + 5 + wire.getRemainingLengthMeters(spool) == 7.125, refunded + " m");
