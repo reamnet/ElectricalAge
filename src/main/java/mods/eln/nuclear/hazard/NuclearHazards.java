@@ -1,7 +1,9 @@
 package mods.eln.nuclear.hazard;
 
+import io.netty.buffer.ByteBuf;
 import mods.eln.Eln;
 import mods.eln.ElnConfig;
+import mods.eln.network.BuildInfo;
 import mods.eln.nuclear.NuclearContent;
 import mods.eln.nuclear.NuclearGrade;
 import mods.eln.nuclear.NuclearReactorBinding;
@@ -9,8 +11,9 @@ import mods.eln.nuclear.NuclearReactorController;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +29,10 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.attachment.IAttachmentSerializer;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
@@ -44,8 +50,6 @@ public final class NuclearHazards {
     private static final NuclearProtection UNPROTECTED = new NuclearProtection(0);
     private static final NuclearProtection PROTECTED = new NuclearProtection(GEAR_POINTS);
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, NuclearExposure> EXPOSURE_PACKET = StreamCodec.of(
-        (buf, exposure) -> buf.writeVarInt(exposure.points()), buf -> new NuclearExposure(buf.readVarInt()));
     private static final IAttachmentSerializer<NuclearExposure> EXPOSURE_SAVE = new IAttachmentSerializer<>() {
         @Override public NuclearExposure read(IAttachmentHolder holder, ValueInput input) {
             return input.read("value", CompoundTag.CODEC).flatMap(NuclearExposure::read).orElse(EMPTY);
@@ -60,15 +64,34 @@ public final class NuclearHazards {
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Eln.MODID);
+    // NeoForge's initial entity tracking sync does not apply the attachment recipient predicate.
     public static final Supplier<AttachmentType<NuclearExposure>> EXPOSURE = ATTACHMENTS.register("nuclear_exposure",
-        () -> AttachmentType.builder(() -> EMPTY).serialize(EXPOSURE_SAVE).copyOnDeath()
-            .sync((holder, viewer) -> holder == viewer, EXPOSURE_PACKET).build());
+        () -> AttachmentType.builder(() -> EMPTY).serialize(EXPOSURE_SAVE).copyOnDeath().build());
 
     private NuclearHazards() {}
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
+        bus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar(BuildInfo.channelVersion("1"))
+            .optional().playToClient(ExposureUpdate.TYPE, ExposureUpdate.CODEC,
+                (update, context) -> context.player().setData(EXPOSURE, update.exposure())));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, NuclearHazards::tick);
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, NuclearHazards::syncStoredExposure);
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerRespawnEvent.class, NuclearHazards::syncStoredExposure);
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, NuclearHazards::syncStoredExposure);
+    }
+
+    private static void syncStoredExposure(PlayerEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var exposure = player.getExistingDataOrNull(EXPOSURE);
+            if (exposure != null) sendExposure(player, exposure);
+        }
+    }
+
+    private static void sendExposure(ServerPlayer player, NuclearExposure exposure) {
+        if (player.connection != null && player.connection.hasChannel(ExposureUpdate.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new ExposureUpdate(exposure));
+        }
     }
 
     private static void tick(ServerTickEvent.Post event) {
@@ -95,7 +118,10 @@ public final class NuclearHazards {
         var prior = player.getData(EXPOSURE);
         var next = nextExposure(prior, Math.min(settings.pointCap(), reading.points() + carried),
             wornProtection(player), settings);
-        if (!next.equals(prior)) player.setData(EXPOSURE, next);
+        if (!next.equals(prior)) {
+            player.setData(EXPOSURE, next);
+            sendExposure(player, next);
+        }
     }
 
     public static NuclearDetectorReading reading(ServerLevel world, BlockPos position, NuclearHazardSettings settings) {
@@ -137,5 +163,13 @@ public final class NuclearHazards {
         if (reactor == null || !reactor.hasFailed()) return false;
         return world.getDataStorage().computeIfAbsent(NuclearHazardData.TYPE)
             .latch(binding, Math.max(0, world.getGameTime()), settings);
+    }
+
+    record ExposureUpdate(NuclearExposure exposure) implements CustomPacketPayload {
+        static final Type<ExposureUpdate> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Eln.MODID, "nuclear_exposure_update"));
+        static final StreamCodec<ByteBuf, ExposureUpdate> CODEC = ByteBufCodecs.VAR_INT.map(
+            points -> new ExposureUpdate(new NuclearExposure(points)), update -> update.exposure().points());
+
+        @Override public Type<ExposureUpdate> type() { return TYPE; }
     }
 }
