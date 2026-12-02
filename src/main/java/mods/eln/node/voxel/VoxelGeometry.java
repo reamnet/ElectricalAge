@@ -375,13 +375,15 @@ public final class VoxelGeometry {
             } else if (part instanceof AwgCablePart awg) {
                 int bare = awg.bareTint();
                 // AWG owns these visual segments. Their joined defaults preserve their full drawn extent.
-                for (var visual : awg.visuals())
-                    cable(m, visual, bare == 0 ? insulation(visual) : bare, cableBoxes, parts);
+                for (var visual : awg.visuals()) {
+                    Identifier sprite = visual.burnt != null ? BURNT : cableSprite(visual.tier);
+                    cable(m, visual, bare == 0 ? insulation(visual) : bare, sprite, cableBoxes, parts);
+                }
             } else if (part instanceof CablePart c) {
                 // (insulation: a power cable's spec colour (Baughn 2026-11-06), else black; burnt: the char sprite)
                 // (the field bus: violet, as real Profibus cable is)
                 int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
-                cable(m, c, argb, cableBoxes, parts);
+                cable(m, c, argb, jacket(c), cableBoxes, parts);
                 marks(m, c, lugs, parts);
             }
         }
@@ -803,7 +805,7 @@ public final class VoxelGeometry {
      * A cable: its boxes, textured as six-node cables are (CableRender): the strip of the texture's left half centred
      * on u = 1/4, across the cable on top and running down its sides, v along it.
      */
-    static void cable(Model m, CablePart c, int argb, List<int[]> drawn, List<VoxelPart> parts) {
+    static void cable(Model m, CablePart c, int argb, Identifier sprite, List<int[]> drawn, List<VoxelPart> parts) {
         List<int[]> boxes = c.boxes();
         int[] p = c.points;
         List<CablePart.Drawn> hung = c.isKnuckle() ? List.of() : c.drawn();
@@ -844,7 +846,6 @@ public final class VoxelGeometry {
                 }
                 return out;
             };
-            Identifier sprite = jacket(c);
             int segLen = knuckle ? 0 : Math.abs(p[3 * (i + 1)] - p[3 * i]) + Math.abs(p[3 * (i + 1) + 1] - p[3 * i + 1]) + Math.abs(p[3 * (i + 1) + 2] - p[3 * i + 2]);
             double[] cut = null;   // (an end with no joint, drawn short: shortEnds)
             for (int e = 0; e < 2 && !knuckle; e++)
@@ -890,7 +891,6 @@ public final class VoxelGeometry {
             arc += segLen;
         }
         if (!hung.isEmpty()) {
-            Identifier sprite = jacket(c);
             for (CablePart.Drawn d : hung) sweep(m, d, c.tierInfo().width(), c.tierInfo().height(), sprite, argb);
         }
     }

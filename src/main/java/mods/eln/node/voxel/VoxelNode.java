@@ -3715,7 +3715,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** As legacy: the port taking the connection, its piece in piece[0]; null if none. */
     private CablePart.Port legacyPort(Direction side, LRDU lrdu, CablePart[] piece) {
         mods.eln.node.NodeBase other = getNeighbor(side);
-        if (other == null || other instanceof VoxelNode) return null;
+        if (other == null || other instanceof VoxelNode || !mods.eln.transparentnode.cord.OutletWiring.permits(this, other))
+            return null;
         if (linksFrozen && !recordOnly) return jointPort(side, lrdu, piece);
         int f = side.toEnumFacing().get3DDataValue(), a = side.applyLRDU(lrdu).toEnumFacing().get3DDataValue();
         if (other instanceof mods.eln.node.FacePins fp)   // an edge with several pins: only by pin (connectPeerPins)
@@ -3918,7 +3919,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (kind == CableLinks.TERM_NEIGHBOUR && j.length > 4 && j[4] == CableLinks.TERM_EDGE) {
             Direction d = Direction.fromInt(j[2]);
             mods.eln.node.NodeBase other = getNeighbor(d);
-            return other == null ? 0 : other.getSideConnectionMask(d.getInverse(), LRDU.fromInt(j[3]).inverseIfLR());
+            // Recessed outlets expose a separate diagonal wall port, even if an older save holds a standard edge joint.
+            if (other == null || !mods.eln.transparentnode.cord.OutletWiring.permits(this, other)) return 0;
+            return other.getSideConnectionMask(d.getInverse(), LRDU.fromInt(j[3]).inverseIfLR());
         }
         if (kind != CableLinks.TERM_ELEMENT) return -1;
         VoxelNode n = at(j[2], j[3], j[4]);

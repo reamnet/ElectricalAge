@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Qualify the pinned combined integration using the local toolchain and Stage 08 fixtures.
+set -euo pipefail
+checkout="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$checkout"
+
+expected_branch=integration/upstream-26.3-nuclear-sync-20261202
+cutoff=dc48f79343f609e4225c2624e5d84e020abed884
+baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
+baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
+evidence="$(dirname "$checkout")/eln-sync-20261202"
+original="$(dirname "$checkout")/ElectricalAge-nuclear"
+stage08="$original/build/nuclear-stage08"
+jar_name=eln-26.3-0.1.0-port.jar
+source "$HOME/.config/eln/java-env.sh"
+export PYTHONDONTWRITEBYTECODE=1
+
+source_commit="$(git rev-parse HEAD)"
+if [[ "$(git branch --show-current)" != "$expected_branch" ]] ||
+   ! git merge-base --is-ancestor "$cutoff" "$source_commit" ||
+   [[ -n "$(git status --porcelain=v1)" ]]; then
+    printf 'Use the clean pinned combined integration branch.\n' >&2
+    exit 2
+fi
+
+results="$checkout/.gradle/eln-release"
+mkdir -p "$results"
+exec 9>"$results/qualification.lock"
+flock -n 9 || { printf 'A release verification is already running.\n' >&2; exit 2; }
+if [[ ! -e "$results/ElectricalAge-nuclear" ]]; then
+    ln -s -- "$original" "$results/ElectricalAge-nuclear"
+fi
+[[ "$(realpath -- "$results/ElectricalAge-nuclear")" == "$original" ]]
+run_dir="$(mktemp -d "$results/run.${source_commit:0:12}.XXXXXX")"
+summary="$run_dir/SUMMARY.txt"
+artifact="$run_dir/$jar_name"
+gradle=(./gradlew --offline --no-parallel --max-workers=2)
+failed=()
+printf 'Release verification\nSource %s\nUpstream cutoff %s\nRun %s\n' "$source_commit" "$cutoff" "$run_dir" | tee "$summary"
+grep -E '^(minecraft_version|neo_version)=' gradle.properties >> "$summary"
+java -version >> "$summary" 2>&1
+
+stage() {
+    local label="$1" status=0
+    shift
+    printf '%s  %s\n' "$(date -Is)" "$label"
+    { date -Is; free -h; df -h "$checkout"; } >> "$run_dir/resources.log"
+    "$@" > "$run_dir/$label.log" 2>&1 || status=$?
+    printf '%s\n' "$status" > "$run_dir/$label.exit"
+    printf '%s\t%s\n' "$label" "$status" >> "$run_dir/exit-codes.tsv"
+    printf '  %s exit %s\n' "$label" "$status" >> "$summary"
+    return "$status"
+}
+required() {
+    local label="$1"
+    if ! stage "$@"; then failed+=("$label"); fi
+}
+skip() {
+    printf '  %s skipped (%s)\n' "$1" "$2" >> "$summary"
+    printf '%s\tSKIPPED\n' "$1" >> "$run_dir/exit-codes.tsv"
+    failed+=("$1")
+}
+validate_baseline() {
+    local ref
+    ref="$(git rev-parse refs/heads/feature/nuclear-power-expansion)" || return
+    [[ "$ref" == "$baseline_commit" ]] || return 1
+    printf '%s  %s\n' "$baseline_hash" "$stage08/$jar_name" "$baseline_hash" \
+        "$evidence/previous-production/$jar_name" | sha256sum --check -
+}
+snapshot_generated() {
+    find src/generated/resources -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
+}
+full_gate() {
+    local mode="$1" label="$2" log="$run_dir/$2.log"
+    python3 "$run_dir/gate-full-gametest.py" "$log" || return
+    python3 - "$mode" "$log" "$run_dir/$label.exit" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+mode, log, status = sys.argv[1:]
+text = Path(log).read_text(errors="replace")
+total, = re.findall(r"(\d+) GAME TESTS COMPLETE", text)
+required_failures = re.findall(r"(\d+) required tests? failed", text)
+failed = int(required_failures[-1]) if required_failures else 0
+reported = set(re.findall(r"\[minecraft/LogTestReporter\]: eln:([\w_]+) failed\b", text))
+assert len(reported) == failed, (reported, failed)
+raw = int(Path(status).read_text())
+if mode == "dedicated" and failed:
+    assert raw == 1 and f"finished with non-zero exit value {failed}" in text, (raw, failed)
+else:
+    assert raw == failed, (raw, failed)
+recipes, = re.findall(r"0 clashes among (\d+) recipes", text)
+assert re.search(r"\[jei_every_item_reachable\] (?:PASS|FAIL) every EA item in JEI", text)
+print(f"{int(total) - failed}/{total} GameTests. Zero crafting collisions across {recipes} recipes.")
+PY
+}
+unit_totals() {
+    python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+for label, directory in [
+    ("Root JUnit", "build/test-results/test"),
+    ("CAD", "cad/build/test-results/test"),
+    ("Fluid core", "fluidcore/build/test-results/test"),
+]:
+    reports = [ET.parse(p).getroot() for p in Path(directory).glob("TEST-*.xml")]
+    assert reports, directory
+    count, failures, errors, skipped = (
+        sum(int(report.get(key, "0")) for report in reports)
+        for key in ("tests", "failures", "errors", "skipped")
+    )
+    assert count and failures == errors == 0, (label, count, failures, errors)
+    print(f"{label} {count - skipped} passed, {skipped} skipped")
+PY
+}
+exact_games() {
+    local label="$1" count="$2" log="$run_dir/$1.log"
+    grep -qE "=+ $count GAME TESTS COMPLETE" "$log" &&
+        grep -qF "All $count required tests passed" "$log"
+}
+source_still_clean() {
+    [[ "$(git rev-parse HEAD)" == "$source_commit" && -z "$(git status --porcelain=v1)" ]]
+}
+
+# Run the established helpers in a private output directory. Stage 08 inputs stay read-only.
+cp -- "$evidence/"{test-package.py,native-smoke.py,gate-full-gametest.py} "$run_dir/"
+required stage08-baseline validate_baseline
+required clean-build "${gradle[@]}" -PtestHeap=3g :clean :build :cad:test --rerun :fluidcore:test --rerun
+if [[ $(cat "$run_dir/clean-build.exit") == 0 ]]; then
+    required unit-results unit_totals
+    if [[ -f "build/libs/$jar_name" ]]; then
+        cp -- "build/libs/$jar_name" "$artifact"
+        required archive python3 "$evidence/inspect-archive.py" "$artifact"
+        sha256sum "$artifact" > "$run_dir/SHA256SUMS"
+    else
+        skip archive 'clean build did not produce a runtime JAR'
+    fi
+else
+    skip unit-results 'clean build failed'
+    skip archive 'clean build failed'
+fi
+
+stage dedicated-full "${gradle[@]}" runGameTestServer || true
+required dedicated-gate full_gate dedicated dedicated-full
+
+if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
+    required packaged-nuclear python3 "$run_dir/test-package.py" final-nuclear "$artifact" "$(cat "$stage08/nuclear-selection.txt")"
+    required packaged-nuclear-count exact_games packaged-nuclear 65
+    for setting in hazards-enabled hazards-disabled hazards-markers-disabled hazards-both-disabled; do
+        required "$setting" python3 "$run_dir/test-package.py" "final-$setting" "$artifact" nuclear_hazard_adapter
+        required "$setting-count" exact_games "$setting" 2
+    done
+    required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
+    stage packaged-full python3 "$run_dir/test-package.py" final-packaged-full "$artifact" || true
+    required packaged-gate full_gate packaged packaged-full
+else
+    skip packaged-regressions 'a provenance-checked JAR is required'
+    skip native-multiplayer 'a provenance-checked JAR is required'
+fi
+
+snapshot_generated > "$run_dir/generated-before.sha256"
+required datagen-first "${gradle[@]}" runClientData
+snapshot_generated > "$run_dir/generated-first.sha256"
+required datagen-second "${gradle[@]}" runClientData
+snapshot_generated > "$run_dir/generated-second.sha256"
+required datagen-first-comparison cmp "$run_dir/generated-before.sha256" "$run_dir/generated-first.sha256"
+required datagen-second-comparison cmp "$run_dir/generated-first.sha256" "$run_dir/generated-second.sha256"
+printf 'Generated files hashed %s\n' "$(wc -l < "$run_dir/generated-before.sha256")" >> "$summary"
+required source-before-rebuild source_still_clean
+
+if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]] && source_still_clean; then
+    required clean-rebuild "${gradle[@]}" --no-build-cache :clean :jar
+    if [[ $(cat "$run_dir/clean-rebuild.exit") == 0 ]]; then
+        required reproducibility cmp "$artifact" "build/libs/$jar_name"
+        required artifact-checksum sha256sum --check "$run_dir/SHA256SUMS"
+    else
+        skip reproducibility 'clean rebuild failed'
+    fi
+else
+    skip reproducibility 'a provenance-checked JAR and clean source are required'
+fi
+required source-after-qualification source_still_clean
+required stage08-baseline-after validate_baseline
+
+for log in archive unit-results dedicated-gate packaged-gate; do
+    [[ ! -f "$run_dir/$log.log" ]] || cat "$run_dir/$log.log" >> "$summary"
+done
+if (( ${#failed[@]} )); then
+    printf 'Release gates failed or could not run: %s\n' "${failed[*]}" >> "$summary"
+    cat "$summary"
+    exit 1
+fi
+printf 'All release gates passed with the documented Stage 08 exceptions, where present.\n' >> "$summary"
+cat "$summary"
