@@ -86,7 +86,7 @@ final class AwgWallCase implements TestCase {
         var forced = AwgCablePart.surfaceRouteFailingAtForTests(ctx.level(), start, end, mount, spool, 1);
         ctx.check("an intermediate failure rolls back wall placement and simulation processes",
             "forced".equals(forced) && untouched(ctx, 4.125) && Arrays.equals(counts, Eln.simulator.counts()), "");
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("same-face wall start is accepted", click(start) == InteractionResult.SUCCESS, "");
 
         ctx.level().removeBlock(middle.relative(mount), false);
@@ -158,7 +158,7 @@ final class AwgWallCase implements TestCase {
         var face = mount.getOpposite();
         var hit = Vec3.atCenterOf(clicked).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
         player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, clicked, false)));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, clicked, false)));
     }
 
     private boolean untouched(TestContext ctx, double remaining) {

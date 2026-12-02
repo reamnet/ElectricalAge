@@ -44,44 +44,34 @@ public class SixNodeItem extends Item implements IDescriptorItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
                                 java.util.function.Consumer<net.minecraft.network.chat.Component> out, net.minecraft.world.item.TooltipFlag flag) {
         super.appendHoverText(stack, context, display, out, flag);
-        if (mods.eln.node.voxel.AwgPlacementMode.supports(stack)) {
-            out.accept(net.minecraft.network.chat.Component.literal("Placement: " + mods.eln.node.voxel.AwgPlacementMode.label(
-                mods.eln.node.voxel.AwgPlacementMode.legacy(stack))));
-            out.accept(net.minecraft.network.chat.Component.literal("Change placement: ").append(net.minecraft.network.chat.Component.keybind("key.eln.wrench")));
+        if (AwgCablePart.supportsSpool(descriptor)) {
+            out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Use to route cable. Use the last waypoint again to place.")));
+            out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Sneak-use to undo or cancel.")));
         }
     }
 
     @Override
     public InteractionResult use(Level level, Player player, net.minecraft.world.InteractionHand hand) {
         if (player.isShiftKeyDown() && AwgCablePart.supportsSpool(descriptor)
-            && !mods.eln.node.voxel.AwgPlacementMode.legacy(player.getItemInHand(hand))) {
-            if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer server
-                && CablePlacer.undo(server)) return InteractionResult.SUCCESS;
-            return AwgCablePart.toggleRouting(level, player, hand);
-        }
+            && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer server
+            && CablePlacer.undo(server)) return InteractionResult.SUCCESS;
         return super.use(level, player, hand);
     }
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Level world = ctx.getLevel();
-        boolean utilitySpool = AwgCablePart.supportsSpool(descriptor)
-            && !mods.eln.node.voxel.AwgPlacementMode.legacy(ctx.getItemInHand());
-        if (utilitySpool && ctx.getHand() == InteractionHand.OFF_HAND
-            && ctx.getPlayer() != null && ctx.getPlayer().isShiftKeyDown()) return InteractionResult.FAIL;
-        if (ctx.getPlayer() != null && ctx.getHand() == InteractionHand.MAIN_HAND && utilitySpool) {
+        if (AwgCablePart.supportsSpool(descriptor)) {
+            if (ctx.getHand() != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             if (world instanceof ServerLevel level && ctx.getPlayer() instanceof ServerPlayer player) {
                 if (player.isSpectator() || !player.getAbilities().mayBuild
                     || ctx.getItemInHand() != player.getMainHandItem()
                     || !level.mayInteract(player, ctx.getClickedPos())) return InteractionResult.FAIL;
-                boolean sneak = player.isShiftKeyDown();
-                if (sneak && !CablePlacer.active(player.getUUID())) return AwgCablePart.useSpool(ctx);
-                if (!sneak) AwgCablePart.forgetLegacyRouting(player);
-                CablePlacer.use(player, level, ctx.getClickedPos(), ctx.getClickedFace(),
-                    KitSupply.held(player), ctx.getClickLocation(), sneak);
-                return InteractionResult.SUCCESS;
+                if (CablePlacer.use(player, level, ctx.getClickedPos(), ctx.getClickedFace(),
+                    KitSupply.held(player), ctx.getClickLocation(), player.isSecondaryUseActive())) return InteractionResult.SUCCESS;
             }
+            return InteractionResult.PASS;
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         // the retired pipe sensor devices' own items (in old inventories): they fit a sensor on a pipe, as the pipe

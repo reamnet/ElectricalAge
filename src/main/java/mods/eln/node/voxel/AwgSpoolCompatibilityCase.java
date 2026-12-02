@@ -6,7 +6,6 @@ import mods.eln.gametest.TestContext;
 import mods.eln.generic.ItemNbt;
 import mods.eln.network.ServerPacketHandler;
 import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
-import mods.eln.sixnode.electricalcable.UtilityCableElement;
 import mods.eln.sixnode.electricalcable.UtilityCableMaterial;
 import mods.eln.sixnode.electricalcable.UtilityCables;
 import net.minecraft.core.Direction;
@@ -20,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Arrays;
 import java.util.List;
 
-public final class AwgPlacementModeCase implements TestCase {
+public final class AwgSpoolCompatibilityCase implements TestCase {
     @Override public String id() { return "awg_spool_placement_modes"; }
     @Override public int width() { return 10; }
     @Override public int height() { return 5; }
@@ -33,35 +32,32 @@ public final class AwgPlacementModeCase implements TestCase {
             java.util.UUID.fromString("1eb093ac-44c0-48d1-8a24-a8a36674b263"), "eln_awg_modes"));
         player.setGameMode(GameType.SURVIVAL);
         var wires = UtilityCables.INSTANCE.getAll().stream().filter(AwgCablePart::supportsSpool).toList();
-        ctx.check("all70 copper/aluminum variants offer the placement menu", wires.size() == 70, "count=" + wires.size());
+        ctx.check("all 70 single-conductor variants use native profiles", wires.size() == 70, "count=" + wires.size());
         try {
             for (var wire : wires) {
-                var spool = wire.newItemStack(); wire.setRemainingLengthMeters(spool, 4.125);
-                var before = ItemNbt.get(spool);
+                var spool = savedSpool(wire);
+                var before = ItemNbt.get(spool).copy();
                 player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-                ctx.check("old/default spool uses native placement", !AwgPlacementMode.legacy(spool) && KitSupply.held(player) != null, wire.name);
-                ServerPacketHandler.handle(AwgPlacementMode.packet(wire.parentItemDamage, true), player);
-                ctx.check("legacy mode persists on the actual spool and disables native preview", AwgPlacementMode.legacy(spool.copy())
-                    && KitSupply.held(player) == null && wire.getRemainingLengthMeters(spool) == 4.125, wire.name);
-                ServerPacketHandler.handle(AwgPlacementMode.packet(wire.parentItemDamage, false), player);
-                ctx.check("returning to native preserves original length/UID/components", !AwgPlacementMode.legacy(spool)
-                    && before.equals(ItemNbt.get(spool)), wire.name);
+                var supply = KitSupply.held(player);
+                ctx.check("saved spool settings preserve identity and use the official cable plan",
+                    supply != null && supply.spec().utility() == wire && RoutePlacer.of(supply) == CablePlacer.ROUTE
+                        && before.equals(ItemNbt.get(spool)) && wire.getRemainingLengthMeters(spool) == 4.125, wire.name);
             }
-            var wire = wires.getFirst(); var spool = wire.newItemStack();
+            var wire = wires.getFirst();
+            var spool = savedSpool(wire);
             player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-            var before = ItemNbt.get(spool);
-            var packet = AwgPlacementMode.packet(wire.parentItemDamage, true);
-            byte[] invalid = packet.clone(); invalid[3] = 7;
-            for (byte[] bad : List.of(new byte[]{Eln.packetAwgPlacementMode}, Arrays.copyOf(packet, 5), invalid,
-                AwgPlacementMode.packet(wire.parentItemDamage + 1, true))) ServerPacketHandler.handle(bad, player);
-            ctx.check("malformed or stale different-spool mode packets cannot change the spool", before.equals(ItemNbt.get(spool)), "");
+            var before = ItemNbt.get(spool).copy();
+            var packet = retiredModePacket(wire.parentItemDamage, 1);
             player.setPos(Vec3.atCenterOf(ctx.at(2, 1, 1)));
-            var support = ctx.at(2, 0, 1); var hit = Vec3.atLowerCornerOf(support).add(.5, 1, .5);
-            CablePlacer.use(player, ctx.level(), support, Direction.UP, KitSupply.held(player), hit, false);
-            ctx.check("native route starts before mode switch", CablePlacer.active(player.getUUID()), "");
-            ServerPacketHandler.handle(packet, player);
-            ctx.check("mode change cancels stale route without payment", !CablePlacer.active(player.getUUID())
-                && AwgPlacementMode.legacy(spool) && wire.getRemainingLengthMeters(spool) == wire.getRemainingLengthMeters(wire.newItemStack()), "");
+            click(player, ctx.at(2, 0, 1));
+            var plan = RoutePlacer.plan(player.getUUID());
+            ctx.check("saved spool starts an official route", plan != null && plan.kind == CablePlacer.ROUTE, "");
+            for (byte[] old : List.of(packet, new byte[]{Eln.packetAwgPlacementMode}, Arrays.copyOf(packet, 5),
+                retiredModePacket(wire.parentItemDamage, 7), retiredModePacket(wire.parentItemDamage + 1, 1)))
+                ServerPacketHandler.handle(old, player);
+            ctx.check("retired mode packets cannot change the item or cancel the active route",
+                before.equals(ItemNbt.get(spool)) && RoutePlacer.plan(player.getUUID()) == plan, "");
+            CablePlacer.forget(player.getUUID());
             for (var material : UtilityCableMaterial.values()) {
                 var selected = wires.stream().filter(w -> w.getMaterial() == material).findFirst().orElseThrow();
                 exercisePlacement(ctx, player, selected, material == UtilityCableMaterial.COPPER ? 2 : 6);
@@ -74,16 +70,9 @@ public final class AwgPlacementModeCase implements TestCase {
     }
 
     private static void exercisePlacement(TestContext ctx, net.minecraft.server.level.ServerPlayer player, UtilityCableDescriptor wire, int z) {
-        var spool = wire.newItemStack(); wire.setRemainingLengthMeters(spool, 4.125);
-        player.setItemInHand(InteractionHand.MAIN_HAND, spool); player.setShiftKeyDown(false);
-        ServerPacketHandler.handle(AwgPlacementMode.packet(wire.parentItemDamage, true), player);
-        var oldFloor = ctx.at(2, 0, z); player.setPos(Vec3.atCenterOf(oldFloor.above()));
-        click(player, oldFloor);
-        var node = ctx.nodeAt(oldFloor.above());
-        ctx.check(wire.getMaterial() + " main-hand legacy places the original six-node cable for one meter",
-            node instanceof mods.eln.node.six.SixNode six && six.getElement(mods.eln.misc.Direction.YN.getInt()) instanceof UtilityCableElement
-                && wire.getRemainingLengthMeters(spool) == 3.125, "node=" + node);
-        ServerPacketHandler.handle(AwgPlacementMode.packet(wire.parentItemDamage, false), player);
+        var spool = savedSpool(wire);
+        player.setItemInHand(InteractionHand.MAIN_HAND, spool);
+        player.setShiftKeyDown(false);
         player.setPos(Vec3.atCenterOf(ctx.at(5, 1, z)));
         click(player, ctx.at(4, 0, z));
         var plan = RoutePlacer.plan(player.getUUID());
@@ -92,10 +81,23 @@ public final class AwgPlacementModeCase implements TestCase {
             wire.name);
         click(player, ctx.at(6, 0, z)); click(player, ctx.at(6, 0, z));
         var route = ctx.voxelAt(ctx.at(5, 1, z));
-        ctx.check(wire.getMaterial() + " switching back lays native voxel wire with exact two-meter payment",
+        ctx.check(wire.getMaterial() + " saved spool lays native voxel wire with exact two-meter payment",
             !CablePlacer.active(player.getUUID()) && route != null
                 && route.parts.getFirst() instanceof CablePart cable && cable.spec.utility() == wire && cable.paid == 16
-                && wire.getRemainingLengthMeters(spool) == 1.125, "remaining=" + wire.getRemainingLengthMeters(spool));
+                && wire.getRemainingLengthMeters(spool) == 2.125, "remaining=" + wire.getRemainingLengthMeters(spool));
+    }
+
+    private static ItemStack savedSpool(UtilityCableDescriptor wire) {
+        var spool = wire.newItemStack();
+        wire.setRemainingLengthMeters(spool, 4.125);
+        var tag = ItemNbt.get(spool);
+        tag.putBoolean("utilityLegacyPlacement", true);
+        ItemNbt.set(spool, tag);
+        return spool;
+    }
+
+    private static byte[] retiredModePacket(int wire, int mode) {
+        return new byte[]{Eln.packetAwgPlacementMode, (byte) (wire >>> 8), (byte) wire, (byte) mode};
     }
 
     private static void checkInvalidDebit(TestContext ctx, net.minecraft.server.level.ServerPlayer player, UtilityCableDescriptor wire) {

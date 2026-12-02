@@ -1018,6 +1018,13 @@ public final class CablePlacer {
 
     /** The same, laid from a supply (a kit, or several taken as one); sneak: the click takes back a waypoint or cancels. */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, boolean sneak) {
+        if (!sneak && hit != null && kit != null && kit.wire() != null && kit.spec() != null && !active(player.getUUID())
+            && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof VoxelNodeEntity entity
+            && entity.getNode() instanceof VoxelNode node) {
+            int part = node.aimed(VoxelNode.eyeOf(player), hit).part();
+            if (part >= 0 && node.parts.get(part) instanceof AwgCablePart)
+                kit = KitSupply.awg(kit.spool(), kit.wire());
+        }
         return RoutePlacer.use(player, level, pos, face, kit, hit, sneak);
     }
 

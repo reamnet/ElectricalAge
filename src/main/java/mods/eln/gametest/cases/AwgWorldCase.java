@@ -109,7 +109,7 @@ final class AwgWorldCase implements TestCase {
     private void placeRoute(TestContext ctx, BlockPos end) {
         player.setShiftKeyDown(true);
         player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("first endpoint stays provisional", use(first, spool, InteractionHand.MAIN_HAND, Direction.UP) == InteractionResult.SUCCESS
             && use(first, spool, InteractionHand.MAIN_HAND, Direction.UP) == InteractionResult.SUCCESS
             && ctx.level().isEmptyBlock(first) && wire.getRemainingLengthMeters(spool) == 4.125, "");
@@ -142,7 +142,7 @@ final class AwgWorldCase implements TestCase {
         player.setShiftKeyDown(true);
         player.setItemInHand(hand, stack);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(pos).add(0.5, 0, 0.5), face, pos.below(), false);
-        return stack.useOn(new UseOnContext(player, hand, hit));
+        return AwgCablePart.useSpool(new UseOnContext(player, hand, hit));
     }
 
     private void mine(TestContext ctx, BlockPos pos) {
@@ -162,7 +162,7 @@ final class AwgWorldCase implements TestCase {
         var wallClick = use(at, spool, InteractionHand.MAIN_HAND, Direction.EAST);
         player.snapTo(at.getX() + 20, at.getY(), at.getZ(), -90, 90);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(at).add(0.5, 0, 0.5), Direction.UP, at.below(), false);
-        var distant = spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        var distant = AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
         ctx.check("server rejects short spools, off-hand, wall and out-of-range placement without mutation",
             insufficient == InteractionResult.FAIL && offHand == InteractionResult.FAIL && wallClick == InteractionResult.FAIL
                 && distant == InteractionResult.FAIL && ctx.level().isEmptyBlock(at)

@@ -142,7 +142,7 @@ public interface KitSupply {
         if (s.getItem() instanceof CableKitItem || s.getItem() instanceof PipeKitItem || s.getItem() instanceof TrackKitItem) return of(s);
         if (s.getItem() instanceof mods.eln.node.six.SixNodeItem item
             && item.descriptor instanceof UtilityCableDescriptor wire
-            && AwgCablePart.supportsSpool(wire) && !AwgPlacementMode.legacy(s)) {
+            && AwgCablePart.supportsSpool(wire)) {
             var plan = RoutePlacer.plan(p.getUUID());
             return utility(s, wire, plan != null && plan.kind instanceof AwgRouteSpec ? null : CableSpec.utility(wire));
         }

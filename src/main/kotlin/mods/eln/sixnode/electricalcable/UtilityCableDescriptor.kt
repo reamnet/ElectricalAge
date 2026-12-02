@@ -51,7 +51,8 @@ class UtilityCableDescriptor(val sizeLabel: String,val material: UtilityCableMat
         list.add(tr("Conductors: %1$",conductorCount));if(conductorCount>1)list.add(tr("Each core is electrically independent"))
         list.add(tr("Nominal current: %1$ A",ampacity));list.add(tr("Resistance per core at 20 C: %1$ ohm/m",resistanceOhms()));list.add(tr("Remaining length: %1$ m",getRemainingLengthMeters(stack)))
         list.add(tr("Insulation: %1$",if(insulated)tr("%1$ V",insulationVoltageRating) else tr("Bare")))
-        list.add(tr("Max temperature: %1$ C",meltTemperatureCelsius));list.add(tr("Each placed cable segment uses 1 m"))
+        list.add(tr("Max temperature: %1$ C",meltTemperatureCelsius))
+        if (!actsAsSingleConductor || melted) list.add(tr("Each placed cable segment uses 1 m"))
     }
     companion object { const val LENGTH_METERS_EPSILON=1e-6 }
 }

@@ -152,7 +152,7 @@ final class AwgJunctionCase implements TestCase {
         check(ctx, click(branchEnd, false) == InteractionResult.FAIL && ctx.level().isEmptyBlock(crossingStart)
             && AwgCablePart.at(ctx.level(), center).size() == 1 && branchWire.getRemainingLengthMeters(spool) == 4.125,
             "a through-route cannot silently short to an unselected crossing");
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         var original = AwgCablePart.at(ctx.level(), center).getFirst();
         var expected = new CompoundTag();
         original.write(expected);
@@ -179,7 +179,7 @@ final class AwgJunctionCase implements TestCase {
         begin(ctx, north);
         check(ctx, click(center, true) == InteractionResult.FAIL && branchWire.getRemainingLengthMeters(spool) == 1.625
             && ctx.level().isEmptyBlock(north), "an underfunded fourth arm is refused without charging");
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
     }
 
     private void checkCircuit(TestContext ctx) {
@@ -209,7 +209,7 @@ final class AwgJunctionCase implements TestCase {
     }
 
     private void begin(TestContext ctx, BlockPos start) {
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         check(ctx, click(start, false) == InteractionResult.SUCCESS, "route start selected");
     }
 
@@ -217,7 +217,7 @@ final class AwgJunctionCase implements TestCase {
         player.snapTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0, 90);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(pos).add(0.5, wireTop ? 1.0 / 16 : 0, 0.5),
             Direction.UP, wireTop ? pos : pos.below(), false);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
     }
 
     private static void check(TestContext ctx, boolean ok, String message) {

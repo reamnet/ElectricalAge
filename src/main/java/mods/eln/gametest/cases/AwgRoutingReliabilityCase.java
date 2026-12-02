@@ -159,7 +159,7 @@ final class AwgRoutingReliabilityCase implements TestCase {
             click(player, spool, end) == InteractionResult.SUCCESS && wire.getRemainingLengthMeters(spool) == 7.125
                 && empty(ctx, start) && empty(ctx, ctx.at(2, 1, 1)) && AwgCablePart.at(ctx.level(), end).size() == 1, "");
         begin(ctx, player, spool, start);
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("explicit cancellation leaves the pending start and spool unchanged",
             empty(ctx, start) && wire.getRemainingLengthMeters(spool) == 7.125, "");
     }
@@ -167,14 +167,14 @@ final class AwgRoutingReliabilityCase implements TestCase {
     private void begin(TestContext ctx, FakePlayer player, ItemStack spool, BlockPos start) {
         player.setShiftKeyDown(true);
         player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         if (click(player, spool, start) != InteractionResult.SUCCESS) throw new IllegalStateException("AWG start refused");
     }
 
     private InteractionResult click(FakePlayer player, ItemStack spool, BlockPos pos) {
         player.snapTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, -90, 90);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(pos).add(0.5, 0, 0.5), Direction.UP, pos.below(), false);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
     }
 
     private static boolean empty(TestContext ctx, BlockPos pos) {

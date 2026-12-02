@@ -48,11 +48,7 @@ public final class ServerPacketHandler {
                 mods.eln.node.voxel.ChiselItem.applyBrush(player, stream.readByte(), stream.readByte());
                 return;
             }
-            if (type == Eln.packetAwgPlacementMode) {
-                if (stream.available() != 3) return;
-                mods.eln.node.voxel.AwgPlacementMode.apply(player, stream.readUnsignedShort(), stream.readUnsignedByte());
-                return;
-            }
+            if (type == Eln.packetAwgPlacementMode) return;   // (retired opcode)
             if (type == Eln.packetRouteClick) {
                 mods.eln.node.voxel.RouteSync.receiveClick(player, stream);
                 return;

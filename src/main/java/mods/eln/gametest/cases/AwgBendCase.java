@@ -49,7 +49,7 @@ final class AwgBendCase implements TestCase {
         BlockPos start = ctx.at(1, 1, 1);
         bend = ctx.at(3, 1, 1);
         BlockPos end = ctx.at(3, 1, 3);
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("two clicks lay an L on one floor", click(player, start) == InteractionResult.SUCCESS
             && click(player, end) == InteractionResult.SUCCESS, "");
         var elbow = AwgCablePart.at(ctx.level(), bend);
@@ -61,7 +61,7 @@ final class AwgBendCase implements TestCase {
     private InteractionResult click(FakePlayer player, BlockPos pos) {
         player.snapTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0, 90);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(pos).add(0.5, 0, 0.5), Direction.UP, pos.below(), false);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
     }
 
     @Override public void measure(TestContext ctx) {
@@ -77,7 +77,7 @@ final class AwgBendCase implements TestCase {
             ctx.check("the elbow arm drops the voltage of half a meter of wire",
                 Math.abs(run.getVoltageDrop() / run.getCurrentAmps() - expected) < 2e-6, "" + run.getVoltageDrop());
         }
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("an existing elbow accepts one additional arm without charging for the old bend",
             click(player, ctx.at(4, 1, 1)) == InteractionResult.SUCCESS
                 && click(player, bend) == InteractionResult.SUCCESS

@@ -42,7 +42,9 @@ public final class AwgNativeRouteCase implements TestCase {
         var hit = Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5);
         player.snapTo(hit.x, hit.y, hit.z, 0, 90);
         spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, start, false)));
-        ctx.check("native placement clears the older explicit routing selection", !AwgCablePart.forgetLegacyRouting(player), "");
+        var normalPlan = RoutePlacer.plan(player.getUUID());
+        ctx.check("sneak-use in air leaves the next normal click on the official route",
+            normalPlan != null && normalPlan.kind == CablePlacer.ROUTE && !AwgCablePart.forgetLegacyRouting(player), "");
         CablePlacer.forget(player.getUUID());
         click(player, start);
         var plan = RoutePlacer.PLANS.get(player.getUUID());
@@ -99,6 +101,14 @@ public final class AwgNativeRouteCase implements TestCase {
             !CablePlacer.active(player.getUUID()) && wire.getRemainingLengthMeters(spool) == 3.125
                 && AwgCablePart.at(ctx.level(), junction).size() == 3,
             "spool: " + wire.getRemainingLengthMeters(spool));
+        var legacyHit = Vec3.atLowerCornerOf(junction).add(.5, 1.0 / 16, .5);
+        player.snapTo(legacyHit.x, legacyHit.y, legacyHit.z, 0, 90);
+        spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+            new BlockHitResult(legacyHit, Direction.UP, junction, false)));
+        var extension = RoutePlacer.plan(player.getUUID());
+        ctx.check("ordinary use on an existing legacy wire starts a compatible branch without spending stock",
+            extension != null && extension.kind instanceof AwgRouteSpec
+                && wire.getRemainingLengthMeters(spool) == 3.125, "");
         CablePlacer.forget(player.getUUID());
     }
 

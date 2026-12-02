@@ -42,7 +42,7 @@ public final class CableCases {
         cases.add(new mods.eln.node.voxel.AwgNativeSlabCase());
         cases.add(new mods.eln.node.voxel.AwgNativeLengthCase());
         cases.add(new mods.eln.node.voxel.AwgSharedProfileCase());
-        cases.add(new mods.eln.node.voxel.AwgPlacementModeCase());
+        cases.add(new mods.eln.node.voxel.AwgSpoolCompatibilityCase());
         cases.add(new mods.eln.node.voxel.AwgNativeDecorCase());
         cases.add(new mods.eln.node.voxel.AwgNativeDecorCase(true));
         cases.add(new mods.eln.node.voxel.AwgNativeRepeatTapCase(false));
@@ -67,6 +67,8 @@ public final class CableCases {
         cases.add(new AwgTransitionCase(true));
         cases.add(new AwgTransitionCase(net.minecraft.core.Direction.DOWN));
         cases.add(new AwgTransitionCase(net.minecraft.core.Direction.UP));
+        cases.add(new AwgTransitionCase(net.minecraft.core.Direction.DOWN, true));
+        cases.add(new AwgTransitionCase(net.minecraft.core.Direction.UP, true));
         cases.add(new AwgTransitionCase(false, net.minecraft.core.Direction.UP));
         cases.add(new AwgTransitionCase(true, net.minecraft.core.Direction.UP));
         cases.add(new AwgCatalogCase(UtilityCableMaterial.COPPER, false, 42));

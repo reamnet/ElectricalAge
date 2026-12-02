@@ -6,6 +6,7 @@ import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.AwgCablePart;
+import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.VoxelGeometry;
 import mods.eln.node.voxel.VoxelNode;
@@ -30,6 +31,7 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 final class AwgTransitionCase implements TestCase {
@@ -38,6 +40,7 @@ final class AwgTransitionCase implements TestCase {
     private final int wireId;
     private final String variant;
     private final boolean nativeRoute;
+    private final boolean sharedRoute;
     private static final Direction WALL = Direction.NORTH;
     private UtilityCableDescriptor wire;
     private FakePlayer player;
@@ -55,15 +58,21 @@ final class AwgTransitionCase implements TestCase {
     }
 
     AwgTransitionCase(boolean reverse, Direction flatMount, int wireId, String variant) {
-        this(reverse, flatMount, wireId, variant, false);
+        this(reverse, flatMount, wireId, variant, false, false);
     }
 
     AwgTransitionCase(Direction flatMount) {
-        this(false, flatMount, 2200, "native", true);
+        this(flatMount, false);
     }
 
-    private AwgTransitionCase(boolean reverse, Direction flatMount, int wireId, String variant, boolean nativeRoute) {
+    AwgTransitionCase(Direction flatMount, boolean sharedRoute) {
+        this(false, flatMount, 2200, sharedRoute ? "shared" : "native", true, sharedRoute);
+    }
+
+    private AwgTransitionCase(boolean reverse, Direction flatMount, int wireId, String variant,
+                              boolean nativeRoute, boolean sharedRoute) {
         this.nativeRoute = nativeRoute;
+        this.sharedRoute = sharedRoute;
         this.wireId = wireId;
         this.variant = variant;
         this.reverse = reverse;
@@ -115,7 +124,7 @@ final class AwgTransitionCase implements TestCase {
             ctx.check("native router transitions between powered connectors for six paid meters",
                 !mods.eln.node.voxel.CablePlacer.active(player.getUUID())
                     && wire.getRemainingLengthMeters(spool) == 1.125
-                    && AwgCablePart.at(ctx.level(), corner).size() == 2,
+                    && cornerParts(ctx).size() == 2,
                 "spool: " + wire.getRemainingLengthMeters(spool));
         } else {
             var counts = Eln.simulator.counts();
@@ -123,7 +132,7 @@ final class AwgTransitionCase implements TestCase {
             ctx.check("cross-face rollback removes the corner and releases its loads", "forced".equals(rejected)
                 && untouched(ctx, flatEnd, wallEnd, 7.125) && Arrays.equals(counts, Eln.simulator.counts()), "");
 
-            spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+            AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
             ctx.check("first transition endpoint selected", (reverse ? click(wallEnd, WALL) : click(flatEnd, flatMount))
                 == InteractionResult.SUCCESS, "");
             var unsupported = corner.relative(rise).relative(WALL);
@@ -139,19 +148,20 @@ final class AwgTransitionCase implements TestCase {
                 && wire.getRemainingLengthMeters(spool) == 1.125 && AwgCablePart.at(ctx.level(), corner).size() == 2, "");
         }
         ctx.check("inner corner emits the existing voxel cable mesh",
-            !VoxelGeometry.of(new ArrayList<>(AwgCablePart.at(ctx.level(), corner))).isEmpty(), "");
+            !VoxelGeometry.of(new ArrayList<>(cornerParts(ctx))).isEmpty(), "");
 
         ctx.after(30, () -> {
             checkElectrical(ctx, rise);
             double heat = heat(ctx);
             try {
                 for (int i = 1; i <= 2; i++) Reload.node(ctx.level(), corner.south(i));
-                Reload.node(ctx.level(), corner);
+                var reloaded = Reload.node(ctx.level(), corner);
+                if (sharedRoute) ctx.check("shared corner's stored joint and thermal state survive reload", reloaded.tagsEqual(), "");
                 for (int i = 1; i <= 2; i++) Reload.node(ctx.level(), corner.relative(rise, i));
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
-            ctx.check("transition reload preserves both arms and their heat",
+            if (!sharedRoute) ctx.check("transition reload preserves both arms and their heat",
                 heat > 0 && Math.abs(heat(ctx) - heat) < 1e-8 && wire.getRemainingLengthMeters(spool) == 1.125, heat + " J");
         });
         ctx.after(55, () -> {
@@ -188,7 +198,8 @@ final class AwgTransitionCase implements TestCase {
             .add(face.getStepX() * .5 + mount.getStepX() * .4, face.getStepY() * .5 + mount.getStepY() * .4,
                 face.getStepZ() * .5 + mount.getStepZ() * .4);
         player.snapTo(hit.x, pos.getY(), hit.z, 0, 0);
-        CablePlacer.useLegacyAwgForTests(player, player.level(), pos, face, hit, wire);
+        if (sharedRoute) spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, pos, false)));
+        else CablePlacer.useLegacyAwgForTests(player, player.level(), pos, face, hit, wire);
     }
 
     private InteractionResult finish(BlockPos flatEnd, BlockPos wallEnd) {
@@ -200,12 +211,20 @@ final class AwgTransitionCase implements TestCase {
         var face = mount.getOpposite();
         var hit = Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
         player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, support, false)));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, support, false)));
     }
 
     private boolean untouched(TestContext ctx, BlockPos floorEnd, BlockPos wallEnd, double meters) {
         return ctx.level().isEmptyBlock(corner) && ctx.level().isEmptyBlock(floorEnd) && ctx.level().isEmptyBlock(wallEnd)
             && wire.getRemainingLengthMeters(spool) == meters;
+    }
+
+    private List<? extends mods.eln.node.voxel.VoxelPart> cornerParts(TestContext ctx) {
+        if (!sharedRoute) return AwgCablePart.at(ctx.level(), corner);
+        VoxelNode node = ctx.voxelAt(corner);
+        if (node == null) return List.of();
+        return node.parts.stream().filter(p -> p instanceof CablePart cable
+            && cable.spec != null && cable.spec.utility() == wire).toList();
     }
 
     private double heat(TestContext ctx) {
@@ -219,6 +238,16 @@ final class AwgTransitionCase implements TestCase {
 
     private void checkElectrical(TestContext ctx, Direction rise) {
         double amps = current(rise);
+        if (sharedRoute) {
+            var parts = cornerParts(ctx);
+            ctx.check("official stored joints carry the resistor current through the two AWG arms",
+                amps > 5 && parts.size() == 2 && parts.stream().allMatch(part -> {
+                    var tag = new net.minecraft.nbt.CompoundTag();
+                    part.write(tag);
+                    return tag.getIntOr("paid", 0) == 16 && !tag.getListOrEmpty("j").isEmpty();
+                }), amps + " A");
+            return;
+        }
         var runs = AwgCablePart.at(ctx.level(), corner);
         ctx.check("explicit inner-corner joint carries resistor current through both arms",
             amps > 5 && runs.size() == 2 && runs.stream().allMatch(p -> {
@@ -230,7 +259,7 @@ final class AwgTransitionCase implements TestCase {
 
     @Override public void measure(TestContext ctx) {
         ctx.check("one surviving corner arm is open and only the removed paid meter returns",
-            AwgCablePart.at(ctx.level(), corner).size() == 1 && Math.abs(current(flatMount.getOpposite())) < 1e-6
+            cornerParts(ctx).size() == 1 && Math.abs(current(flatMount.getOpposite())) < 1e-6
                 && refunded == 1 && refunded + 5 + wire.getRemainingLengthMeters(spool) == 7.125, refunded + " m");
     }
 }

@@ -75,7 +75,7 @@ final class AwgWallBendCase implements TestCase {
             && wire.getRemainingLengthMeters(spool) == 6.125 && ctx.level().isEmptyBlock(start)
             && ctx.level().isEmptyBlock(elbow) && ctx.level().isEmptyBlock(end), "");
 
-        spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
+        AwgCablePart.toggleRouting(ctx.level(), player, InteractionHand.MAIN_HAND);
         ctx.check("wall bend consumes five meters and leaves its obstruction alone", click(start) == InteractionResult.SUCCESS
             && click(end) == InteractionResult.SUCCESS && wire.getRemainingLengthMeters(spool) == 1.125
             && (!alternate || ctx.level().getBlockState(blocked).is(Blocks.STONE)), "");
@@ -116,7 +116,7 @@ final class AwgWallBendCase implements TestCase {
         var support = pos.relative(mount);
         var hit = Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
         player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-        return spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, support, false)));
+        return AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, support, false)));
     }
 
     private double heat(TestContext ctx) {

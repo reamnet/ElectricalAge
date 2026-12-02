@@ -98,7 +98,7 @@ final class AwgCatalogCase implements TestCase {
         wire.setRemainingLengthMeters(spool, 1.375);
         player.setItemInHand(InteractionHand.MAIN_HAND, spool);
         var hit = new BlockHitResult(Vec3.atLowerCornerOf(at).add(0.5, 0, 0.5), Direction.UP, at.below(), false);
-        var result = spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        var result = AwgCablePart.useSpool(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
         var part = AwgCablePart.at(ctx.level(), at).getFirst();
         var box = part.boxes().getFirst();
         ctx.check("registered spool places one meter with descriptor-sized mesh",
