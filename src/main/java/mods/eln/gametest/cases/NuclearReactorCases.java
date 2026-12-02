@@ -2,6 +2,7 @@ package mods.eln.gametest.cases;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
+import java.util.Arrays;
 import java.util.Optional;
 import mods.eln.fluid.FluidPlacement;
 import mods.eln.fluid.FluidSaves;
@@ -27,6 +28,8 @@ import mods.eln.nuclear.NuclearReactorMenu;
 import mods.eln.nuclear.NuclearReactorState;
 import mods.eln.nuclear.NuclearReactorStatus;
 import mods.eln.nuclear.NuclearReactorWork;
+import mods.eln.nuclear.hazard.NuclearDetectorReading;
+import mods.eln.nuclear.hazard.NuclearDosimeterText;
 import mods.eln.nuclear.hazard.NuclearHazardData;
 import mods.eln.nuclear.hazard.NuclearHazardSettings;
 import mods.eln.nuclear.hazard.NuclearHazards;
@@ -1706,6 +1709,24 @@ public final class NuclearReactorCases {
                 var cold = NuclearHazards.reading(world, pos, ENABLED);
                 ctx.check("cold housing reads zero, and disabled sampling reports unavailable",
                     cold.available() && cold.points() == 0 && !disabled.available() && disabled.points() == 0, "");
+                var zeroText = NuclearDosimeterText.reading(cold);
+                ctx.check("qwen dosimeter-message",
+                    zeroText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && "message.eln.nuclear_dosimeter.points".equals(t.getKey())
+                        && Arrays.equals(t.getArgs(), new Object[]{0}),
+                    String.valueOf(zeroText));
+                var positiveText = NuclearDosimeterText.reading(new NuclearDetectorReading(4L, true, 47));
+                ctx.check("positive dosimeter reading carries its bounded points argument",
+                    positiveText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && "message.eln.nuclear_dosimeter.points".equals(t.getKey())
+                        && Arrays.equals(t.getArgs(), new Object[]{47}),
+                    String.valueOf(positiveText));
+                var unavailableText = NuclearDosimeterText.reading(disabled);
+                ctx.check("unavailable dosimeter reading uses the dedicated argument-free key",
+                    unavailableText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && "message.eln.nuclear_dosimeter.unavailable".equals(t.getKey())
+                        && t.getArgs().length == 0,
+                    String.valueOf(unavailableText));
                 ctx.check("marker creation refuses a healthy loaded controller",
                     !NuclearHazards.recordFailure(world, binding, ENABLED), "");
                 for (int i = 0; i < 12; i++) fillBucket(ctx, reactor);
