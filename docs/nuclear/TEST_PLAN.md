@@ -54,3 +54,21 @@ Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCa
 - Run `nuclear_reactor_linked_panels` for binding through normal item use, button hit actions, authorization, independent telemetry, saved identity and rejection after replacement at the same coordinates.
 - Run `nuclear_reactor_turbine_load` for an initially cold existing steam turbine, an EA pipe route from the placed reactor and a 48 V heater. Compare positive measured steam output, turbine consumption, generated power and heater temperature against the dry baseline.
 - Record the two clients' native F2 views and distinguish actual menu, inventory and remote interactions from server-side tests. Keep visual defects with Terra and compare dedicated regression failure identities with the Stage 04Q baseline.
+
+## Local candidate recovery
+
+`tools/nuclear/run-qwen-verified.py` still accepts committed version-2 manifests. A manifest with no `base_commit` starts worktrees at the supplied `--base` revision. A manifest may pin the same full `base_commit` in every task. The pin must be an ancestor of the commit containing the manifest. The runner creates independent candidate branches by default. Existing invocations can keep `--no-merge`.
+
+Use `--recover` to allow one fresh local attempt after a compiler error, a JUnit assertion failure or a named dedicated GameTest failure. Both attempts share the original model minutes, validation minutes and global deadline. An exact diagnostic excerpt and the candidate diff go into the fresh context as data. Only scope-checked changes are copied, including permitted untracked source. The original index and worktree stay available. Dependency failures, infrastructure failures, deadlines and scope violations go to review. Recovery can also defer if the original budget has expired or the prompt will exceed its size bound.
+
+Each successful attempt passes the offline JAR build, the selected root JUnit tests and the original dedicated GameTest gate where specified. Review the candidate commit before integrating it. The output directory contains prompts, untouched original and recovery logs, classified diagnostics, `attempts.jsonl` and task-level `results.jsonl`. These two files retain invocation order and candidate commit provenance. Dry run validates the committed manifest with no model or worktree activity.
+
+```bash
+source ~/.config/eln/java-env.sh
+python3 tools/nuclear/run-qwen-verified.py --base 03c5b99ce0aa8b90e13c817df00d9e666545a726 \
+  --phase hazards --only failure-receipt-codec panel-live-reload-fixture --limit 2 --hours 2 \
+  --profile local --provider lan-ollama --model qwen3.8:27b --ollama-url http://192.168.1.217:11434 \
+  --context 98304 --compact 85000 --catalog "$HOME/.codex/qwen96k-model.json" \
+  --gradle-home "$HOME/.gradle-eln-nuclear-qwen-v3" --check-minutes 12 --recover --dry-run
+python3 -m unittest discover -s tools/nuclear -p 'test_run_qwen_verified.py'
+```
