@@ -6,4 +6,6 @@ Most graphics and all 3D models are licensed under [Creative Commons Attribution
 
 The legacy `2x3solarpanel.png` block texture is credited to [Luis Prado](https://thenounproject.com/Luis/), `scanner.png` to [Creative Stall](https://thenounproject.com/creativestall/), and legacy item textures to Guillermo Guso from the Noun Project. The legacy `smallsolarpanel.png`, `smallrotatingsolarpanel.png` and `2x3rotatingsolarpanel.png` block textures are public domain.
 
-Third-party material retains its own notices. The ProjectE notice is in `assets/eln/licenses/ProjectE.txt`. Bundled libraries retain the notices in their individual JARs.
+Third-party material retains its own notices. The ProjectE notice is in `assets/eln/licenses/ProjectE.txt`. Apache Commons Math includes its license and notice in its individual JAR.
+
+The Kotlin standard library is distributed under Apache 2.0. Its JetBrains copyright notice and third-party terms are in `licenses/kotlin-stdlib/` in source and `META-INF/licenses/kotlin-stdlib/` in the archive. The included Apache 2.0 text also covers the GWT collection code credited to Google Inc. and the unsigned-number code credited to the Guava authors. The separate Boost and ThreeTenBP texts retain their upstream terms and credits. [Kotlin standard library notices](https://github.com/JetBrains/kotlin/blob/v2.4.21/license/README.md)

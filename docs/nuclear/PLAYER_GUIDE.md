@@ -4,7 +4,7 @@ This expansion adds fictional fuels, powered processing, a steam-producing multi
 
 ## Install
 
-Use Minecraft 26.3, Java 25 and NeoForge 26.3.0.75-beta, the qualified loader version. Put the Electrical Age `eln-26.3-0.1.0-port.jar` in `mods/` on the server and on each client. Use the same build on both sides. The archive includes its Kotlin and Commons Math libraries. GuideME is optional for the Electrical Engineer's Ledger. JEI is optional for browsing crafting, ore acquisition and powered processing recipes. The production checks use JEI 31.12.0.65 and GuideME 26.3.3-alpha where installed.
+Use Minecraft 26.3, Java 25 and NeoForge 26.3.0.75-beta, the qualified loader version. Put the Electrical Age `eln-26.3-0.1.0-port.jar` in `mods/` on the server and on each client. Use the same build on both sides. The archive includes its Kotlin and Commons Math libraries. GuideME is optional for the Electrical Engineer's Ledger. JEI is optional for browsing crafting, ore acquisition and powered processing recipes. Use the NeoForge build of JEI and its MezzConfig dependency. [JEI 31.12.0.65 for NeoForge](https://modrinth.com/mod/jei/version/3B1tTT57)
 
 Back up your world and server configuration before upgrading. The earlier Nuclear Expansion stages use the same registry IDs and save records. Generated nuclear ore appears in eligible new Overworld chunks. Explore new terrain in an existing world, or use the grade-1 crafting alternative. Keep a pre-upgrade copy if you need to return to a build that predates these blocks and items.
 
