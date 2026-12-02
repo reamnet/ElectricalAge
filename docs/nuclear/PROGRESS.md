@@ -463,3 +463,47 @@ The unfiltered exact-package run passed 2,257 of 2,261 required cases and exited
 ### Stage 08 release handoff
 
 Prepare the release notes and distribution metadata for the pinned Minecraft, NeoForge and Java versions. Document the default-off fictional settings, survival recipes, saved-data compatibility and the established regression exceptions. Resolve the intermittent AWG refund observation in release qualification. The final distribution install should exercise the archive on a fresh survival world and a copy of a released save, including a longer multiplayer and plant soak. The short grade-3 turbine route and long unattended operation remain open plant balance checks. Player or operator marker cleanup and automatic ageing remain separate gameplay policy decisions. The production archive is available locally for release review.
+
+## Stage 08 production qualification
+
+Stage 08 started from clean `c2241a95fd1b1e776c034ee872f26b5429768a14`. The reference Stage 07 archive is `1a665eefc90eb` with SHA-256 `b296b4d6a3735fc220757629de8a1e12c2173628175d0acaadf7dd0ea465734a`. Raw logs, temporary development probes, native saves and screenshots remain local under `build/nuclear-stage08/`.
+
+### Requirement audit
+
+| Item | Release scope |
+|---|---|
+| Native assets and integration | Stage 07 accepted the authored models, four locker rotations, latch and menu, both player models and native equipment interactions. Stage 08 runs the same assets on the final archive and exercises recipe-book and JEI discovery. |
+| Production game loop | Verify newly generated ore, the paid processing chain, all three grades, survival crafting, a player-built plant, linked control, equipment and saved storage. Manual and powered rod forming are both supported survival paths. |
+| Compatibility and regression | Preserve released registry IDs, save fields and goldens. Verify an older world, all hazard settings, acquisition, exact package contents and repeatable builds. Keep the three established historical failures separate from AWG qualification. |
+| Deferred mechanics | Marker expiry, player or operator cleanup, additional world damage, generic SCADA control and alternate turbine or generator chains are optional future assignments. The retained marker receipts and the installed linked control are the V3 contracts. |
+| Presentation and hosting | The expansion ships English keys and the authored assets. Broader localization, physical audio parity and larger or online-authenticated multiplayer stress are outside the bounded release checks. |
+
+The [player guide](PLAYER_GUIDE.md) covers installation, gameplay, configuration, compatibility and limits. The distribution packages the project licenses, upstream attribution, the ProjectE notice and third-party license texts for the nested libraries.
+
+### AWG refund
+
+Stage 07's additional full-suite failure reproduced on the archived Stage 06 archive. Both Stage 07 50-case reruns passed. The selected Stage 06 and Stage 07 AWG and harness classes matched byte for byte. In Stage 08, temporary packaged probes ran 64 copies of the same ceiling-to-wall fixture with its original floor and 64 with an added catch block below the ground node. All 128 cuts emitted the exact one-metre refund. Thirteen then failed the old tick-95 search, eight with the open floor and five with the catch block. Each failing item's native entity was still alive at relative y = −3. Its horizontal travel carried it beyond the narrow search box, in one case more than five blocks from the corner. The trials used isolated fixtures on a dedicated server with no other validation workloads.
+
+Commit `12369986d` measures newly emitted native item entities synchronously at the cut and asserts one new spool of exactly one metre. It retains the delayed open-circuit, surviving-arm and total-length checks. Cable placement, physics, drops and saves are unchanged. The temporary probe patches and logs are in `awg-probe-sampling*.diff` and `awg-probe-sampling-{open,caught}.log`.
+
+### Plant trials
+
+The archived grade-3 trial logged a native `PRESSURE_VESSEL (OVERPRESSURE, 2517354)` failure at the 48 V turbine. The preceding sample showed 49.08 V and 1.04 kW. The turbine's configured pressure watchdog selected its existing explosion outcome, beside the attached heater. In Stage 08, a relief-only fixture subsequently ran low on water before the grade-3 charge was complete. The qualified layout adds the existing native relief fitting to the steam line and a separately powered submersible water feed. Electrical ratings and solver rules are unchanged.
+
+Commit `1eb2cef32` adds one full-charge, 1,040-tick dedicated fixture per grade, paired with the existing 48 V heater. Each consumes one assembly, reaches a loaded output, finishes cooldown with zero damage, leaves both devices installed and produces one spent assembly. The grade-1 fixture also stops then resumes the same paid charge. Grade 1 makes a usable entry charge without concentrate upgrades. Grades 2 and 3 cost one and two upgrade passes per rod respectively. In the same 48 V load setup, both higher grades approach the same peak electrical output. Grade 3 adds heat and steam demand and benefits from the continuing water supply. This observation is limited to the tested load and charge window.
+
+### Fresh survival and installed graphics
+
+The final archive was installed on a dedicated server and two clients. A fresh Overworld on seed `7240883` generated a deepslate ore vein at `-123 -48 -105`. The survival client mined it with an iron pickaxe and collected the raw ore. Commands supplied the pickaxe and cleared an approach. At a supplied workshop and test power feed, the player placed the native 48 V macerator, inserted the mined ore through its menu and took one grade-1 concentrate from the output. The machine drew 198 W early in that operation.
+
+The native recipe book crafted the reference grade-1 concentrate, rod blanks, two grade-1 rods and one grade-1 assembly. It also crafted the reactor, console, annunciator, dosimeter, vest and locker from supplied ordinary ingredients. The player placed the housing and both bound panels, loaded the crafted assembly through the controller's inventory and started from the linked button. The plant used accelerated bucket priming and elevated placement poses. The player made both fluid joints with the alloy pipe kit and placed the existing turbine and heater in their native adjacent electrical positions. The cold turbine started at zero, later sampled 258 W and 2.43 g/s of in-game steam, and the heater rose from 20.0 °C to 24.1 °C. The full survival charge finished with one spent assembly, zero damage, and both devices installed.
+
+Both clients loaded JEI 31.12.0.65 for NeoForge with MezzConfig 0.6.8. The ELN plugin registered its recipe categories and entries on the installed client. F2 screenshots under `screenshots/` capture the naturally generated ore, macerator, crafting book, loaded controller, the remote view, a worn vest and the locker at GUI scales 1 and 2. The headless fixture matrix covers the two powered concentrate upgrades, component-aware rod forming, saved progress and native side rules. The checks use supplied workshop infrastructure and ingredients, and do not time an unassisted progression from an empty spawn inventory.
+
+### Multiplayer and persistence
+
+Two native survival clients shared the dedicated world for a measured continuous window of 13 minutes 27 seconds, from game tick 5,172 to 21,328. They exercised crafting, ore processing, a shared locker, an equipped vest, the handheld detector, the linked plant and native chunk eviction. In the locker, incompatible and invalid insertions left the original three assemblies intact. Competing extraction gave the original stack to one client. The other named stack remained at two, and a hopper deposited a separate named stack of four in the open menu. The record shows all three stacks in their expected inventories after restart.
+
+Both clients travelled out of range and the native server reported the locker and reactor locations unloaded. After a dedicated restart and two reconnects, the named locker stack, stored spent result, equipped vest and both linked panel bindings reopened with their previous state. The unprotected owner's fictional score remained 100 in the version-1 disk attachment and the owner's client before and after restart. A read-only inspection of both native client instances found no score attachment on the tracked peer. The vest wearer had the default score. This was a two-client, offline local soak with one complete plant charge.
+
+The final archive also opened a disposable copy of the verified Stage 07 world without the optional GuideME or JEI mods on the server. It preserved both named locker stacks and the existing reactor's binding. The server saved and exited cleanly. All 139 archive paths with nuclear asset and data names match the Stage 07 archive byte for byte. The new archive also contains all 58 explicitly authored English keys.

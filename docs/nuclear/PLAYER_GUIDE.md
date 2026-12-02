@@ -10,7 +10,7 @@ Back up your world and server configuration before upgrading. The earlier Nuclea
 
 ## Fuel and machines
 
-1. Mine nuclear ore or deepslate nuclear ore with an iron-tier pickaxe or better. The ordinary drop is raw nuclear ore. Process it in a powered Electrical Age macerator to make grade-1 concentrate. The crafting table also makes grade-1 concentrate from tungsten dust, amethyst and redstone.
+1. Mine Uranium Ore or Deepslate Uranium Ore with an iron-tier pickaxe or better. The ordinary drop is Raw Uranium Ore. Process it in a powered Electrical Age macerator to make grade-1 concentrate. The crafting table also makes grade-1 concentrate from tungsten dust, amethyst and redstone.
 2. Use the powered 230 V centrifuge to upgrade concentrate from grade 1 to grade 2, then from grade 2 to grade 3. Each pass advances one grade and consumes paid machine work. Check its switch, input, power and output space if a job does not advance.
 3. Craft rod blanks from an alloy plate and an iron nugget. Pair one blank with a concentrate in a crafting grid or the powered 230 V rod former. A formed rod retains the concentrate's grade.
 4. Craft an alloy plate between two rods of the same grade to make one assembly. Grade 1 is the entry path and needs no centrifuge pass. Grade 2 trades one pass per rod for higher heat in the same charge window. Grade 3 costs two passes per rod and puts the highest demand on the in-game water and steam connections. Electrical output still depends on the connected turbine and load.
@@ -23,7 +23,7 @@ The reactor kit places a 3 × 3 × 3 housing from its front-bottom-centre positi
 
 Prime the water feed, leave room for the spent output and use Start on the controller or linked control panel. It consumes one assembly. Stop ends active work and lets the reactor cool. After cooldown and with adequate water, Start resumes a partially used assembly. A finished charge yields one spent assembly. Collect it from the output or move it with item automation. A full output holds the next completed result pending and prevents another charge. Each charge requires a new Start. Reloading an active plant preserves the paid work and requires another Start.
 
-Electrical Age's existing turbine and pipe limits apply. A short pressurized route can trip the turbine even while the attached load is within its voltage tier. Use the existing upward pipe safety valve on the steam route and a powered water feed for sustained operation. The qualification plant uses a prefilled reactor, a separate supply for the water pump and a 48 V turbine connected to a 48 V heater. Its measured output depends on that load. A stronger grade does not change the attached device's rating.
+Electrical Age's existing turbine and pipe limits apply. A short pressurized route can trip the turbine even while the attached load is within its voltage tier. Fit the existing safety valve to the top of the steam pipe with air above it, and use a powered water feed for sustained operation. The qualification plant uses a 12-bar setting on the in-game valve, a prefilled reactor, a separate supply for the water pump and a 48 V turbine connected to a 48 V heater. Its measured output depends on that load. Stronger grades leave the attached device's rating unchanged.
 
 ## Detector, vest and locker
 
