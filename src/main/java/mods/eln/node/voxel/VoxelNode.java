@@ -4028,6 +4028,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nbt.putInt("nextPartId", nextPartId);
         if (linksRecorded) nbt.putBoolean("lk", true);
         if (linksFrozenBlock) nbt.putInt("lf", 1);
+        // A block entity that never hosted an electrical node can disappear without a NodeBase removal.
+        // Use the same eligibility check as on load so a vanished neighbour does not leave stale saved edits.
+        dropAbsentDeferred();
         // (edits waiting: per face for a neighbour out of the simulation; -1, this block's own while it is out)
         net.minecraft.nbt.ListTag ld = new net.minecraft.nbt.ListTag();
         for (var e : deferred.entrySet()) ld.add(livePart(e.getValue()).write(e.getKey()));
