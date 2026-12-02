@@ -357,6 +357,10 @@ The queue assigns 22 bounded programming tasks around detector use, the protecti
 
 The two-task pilot covers the checked waste serialization schema and a native player attachment save and reload fixture. Both are independent. Both attempts share the task's original model allowance and 12 minutes of validation time. The 18-hour queue limit covers the manifest's time allowances. Actual duration depends on model and validation time, and prerequisite failure can defer dependent work. Confirm the pilot's candidate diffs and named checks before authorizing the full queue.
 
+The original launch revision `9ac99aa07693c7b863f47fe85660029360c37339` added the manifest and equipment API text. The pinned candidate checkout `1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6` contains the Stage 06 implementation and predates that text. The revised manifest gives the local model a literal read-only reference to the contract in the original launch revision. The implementation pin, 22 assignment IDs, 12 prerequisite sets, file scopes, validation gates and time allowances are unchanged. The launch below resolves the latest manifest commit. Run the runner script from a checkout with the diagnostic preservation correction in `246805de99dc769416d7cf8c6a6cc955eb9eefc6` or a descendant.
+
+The revised prompts use registry-aware NBT for real spent stacks, the installed fake-player contract, a loaded Nether witness for the dimension control, and before/after ticket snapshots for passive eviction. The waste slot tests stale placement and pickup separately. The automation fixture uses a sided wrapper because the native wrapper's unsided extraction skips `canTakeItemThroughFace`. The two item registration checks tolerate the separately registered locker. The pilot is pending supervised local execution.
+
 ```bash
 source ~/.config/eln/java-env.sh
 manifest_rev=$(git log -1 --format=%H -- docs/nuclear/qwen-queue-stage07q.json)
