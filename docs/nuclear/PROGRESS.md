@@ -327,3 +327,20 @@ The old production JAR and both archived live clients used `4d03434cc674`, 40,03
 Native F2 evidence at the original live revision shows the owner menu with fuel and spent output, the second player's live RUNNING console, spent extraction into the hotbar, the console at 62 blocks, the north, east and south placements in addition to the original west housing, and the four inventory, held and dropped item views. The screenshots and `live-remote.log` are preserved under `build/nuclear-stage05i/`. The archived attempt to manually lay the complete plant did not pass both placement checks. The exact packaged turbine fixture verifies the electrical and heat result.
 
 The new exact archive also reopened a disposable copy of the saved live world with both native clients connected. The controller and the two distant panels retained their UUID. After setting up a cold test state in the copy, the owner used Start and Stop from the physical console's menu at 62 blocks. The second player's local screen and the remote console both displayed live RUNNING telemetry, and the dedicated server saved COOLDOWN after Stop with 6,216 work units remaining. Inputs, state observations and native F2 frames are in `live-cold-controls.log`, `live-Stage05A/screenshots/` and `live-Stage05B/screenshots/`. A fresh player-built pipe route remains a separate manual check. The interrupted historical full-server and pre-push logs remain archived as interrupted evidence.
+
+## Stage 06 hazard foundation
+
+Reviewed the eight assignments from `03c5b99ce0aa8b90e13c817df00d9e666545a726` against the original manifest, exact prompts, allowed paths, transcripts, candidate diffs and original offline gates. The five original passing commits and both failed run sets remain in their independent worktrees. Evidence for review is in `build/nuclear-stage05i-v3/hazard-original-audit.txt` and integrated results are under `build/nuclear-stage06-v3/`.
+
+| Assignment | Integrated disposition |
+|---|---|
+| `exposure-value-codec` | Accepted `ef164eca2`. Strict version-1 integer exposure storage and positive, bounds and corrupt-tag controls. |
+| `hazard-source-sample` | Accepted `170ebf15e`. Loaded-world-independent Manhattan sample with widened signed coordinate differences. |
+| `equipment-point-protection` | Accepted `a4cdbdf1d`. Bounded subtraction, point-domain validation and zero saturation. |
+| `detector-payload-validation` | Accepted `ff0af4a82`. Presentation record with checked game tick, availability and point domain. |
+| `waste-stack-predicate` | Accepted `21fca9e34`. Added maximum-count acceptance and checks that native item identity, count and all components are preserved across each predicate query. |
+| `panel-live-reload-fixture` | Recovered the original native draft. The restored annunciator first observes RUNNING with the neighboring console untouched. STOP at tick 13 gives the tick-14 poll a real grade-1 cooldown window. The old five-tick delay consumed the small residual reserve before the assertion. Same-coordinate controller replacement still invalidates both bindings. |
+| `failure-receipt-codec` | Recovered the original receipt value and tests. Uses the installed primitive codec interface to validate an exact nonnegative long before narrowing and reads optional nested tags correctly. Adds both inclusive bounds and corrupt fractional, oversized and nonfinite controls. |
+| `hazard-config-values` | Recovered the original bounded record and all negative controls. The NBT codec checks canonical boolean bytes and exact integer tags before reading. Integer-as-boolean, noncanonical bytes, and coerced numeric tags are refused. |
+
+The integrated offline JAR build and all six original JUnit selections passed, totaling 48 tests. The original dedicated selections passed all three required tests, including both named `qwen panel-live-reload-fixture` and `qwen waste-stack-predicate` assertions. `foundation-junit.log`, the JUnit XML and `foundation-game.log` record the integrated gates.

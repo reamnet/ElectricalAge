@@ -17,6 +17,7 @@ import mods.eln.oil.ElectricHeaterElement;
 import mods.eln.oil.SteamGeneratorElement;
 import mods.eln.nuclear.NuclearReactorBinding;
 import mods.eln.nuclear.NuclearReactorContent;
+import mods.eln.nuclear.hazard.NuclearWasteInputs;
 import mods.eln.nuclear.NuclearReactorController;
 import mods.eln.nuclear.NuclearReactorControls;
 import mods.eln.nuclear.NuclearReactorFootprint;
@@ -317,6 +318,8 @@ public final class NuclearReactorCases {
         private BlockPos annunciatorPos;
         private boolean started;
         private boolean stopped;
+        private NuclearPanelEntity reattachedAnnouncer;
+        private NuclearPanelEntity originalConsole;
 
         @Override public String id() { return "nuclear_reactor_linked_panels"; }
         @Override public int ticks() { return 26; }
@@ -348,6 +351,7 @@ public final class NuclearReactorCases {
                 ctx.check("owner's Start button reaches the running state", started, reactor.status().toString());
             });
             ctx.after(9, () -> {
+                originalConsole = panel(ctx, consolePos);
                 for (var pos : List.of(consolePos, annunciatorPos)) {
                     var panel = panel(ctx, pos);
                     var tag = panel.getUpdateTag(ctx.level().registryAccess());
@@ -363,9 +367,39 @@ public final class NuclearReactorCases {
                         ctx.level().registryAccess());
                     ctx.check("panel save restores identity without persisting telemetry",
                         restored != null && reactor.binding().equals(restored.target()) && !restored.status().available(), saved.toString());
+                    if (pos.equals(annunciatorPos) && restored != null) {
+                        ctx.level().removeBlockEntity(pos);
+                        ctx.level().setBlockEntity(restored);
+                        reattachedAnnouncer = restored;
+                        ctx.check("native annunciator replacement retains its target and starts without telemetry",
+                            panel.isRemoved() && reactor.binding().equals(restored.target())
+                                && !restored.status().available(), saved.toString());
+                    }
                 }
+            });
+            ctx.after(12, () -> {
+                var installed = panel(ctx, annunciatorPos);
+                ctx.check("the reloaded annunciator polls its still-running target",
+                    installed == reattachedAnnouncer && installed.status().available()
+                        && installed.status().state() == NuclearReactorState.RUNNING, installed.status().toString());
+            });
+            ctx.after(13, () -> {
+                // Grade 1 accrues one residual unit per running tick and spends three per cooldown tick.
+                // Stop after the reload's running control and sample cooldown before its small reserve drains.
                 press(ctx, player, 11);
                 stopped = reactor.status().state() == NuclearReactorState.COOLDOWN;
+                ctx.check("physical Stop leaves a positive cooldown window", stopped, reactor.status().toString());
+            });
+            ctx.after(14, () -> {
+                var installed = panel(ctx, annunciatorPos);
+                ctx.check("qwen panel-live-reload-fixture",
+                    reattachedAnnouncer != null && installed == reattachedAnnouncer
+                        && reactor.binding().equals(installed.target())
+                        && installed.status().available()
+                        && installed.status().state() == NuclearReactorState.COOLDOWN,
+                    installed.status().toString());
+                ctx.check("panel-live-reload leaves the console entity untouched",
+                    panel(ctx, consolePos) == originalConsole, "");
             });
             ctx.after(16, () -> {
                 ctx.level().removeBlock(reactor.getBlockPos(), false);
@@ -728,6 +762,32 @@ public final class NuclearReactorCases {
                 "eln:nuclear_reactor_fragment item=" + BuiltInRegistries.ITEM.getOptional(fragment).orElse(null));
             ctx.check("the Stage 03 centrifuge and rod former keep transparent nodes 8300 and 8301", nodes,
                 "d8300=" + d8300 + " d8301=" + d8301);
+
+            var positiveControl = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            var freshFuel = NuclearContent.FUEL_ASSEMBLY.toStack();
+            var markedSpent = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            markedSpent.set(NuclearGrade.COMPONENT.get(), NuclearGrade.BASE);
+            int maxStackSize = positiveControl.getMaxStackSize();
+            var fullSpent = positiveControl.copyWithCount(maxStackSize);
+            var oversizeSpent = positiveControl.copy();
+            oversizeSpent.setCount(maxStackSize + 1);
+            var inputs = List.of(positiveControl, ItemStack.EMPTY, freshFuel, markedSpent, fullSpent, oversizeSpent);
+            var before = inputs.stream().map(ItemStack::copy).toList();
+            boolean wastePositive = NuclearWasteInputs.accepts(positiveControl) && NuclearWasteInputs.accepts(fullSpent);
+            boolean wasteEmptyRejected = !NuclearWasteInputs.accepts(ItemStack.EMPTY);
+            boolean wasteFuelRejected = !NuclearWasteInputs.accepts(freshFuel);
+            boolean wasteMarkedRejected = !NuclearWasteInputs.accepts(markedSpent);
+            boolean wasteOversizeRejected = !NuclearWasteInputs.accepts(oversizeSpent);
+            boolean wasteInputsUnchanged = true;
+            for (int i = 0; i < inputs.size(); i++) {
+                wasteInputsUnchanged &= ItemStack.matches(inputs.get(i), before.get(i));
+            }
+            ctx.check("qwen waste-stack-predicate",
+                wastePositive && wasteEmptyRejected && wasteFuelRejected && wasteMarkedRejected
+                    && wasteOversizeRejected && wasteInputsUnchanged,
+                "positive=" + wastePositive + " emptyRejected=" + wasteEmptyRejected
+                    + " fuelRejected=" + wasteFuelRejected + " markedRejected=" + wasteMarkedRejected
+                    + " oversizeRejected=" + wasteOversizeRejected + " inputsUnchanged=" + wasteInputsUnchanged);
         }
 
         @Override
