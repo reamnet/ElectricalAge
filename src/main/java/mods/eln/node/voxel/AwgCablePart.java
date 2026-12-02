@@ -94,8 +94,11 @@ public final class AwgCablePart extends VoxelPart {
         return varying == 1;
     }
 
+    /** Paid AWG spans retain the fork's one-block gap and original two support costs. */
+    private static final int[][] AWG_AIR = {{10, 4 * SurfaceRouter.UNIT}, {20, 16 * SurfaceRouter.UNIT}};
+
     static RouteKind routeKind(UtilityCableDescriptor wire) {
-        return RouteKind.cable("awg", width(wire), height(wire));
+        return RouteKind.cable("awg", width(wire), height(wire)).withAir(AWG_AIR);
     }
 
     static int width(UtilityCableDescriptor wire) {

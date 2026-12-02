@@ -227,7 +227,6 @@ public class LampSocketElement extends SixNodeElement {
         if (poweredByLampSupply) {
             info.headline(I18N.tr("Channel"), channel);
         }
-        if (poweredByLampSupply) info.detail(I18N.tr("Channel"), channel);
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", positiveLoad.getU()));
         ItemStack lampStack = getInventory().getItem(0);
         if (!Utils.isEmpty(lampStack) && lampDescriptor != null) {
