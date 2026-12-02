@@ -30,8 +30,9 @@ public final class PlumbingCases {
         cases.add(new PumpMovesWater(false));
         cases.add(new PumpMovesWater(true));
         cases.add(new PumpMovesWater(false, true));
-        cases.add(new RebuildAskedMidStep(false));
-        cases.add(new RebuildAskedMidStep(true));
+        cases.add(new RebuildAskedMidStep(RebuildAskedMidStep.OWN_STEP));
+        cases.add(new RebuildAskedMidStep(RebuildAskedMidStep.IN_STEP));
+        cases.add(new RebuildAskedMidStep(RebuildAskedMidStep.AFTER_STEP));
         cases.add(new PressureValve(ValvePart.REDUCING));
         cases.add(new PressureValve(ValvePart.RELIEF));
         cases.add(new QualitySensor());
@@ -528,6 +529,7 @@ public final class PlumbingCases {
             bWater0 = b.vessel.mLiquid();
             VoxelNode an = aStub == null ? null : ctx.voxelByEntity(aStub), bn = ctx.voxelByEntity(bStub);
             bP0 = b.vessel.P();
+            air0 = airOfB(ctx);
             Eln.simulator.addSlowProcess(watch = dt -> {
                 tick++;
                 for (VoxelNode n : an == null ? List.of(bn) : List.of(an, bn))
@@ -581,6 +583,9 @@ public final class PlumbingCases {
                     ctx.check("breather: the water reached it, and Jade says so", "Shut by liquid".equals(shown), "" + shown);
                 }
                 case PULLS_AIR -> {
+                    // (the air in: what B and its stub hold more now; read off the vents' edges in a slow process it came to
+                    // nothing whenever a lookup beside rebuilt the networks first, their new edges with no flow yet)
+                    airIn = airOfB(ctx) - air0;
                     ctx.check("breather: air comes in to the vessel at 0.5 bar (over 0.1 g)", bP0 < 0.6e5 && airIn > 1e-4, String.format("from %.0f Pa, %.6f kg", bP0, airIn));
                     ctx.check("breather: the vessel comes up to the air's pressure (within 1 kPa)", b.vessel.P() > Water.P_ATM - 1000,
                         String.format("%.0f Pa", b.vessel.P()));
@@ -592,6 +597,19 @@ public final class PlumbingCases {
                 }
                 case SAVES -> saves(ctx);
             }
+        }
+
+        double air0;
+
+        /** The air in B and the pipes of its stub's block (each lumped run once). */
+        double airOfB(TestContext ctx) {
+            var nodes = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FluidNode, Boolean>());
+            nodes.add(mods.eln.fluid.FluidWorld.nodeFor(b.vessel));
+            for (var part : ctx.voxelByEntity(bStub).parts)
+                if (part instanceof mods.eln.node.voxel.PipePart pipe && pipe.fluid != null) nodes.add(mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid));
+            double m = 0;
+            for (FluidNode n : nodes) m += n.mAir;
+            return m;
         }
 
         void saves(TestContext ctx) {
@@ -1025,13 +1043,19 @@ public final class PlumbingCases {
                     var stub = pipe(n).fluid;
                     fill(stub, 0.999 * stub.volume * Water.RHO_L, Water.P_ATM, 293.15);
                     water0 = t.vessel.mLiquid();
+                    var sv = valve(n);
                     int[] tick = {0};
                     Eln.simulator.addSlowProcess(watch = dt -> {
                         tick[0]++;
                         if (tick[0] < 40) shutSeen |= "Shut by liquid".equals(n.getWaila(false).get("Breather valve"));
                         // (drawn down: half its water gone, as a pump on its drain would leave it, the gas over it thin)
-                        if (tick[0] == 40) fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 0.9e5, 293.15);
-                        if (tick[0] > 40) for (var v : n.fluidVents()) if (v.inward && v.edge != null) airIn += v.edge.fAir * dt;
+                        // (the air in as the valve books it in its afterFluidStep, not from the vent's edge here: a rebuild
+                        // between the step and this process, which a test beside this one can cause every tick, makes
+                        // new edges with no flow on them yet)
+                        if (tick[0] == 40) {
+                            fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 0.9e5, 293.15);
+                            airIn = -sv.airInKg;
+                        }
                     });
                 }
             }
@@ -1073,6 +1097,7 @@ public final class PlumbingCases {
             }
             if (row == Row.REOPENS && n != null) {
                 Object shown = n.getWaila(false).get("Breather valve");
+                if (valve(n) != null) airIn += valve(n).airInKg;
                 ctx.check(name + "water standing in the stub shut it", shutSeen, "seen shut: " + shutSeen);
                 ctx.check(name + "the tank drawn down, the stub drains, the breather opens and lets air in (the tenth its gas was short of, over 0.03 g) up to the air's pressure (within 1 kPa)",
                     !"Shut by liquid".equals(shown) && airIn > 3e-5 && t.vessel.P() > Water.P_ATM - 1000,
@@ -1147,16 +1172,25 @@ public final class PlumbingCases {
         int asked;
         String note;
         static final int ASK = 40;
+        /** When the device asks for a rebuild: in its own beforeFluidStep, inside the step (its ports read by the
+         *  heavy-network marks), or in its afterFluidStep, with a device after it reading its edges in the same loop. */
+        static final int OWN_STEP = 0, IN_STEP = 1, AFTER_STEP = 2;
+        final int mode;
         final boolean duringStep;
         boolean inStep, primed;
         int ticked;
+        mods.eln.sim.fluid.FluidDevice reader;
+        int sameEdges, otherEdges;
+        List<mods.eln.sim.fluid.FluidEdge> before = List.of();
 
-        RebuildAskedMidStep(boolean duringStep) {
-            this.duringStep = duringStep;
+        RebuildAskedMidStep(int mode) {
+            this.mode = mode;
+            this.duringStep = mode == IN_STEP;
         }
 
         public String id() {
-            return duringStep ? "fluid_rebuild_asked_inside_the_step_waits" : "fluid_rebuild_asked_mid_step_waits";
+            return mode == IN_STEP ? "fluid_rebuild_asked_inside_the_step_waits" : mode == OWN_STEP ? "fluid_rebuild_asked_mid_step_waits"
+                : "fluid_rebuild_asked_after_the_step_waits";
         }
 
         @Override
@@ -1191,7 +1225,7 @@ public final class PlumbingCases {
 
                 public void beforeFluidStep(double dt) {
                     boolean mine = ticked++ < ASK != duringStep;
-                    if (!mine) return;
+                    if (!mine || mode == AFTER_STEP) return;
                     if (!primed) a.vessel.slowSteps = 2 * mods.eln.sim.fluid.CoreStep.HEAVY_AFTER;   // (heavy from its first asking tick)
                     primed = true;
                     if (duringStep) inStep = true;
@@ -1203,9 +1237,40 @@ public final class PlumbingCases {
 
                 public void afterFluidStep(double dt) {
                     inStep = false;
+                    if (mode == AFTER_STEP && ticked <= ASK) {
+                        asked++;
+                        mods.eln.fluid.FluidWorld.changed(this);
+                    }
                 }
             };
             mods.eln.fluid.FluidWorld.add(asker);
+            if (mode == AFTER_STEP) {
+                // (after the asker in the loop: the edges it reads in afterFluidStep are the ones the step just moved,
+                // the same objects as before the step, not a rebuild's new ones with no flow yet)
+                reader = new mods.eln.sim.fluid.FluidDevice() {
+                    public Object fluidLevel() {
+                        return a.fluidLevel();
+                    }
+
+                    public List<FluidPort> fluidPorts() {
+                        return List.of();
+                    }
+
+                    public void beforeFluidStep(double dt) {
+                        before = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
+                    }
+
+                    public void afterFluidStep(double dt) {
+                        if (ticked > ASK) return;
+                        var after = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
+                        boolean same = after.size() == before.size() && !after.isEmpty();
+                        for (int i = 0; same && i < after.size(); i++) same = after.get(i) == before.get(i);
+                        if (same) sameEdges++;
+                        else otherEdges++;
+                    }
+                };
+                mods.eln.fluid.FluidWorld.add(reader);
+            }
             Eln.simulator.addSlowProcess(watch = dt -> {
                 String n = mods.eln.fluid.FluidWorld.heavyAt(a.node.coordonate.pos().asLong());
                 if (n != null) note = n;
@@ -1215,6 +1280,13 @@ public final class PlumbingCases {
         public void measure(TestContext ctx) {
             Eln.simulator.removeSlowProcess(watch);
             mods.eln.fluid.FluidWorld.remove(asker);
+            if (reader != null) mods.eln.fluid.FluidWorld.remove(reader);
+            if (mode == AFTER_STEP) {
+                ctx.check("rebuild after the step: the device asked for rebuilds in its afterFluidStep", asked >= ASK - 5, "asked " + asked);
+                ctx.check("rebuild after the step: a device after it in the loop still read this step's edges, every tick", otherEdges == 0 && sameEdges >= ASK - 5,
+                    sameEdges + " ticks the same edges, " + otherEdges + " new ones");
+                return;
+            }
             ctx.check("rebuild mid-step: the device asked for rebuilds " + (duringStep ? "inside the step" : "in its own step"), asked >= (duringStep ? 1 : ASK - 5), "asked " + asked);
             ctx.check("rebuild mid-step: the tank's network stepped in the background, and Jade marks it heavy (the marks looked up its ports)", note != null && note.contains("Heavy pipe network"), "" + note);
         }

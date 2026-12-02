@@ -28,6 +28,10 @@ import java.util.Set;
 public final class CableLinks {
     public static final int CONT = 1, SPLICE = 2, TERM_ELEMENT = 3, TERM_NEIGHBOUR = 4, TERM_FITTING = 5, TOUCH = 6;
     public static final int IMPLIED = 0x100;
+    /** On a CONT: written where a route was laid onto another run's open end (its join End), so the two runs, laid
+     *  apart, show a joint (CableMarks' butt sleeve); between consecutive pieces of one lay there is none. Saved with
+     *  the joint; older jars ignore it (kind() reads the low byte), and joints from before it have none. */
+    public static final int JOIN = 0x200;
     public static final int TERM_EDGE = 0, TERM_BUS = 1, TERM_PIN = 2;
     static final String[] NAMES = {"?", "continue", "splice", "device", "neighbour", "fitting", "touch"};
 
@@ -234,6 +238,30 @@ public final class CableLinks {
                     if (q.equals(m)) recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
             }
         }
+        // the route's own ends (the first and last pieces' ends no piece of the lay continues): a run met there end to
+        // end was laid apart, and its continuation is written JOIN when the connect records it (VoxelNode.settle)
+        CablePart first = null, last = null;
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c && !c.isKnuckle()) {
+                if (first == null) first = c;
+                last = c;
+            }
+        for (CablePart c : first == null ? List.<CablePart>of() : first == last ? List.of(first) : List.of(first, last))
+            for (int e = 0; e < 2; e++) {
+                boolean held = false;
+                for (int[] j : c.joints) held |= j[1] == e;
+                if (!held) c.joinEnds |= 1 << e;
+            }
+    }
+
+    /** Joint j of piece c (a fresh continuation an edit's record pass wrote) joins c, or the piece it names (other),
+     *  at a route's own end: flagged JOIN. */
+    static void flagJoin(CablePart c, int[] j, CablePart other) {
+        // (not with a knuckle: it draws no marks, so the run's piece would show half a sleeve open onto nothing)
+        if (kind(j) != CONT || j.length < 7 || c.isKnuckle() || other != null && other.isKnuckle()) return;
+        boolean mine = j[1] >= 0 && j[1] < 2 && (c.joinEnds >> j[1] & 1) != 0;
+        boolean theirs = other != null && j[6] >= 0 && j[6] < 2 && (other.joinEnds >> j[6] & 1) != 0;
+        if (mine || theirs) j[0] |= JOIN;
     }
 
     /** A piece of node (by id) goes: every joint pointing at it, in its block and the face neighbours, goes too. */
@@ -248,12 +276,19 @@ public final class CableLinks {
     }
 
     private static void dropTargeting(VoxelNode v, int dx, int dy, int dz, int id) {
+        boolean any = false;
         for (VoxelPart p : v.parts)
             if (p instanceof CablePart c)
-                c.joints.removeIf(j -> {
+                any |= c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     return target(j) == id && o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                 });
+        if (any) changed(v);
+    }
+
+    /** v's joints may have changed: what it draws of them (CableMarks) is published again if it differs. */
+    static void changed(VoxelNode v) {
+        if (CableMarks.derive(v)) v.setNeedPublish(true);
     }
 
     /**
@@ -286,10 +321,11 @@ public final class CableLinks {
             VoxelNode v = node.at(d[0], d[1], d[2]);
             if (v == null) continue;
             int dx = -d[0], dy = -d[1], dz = -d[2];
+            boolean edited = false;
             for (VoxelPart p : v.parts) {
                 if (!(p instanceof CablePart c) || c == a || c == b) continue;
                 List<int[][]> moved = new java.util.ArrayList<>();
-                c.joints.removeIf(j -> {
+                edited |= c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     if (target(j) != old.id || o == null || o[0] != dx || o[1] != dy || o[2] != dz) return false;
                     if (implied(j)) return true;
@@ -314,6 +350,7 @@ public final class CableLinks {
                     if (rule && implied(held)) c.ruleOnly.add(held);
                 }
             }
+            if (edited) changed(v);
         }
     }
 
@@ -332,8 +369,10 @@ public final class CableLinks {
     /** v's joints toward a machine's edge on the face toward dir (EA Direction int) go: the machine went, or a voxel block
      *  is there now. */
     static void forgetNeighbourTerms(VoxelNode v, int dir) {
+        boolean any = false;
         for (VoxelPart p : v.parts)
-            if (p instanceof CablePart c) c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
+            if (p instanceof CablePart c) any |= c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
+        if (any) changed(v);
     }
 
     /** Every joint of node's pieces and its voxel neighbours' that match, given its holder's offset to node. */
@@ -343,8 +382,10 @@ public final class CableLinks {
             VoxelNode v = node.at(d[0], d[1], d[2]);
             if (v == null) continue;
             int[] o = {-d[0], -d[1], -d[2]};
+            boolean any = false;
             for (VoxelPart p : v.parts)
-                if (p instanceof CablePart c) c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
+                if (p instanceof CablePart c) any |= c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
+            if (any) changed(v);
         }
     }
 
@@ -375,12 +416,14 @@ public final class CableLinks {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (!(node.getNeighbor(mods.eln.misc.Direction.fromEnumFacing(d)) instanceof VoxelNode v)) continue;
             int dx = -d.getStepX(), dy = -d.getStepY(), dz = -d.getStepZ();
+            boolean any = false;
             for (VoxelPart p : v.parts)
                 if (p instanceof CablePart c)
-                    c.joints.removeIf(j -> {
+                    any |= c.joints.removeIf(j -> {
                         int[] o = offset(j);
                         return o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                     });
+            if (any) changed(v);
         }
     }
 
@@ -398,7 +441,7 @@ public final class CableLinks {
     /** A joint as text for reports: its kind, end and fields. */
     public static String describe(int[] j) {
         int k = kind(j);
-        return (implied(j) ? "implied " : "") + (k < NAMES.length ? NAMES[k] : "kind" + k) + " end " + j[1] + " "
+        return (implied(j) ? "implied " : "") + ((j[0] & JOIN) != 0 ? "join " : "") + (k < NAMES.length ? NAMES[k] : "kind" + k) + " end " + j[1] + " "
             + Arrays.toString(Arrays.copyOfRange(j, 2, j.length));
     }
 

@@ -32,7 +32,7 @@ public final class GlFrame {
     }
 
     /** LINES: a line batch (GL_LINES and strips); u holds the line width, the normal the line's direction. */
-    public enum Blend {NONE, ALPHA, ADDITIVE, MULTIPLY, LINES}
+    public enum Blend {NONE, ALPHA, ADDITIVE, ASH, LINES}
 
     /** Vertex layout in a batch: x y z u v argb(bits) nx ny nz. */
     public static final int STRIDE = 9;
@@ -69,11 +69,27 @@ public final class GlFrame {
 
     private final ArrayList<Extra> extras = new ArrayList<>();
 
-    /** Burnt overlay (1.12 BurntRender): everything drawn while set is multiplied into the frame in a soot colour. */
+    /**
+     * Burnt overlay (1.12 BurntRender): everything opaque drawn while set is drawn again over the device in ASH,
+     * alpha-blended: translucent char with grey ash flecks, the device showing through. Blended parts get none; a quad
+     * cut out of its texture is tinted through that texture instead (AshMask). It was multiplied in a soot colour, with the
+     * device's own texture a second time, which left a burnt device nearly black (Baughn 2026-12-02: make them
+     * recognisable).
+     */
     public boolean soot;
+    /** The ash overlay's texture (tools/textures/ash_texture.py), mapped by the device's own texture coordinates. */
+    static final Identifier ASH = Identifier.fromNamespaceAndPath("eln", "textures/misc/ash.png");
+    /** The soot overlay's vertices are scaled by this about the camera: 0.1 mm nearer per metre away, a margin over the
+     *  same geometry drawn under it, small enough that layers behind the visible face stay behind it. */
+    static final float SOOT_PULL = 0.9999f;
     /** Placement preview: everything drawn while set (0 = off) is see-through in this ARGB (alpha and tint). */
     public int ghost;
-    static final float SOOT = Float.intBitsToFloat(0xFF4D4238); // 0.30, 0.26, 0.22
+    /** The ash overlay's vertex colour: white, so ASH's own colour and alpha show. */
+    static final float ASH_COLOR = Float.intBitsToFloat(0xFFFFFFFF);
+    /** A quad cut out of its texture is darkened through it in this (ARGB: char, 65 % over the device). */
+    static final float CHAR_COLOR = Float.intBitsToFloat(0xA6302A24);
+    /** While emitting such quads (emit). */
+    private boolean sootCut;
 
     public List<Extra> extras() {
         return extras;
@@ -488,7 +504,6 @@ public final class GlFrame {
     void blendFunc(int src, int dst) {
         if (record(f -> f.blendFunc(src, dst))) return;
         if (dst == GL11.GL_ONE) blendMode = Blend.ADDITIVE;
-        else if (src == GL11.GL_DST_COLOR || dst == GL11.GL_SRC_COLOR) blendMode = Blend.MULTIPLY;
         else blendMode = Blend.ALPHA;
     }
 
@@ -524,11 +539,12 @@ public final class GlFrame {
 
     /** The batch for the current state (cached while the state doesn't change). */
     private Batch batch() {
-        Identifier t = texture2d ? texture : null;
-        Blend bl = soot ? Blend.MULTIPLY : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
+        Identifier t = soot ? (sootCut ? texture : ASH) : texture2d ? texture : null;
+        Blend bl = soot ? Blend.ASH : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
+        boolean bright = fullBright && !soot;   // (ash lit as the world: over an LED it doesn't glow at night)
         Key k = lastKey;
-        if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != fullBright || k.lit != lighting) {
-            k = new Key(t, bl, cull, fullBright, lighting);
+        if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != bright || k.lit != lighting) {
+            k = new Key(t, bl, cull, bright, lighting);
             Batch b = batches.get(k);
             if (b == null) {
                 b = acquire();
@@ -743,12 +759,36 @@ public final class GlFrame {
 
     /** Transform quads (list or primitive space) by the current matrix into the current state's batch. */
     private void emit(float[] q, int floats, boolean colored) {
-        // soot over glow (additive halos, faint alpha light planes) would darken empty space: 1.12's overlay kept their
-        // blending, where a soot colour adds next to nothing or is nearly transparent
-        if (soot && blend && (blendMode == Blend.ADDITIVE || a < 0.5f)) return;
+        // no ash on blended parts (halos, light volumes, glass): the ash covers whole quads, where nothing may be
+        if (soot && blend) return;
         if (ghost != 0 && blend && blendMode == Blend.ADDITIVE) return;   // (no glow on a preview)
+        if (soot && texture2d && texture != null) {
+            // quads cut out of their texture are darkened through it instead (AshMask), runs of either kind at a time
+            int start = 0;
+            boolean run = false;
+            for (int i = 0; i + 4 * STRIDE <= floats; i += 4 * STRIDE) {
+                boolean c = AshMask.cut(texture, q, i, STRIDE);
+                if (i == 0) run = c;
+                else if (c != run) {
+                    sootCut = run;
+                    emit(q, start, i, colored);
+                    start = i;
+                    run = c;
+                }
+            }
+            sootCut = run;
+            emit(q, start, floats, colored);
+            sootCut = false;
+            return;
+        }
+        emit(q, 0, floats, colored);
+    }
+
+    /** emit's quads from float from to float to. */
+    private void emit(float[] q, int from, int to, boolean colored) {
+        if (to <= from) return;
         Batch out = batch();
-        out.ensure(floats);
+        out.ensure(to - from);
         float[] d = out.data;
         int o = out.floats;
         Matrix4f m = stack[depth];
@@ -768,18 +808,21 @@ public final class GlFrame {
         }
         float n00 = normalMatrix.m00, n01 = normalMatrix.m01, n02 = normalMatrix.m02, n10 = normalMatrix.m10,
             n11 = normalMatrix.m11, n12 = normalMatrix.m12, n20 = normalMatrix.m20, n21 = normalMatrix.m21, n22 = normalMatrix.m22;
-        float col = soot ? SOOT : Float.intBitsToFloat(argb(r, g, b, a));
+        float col = soot ? (sootCut ? CHAR_COLOR : ASH_COLOR) : Float.intBitsToFloat(argb(r, g, b, a));
         if (soot) colored = false;
         if (ghost != 0) {
             col = Float.intBitsToFloat(argb(r * ((ghost >> 16) & 255) / 255f, g * ((ghost >> 8) & 255) / 255f, b * (ghost & 255) / 255f,
                 ((ghost >>> 24) & 255) / 255f));
             colored = false;
         }
-        for (int i = 0; i < floats; i += STRIDE) {
+        // (soot: pulled toward the camera, the origin of these coordinates, along each vertex's own line of sight, so it
+        // lands on the same pixels just in front of the draw it covers: Baughn 2026-12-02, it z-fought with the device)
+        float pull = soot ? SOOT_PULL : 1f;
+        for (int i = from; i < to; i += STRIDE) {
             float x = q[i], y = q[i + 1], z = q[i + 2];
-            d[o] = m00 * x + m10 * y + m20 * z + m30;
-            d[o + 1] = m01 * x + m11 * y + m21 * z + m31;
-            d[o + 2] = m02 * x + m12 * y + m22 * z + m32;
+            d[o] = (m00 * x + m10 * y + m20 * z + m30) * pull;
+            d[o + 1] = (m01 * x + m11 * y + m21 * z + m31) * pull;
+            d[o + 2] = (m02 * x + m12 * y + m22 * z + m32) * pull;
             d[o + 3] = q[i + 3];
             d[o + 4] = q[i + 4];
             d[o + 5] = colored ? q[i + 5] : col;

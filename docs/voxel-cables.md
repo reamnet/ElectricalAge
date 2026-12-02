@@ -257,7 +257,7 @@ Plan #653, step 2 (Baughn 2026-11-28: sensors back on the pipe; 2026-11-29: seve
 sensor items (`eln:pipe_{pressure,temperature,quality}_sensor`, ids and recipes unchanged) fit a `PipeSensorPart` on a
 straight stretch of pipe (`PipeSensorItem.fit`, `VoxelNode.addSensorAimed`): at the free lattice point nearest where the
 line of sight meets the pipe (VoxelPick.Met; a click past a thin pipe takes the pipe looked at, `ValveItem.lookedAt`),
-with its pin, its head turned as a new valve's (Fitting pins: down first, toward a surface a cable can come from).
+with its pin, its head turned as a new valve's (Fitting pins: toward the player, then a surface a cable can come from).
 Refused in the "Can't fit sensor: …" frame: off a pipe ("must fit on a pipe"), on a fitting ("a valve is already
 there", …), where the pipe turns, or with no room for its pin. Several go in one block, each at its own lattice point
 (fits and the shared-point check keep them apart; valves stay one to a block). Jade: each sensor's line (reading of full
@@ -316,8 +316,10 @@ descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDevic
 One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `SafetyValveItem`; one to a block.
 
 - On a pipe's side (`VoxelNode.addSafetyValveNear`/`Aimed`): at the lattice point nearest where the line of sight met
-  the pipe, on a straight stretch (the pipe 2 voxels either way), its outlet out of the most open side, up first; on
-  an upright pipe a side only. A top outlet draws at the top of the run, a side outlet half way up
+  the pipe, on a straight stretch (the pipe 2 voxels either way), its outlet the first way with room (the body not cut
+  by the block's edge, `outletRoom`) in the player's order (`Facing`, below; Baughn 2026-12-02); with no player up,
+  the sides, down. On an upright pipe a side only. The wrench turns it about the pipe as it does other fittings
+  (`VoxelNode.wrenchTurn(SafetyValvePart)`; one on a pipe's end has no other way). A top outlet draws at the top of the run, a side outlet half way up
   (`SafetyValvePart.draw`), where liquid shuts a purge valve or breather.
 - On a pipe's end (`VoxelNode.addSafetyValveOnEnd`; Baughn 2026-11-28): when that nearest lattice point is the pipe's
   own end inside the block, the end points up (its last piece comes up from below) and nothing is on it (no junction,
@@ -394,7 +396,15 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   it, or give it a pin with the wrench". `/elnlab oldfittings [r]` lists them, every voxel block or within r blocks,
   with coordinates, wired or not, chunk loaded or not (eln-oldfittings.txt). The `wire` note is kept for older
   versions. Fittings fitted since are pin-only.
-- **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
+- **Facing the player** (Baughn 2026-12-02: "pointing at the player if possible, otherwise normal to the player,
+  pointing away as a last resort"): every fitting clicked onto a pipe (safety, purge and breather valves, valves,
+  pipe sensors) takes its way by `Facing`: the ways ranked by the cosine to the line from the fitting's point to the
+  player's eye, toward first, away last (`Facing.byPlayer`; `Facing.tier`: toward within 60 degrees, away likewise,
+  else across). A handwheel valve takes the first way with room for its head (else `ValvePart.defaultHead`); a
+  safety valve as above; a valve or sensor with a pin as below. No player (GameTests, a fake player, an old fitting
+  rewired): the old orders.
+- **Where the head points** (Q2): by the player first (`Facing.tier`), then, among ways that stand alike to the
+  player, by the cable. With no player, when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
   tip meets a solid block past a lattice step of air within a cable's reach of a pin (40 voxels, `solidAhead`); else
@@ -406,7 +416,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
   to the next way where it and its pin fit, skipping the rest; an old fitting whose own way is the only one with room
   gets its pin there, unturned; refused while a signal cable is joined at its pin, in the devices' words ("Can't turn
-  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9). A pipe tool in hand (a valve, a
+  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9), and safety, purge and breather
+  valves on a pipe's side (2026-12-02; GameTest `fitting_facing_wrench_safety`). A pipe tool in hand (a valve, a
   kit) is used by the item, not here.
 - A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
   or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
@@ -478,7 +489,8 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
   `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
-  (`publishBeforeElements`).
+  (`publishBeforeElements`). A cable piece's bytes end with what its joints look like (`CableMarks`, derived just
+  before): a byte of joined ends, a mark count, 5 bytes a mark.
 
 ## CableConverter
 
@@ -617,7 +629,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   which no move mirrors). A pin keeps its line: today's link rule wires a cable to a pin only if it covers the voxel
   past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
   and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
-  turns toward a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
+  turns toward the player, then a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling
@@ -871,8 +883,41 @@ parts re-meshes the section. Every sprite the geometry uses is resolved when the
 `PIPE`, `BURNT`, `PLAIN`, the cable tiers'); a new one goes there, its PNG under `textures/block/` (the block atlas
 takes that folder). Parts are tinted onto their sprite, so a colour that must read as itself (the gauge's white dial,
 needle, pins, reading bands) uses `PLAIN` (`block/fitting_plain`, near white), not the pipe's metal (about 45 % grey).
-Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
-device terminal plates) applies to six-node floor cables only, not voxel cables.
+Hosted elements are drawn by the six-node renderer. A voxel floor cable draws `CableTerminals`' lug where a
+TERM_NEIGHBOUR joint puts its end at a machine's terminal plate (the plate's height still read client-side,
+`VoxelNodeEntity.lugHeights`).
+
+**Joints drawn (`CableMarks`; Baughn 2026-12-02, "BONDED": touching but unjoined must look unjoined).** Since the links
+freeze a cable may touch another, a pin or a device without a link, so what the mesh shows comes from the stored joints,
+never from where pieces touch (the old geometric sleeve went). Added material means joined: a sleeve where a branch is
+spliced (SPLICE, or three ends of a run meeting by CONT), a bridge band across a TOUCH (each block draws its half, up to
+the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTING), a clamp where it taps one in passing
+(a pin's or fitting's joint on the body: the server resolves its contact), a lug or else a ferrule at TERM_NEIGHBOUR.
+Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud on the thin tiers (half the old sleeve's, Baughn: too
+bulky), more on the thick ones (`proud`: a quarter of the thickness; Baughn: on VHV, thermal, bus and 1 kV the joint
+didn't cover the joint), reaching 0.75 voxel past a branch's sides and over its top (`branchBoxes`, `coverAt`), with a
+tinned ring round its middle (brass sleeve on the 1 kV twist). Two runs laid apart and joined end to end get a butt
+sleeve (each block its half across a face): the continuation recorded at a laid route's own end is flagged
+`CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect then records
+there); consecutive pieces of one lay are not. Saved with the joint. Joints from before the flag, and those an adopted
+save's rules recorded, can't be told apart and show no butt sleeve (decided: no mark rather than a sleeve on every old
+run's block faces).
+A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's
+half leaves out its face on the block face (back to back with the other half's). A continuation (CONT) draws nothing. An end without a joint is
+drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
+on; boxes, routes and links are as laid. Every jacket's sprite has a dark rim along its edges for its width
+(`textures/block/cable/rim/<base>_<width>.png`, written by `tools/cable_rim_sprites.py`, checked by
+`CableRimSpriteTest`), so bodies side by side read as two. Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
+confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
+(`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show
+nothing, and that end is drawn short). The server derives the marks after every connect (and its voxel neighbours'
+when the rules' record ran), when a machine beside connects or drops its links (`newConnectionAt`,
+`externalDisconnect`, `connectPeerPins`), and when a joint forget in `CableLinks` removed something
+(`CableLinks.changed`); a change asks for a publish. Not on a publish itself (the thermal glow publishes often). Not
+drawn: a splice across a block face; marks over a hung span, and the short ends of a hung piece (the sag is drawn
+along a curve the boxes don't follow). Tests: `FittingsTest`,
+`VoxelCases.joints` (checker), `CableMarkCases` (GameTests: joined tee, touch, pin publish their marks; unjoined none),
+previews `CableLookPreviewTest`.
 
 ## Tests
 

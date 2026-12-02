@@ -207,6 +207,9 @@ public final class CablePart extends VoxelPart {
      * identity.
      */
     final java.util.Set<int[]> ruleOnly = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** Under the rules ([cables] linksFrozen off): its joints the last connect did not confirm, so made no link
+     *  (CableMarks draws only links). Not saved; by identity. */
+    final java.util.Set<int[]> unlinked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */
     public void copyStateFrom(CablePart c) {
@@ -226,6 +229,21 @@ public final class CablePart extends VoxelPart {
             if (c.ruleOnly.contains(j)) ruleOnly.add(copy);   // (a rule's own joint stays one: no laundering by a recolour)
         }
     }
+
+    /**
+     * What the client draws of its joints (CableMarks; Baughn 2026-12-02: touching but unjoined must look unjoined):
+     * per mark 5 bytes {kind, arg, x, y, z in half voxels}, block-local; derived by the server from the joints just
+     * before a publish, read back by the client. Never saved.
+     */
+    public byte[] marks = CableMarks.NONE;
+    /** Which of its ends (bit 0, bit 1) have a joint (CableMarks): an end without one is drawn short. All, unless
+     *  published otherwise. */
+    public int endsJoined = 3;
+
+    /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
+     *  joins two runs laid apart (CableLinks.JOIN). Best effort: not saved, so a block reloaded between the lay and the
+     *  connect that records the join (a neighbour not loaded yet) loses it, and that joint shows no butt sleeve. */
+    int joinEnds;
 
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */
     public boolean byConverter;
@@ -579,6 +597,11 @@ public final class CablePart extends VoxelPart {
         // (a slot of its own after the old one: a client on the older jar reads the old slot and stops)
         out.writeShort(hang2 == null ? 0 : hang2.length);
         if (hang2 != null) for (int v : hang2) out.writeShort(v);
+        // its joints as drawn (CableMarks), a slot of its own after hang2
+        out.writeByte(endsJoined);
+        int nm = Math.min(255, marks.length / CableMarks.SIZE);   // (a byte's worth; more never happens in a block)
+        out.writeByte(nm);
+        out.write(marks, 0, nm * CableMarks.SIZE);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
@@ -600,6 +623,14 @@ public final class CablePart extends VoxelPart {
         if (nh2 > 0 && in.available() >= 2 * nh2) {
             p.hang2 = new int[nh2];
             for (int i = 0; i < nh2; i++) p.hang2[i] = in.readShort();
+        }
+        if (in.available() >= 2) {
+            p.endsJoined = in.readUnsignedByte() & 3;
+            int nm = in.readUnsignedByte();
+            if (in.available() >= nm * CableMarks.SIZE) {
+                p.marks = new byte[nm * CableMarks.SIZE];
+                in.readFully(p.marks);
+            }
         }
         if ((b & 0x80) != 0) p.burnt = mods.eln.sim.process.destruct.FailureCause.OVERHEAT;
         return p;
