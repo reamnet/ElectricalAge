@@ -12,6 +12,7 @@ import mods.eln.sim.PvCurve;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.process.PvSourceBipole;
 import mods.eln.transparentnode.solarpanel.SolarPanelElement;
+import mods.eln.transparentnode.solarpanel.SolarPanelPowerProcess;
 import mods.eln.transparentnode.solarpanel.SolarPannelSlowProcess;
 import net.minecraft.core.BlockPos;
 
@@ -40,6 +41,30 @@ public final class SolarCases {
         panel.electricalComponentList.add(load);
         Eln.simulator.mna.addComponent(load);
         return load;
+    }
+
+    static void checkLoadedArray(TestContext ctx, SolarPanelElement panel, Resistor load) {
+        SolarPanelPowerProcess source = TestContext.field(panel, "arraySource");
+        SolarPannelSlowProcess sampler = TestContext.field(panel, "slowProcess");
+        Object descriptor = TestContext.field(panel, "descriptor");
+        double voc = TestContext.field(descriptor, "openCircuitVoltage");
+        double vmp = TestContext.field(descriptor, "optimumVoltage");
+        double imp = TestContext.field(descriptor, "optimumCurrent");
+        double isc = TestContext.field(descriptor, "shortCircuitCurrent");
+        double light = sampler.getSolarLight();
+        ctx.check("solar array: circuit follows sampled light",
+            Math.abs(light - source.getLightFactor()) <= .01,
+            "sample " + light + ", circuit " + source.getLightFactor());
+        double expected = SolarPanelPowerProcess.currentAtVoltage(load.getU(), source.getLightFactor(), voc, vmp, imp, isc);
+        ctx.check("solar array: loaded current follows the ForkPatch I-V curve",
+            Math.abs(load.getCurrent() - expected) <= 1e-5 + .005 * isc,
+            "current " + load.getCurrent() + ", expected " + expected);
+        ctx.check("solar array: reported production equals the physical load power",
+            Math.abs(panel.panelPower() - load.getP()) <= 1e-4 + .005 * vmp * imp,
+            "reported " + panel.panelPower() + ", load " + load.getP());
+        ctx.check("solar array: voltage stays within the panel rating",
+            load.getU() >= -.001 && load.getU() <= voc * 1.01,
+            "voltage " + load.getU() + ", open circuit " + voc);
     }
 
     static void checkLoadedCurve(TestContext ctx, SolarPanelElement panel, Resistor load) {
