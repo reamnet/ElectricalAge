@@ -507,3 +507,22 @@ Two native survival clients shared the dedicated world for a measured continuous
 Both clients travelled out of range and the native server reported the locker and reactor locations unloaded. After a dedicated restart and two reconnects, the named locker stack, stored spent result, equipped vest and both linked panel bindings reopened with their previous state. The unprotected owner's fictional score remained 100 in the version-1 disk attachment and the owner's client before and after restart. A read-only inspection of both native client instances found no score attachment on the tracked peer. The vest wearer had the default score. This was a two-client, offline local soak with one complete plant charge.
 
 The final archive also opened a disposable copy of the verified Stage 07 world without the optional GuideME or JEI mods on the server. It preserved both named locker stacks and the existing reactor's binding. The server saved and exited cleanly. All 139 archive paths with nuclear asset and data names match the Stage 07 archive byte for byte. The new archive also contains all 58 explicitly authored English keys.
+
+### Exact production checks
+
+The runtime checkpoint is `9e0d206c4732e29923b65a4b02fdfd19efebefd7`. The 40,181,479-byte archive is `build/nuclear-stage08/eln-26.3-0.1.0-port.jar`, embeds `9e0d206c4732` and has SHA-256 `c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400`. A separate clean checkout rebuilt it byte for byte. Every dedicated package test and both native clients used copies of this archive. ZIP validation found bundled notices and no test saves, logs or credentials. The native server also started from a copied Stage 07 save on the pinned loader without optional integrations.
+
+| Gate | Result |
+|---|---|
+| Full root JUnit | 1,630 passed, six skipped, zero failures out of 1,636. The extra test relative to the Stage 07 runtime checkpoint checks consumption of the stored waste stack on release and was already present at the Stage 08 starting commit. |
+| Focused root JUnit | 217 passed, one output-directory-dependent preview skipped. The separate explicit locker preview passed and produced its software CAD image. |
+| CAD and fluid-core | Direct task reruns passed 18 of 18 CAD tests and 102 of 104 fluid-core tests. The other two fluid-core tests were skipped. |
+| Packaged nuclear and recipe cases | 65 of 65 passed. All three powered-feed and relieved plant fixtures finished one charge and cooldown. Peak power measured 236.34 W, 1,086.58 W and 1,090.65 W for grades 1, 2 and 3 respectively. |
+| Hazard configuration combinations | All four configurations passed with two dedicated tests per run. |
+| Independent AWG selection | 51 of 51 passed. The original case verified the exact one-metre refund and the later topology. |
+| Full packaged dedicated regression | 2,261 of 2,264 passed in 17.40 minutes. The three failures match the original historical list. The original AWG case passed in this run too. |
+| Historical comparison | `golden_descriptors` and `golden_slots` match all 611 and 366 archived failing assertions respectively. JEI's sole unreachable item remains the legacy `nibble_memory_chip`, among 951 listed items. |
+| Registry and crafting | The legacy registry manifest and golden source files match Stage 06. The archive contains the identical registry manifest. The live recipe audit found zero collisions across 2,023 recipes. |
+| Repeat datagen | Both runs wrote zero files. The 4,523 generated-tree hashes match before and after each run, and the detached worktree is clean. |
+
+Nuclear Expansion V3 is ready for production release on the qualified Minecraft 26.3, NeoForge 26.3.0.75-beta and Java 25 stack. The three historical comparisons remain the known regression baseline. The verified JAR is ready to accompany the [player guide](PLAYER_GUIDE.md) and the corresponding source revision. Branch push and publication are separate release actions.
