@@ -135,7 +135,7 @@ public final class RoutePlacer {
         abstract List<double[]> trace(Routed<P> r);
 
         /** A backend may own its debit as part of its all-or-nothing world transaction. */
-        boolean ownsPayment() { return false; }
+        boolean ownsPayment(CableSpec spec) { return false; }
 
         /** A cached path is advisory; lay must still validate the live world and inventory. */
         Routed<P> cached(Plan plan, CableRouter.End end, long[] join) { return null; }
@@ -183,7 +183,8 @@ public final class RoutePlacer {
 
     /** The spec for what a supply lays. */
     static Spec<?> of(KitSupply kit) {
-        return kit.wire() != null ? AwgRouteSpec.of(kit.wire()) : kit.track() ? TrackPlacer.ROUTE : kit.pipe() ? PipePlacer.ROUTE : CablePlacer.ROUTE;
+        if (kit.wire() != null && kit.spec() == null) return AwgRouteSpec.of(kit.wire());
+        return kit.track() ? TrackPlacer.ROUTE : kit.pipe() ? PipePlacer.ROUTE : CablePlacer.ROUTE;
     }
 
     /** A route being laid by a player. */
@@ -518,7 +519,7 @@ public final class RoutePlacer {
             putBack = false;
             end(id);
             KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
-            if (!creative && !k.ownsPayment()) kit.take(len);
+            if (!creative && !k.ownsPayment(plan.spec)) kit.take(len);
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
             return true;
         } finally {

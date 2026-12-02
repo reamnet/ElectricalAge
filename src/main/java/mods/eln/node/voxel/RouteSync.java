@@ -92,8 +92,7 @@ public final class RouteSync {
     }
 
     static PlanState stateOf(RoutePlacer.Plan p) {
-        // AWG previews and lays are owned by the server and have no route-plan wire format.
-        return p == null || p.wire != null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
+        return p == null || p.kind instanceof AwgRouteSpec ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
             KitPreview.CLIENT_PREVIEW);
     }
 

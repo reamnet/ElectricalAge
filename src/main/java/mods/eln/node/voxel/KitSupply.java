@@ -1,5 +1,6 @@
 package mods.eln.node.voxel;
 
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,7 +29,7 @@ public interface KitSupply {
     /** Use up len voxels (no more than length()). */
     void take(int len);
 
-    default mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire() { return null; }
+    default UtilityCableDescriptor wire() { return null; }
 
     default ItemStack spool() { return ItemStack.EMPTY; }
 
@@ -92,18 +93,23 @@ public interface KitSupply {
         };
     }
 
-    static KitSupply awg(ItemStack stack, mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire) {
+    static KitSupply awg(ItemStack stack, UtilityCableDescriptor wire) {
+        return utility(stack, wire, null);
+    }
+
+    private static KitSupply utility(ItemStack stack, UtilityCableDescriptor wire, CableSpec spec) {
         return new KitSupply() {
             public boolean pipe() { return false; }
-            public int tier() { return 1; }
-            public CableSpec spec() { return null; }
+            public int tier() { return CableSpec.UTILITY_TIER; }
+            public CableSpec spec() { return spec; }
             public int length() {
                 return stack.getCount() == 1 ? (int) Math.floor(wire.getRemainingLengthMeters(stack) * 16) : 0;
             }
             public void take(int len) {
-                throw new UnsupportedOperationException("AWG spool debits are part of placement");
+                if (AwgWireLength.purchase(wire, stack, len) == null)
+                    throw new IllegalStateException("The spool cannot pay for this route");
             }
-            public mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire() { return wire; }
+            public UtilityCableDescriptor wire() { return wire; }
             public ItemStack spool() { return stack; }
         };
     }
@@ -135,8 +141,11 @@ public interface KitSupply {
         ItemStack s = p.getMainHandItem();
         if (s.getItem() instanceof CableKitItem || s.getItem() instanceof PipeKitItem || s.getItem() instanceof TrackKitItem) return of(s);
         if (s.getItem() instanceof mods.eln.node.six.SixNodeItem item
-            && AwgCablePart.supportsSpool(item.descriptor) && !AwgPlacementMode.legacy(s))
-            return awg(s, (mods.eln.sixnode.electricalcable.UtilityCableDescriptor) item.descriptor);
+            && item.descriptor instanceof UtilityCableDescriptor wire
+            && AwgCablePart.supportsSpool(wire) && !AwgPlacementMode.legacy(s)) {
+            var plan = RoutePlacer.plan(p.getUUID());
+            return utility(s, wire, plan != null && plan.kind instanceof AwgRouteSpec ? null : CableSpec.utility(wire));
+        }
         if (s.getItem() instanceof ToolbagItem) return ToolbagItem.supply(s);
         return null;
     }

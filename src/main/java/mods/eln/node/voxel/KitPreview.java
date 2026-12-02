@@ -166,7 +166,7 @@ public final class KitPreview {
         slow("preview snapshot (server thread)", tSnap, from);
         long tQueued = System.nanoTime();
         UUID id = p.getUUID();
-        if (plan.wire != null) {
+        if (plan.kind instanceof AwgRouteSpec) {
             RoutePlacer.Plan awgPlan = plan;
             if (job.refused() != null) {
                 send(p, false, List.of(marker(job.to())));

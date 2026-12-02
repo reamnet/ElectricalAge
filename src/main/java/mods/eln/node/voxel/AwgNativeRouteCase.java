@@ -39,10 +39,14 @@ public final class AwgNativeRouteCase implements TestCase {
         player.setShiftKeyDown(true);
         spool.use(ctx.level(), player, InteractionHand.MAIN_HAND);
         player.setShiftKeyDown(false);
-        click(player, start);
+        var hit = Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5);
+        player.snapTo(hit.x, hit.y, hit.z, 0, 90);
+        spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, start, false)));
         ctx.check("native placement clears the older explicit routing selection", !AwgCablePart.forgetLegacyRouting(player), "");
+        CablePlacer.forget(player.getUUID());
+        click(player, start);
         var plan = RoutePlacer.PLANS.get(player.getUUID());
-        ctx.check("normal click starts a shared session with the original spool", plan != null && plan.wire == wire, "");
+        ctx.check("legacy fixture starts a route session with the original spool", plan != null && plan.wire == wire, "");
         var aim = end(end);
         var first = CablePlacer.route(ctx.level(), plan, end(pivot), null);
         var straight = KitPreview.awgAnswer(ctx.level(), plan, end(pivot), null, 194, first, player);
@@ -110,8 +114,11 @@ public final class AwgNativeRouteCase implements TestCase {
 
     private static void click(FakePlayer player, BlockPos support, Vec3 hit) {
         player.snapTo(hit.x, hit.y, hit.z, 0, 90);
-        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
-            new BlockHitResult(hit, Direction.UP, support, false)));
+        var spool = player.getMainHandItem();
+        var item = (mods.eln.node.six.SixNodeItem) spool.getItem();
+        // Exercise the old voxel format through its original route implementation for save compatibility.
+        CablePlacer.useLegacyAwgForTests(player, player.level(), support, Direction.UP, hit,
+            (UtilityCableDescriptor) item.descriptor);
     }
 
     @Override public void measure(TestContext ctx) {}

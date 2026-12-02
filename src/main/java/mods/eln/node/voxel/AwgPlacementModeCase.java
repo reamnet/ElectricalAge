@@ -66,6 +66,7 @@ public final class AwgPlacementModeCase implements TestCase {
                 var selected = wires.stream().filter(w -> w.getMaterial() == material).findFirst().orElseThrow();
                 exercisePlacement(ctx, player, selected, material == UtilityCableMaterial.COPPER ? 2 : 6);
             }
+            checkInvalidDebit(ctx, player, wire);
         } finally {
             CablePlacer.forget(player.getUUID()); AwgCablePart.forgetLegacyRouting(player);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -84,10 +85,40 @@ public final class AwgPlacementModeCase implements TestCase {
                 && wire.getRemainingLengthMeters(spool) == 3.125, "node=" + node);
         ServerPacketHandler.handle(AwgPlacementMode.packet(wire.parentItemDamage, false), player);
         player.setPos(Vec3.atCenterOf(ctx.at(5, 1, z)));
-        click(player, ctx.at(4, 0, z)); click(player, ctx.at(6, 0, z)); click(player, ctx.at(6, 0, z));
+        click(player, ctx.at(4, 0, z));
+        var plan = RoutePlacer.plan(player.getUUID());
+        ctx.check("held spool starts the official cable plan with a client-syncable profile",
+            plan != null && plan.kind == CablePlacer.ROUTE && RouteSync.stateOf(plan).spec().utility() == wire,
+            wire.name);
+        click(player, ctx.at(6, 0, z)); click(player, ctx.at(6, 0, z));
+        var route = ctx.voxelAt(ctx.at(5, 1, z));
         ctx.check(wire.getMaterial() + " switching back lays native voxel wire with exact two-meter payment",
-            !CablePlacer.active(player.getUUID()) && !AwgCablePart.at(ctx.level(), ctx.at(5, 1, z)).isEmpty()
+            !CablePlacer.active(player.getUUID()) && route != null
+                && route.parts.getFirst() instanceof CablePart cable && cable.spec.utility() == wire && cable.paid == 16
                 && wire.getRemainingLengthMeters(spool) == 1.125, "remaining=" + wire.getRemainingLengthMeters(spool));
+    }
+
+    private static void checkInvalidDebit(TestContext ctx, net.minecraft.server.level.ServerPlayer player, UtilityCableDescriptor wire) {
+        var spool = wire.newItemStack();
+        var malformed = ItemNbt.get(spool).copy();
+        malformed.putString("utilityLengthMeters", "invalid stock");
+        ItemNbt.set(spool, malformed);
+        player.setItemInHand(InteractionHand.MAIN_HAND, spool);
+        player.setPos(Vec3.atCenterOf(ctx.at(5, 1, 8)));
+        var start = ctx.at(4, 0, 8);
+        var end = ctx.at(6, 0, 8);
+        click(player, start);
+        click(player, end);
+        click(player, end);
+        ctx.check("a rejected spool debit rolls back every native cable part without modifying the spool",
+            CablePlacer.active(player.getUUID()) && malformed.equals(ItemNbt.get(spool))
+                && ctx.level().isEmptyBlock(start.above()) && ctx.level().isEmptyBlock(start.east().above())
+                && ctx.level().isEmptyBlock(end.above()), "");
+        wire.setRemainingLengthMeters(spool, 4.125);
+        click(player, end);
+        ctx.check("retrying the same route commits and debits exactly once",
+            !CablePlacer.active(player.getUUID()) && wire.getRemainingLengthMeters(spool) == 2.125
+                && ctx.voxelAt(start.east().above()) != null, "");
     }
 
     private static void click(net.minecraft.server.level.ServerPlayer player, net.minecraft.core.BlockPos floor) {

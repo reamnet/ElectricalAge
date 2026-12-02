@@ -73,6 +73,11 @@ public final class CablePlacer {
         }
 
         @Override
+        boolean ownsPayment(CableSpec spec) {
+            return spec != null && spec.utility() != null;
+        }
+
+        @Override
         String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
             return Laying.checkAlone(tier, spec, r.path());
         }
@@ -123,6 +128,12 @@ public final class CablePlacer {
             return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), kit.spec());
         }
     };
+
+    /** Exercise old voxel routes in compatibility fixtures with their original supply. */
+    public static boolean useLegacyAwgForTests(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face,
+                                               Vec3 hit, mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire) {
+        return use(player, level, pos, face, KitSupply.awg(player.getMainHandItem(), wire), hit, player.isShiftKeyDown());
+    }
 
     /** Drop the player's route if it is a cable's (tests: mock players share one UUID). */
     public static void forget(UUID player) {
@@ -1051,7 +1062,8 @@ public final class CablePlacer {
         if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return false;
         int idx = n.aimed(eye, hit).part();
         if (idx < 0 || !(n.parts.get(idx) instanceof CablePart c) || c.burnt == null) return false;
-        if (c.tier != tier || spec != null && c.spec != null && spec.mm2() != c.spec.mm2()) {
+        if (c.tier != tier || spec != null && c.spec != null
+            && (spec.utility() != c.spec.utility() || spec.mm2() != c.spec.mm2())) {
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Kit doesn't match burnt cable")));
             return true;
         }
@@ -1063,10 +1075,13 @@ public final class CablePlacer {
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks to mend (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
             return true;
         }
-        for (Object[] r : run) ((VoxelNode) r[0]).repairCable((CablePart) r[1]);
-        if (!creative) {
-            kit.take(len);
+        boolean utility = spec != null && spec.utility() != null;
+        if (!creative && utility && AwgWireLength.purchase(spec.utility(), kit.spool(), len) == null) {
+            KitPreview.note(player, mods.eln.i18n.I18N.tr("The spool cannot pay for this repair"));
+            return true;
         }
+        for (Object[] r : run) ((VoxelNode) r[0]).repairCable((CablePart) r[1]);
+        if (!creative && !utility) kit.take(len);
         player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Mended %1$ blocks of cable", String.format("%.1f", len / 16.0))));
         return true;
     }
@@ -1242,7 +1257,16 @@ public final class CablePlacer {
             old.add(new VoxelNode.PinChange(v, f, e.fit().way()));
         }
         if (!old.isEmpty() && VoxelNode.pinsFit(old, at, parts) != null) return mods.eln.i18n.I18N.tr("its pin has no room there now");
-        String err = Laying.lay(level, at, parts, List.of(), player, joins);   // (all or nothing)
+        java.util.function.BooleanSupplier debit = null;
+        if (spec != null && spec.utility() != null && player != null && !player.isCreative()) {
+            ItemStack spool = player.getMainHandItem();
+            int length = new CableRouter.Result(steps, null).length();
+            if (length <= 0 || pieces.stream().mapToInt(CableRouter.Piece::centerlineLength).sum() != length)
+                return mods.eln.i18n.I18N.tr("the route has an invalid length");
+            for (int i = 0; i < cps.size(); i++) cps.get(i).paid = pieces.get(i).centerlineLength();
+            debit = () -> player.getMainHandItem() == spool && AwgWireLength.purchase(spec.utility(), spool, length) != null;
+        }
+        String err = Laying.layCable(level, at, parts, player, joins, debit);
         if (err != null) return err;
         if (old.isEmpty()) return null;
         boolean given = VoxelNode.pinsFit(old, List.of(), List.of()) == null;   // (again: what was laid is in the blocks now)

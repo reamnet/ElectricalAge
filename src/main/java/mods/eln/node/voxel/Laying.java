@@ -134,27 +134,28 @@ final class Laying {
 
     /** Check, then place every part; null if all are laid, else why not (and none is left laid). */
     static String lay(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, Player player) {
-        return lay(level, at, parts, List.of(), player, null, -1);
+        return lay(level, at, parts, List.of(), player, null, -1, null);
     }
 
     record Join(BlockPos pos, PipePart part, int x, int y, int z) { }
 
     static String lay(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, List<Join> joins, Player player) {
-        return lay(level, at, parts, joins, player, null, -1);
+        return lay(level, at, parts, joins, player, null, -1, null);
     }
 
     static String lay(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, Player player, int failAt) {
-        return lay(level, at, parts, List.of(), player, null, failAt);
+        return lay(level, at, parts, List.of(), player, null, failAt, null);
     }
 
-    static String lay(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, List<Join> joins,
-                      Player player, List<long[]> cableJoins) {
-        return lay(level, at, parts, joins, player, cableJoins, -1);
+    static String layCable(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, Player player,
+                           List<long[]> cableJoins, java.util.function.BooleanSupplier debit) {
+        return lay(level, at, parts, List.of(), player, cableJoins, -1, debit);
     }
 
     /** Validate joins first; preserve transaction ownership of every new part and host block on failure. */
     private static String lay(Level level, List<BlockPos> at, List<? extends VoxelPart> parts, List<Join> joins,
-                              Player player, List<long[]> cableJoins, int failAt) {
+                              Player player, List<long[]> cableJoins, int failAt,
+                              java.util.function.BooleanSupplier debit) {
         for (Join j : joins) {
             if (!(level.getBlockEntity(j.pos()) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return "the pipe is gone";
             String err = n.joinError(j.part(), j.x(), j.y(), j.z());
@@ -188,6 +189,8 @@ final class Laying {
                     ? n.addJoined(j.part(), j.x(), j.y(), j.z()) : "the pipe is gone";
                 if (err != null) return err;
             }
+            if (debit != null && !debit.getAsBoolean())
+                return mods.eln.i18n.I18N.tr("the spool cannot pay for this route");
             CableLinks.laid(at, parts);
             committed = true;
             return null;

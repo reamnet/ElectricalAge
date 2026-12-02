@@ -745,7 +745,7 @@ public final class AwgCablePart extends VoxelPart {
                 var pos = layout.positions().get(i);
                 var part = layout.parts().get(i);
                 var piece = new CableRouter.Piece(pos.getX(), pos.getY(), pos.getZ(),
-                    part.geometry.face, part.geometry.points);
+                    part.geometry.face, part.geometry.points, part.geometry.length());
                 var samples = CableHang.encode(piece, hung.route(), hung.hangs());
                 if (samples != null) part.setHang(samples);
             }

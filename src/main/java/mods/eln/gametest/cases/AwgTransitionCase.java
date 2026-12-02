@@ -6,6 +6,7 @@ import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.AwgCablePart;
+import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.VoxelGeometry;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelNodeEntity;
@@ -187,7 +188,7 @@ final class AwgTransitionCase implements TestCase {
             .add(face.getStepX() * .5 + mount.getStepX() * .4, face.getStepY() * .5 + mount.getStepY() * .4,
                 face.getStepZ() * .5 + mount.getStepZ() * .4);
         player.snapTo(hit.x, pos.getY(), hit.z, 0, 0);
-        spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, pos, false)));
+        CablePlacer.useLegacyAwgForTests(player, player.level(), pos, face, hit, wire);
     }
 
     private InteractionResult finish(BlockPos flatEnd, BlockPos wallEnd) {

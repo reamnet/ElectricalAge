@@ -50,7 +50,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
         return new RoutePlacer.Routed<>(path.error, path.length(), path, startJoin, endJoin);
     }
 
-    @Override boolean ownsPayment() { return true; }
+    @Override boolean ownsPayment(CableSpec spec) { return true; }
 
     @Override
     RoutePlacer.Routed<CableRouter.Result> cached(RoutePlacer.Plan plan, CableRouter.End end, long[] join) {
