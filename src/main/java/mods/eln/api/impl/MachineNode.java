@@ -87,10 +87,12 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
     }
 
     /** Joins the world: into NodeManager, connected, and its EA neighbours reconnected (they stay loaded while it isn't). */
-    void place() {
+    void place(boolean placed) {
         neighborBlockRead();
         NodeManager.instance.addNode(this);
         connect();
+        // placed (not back with its chunk): the voxel cables ending at its faces record their links to it
+        if (placed) VoxelNode.scopeNeighbours(this);
         for (Direction d : Direction.values()) {
             NodeBase n = getNeighbor(d);
             if (n != null && n.isAdded() && !(n instanceof MachineNode)) n.reconnect();
@@ -101,6 +103,9 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
     void retire() {
         data.saved = data.stateTag();
         data.node = null;
+        // (its chunk unloading, not the block broken: the cables beside it keep their joints to it, for its return)
+        unloadingOnly = HostFaces.unloading(be, level);
+        if (!unloadingOnly) HostFaces.forgotten(be, level);
         if (NodeManager.instance.getNodeFromCoordonate(coordonate) == this) onBreakBlock();
         else disconnect();   // (already out of the node list: its dimension unloaded)
     }
@@ -111,6 +116,7 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
         if (f == front) return;
         front = f;
         reconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);   // (turned: the voxel cables at its faces record what they meet now)
     }
 
     public Direction front() {

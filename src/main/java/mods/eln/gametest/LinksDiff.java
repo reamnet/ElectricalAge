@@ -12,9 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Routing phase 3b's neutrality check: the voxel blocks' links (electrical, thermal, bus) and connection flags (what
- * clients draw: lrduCubeMask, lrduElementMask, off-centre devices' slotMask) as a sorted list of lines, so the same
- * blocks connected with `[cables] linksBuild` off (the rules make the links) and on (the joints do) can be compared.
+ * The links freeze's neutrality check: the voxel blocks' conductors, links (electrical, thermal, bus) and connection
+ * flags (what clients draw: lrduCubeMask, lrduElementMask, off-centre devices' slotMask) as a sorted list of lines, so
+ * the same blocks connected with `[cables] linksFrozen` off (the rules find the joints) and on (stored joints alone) can
+ * be compared.
  * Conductors are named by their block and piece ids (their load objects are new at every connect); anything else by
  * identity (devices keep their loads across a reconnect).
  */
@@ -27,6 +28,8 @@ public final class LinksDiff {
         Map<Object, String> names = new IdentityHashMap<>();
         for (VoxelNode n : nodes) names.putAll(n.conductorNames());
         List<String> out = new ArrayList<>();
+        // (the conductors themselves: pieces joined into one conductor are no link, but a split is a difference)
+        for (String n : new java.util.TreeSet<>(names.values())) out.add("conductor " + n);
         for (VoxelNode n : nodes) {
             String at = n.coordonate.x + "," + n.coordonate.y + "," + n.coordonate.z;
             n.liveLinksForDiff(l -> {
@@ -71,14 +74,15 @@ public final class LinksDiff {
         return only.toString();
     }
 
-    /** Reconnect every one of these blocks (in order) with linksBuild set to `on`, and return the canonical lines. */
-    public static List<String> connectedWith(Collection<VoxelNode> nodes, boolean on) {
-        boolean was = VoxelNode.linksBuild;
+    /** Reconnect every one of these blocks (in order) with `[cables] linksFrozen` set to `frozen` (the links freeze:
+     *  joints alone, or the rules as well), and return the canonical lines. */
+    public static List<String> connectedFrozen(Collection<VoxelNode> nodes, boolean frozen) {
+        boolean was = VoxelNode.linksFrozen;
         try {
-            VoxelNode.linksBuild = on;
+            VoxelNode.linksFrozen = frozen;
             for (VoxelNode n : nodes) if (n.isAdded()) n.reconnect();
         } finally {
-            VoxelNode.linksBuild = was;
+            VoxelNode.linksFrozen = was;
         }
         return canonical(nodes);
     }

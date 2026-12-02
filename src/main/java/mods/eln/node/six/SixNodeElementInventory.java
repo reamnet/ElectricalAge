@@ -20,7 +20,15 @@ public class SixNodeElementInventory extends ElementInventory {
     @Override
     public void markDirty() {
         if (sixNodeElement != null && !sixNodeElement.sixNode.isDestructing()) {
+            SixNode host = sixNodeElement.sixNode;
+            // (a player changed what it holds, perhaps what its edges offer, a Hub's cables: an edit. In a voxel block,
+            // what its pins or edges touch is recorded (saved if the block is frozen); in a plain six-node block, the voxel
+            // cables ending at its faces record their links to it, if what the block offers there changed)
+            if (host instanceof mods.eln.node.voxel.VoxelNode v) v.scopeHeld(sixNodeElement.slot);
+            int before = host.sideMaskSig;
             sixNodeElement.inventoryChanged();
+            if (!(host instanceof mods.eln.node.voxel.VoxelNode) && host.sideMasks() != before)
+                mods.eln.node.voxel.VoxelNode.neighbourPlaced(host);
         }
     }
 

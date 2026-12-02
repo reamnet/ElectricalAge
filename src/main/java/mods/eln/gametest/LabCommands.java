@@ -75,8 +75,14 @@ public final class LabCommands {
                     .executes(c -> links(c.getSource(), 0))
                     .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> links(c.getSource(), IntegerArgumentType.getInteger(c, "r")))))
                     .then(Commands.literal("diff")
-                        .executes(c -> linksDiff(c.getSource(), 0))
-                        .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> linksDiff(c.getSource(), IntegerArgumentType.getInteger(c, "r"))))))
+                        .then(Commands.literal("frozen")
+                            .executes(c -> linksDiffFrozen(c.getSource(), 0))
+                            .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> linksDiffFrozen(c.getSource(), IntegerArgumentType.getInteger(c, "r")))))
+                        .executes(c -> linksDiffFrozen(c.getSource(), 0))
+                        .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> linksDiffFrozen(c.getSource(), IntegerArgumentType.getInteger(c, "r"))))))
+                .then(Commands.literal("oldfittings")
+                    .executes(c -> oldFittings(c.getSource(), 0))
+                    .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> oldFittings(c.getSource(), IntegerArgumentType.getInteger(c, "r")))))
                 .then(Commands.literal("voxelcables")
                     .then(Commands.literal("convert").then(Commands.argument("r", IntegerArgumentType.integer(0, 100000))
                         .executes(c -> voxelCables(c.getSource(), "convert", IntegerArgumentType.getInteger(c, "r")))))
@@ -325,11 +331,11 @@ public final class LabCommands {
      * of what would convert and why not, or back. The report goes to the chat and, in full, to eln-voxelcables.txt.
      */
     /**
-     * /elnlab links diff [r]: reconnect the voxel blocks within r (0: all loaded) with [cables] linksBuild off (the rules
-     * make the links) and then on (the joints do), and compare their links and connection flags (LinksDiff). Leaves
-     * them connected with the configured setting. Report: eln-links-diff.txt.
+     * /elnlab links diff frozen [r]: reconnect the voxel blocks within r (0: all loaded) under the rules ([cables]
+     * linksFrozen off) and then frozen (stored joints alone), and compare their links and connection flags (LinksDiff).
+     * Leaves them connected with the configured setting. Report: eln-links-diff-frozen.txt.
      */
-    static int linksDiff(CommandSourceStack src, int r) {
+    static int linksDiffFrozen(CommandSourceStack src, int r) {
         BlockPos at = BlockPos.containing(src.getPosition());
         var level = src.getLevel();
         List<mods.eln.node.NodeBase> in = new ArrayList<>();
@@ -339,22 +345,68 @@ public final class LabCommands {
             in.add(n);
         }
         var scope = LinksDiff.added(in);
-        boolean configured = mods.eln.node.voxel.VoxelNode.linksBuild;
+        boolean configured = mods.eln.node.voxel.VoxelNode.linksFrozen;
         long t0 = System.nanoTime();
-        var off = LinksDiff.connectedWith(scope, false);
-        var on = LinksDiff.connectedWith(scope, true);
-        if (!configured) LinksDiff.connectedWith(scope, false);
+        var rules = LinksDiff.connectedFrozen(scope, false);
+        var frozen = LinksDiff.connectedFrozen(scope, true);
+        if (!configured) LinksDiff.connectedFrozen(scope, false);
         long ms = (System.nanoTime() - t0) / 1_000_000;
-        boolean same = off.equals(on);
-        String diff = LinksDiff.difference(off, on, 200);
-        src.sendSuccess(() -> Component.literal((same ? "links diff: SAME" : "links diff: DIFFERENT") + " over " + scope.size() + " voxel blocks, "
-            + off.size() + " vs " + on.size() + " lines, " + ms + " ms"), true);
-        try (Writer w = new FileWriter("eln-links-diff.txt")) {
-            w.write((same ? "same" : "different") + ", " + scope.size() + " blocks\n" + diff.replace("; ", "\n") + "\n");
+        boolean same = rules.equals(frozen);
+        String diff = LinksDiff.difference(rules, frozen, 200);
+        src.sendSuccess(() -> Component.literal((same ? "links diff frozen: SAME" : "links diff frozen: DIFFERENT") + " over " + scope.size()
+            + " voxel blocks, " + rules.size() + " vs " + frozen.size() + " lines, " + ms + " ms"), true);
+        try (Writer w = new FileWriter("eln-links-diff-frozen.txt")) {
+            w.write((same ? "same" : "different") + ", " + scope.size() + " blocks (off only: the rules alone; on only: the joints alone)\n"
+                + diff.replace("; ", "\n") + "\n");
         } catch (IOException e) {
             src.sendFailure(Component.literal("report not written: " + e));
         }
         return same ? 0 : 1;
+    }
+
+    /**
+     * /elnlab oldfittings [r]: the old pinless fittings (control and pressure valves, pipe sensors fitted before the pins),
+     * which no rule wires any more (Baughn 2026-12-02: list them, players replace them, or give them a pin with the
+     * wrench). Every voxel block in the node manager (every dimension), or within r blocks (horizontally) of the caller in
+     * its dimension: coordinates, the fitting, whether a stored joint still wires it, whether its chunk is loaded.
+     * Report: eln-oldfittings.txt (all of them); the first 20 in the chat.
+     */
+    static int oldFittings(CommandSourceStack src, int r) {
+        List<String> lines = oldFittingLines(src.getLevel(), BlockPos.containing(src.getPosition()), r);
+        src.sendSuccess(() -> Component.literal(lines.size() + " old pinless fitting(s)" + (r > 0 ? " within " + r : "") + " (eln-oldfittings.txt)"), false);
+        for (int i = 0; i < Math.min(20, lines.size()); i++) {
+            String line = lines.get(i);
+            src.sendSuccess(() -> Component.literal("  " + line), false);
+        }
+        try (Writer w = new FileWriter("eln-oldfittings.txt")) {
+            w.write(lines.size() + " old pinless fitting(s): replace them, or give each a pin with the wrench\n" + String.join("\n", lines) + "\n");
+        } catch (IOException e) {
+            src.sendFailure(Component.literal("report not written: " + e));
+        }
+        return lines.size();
+    }
+
+    /** /elnlab oldfittings' lines, sorted: every voxel block, or those within r of at in level. */
+    public static List<String> oldFittingLines(net.minecraft.server.level.ServerLevel level, BlockPos at, int r) {
+        List<String> lines = new ArrayList<>();
+        for (mods.eln.node.NodeBase n : new ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
+            if (!(n instanceof mods.eln.node.voxel.VoxelNode v)) continue;
+            if (r > 0 && (n.coordonate.world() != level || Math.abs(n.coordonate.x - at.getX()) > r || Math.abs(n.coordonate.z - at.getZ()) > r)) continue;
+            for (var p : v.parts) {
+                if (!(p instanceof mods.eln.node.voxel.SignalFitting f) || !f.hasSignal() || f.pinned()) continue;
+                boolean wired = false;
+                for (var q : v.parts)
+                    if (q instanceof mods.eln.node.voxel.CablePart cp)
+                        for (int[] j : cp.joints)
+                            wired |= mods.eln.node.voxel.CableLinks.fittingAt(j, f);
+                var w = n.coordonate.world();
+                boolean loaded = w != null && w.isLoaded(n.coordonate.pos());
+                lines.add("dim " + n.coordonate.dimention + " " + n.coordonate.x + " " + n.coordonate.y + " " + n.coordonate.z + ": " + p.kind()
+                    + " at " + f.x() + "," + f.y() + "," + f.z() + (wired ? ", wired (stored link)" : ", not wired") + (loaded ? "" : ", chunk not loaded"));
+            }
+        }
+        java.util.Collections.sort(lines);
+        return lines;
     }
 
     /** /elnlab links verify [r]: do the cable pieces' joints match the live network (CableVerify)? r 0: every loaded block. */

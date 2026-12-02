@@ -356,6 +356,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Take a part out (it drops if a player broke it). Returns true if the block is now empty. */
     public boolean removePart(int index, boolean drop) {
         if (index < 0 || index >= parts.size()) return parts.isEmpty();
+        if (parts.get(index) instanceof SignalFitting f) CableLinks.forgetPoint(this, f.x(), f.y(), f.z());   // (a fitting fitted there later records its own)
         // a pipe goes with what is fitted on it (a client test: sensors left floating, reading nothing, when the pipe was
         // mined): sensors, safety, purge and breather valves (on its side or its end), and a valve it is a half of (a
         // valve between two halves can't work on one)
@@ -639,20 +640,209 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Has this block connected under stored links (its implied joints recorded at least once)? Saved ("lk"): a block
      *  that never has (frozen since before, or never loaded) has no joints from the rules yet. */
     boolean linksRecorded;
+    /**
+     * Have this block's joints been authoritative (links freeze: connected with `[cables] linksFrozen` on)? Saved ("lf",
+     * 1). Its joints are then the links: under the rules (the switch off, or an older version) a joint a rule finds that no
+     * edit wrote is linked but not saved (CablePart.ruleOnly), so going back and forth never turns a contact into a link.
+     * A block saved with stored links (`lk`) is adopted as it is; one without connects once under the rules (pending.all).
+     */
+    boolean linksFrozenBlock;
+
 
     /**
      * Give every part without an id (or with one another part already has) a new one. Called on load and whenever the
      * parts change: parts reach the list by addPart, addJoined, valve fitting and device cuts alike (routing phase 3).
      */
     void ensureIds() {
+        ensureIds(false);
+    }
+
+    /** As ensureIds(); a part given its id now is new, so the next connect records what it touches (pending), unless
+     *  the block is loading (its links are what the save says). */
+    private void ensureIds(boolean loading) {
         java.util.Set<Integer> seen = new java.util.HashSet<>();
         for (VoxelPart p : parts) if (p.id >= nextPartId) nextPartId = p.id + 1;
         for (VoxelPart p : parts) {
             if (p.id < 0 || !seen.add(p.id)) {
                 p.id = nextPartId++;
                 seen.add(p.id);
+                if (!loading) {
+                    pending.pieces.add(p.id);
+                    if (p instanceof SignalFitting f) pending.points.add(Pending.point(f.x(), f.y(), f.z()));
+                }
             }
         }
+    }
+
+    /**
+     * What the next connect records joints for (links freeze, todo #681: links come from stored joints; the rules that
+     * find contacts run only for what an edit just made, and write what they find as the editor's joints): new parts
+     * (by id), devices placed or turned (by slot), fittings fitted, given their pin or turned (by point), machines placed
+     * beside (by direction, EA's Direction int), or everything (a block never connected under stored links).
+     */
+    static final class Pending {
+        final java.util.Set<Integer> pieces = new java.util.HashSet<>(), slots = new java.util.HashSet<>();
+        final java.util.Set<Long> points = new java.util.HashSet<>();
+        int dirs;
+        boolean all;
+
+        boolean any() {
+            return all || dirs != 0 || !pieces.isEmpty() || !slots.isEmpty() || !points.isEmpty();
+        }
+
+        void clear() {
+            pieces.clear();
+            slots.clear();
+            points.clear();
+            dirs = 0;
+            all = false;
+        }
+
+        static long point(int x, int y, int z) {
+            return (long) (x + 64) << 16 | (long) (y + 64) << 8 | (z + 64);
+        }
+
+        /** Take o's items; of its machine faces only face (-1: all of them). */
+        void add(Pending o, int face) {
+            pieces.addAll(o.pieces);
+            slots.addAll(o.slots);
+            points.addAll(o.points);
+            dirs |= face < 0 ? o.dirs : o.dirs & 1 << face;
+            all |= o.all;
+        }
+
+        net.minecraft.nbt.CompoundTag write(int face) {
+            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+            t.putInt("f", face);
+            t.putIntArray("p", pieces.stream().mapToInt(Integer::intValue).sorted().toArray());
+            t.putIntArray("s", slots.stream().mapToInt(Integer::intValue).sorted().toArray());
+            t.putLongArray("q", points.stream().mapToLong(Long::longValue).sorted().toArray());
+            if (dirs != 0) t.putInt("d", dirs);
+            if (all) t.putBoolean("a", true);
+            return t;
+        }
+
+        static Pending read(net.minecraft.nbt.CompoundTag t) {
+            Pending p = new Pending();
+            for (int i : t.getIntArray("p").orElse(new int[0])) p.pieces.add(i);
+            for (int i : t.getIntArray("s").orElse(new int[0])) p.slots.add(i);
+            for (long l : t.getLongArray("q").orElse(new long[0])) p.points.add(l);
+            p.dirs = t.getIntOr("d", 0) & 0x3f;
+            p.all = t.getBooleanOr("a", false);
+            return p;
+        }
+    }
+
+    final Pending pending = new Pending();
+
+    /** A device in slot was turned: what its pins touch now is recorded at the next connect. */
+    public void scopeSlot(int slot) {
+        CableLinks.forgetSlot(this, slot);   // (its unjoined pins may move: what they touch now is recorded afresh)
+        pending.slots.add(slot);
+    }
+
+    /** Loaded without stored links: recorded again once the whole world is loaded (globalBoot), its neighbours there. */
+    private boolean migrateAtBoot;
+    /** An edit saved while this block was out of the simulation (an edit in a frozen block): replayed at globalBoot. */
+    private Pending pendingAtBoot;
+
+    @Override
+    public void globalBoot() {
+        super.globalBoot();
+        dropAbsentDeferred();
+        if (!migrateAtBoot && pendingAtBoot == null) return;
+        if (migrateAtBoot) pending.all = true;
+        if (pendingAtBoot != null) pending.add(pendingAtBoot, -1);
+        migrateAtBoot = false;
+        pendingAtBoot = null;
+        if (isAdded()) reconnect();   // (out of the simulation still: pending waits, and is saved again)
+    }
+
+    /** p without the pieces and fitting points no longer in this block (to save: what went needs no record). */
+    private Pending livePart(Pending p) {
+        p.pieces.removeIf(id -> partById(id) == null);
+        p.points.removeIf(pt -> {
+            for (VoxelPart q : parts) if (q instanceof SignalFitting f && Pending.point(f.x(), f.y(), f.z()) == pt) return false;
+            return true;
+        });
+        return p;
+    }
+
+    /** Edits waiting for a neighbour that is surely not coming (mayHostLater false). */
+    private void dropAbsentDeferred() {
+        deferred.keySet().removeIf(f -> getNeighbor(Direction.fromInt(f)) == null && !mayHostLater(Direction.fromInt(f)));
+    }
+
+    /**
+     * With no node toward d, may one come there without anything being placed: its chunk unloaded, or a block entity
+     * (a Machine API machine or circuit is hosted from its block entity, a tick later) or an EA block there?
+     */
+    private boolean mayHostLater(Direction d) {
+        var w = coordonate.world();
+        if (w == null) return true;
+        var pos = coordonate.pos().relative(d.toEnumFacing());
+        if (!w.isLoaded(pos)) return true;
+        return w.getChunkAt(pos).getBlockEntity(pos, net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK) != null
+            || w.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock;
+    }
+
+    /** A device in slot changed what it holds (a Hub's cables): what its pins or edges touch is recorded at the next
+     *  connect (saved with the block if it is out of the simulation). */
+    public void scopeHeld(int slot) {
+        pending.slots.add(slot);
+    }
+
+    @Override
+    protected void elementPlaced(int slot) {
+        pending.slots.add(slot);
+    }
+
+    @Override
+    protected void elementRemoved(int slot) {
+        CableLinks.forgetSlot(this, slot);   // (a device put there later records its own)
+    }
+
+    /**
+     * A non-voxel node went for good (broken, replaced, blown up, burnt out; not its chunk unloading, nor a Machine API
+     * machine's block entity unloading): the voxel blocks beside it forget their cables' joints to its faces (a machine
+     * placed there later records its own).
+     */
+    public static void neighbourGone(mods.eln.node.NodeBase n) {
+        if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
+        for (Direction d : Direction.values())   // (and the edits waiting for it to join: it won't)
+            if (n.getNeighbor(d) instanceof VoxelNode v) v.deferred.remove(d.getInverse().getInt());
+        if (n instanceof VoxelNode v) {   // (a voxel block: its neighbours' joints into it, whatever the kind)
+            CableLinks.forget(v);
+            return;
+        }
+        for (Direction d : Direction.values())
+            if (n.getNeighbor(d) instanceof VoxelNode v) CableLinks.forgetNeighbourTerms(v, d.getInverse().getInt());
+    }
+
+    /**
+     * A non-voxel node was just placed (by a player, a command or a mod placing it; not a chunk loading): each voxel
+     * block beside it records the links its cables make to it, and reconnects.
+     */
+    public static void neighbourPlaced(mods.eln.node.NodeBase n) {
+        for (VoxelNode v : scopeNeighbours(n)) if (v.isAdded()) v.reconnect();
+    }
+
+    /** As neighbourPlaced, without the reconnect (the caller reconnects them): the voxel blocks beside n. */
+    public static List<VoxelNode> scopeNeighbours(mods.eln.node.NodeBase n) {
+        List<VoxelNode> out = new ArrayList<>();
+        if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return out;
+        for (Direction d : Direction.values())
+            if (n.getNeighbor(d) instanceof VoxelNode v) {
+                v.pending.dirs |= 1 << d.getInverse().getInt();
+                out.add(v);
+            }
+        return out;
+    }
+
+    /** A fitting was turned or given its pin: what its pin touches is recorded at the next connect. */
+    private void refit(SignalFitting f) {
+        CableLinks.forgetPoint(this, f.x(), f.y(), f.z());   // (an old fitting's nearest-cable joint, or its pin's old way)
+        pending.points.add(Pending.point(f.x(), f.y(), f.z()));
     }
 
     /** The part with this id, or null. */
@@ -1161,6 +1351,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 f.pinned(true);
                 f.wire(-1);
             }
+            refit(f);
             markUsed();
             changed();
             return old ? CablePlacer.REWIRED : null;
@@ -1169,6 +1360,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (old && headFits(f, f.head(), true, others)) {
             f.pinned(true);
             f.wire(-1);
+            refit(f);
             markUsed();
             changed();
             return CablePlacer.REWIRED;
@@ -1268,6 +1460,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             c.f().head(c.way());
             c.f().pinned(true);
             c.f().wire(-1);
+            c.v().refit(c.f());
         }
         java.util.Set<VoxelNode> done = new java.util.LinkedHashSet<>();
         for (PinChange c : changes) done.add(c.v());
@@ -1295,6 +1488,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         f.head(way);
         f.pinned(true);
         f.wire(-1);
+        refit(f);
         markUsed();
         changed();
         return true;
@@ -2187,11 +2381,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             activeAwg.add(awg);
         }
         ensureIds();
-        CableLinks.clearImplied(this);   // (the connections below record them afresh)
         var outer = CableLinks.beginPass();
         try {
-            if (linksBuild) connectFromJoints();
-            else connectByRules();
+            connectFromJoints();
         } finally {
             CableLinks.endPass(outer);
         }
@@ -2204,6 +2396,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (hasFluid()) FluidWorld.add(this);
         else FluidWorld.remove(this);
         linksRecorded = true;
+        if (linksFrozen) linksFrozenBlock = true;
     }
 
     /** AWG uses the same device End/Pin metadata as native cables, with its independently owned endpoint loads. */
@@ -2262,61 +2455,59 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
     }
 
-    /** Build voxel cables' connections from their joints (routing phase 3b; config [cables] linksBuild). */
-    public static volatile boolean linksBuild = true;
-    /** The connection rules only record joints (no simulator objects, no flags; an old fitting's noted cable,
-     *  oldRuleCable, is noted alike in both passes): the first half of connectFromJoints. */
+    /** Links freeze (config [cables] linksFrozen): stored joints are the links; the rules run only for what an edit made. */
+    public static volatile boolean linksFrozen = true;
+
+    /** Test hook: an old pinless fitting wired to piece as a save from before 2026-12-02 holds it (the old rule's stored
+     *  joint and note); reconnects. */
+    public void wireOldFittingForTests(SignalFitting f, CablePart piece) {
+        f.wire(piece.id);
+        CableLinks.add(piece, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
+        reconnect();
+    }
+
+    /** Test hook: forget every joint of this block's cable pieces (as a save without joints had none). */
+    public void clearJointsForTests() {
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c) {
+                c.joints.clear();
+                c.ruleOnly.clear();
+            }
+    }
+
+    /** The connection rules only record joints (no simulator objects, no flags): the record pass of connectFromJoints. */
+
     private boolean recordOnly;
     /** The connection rules make only what isn't a cable's (pin to pin, element to element): connectFromJoints' rest. */
     private boolean nonCableOnly;
 
-    /** As before routing phase 3b: the rules make the links (and record the joints). */
-    private void connectByRules() {
-        cables.build();
-        cables.addToSimulation();
-        connectElementsToCables();
-        connectPins();
-        pinsChanged();
-        connectFittings();
-        cablesBuilt = !cables.conductors.isEmpty();
-        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null);
-        for (Direction dir : Direction.values()) {
-            mods.eln.node.NodeBase other = getNeighbor(dir);
-            if (other == null || !other.isAdded()) continue;
-            if (other instanceof VoxelNode v) {
-                connectVoxel(dir, v);
-                connectPinsAcross(dir, v);
-                connectFittingsAcross(dir, v);
-            } else connectLegacy(dir, other);
-        }
-    }
-
     /**
-     * Routing phase 3b: the rules record what they would join (each joint they give is confirmed in this pass), then
-     * every cable link is made from the confirmed joints: conductors and their pairings (CableNet.buildFromJoints),
-     * devices, pins, fittings, and links across faces. A joint no rule gives now is left unlinked and reported. Links
-     * that aren't a cable's (pin to pin, element to element across a face) and links to non-voxel neighbours (EA's edge
-     * rule, bus peers, face pins: machines not yet voxel parts) are made by the rules as before.
+     * The links from the joints. Under the rules ([cables] linksFrozen off) the rules first record what they would join
+     * (each joint they give is confirmed in this pass; a joint no rule gives now is left unlinked and reported); frozen,
+     * they run only for what an edit made (pending) and every stored joint is a link. Then every cable link is made from
+     * the joints: conductors and their pairings (CableNet.buildFromJoints), devices, pins, fittings, links across faces,
+     * and links to non-voxel neighbours. Links that aren't a cable's (pin to pin, element to element across a face) are
+     * made by the rules.
      */
     private void connectFromJoints() {
-        recordOnly = true;
-        try {
-            cables.build();
-            connectElementsToCables();
-            connectPins();
-            connectFittings();
-            for (Direction dir : Direction.values()) {
-                mods.eln.node.NodeBase other = getNeighbor(dir);
-                if (other instanceof VoxelNode v && other.isAdded()) {
-                    connectVoxel(dir, v);
-                    connectPinsAcross(dir, v);
-                    connectFittingsAcross(dir, v);
-                }
-            }
-        } finally {
-            recordOnly = false;
+        boolean frozen = linksFrozen;
+        if (!linksRecorded) pending.all = true;   // (never connected under stored links: all it touches is recorded, once)
+        for (var it = deferred.entrySet().iterator(); it.hasNext(); ) {   // (an edit's record waiting for a neighbour now in)
+            var e = it.next();
+            mods.eln.node.NodeBase other = getNeighbor(Direction.fromInt(e.getKey()));
+            if (other == null || !other.isAdded()) continue;
+            pending.add(e.getValue(), -1);
+            it.remove();
         }
-        reportUnconfirmed();
+        scopePins();
+        if (frozen) purgeUntrusted();
+        // (frozen: the rules run only for what an edit made; their other finds are dropped, not linked. A block adopted
+        // now, saved by the rules (lk, no lf), also keeps what completes its joints without changing a link: adopting)
+        adopting = frozen && linksRecorded && !linksFrozenBlock;
+        if (!frozen || pending.any() || adopting) recordRules(frozen);
+        else if (CableLinks.fresh != null) CableLinks.fresh.clear();
+        if (!frozen) reportUnconfirmed();
+        CableLinks.trustAll = frozen;   // (frozen: every stored joint is a link)
         cables.buildFromJoints(CableLinks::confirmed);
         cables.addToSimulation();
         elementsFromJoints();
@@ -2344,6 +2535,314 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
             } else connectLegacy(dir, other);
         }
+        settle(false);   // (what the links to machines recorded)
+        if (!frozen) pruneUnconfirmed();
+        pending.clear();
+    }
+
+    /** The rules in record-only mode: every joint they give is confirmed for this connect; the new ones settled. */
+    private void recordRules(boolean frozen) {
+        recordOnly = true;
+        try {
+            cables.build();
+            connectElementsToCables();
+            connectPins();
+            connectFittings();
+            for (Direction dir : Direction.values()) {
+                mods.eln.node.NodeBase other = getNeighbor(dir);
+                if (other == null) {   // (a Machine API machine or circuit not hosted yet: its chunk unloaded, or loaded and queued)
+                    if (frozen && pending.any() && mayHostLater(dir)) deferred.computeIfAbsent(dir.getInt(), f -> new Pending()).add(pending, dir.getInt());
+                    continue;
+                }
+                if (!other.isAdded()) {   // (out of the simulation: what this edit touches there is recorded when it joins)
+                    if (frozen && pending.any()) deferred.computeIfAbsent(dir.getInt(), f -> new Pending()).add(pending, dir.getInt());
+                    continue;
+                }
+                if (other instanceof VoxelNode v) {
+                    connectVoxel(dir, v);
+                    connectPinsAcross(dir, v);
+                    connectFittingsAcross(dir, v);
+                } else recordLegacy(dir, other);
+            }
+        } finally {
+            recordOnly = false;
+        }
+        settle(frozen);
+    }
+
+    /**
+     * Per face (EA Direction int): what an edit made here that touches that face's neighbour, which wasn't in the
+     * simulation when the edit was recorded (Stasis, or not loaded yet): its pieces, slots, fitting points, a machine's
+     * face, or everything (a block never recorded). When the neighbour joins, this block records those again
+     * (neighbourConnected, connectFromJoints); nothing else across that face. Saved ("ld").
+     */
+    final java.util.Map<Integer, Pending> deferred = new java.util.TreeMap<>();
+
+    /**
+     * Node n joined the simulation (a thaw, a chunk loaded, a voxel block connected): a voxel block beside it with an
+     * edit's record waiting for it (deferred toward it) reconnects and records it.
+     */
+    public static void neighbourConnected(mods.eln.node.NodeBase n) {
+        if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
+        for (Direction d : Direction.values())
+            if (n.getNeighbor(d) instanceof VoxelNode v && v.isAdded() && v.deferred.containsKey(d.getInverse().getInt())) v.reconnect();
+    }
+
+    /**
+     * Links freeze, before a frozen connect: the rules' own joints (found under the rules, never written by an edit) go,
+     * here and in the voxel neighbours, and so do this block's joints to what is surely gone (a piece, a device, a
+     * fitting no longer in a block that is there; a machine's edge that is a voxel block now). Joints toward a block
+     * not loaded yet stay (blocks load one by one).
+     */
+    private void purgeUntrusted() {
+        List<VoxelNode> near = new ArrayList<>(List.of(this));
+        for (Direction d : Direction.values()) if (getNeighbor(d) instanceof VoxelNode v) near.add(v);
+        for (VoxelNode v : near)
+            for (VoxelPart p : v.parts)
+                if (p instanceof CablePart c && !c.ruleOnly.isEmpty()) {
+                    c.joints.removeIf(c.ruleOnly::contains);
+                    c.ruleOnly.clear();
+                }
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c) c.joints.removeIf(this::surelyGone);
+        dropTermsTowardVoxels();
+    }
+
+    /** Does joint j point at something that is surely not there (purgeUntrusted)? */
+    private boolean surelyGone(int[] j) {
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_NEIGHBOUR) return false;   // (toward a voxel block: dropTermsTowardVoxels)
+        VoxelNode t = targetBlock(j);
+        if (t == null) return false;
+        return switch (kind) {
+            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> !(t.partById(j[5]) instanceof CablePart);
+            case CableLinks.TERM_ELEMENT -> j[5] < 0 || j[5] >= SLOTS || t.sideElementList[j[5]] == null && !t.isSideKept(j[5]);
+            case CableLinks.TERM_FITTING -> {
+                for (VoxelPart q : t.parts) if (q instanceof SignalFitting f && f.x() == j[2] && f.y() == j[3] && f.z() == j[4]) yield false;
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    /**
+     * The joints a non-voxel neighbour toward dir gives (record pass): each cable end EA's edge rule puts on an edge of
+     * that face (TERM_EDGE, whatever the machine offers there: the masks decide the link, as tryConnectTwoNode does, so a
+     * machine turned or set to another kind needs no new joint), a BusPeer's bus port (TERM_BUS), face pins (TERM_PIN).
+     */
+    private void recordLegacy(Direction dir, mods.eln.node.NodeBase other) {
+        for (LRDU lrdu : LRDU.values()) {
+            if (sideElementList[dir.applyLRDU(lrdu).getInt()] != null) continue;   // (that edge is a hosted device's)
+            CablePart[] c = new CablePart[1];
+            CablePart.Port p = legacyPort(dir, lrdu, c);
+            if (p != null)
+                CableLinks.add(c[0], CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(c[0], p), dir.getInt(), lrdu.toInt(), CableLinks.TERM_EDGE));
+        }
+        if (other instanceof mods.eln.bus.BusPeer peer && peer.busPortOn(dir.getInverse()) != null)
+            for (LRDU lrdu : LRDU.values()) if (busPortAt(dir, lrdu) != null) recordNeighbour(dir, lrdu, CableLinks.TERM_BUS);
+        connectPeerPins(dir, other);   // (records only)
+    }
+
+    /** Pins whose kinds changed since the last connect (a Hub's with its slots, a Temperature Probe's back pin): the
+     *  player changed them, so what they touch now is recorded. */
+    private void scopePins() {
+        for (int i = 0; i < SLOTS; i++) {   // (face slots too: an old face-slot Hub's edges change with its slots)
+            var e = sideElementList[i];
+            int sig = 0;
+            if (e != null) for (LRDU l : LRDU.values()) sig = sig * 31 + e.getConnectionMask(l);
+            if (pinSig[i] != Integer.MIN_VALUE && pinSig[i] != sig) pending.slots.add(i);
+            pinSig[i] = sig;
+        }
+    }
+
+    /** Each off-centre slot's pin kinds at the last connect (MIN_VALUE: not seen yet). */
+    private final int[] pinSig = filled(SLOTS, Integer.MIN_VALUE);
+
+    private static int[] filled(int n, int v) {
+        int[] a = new int[n];
+        java.util.Arrays.fill(a, v);
+        return a;
+    }
+
+    /**
+     * The joints the connect added (CableLinks.fresh): those touching what an edit just made (pending, here or in the
+     * neighbour the joint points at) are the editor's from now on; the rest a rule found by itself, contact no edit
+     * asked for: kept for the rules' links but marked theirs (CablePart.ruleOnly), and reported.
+     */
+    private void settle(boolean frozen) {
+        if (CableLinks.fresh == null || CableLinks.fresh.isEmpty()) return;
+        Adoption adoption = frozen && adopting ? new Adoption(CableLinks.fresh.keySet()) : null;
+        for (var e : new ArrayList<>(CableLinks.fresh.entrySet())) {
+            int[] j = e.getKey();
+            CablePart c = e.getValue();
+            CableLinks.fresh.remove(j);
+            VoxelNode h = holderOf(c);
+            if (h == null) continue;
+            if (h.inScope(c, j)) {
+                j[0] &= ~CableLinks.IMPLIED;
+                c.ruleOnly.remove(j);
+                continue;
+            }
+            if (adoption != null && adoption.keeps(h, c, j)) continue;   // (completes an adopted save's joints, no new link)
+            if (frozen) {   // (contact no edit wrote: no joint, no link; reported, but not the adoption's leftovers)
+                c.joints.remove(j);
+                CableLinks.pass.remove(j);
+                if (adoption == null) Unwritten.add(h, c, j, false);
+                else Unwritten.adoptionLeftover(h, c, j);
+                continue;
+            }
+            c.ruleOnly.add(j);
+            Unwritten.add(h, c, j, true);
+        }
+    }
+
+    /** This connect adopts a block saved by the rules (lk without lf): see connectFromJoints. */
+    private boolean adopting;
+
+    /**
+     * Links freeze, adopting a save written by the rules: its joints are what the old rules recorded, one touching pair per
+     * conductor pair, so trimming the piece that held a pair would lose a link the rules would keep. The first frozen
+     * connect keeps the rules' further joints that change no link: in the block or touching across a face between
+     * pieces already joined (the same conductor, or conductors an existing joint pairs), and terminals already joined to
+     * the same conductor through another piece. Not a CONT across a face (each is a link of its own) nor a terminal whose
+     * kinds don't match now (it would link later without an edit; a kind changed by a player is an edit).
+     */
+    private final class Adoption {
+        final java.util.Set<int[]> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        final java.util.Map<VoxelNode, java.util.Map<CablePart, Integer>> groups = new java.util.IdentityHashMap<>();
+
+        Adoption(java.util.Set<int[]> fresh) {
+            this.fresh.addAll(fresh);
+        }
+
+        /** n's pieces grouped as the stored joints make conductors (CableNet.groups, without the fresh joints). */
+        java.util.Map<CablePart, Integer> group(VoxelNode n) {
+            return groups.computeIfAbsent(n, x -> {
+                List<CablePart> cs = new ArrayList<>();
+                for (VoxelPart p : x.parts) if (p instanceof CablePart c) cs.add(c);
+                int[] root = CableNet.groups(x, cs, j -> !fresh.contains(j), null);
+                java.util.Map<CablePart, Integer> m = new java.util.IdentityHashMap<>();
+                for (int i = 0; i < cs.size(); i++) m.put(cs.get(i), root[i]);
+                return m;
+            });
+        }
+
+        /** Does fresh joint j of piece c (block h) change no link? */
+        boolean keeps(VoxelNode h, CablePart c, int[] j) {
+            int kind = CableLinks.kind(j);
+            Integer gc = group(h).get(c);
+            if (gc == null) return false;
+            if (kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH) {
+                VoxelNode t = h.targetBlock(j);
+                if (t == null || !(t.partById(j[5]) instanceof CablePart q)) return false;
+                Integer gq = group(t).get(q);
+                if (gq == null) return false;
+                if (t == h && gq.equals(gc)) return true;
+                if (t == h && CableNet.joinsInto(c, q)) return false;   // (it would merge two conductors)
+                if (t != h && kind == CableLinks.CONT) return false;   // (each CONT across a face is a link of its own: a parallel one)
+                return joined(h, gc, t, gq);
+            }
+            CableNet.Conductor k = h.cables.of.get(c);
+            // (a terminal whose kinds don't match now would link later without an edit: not kept. One that matches, only
+            // as a second piece of a conductor already joined to that same terminal)
+            if (k == null || !h.terminalMatches(k, j)) return false;
+            for (var e : group(h).entrySet())
+                if (e.getValue().equals(gc))
+                    for (int[] o : e.getKey().joints)
+                        if (!fresh.contains(o) && CableLinks.kind(o) == kind && java.util.Arrays.equals(java.util.Arrays.copyOfRange(o, 2, o.length),
+                            java.util.Arrays.copyOfRange(j, 2, j.length))) return true;
+            return false;
+        }
+
+        /** Does an existing joint join a piece of group ga in a to a piece of group gb in b? */
+        boolean joined(VoxelNode a, int ga, VoxelNode b, int gb) {
+            for (var e : group(a).entrySet()) {
+                if (e.getValue() != ga) continue;
+                for (int[] o : e.getKey().joints) {
+                    int kind = CableLinks.kind(o);
+                    if (fresh.contains(o) || (kind != CableLinks.CONT && kind != CableLinks.SPLICE && kind != CableLinks.TOUCH)) continue;
+                    if (a.targetBlock(o) != b || !(b.partById(o[5]) instanceof CablePart q)) continue;
+                    Integer g = group(b).get(q);
+                    if (g != null && g == gb) return true;
+                }
+            }
+            // (and from b's side: CONT and TOUCH are on both pieces, a SPLICE only on its branch)
+            for (var e : group(b).entrySet()) {
+                if (e.getValue() != gb) continue;
+                for (int[] o : e.getKey().joints) {
+                    int kind = CableLinks.kind(o);
+                    if (fresh.contains(o) || kind != CableLinks.SPLICE) continue;
+                    if (b.targetBlock(o) != a || !(a.partById(o[5]) instanceof CablePart q)) continue;
+                    Integer g = group(a).get(q);
+                    if (g != null && g == ga) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /** The block (this or a face neighbour) holding piece c, or null. */
+    private VoxelNode holderOf(CablePart c) {
+        for (VoxelPart p : parts) if (p == c) return this;
+        for (Direction d : Direction.values())
+            if (getNeighbor(d) instanceof VoxelNode v) for (VoxelPart p : v.parts) if (p == c) return v;
+        return null;
+    }
+
+    /** Does joint j of piece c (in this block) touch what an edit just made: c, or what j points at? */
+    boolean inScope(CablePart c, int[] j) {
+        if (pending.all || touchedConductor(c)) return true;
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_NEIGHBOUR) return (pending.dirs & 1 << j[2]) != 0;
+        VoxelNode t = targetBlock(j);
+        if (t == null) return false;
+        if (t.pending.all) return true;
+        return switch (kind) {
+            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.partById(j[5]) instanceof CablePart tc && t.touchedConductor(tc);
+            case CableLinks.TERM_ELEMENT -> t.pending.slots.contains(j[5]);
+            case CableLinks.TERM_FITTING -> t.pending.points.contains(Pending.point(j[2], j[3], j[4]));
+            default -> false;
+        };
+    }
+
+    /** Is piece c, or a piece of its conductor, new (pending)? An edit to a cable re-reads what all of it touches (a
+     *  short piece takes a pin once the next piece of its run makes it a conductor). */
+    private boolean touchedConductor(CablePart c) {
+        if (pending.pieces.contains(c.id)) return true;
+        if (pending.pieces.isEmpty()) return false;
+        CableNet.Conductor k = cables.of.get(c);
+        if (k != null) for (CablePart q : k.parts) if (pending.pieces.contains(q.id)) return true;
+        return false;
+    }
+
+    /**
+     * After a connect under the rules: the implied joints its rules didn't give any more go (as the old clear before
+     * the connect did; kept: toward a block out of the simulation, on or toward a burnt piece), on its pieces and on its voxel
+     * neighbours' pointing into it. Done after, so a joint the rules give again keeps its identity (and its mark).
+     */
+    private void pruneUnconfirmed() {
+        dropTermsTowardVoxels();
+        for (VoxelPart p : parts) {
+            if (!(p instanceof CablePart c) || c.burnt != null) continue;
+            c.joints.removeIf(j -> CableLinks.implied(j) && !CableLinks.confirmed(j) && !CableLinks.towardAbsent(this, j) && !CableLinks.toBurnt(this, j)
+                && Unwritten.dropped(this, c, j));
+        }
+        for (Direction d : Direction.values()) {
+            mods.eln.node.NodeBase other = getNeighbor(d);
+            if (!(other instanceof VoxelNode v) || !other.isAdded()) continue;
+            var st = d.toEnumFacing();
+            int dx = -st.getStepX(), dy = -st.getStepY(), dz = -st.getStepZ();
+            int back = d.getInverse().getInt();
+            for (VoxelPart p : v.parts) {
+                if (!(p instanceof CablePart c) || c.burnt != null) continue;
+                c.joints.removeIf(j -> {
+                    if (!CableLinks.implied(j) || CableLinks.confirmed(j) || CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR) return false;
+                    if (CableLinks.toBurnt(v, j)) return false;
+                    int[] o = CableLinks.offset(j);
+                    return o != null && o[0] == dx && o[1] == dy && o[2] == dz && Unwritten.dropped(v, c, j);
+                });
+            }
+        }
     }
 
     /** The confirmed joints of this block's working pieces (routing phase 3b), with each piece's conductor. */
@@ -2368,25 +2867,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             LRDU l = LRDU.fromInt(j[6]);
             if (slot < 0 || slot >= SLOTS || sideElementList[slot] == null) return;
             Object[] t = terminal(j);
-            if (t == null) return;
+            if (t == null || !terminalMatches(k, j)) return;
             if (slot >= 6) {
                 if (!pinDone.add(List.of(slot, l, k))) return;
                 sideElementList[slot].slotMask.set(l, true);
-                link((ElectricalLoad) t[0], k.load, (ThermalLoad) t[1], k.thermal);
+                link((ElectricalLoad) t[0], k.load, (ThermalLoad) t[1], k.thermal, terminalMask(j), k.mask());
                 mods.eln.bus.BusNet.link((mods.eln.bus.BusPort) t[2], k.port);
                 return;
             }
             lrduElementMask.set(Direction.fromInt(slot), l, true);
             mods.eln.bus.BusNet.link((mods.eln.bus.BusPort) t[2], k.port);
             if (t[0] == null || k.load == null) return;
-            var e = new mods.eln.sim.ElectricalConnection((ElectricalLoad) t[0], k.load);
-            Eln.simulator.addElectricalComponent(e);
-            elementLinksE.add(e);
-            if (t[1] != null && k.thermal != null) {
-                var th = new mods.eln.sim.ThermalConnection((ThermalLoad) t[1], k.thermal);
-                Eln.simulator.addThermalConnection(th);
-                elementLinksT.add(th);
-            }
+            link((ElectricalLoad) t[0], k.load, (ThermalLoad) t[1], k.thermal, terminalMask(j), k.mask());
         });
     }
 
@@ -2419,6 +2911,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         var st = dir.toEnumFacing();
         int dx = st.getStepX(), dy = st.getStepY(), dz = st.getStepZ();
         java.util.Set<List<Object>> touchDone = new java.util.HashSet<>(), pinDone = new java.util.HashSet<>();
+        // (pairs joined end to end: a touch between them adds nothing, as connectTouching skips them)
+        forConfirmed((k, j) -> {
+            if (CableLinks.kind(j) != CableLinks.CONT || j[2] != dx || j[3] != dy || j[4] != dz) return;
+            if (v.partById(j[5]) instanceof CablePart tc && v.conductorOf(tc) != null) touchDone.add(List.of(k, v.conductorOf(tc)));
+        });
         // my pieces' joints toward v
         forConfirmed((k, j) -> {
             int kind = CableLinks.kind(j);
@@ -2486,7 +2983,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         LRDU l = LRDU.fromInt(j[6]);
         if (slot < 0 || slot >= SLOTS || dev.sideElementList[slot] == null) return;
         Object[] t = cable.terminal(j);
-        if (t == null) return;
+        if (t == null || !cable.terminalMatches(k, j)) return;
         VoxelNode other = cable == this ? dev : cable;
         Direction toOther = cable == this ? dir : dir.getInverse();
         if (slot >= 6) {   // (a pin on a cable across the face: as pinToCables)
@@ -2504,38 +3001,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             other.setNeedPublish(true);
             return;
         }
-        mods.eln.sim.ElectricalConnection e = null;
-        mods.eln.sim.ThermalConnection th = null;
-        if (t[0] != null && k.load != null) {
-            e = new mods.eln.sim.ElectricalConnection((ElectricalLoad) t[0], k.load);
-            Eln.simulator.addElectricalComponent(e);
-        }
-        if (t[1] != null && k.thermal != null) {
-            th = new mods.eln.sim.ThermalConnection((ThermalLoad) t[1], k.thermal);
-            Eln.simulator.addThermalConnection(th);
-        }
-        var c = new mods.eln.node.NodeConnection(this, toOther, LRDU.Up, other, toOther.getInverse(), LRDU.Up, e, th);
-        nodeConnectionList.add(c);
-        other.nodeConnectionList.add(c);
-        other.setNeedPublish(true);
+        across(toOther, other, (ElectricalLoad) t[0], k.load, (ThermalLoad) t[1], k.thermal, cable.terminalMask(j), k.mask());
     }
 
     /** Joints written by an editor that no rule gives now: not linked (an editor's mistake must not add a link); logged. */
     private void reportUnconfirmed() {
-        int n = 0;
-        String first = null;
         for (VoxelPart p : parts)
             if (p instanceof CablePart c && c.burnt == null)
                 for (int[] j : c.joints)
-                    if (!CableLinks.implied(j) && !CableLinks.confirmed(j) && !towardAbsentBlock(j)) {
-                        n++;
-                        if (first == null) first = "piece " + c.id + " " + CableLinks.describe(j);
-                    }
-        if (n > 0 && unconfirmedLogged++ < 20)
-            Eln.LOG.warn("[eln links] {} joint(s) at {} no rule gives now, not linked (first: {})", n, coordonate, first);
+                    if (!CableLinks.implied(j) && !CableLinks.confirmed(j) && !towardAbsentBlock(j)) Unwritten.unconfirmed(this, c, j);
     }
-
-    private static int unconfirmedLogged;
 
     /** Is the joint toward a block that isn't in the simulation now (its links wait for that block)? */
     private boolean towardAbsentBlock(int[] j) {
@@ -2660,8 +3135,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return java.util.Arrays.equals(p.tip, q.tip) && q.out == (p.out ^ 1);
     }
 
-    private void link(ElectricalLoad a, ElectricalLoad b, ThermalLoad ta, ThermalLoad tb) { link(a,b,ta,tb,0,0); }
-
     private void link(ElectricalLoad a, ElectricalLoad b, ThermalLoad ta, ThermalLoad tb, int ma, int mb) {
         for (var e : mods.eln.sixnode.electricalcable.CableConnections.create(a,ma,b,mb)) {
             Eln.simulator.addElectricalComponent(e);
@@ -2680,13 +3153,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         List<Pin> all = new ArrayList<>();
         for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) all.addAll(pins(sideElementList[i]));
         for (Pin p : all) {
-            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, p.mask)) {
-                CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_ELEMENT, -1, 0, 0, 0, p.slot, p.lrdu.toInt(), 0));
-                if (recordOnly) continue;
-                sideElementList[p.slot].slotMask.set(p.lrdu, true);
-                link(p.load, t.k().load, p.thermal, t.k().thermal, p.mask, t.k().mask());
-                mods.eln.bus.BusNet.link(p.bus, t.k().port);
-            }
+            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, 0))
+                for (CablePart at : t.all()) CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, 0, 0, 0, p.slot, p.lrdu.toInt(), 0));
             for (Pin q : recordOnly ? List.<Pin>of() : all) {
                 if (q.slot <= p.slot || !meet(p, q) || !compareConnectionMask(p.mask, q.mask)) continue;
                 sideElementList[p.slot].slotMask.set(p.lrdu, true);
@@ -2698,21 +3166,31 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** A cable conductor taking a pin's contact, and its first piece that does (the piece a joint is recorded on). */
-    record Taking(CableNet.Conductor k, CablePart at) {
+    record Taking(CableNet.Conductor k, CablePart at, List<CablePart> all) {
+        Taking(CableNet.Conductor k, CablePart at) {
+            this(k, at, List.of(at));
+        }
     }
 
     /**
      * The live cable conductors of block b whose kind matches mask and whose boxes take the box contact (b's voxels), each
-     * with its first piece that does: the one test a pin is joined to cables by, a device's pin in its block or across a
-     * face, and a fitting's pin (Baughn: a pin touching a cable is connected to it; every cable it touches, Q4).
+     * with its first piece that does and all that do (each records a joint: where a piece touches a pin is geometry, not
+     * the conductor's order); mask 0: of any kind (a device's pin: the kinds decide the link, as its pins may change).
+     * The one test a pin is joined to cables by, a device's pin in its block or across a face, and a fitting's pin
+     * (Baughn: a pin touching a cable is connected to it; every cable it touches, Q4).
      */
     static List<Taking> cableTaking(VoxelNode b, int[] contact, int mask) {
         List<Taking> out = new ArrayList<>();
         for (CableNet.Conductor k : b.cables.live()) {
-            if (!compareConnectionMask(mask, k.mask())) continue;
-            CablePart at = null;
-            for (CablePart c : k.parts) for (int[] bx : c.boxes()) if (at == null && overlaps(bx, contact)) at = c;
-            if (at != null) out.add(new Taking(k, at));
+            if (mask != 0 && !compareConnectionMask(mask, k.mask())) continue;
+            List<CablePart> all = new ArrayList<>();
+            for (CablePart c : k.parts)
+                for (int[] bx : c.boxes())
+                    if (overlaps(bx, contact)) {
+                        all.add(c);
+                        break;
+                    }
+            if (!all.isEmpty()) out.add(new Taking(k, all.get(0), all));
         }
         return out;
     }
@@ -2747,29 +3225,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
     }
 
-    /**
-     * The signal cable the old rule gives a pinless fitting (from a save before the pins, SignalFitting) at (x, y, z): of
-     * the block's live signal conductors, the one nearest the line from the fitting down to the floor under it (where a
-     * cable kit clicked on it laid to), with its nearest piece; null if the block has none. One, not all of them
-     * (Lashtear 2026-11-28: signal cables running side by side under three valves were all tied to each valve's input,
-     * so to each other: one at 5 V and two at 0 gave 33% on all three).
-     */
-    Taking fittingCable(int x, int y, int z) {
-        Taking best = null;
-        double bd = Double.MAX_VALUE;
-        for (CableNet.Conductor k : cables.live()) {
-            if (!fittingCable(k)) continue;
-            for (CablePart c : k.parts) {
-                double d = lineDistance(c, x, y, z);
-                if (d < bd) {
-                    bd = d;
-                    best = new Taking(k, c);
-                }
-            }
-        }
-        return best;
-    }
-
     /** How near a cable piece comes to the line from (x, y, z) down to the floor under it (squared voxels). */
     static double lineDistance(CablePart c, int x, int y, int z) {
         double bd = Double.MAX_VALUE;
@@ -2783,27 +3238,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return bd;
     }
 
-    /**
-     * An old pinless fitting's cable (Baughn: the old rule lasts until the player rewires; the coordinator's call
-     * 2026-11-30): the cable it has, while its noted piece (SignalFitting.wire) is a working signal cable piece here; a
-     * cable laid later nearer its line never takes it over (a cable to a new pin in the block would pull it off its own,
-     * two outputs then on one). With none noted, or that cable gone: the old rule's choice (fittingCable), its nearest
-     * piece noted. Both connect passes note the same. The way to rewire is its pin (a laid route, the wrench), which
-     * clears the note; a piece cut or removed hands it on to the nearest piece left of its cable (handOnWire).
-     */
-    Taking oldRuleCable(SignalFitting f) {
-        if (f.wire() >= 0 && partById(f.wire()) instanceof CablePart c && c.burnt == null)
-            for (CableNet.Conductor k : cables.live()) if (k.parts.contains(c) && fittingCable(k)) return new Taking(k, c);
-        Taking t = fittingCable(f.x(), f.y(), f.z());
-        f.wire(t != null && t.at().id >= 0 ? t.at().id : -1);
-        return t;
-    }
-
     /** A cable piece of this block goes or is cut (removed, or replaced by the pieces now): an old fitting noting it
      *  notes the nearest of now instead (its cable's pieces left here), or none. */
     void handOnWire(CablePart gone, List<CablePart> now) {
         for (VoxelPart p : parts) {
-            if (!(p instanceof SignalFitting f) || f.wire() != gone.id || gone.id < 0) continue;
+            if (!(p instanceof SignalFitting f) || f.pinned() || gone.id < 0) continue;
+            boolean held = false;   // (gone holds its stored link: it moves to the nearest piece of the cable left)
+            for (int[] j : gone.joints)
+                held |= CableLinks.fittingAt(j, f);
+            if (!held && f.wire() != gone.id) continue;
             CablePart best = null;
             double bd = Double.MAX_VALUE;
             for (CablePart c : now) {
@@ -2815,7 +3258,33 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
             }
             f.wire(best == null ? -1 : best.id);
+            // (and its joint goes with the note: the old rule's link is the editor's now, kept on the piece it moved to)
+            if (best != null)
+                for (int[] j : gone.joints)
+                    if (CableLinks.fittingAt(j, f)) {
+                        int[] m = j.clone();
+                        m[0] &= ~CableLinks.IMPLIED;
+                        CableLinks.carry(gone, j, best, m);   // (a rule's own joint stays one)
+                    }
         }
+    }
+
+    /** The voxel block joint j points into (this one, or a face neighbour: CableLinks.offset), or null. */
+    VoxelNode targetBlock(int[] j) {
+        int[] o = CableLinks.offset(j);
+        return o == null ? null : at(o[0], o[1], o[2]);
+    }
+
+    /**
+     * Joints toward a machine's edge where a voxel block is now never stand (any flag): this block's toward its voxel
+     * neighbours, and theirs toward it (a machine replaced by a voxel block, a six-node block converted).
+     */
+    private void dropTermsTowardVoxels() {
+        for (Direction d : Direction.values())
+            if (getNeighbor(d) instanceof VoxelNode v) {
+                CableLinks.forgetNeighbourTerms(this, d.getInt());
+                CableLinks.forgetNeighbourTerms(v, d.getInverse().getInt());
+            }
     }
 
     /** Does a fitting's pin take this conductor: a working signal cable (the same test fittingsFromJoints links by)? */
@@ -2832,10 +3301,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (VoxelPart p : parts) {
             ElectricalLoad load = fittingLoad(p);
             if (load == null) continue;
-            if (!recordOnly) {
-                Eln.simulator.addElectricalLoad(load);
-                if (p instanceof PipeSensorPart sp) Eln.simulator.addElectricalComponent(sp.outProcess);
-            }
             SignalFitting f = (SignalFitting) p;
             int[][] pin = f.pin();
             List<Taking> to = new ArrayList<>();
@@ -2843,13 +3308,17 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
                     for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
             } else {
-                Taking t = oldRuleCable(f);
-                if (t != null) to.add(new Taking(t.k(), t.k().parts.get(0)));   // (its joint on the conductor's first piece, as before)
+                // (an old pinless fitting: no rule picks a cable for it any more, Baughn 2026-12-02: "no way to make them
+                // sensible", they are listed for replacing, /elnlab oldfittings. A link it has as a stored joint stays.)
+                for (CableNet.Conductor k : cables.live())
+                    if (fittingCable(k))
+                        for (CablePart q : k.parts)
+                            for (int[] j : q.joints)
+                                if (CableLinks.fittingAt(j, f))
+                                    to.add(new Taking(k, q));
             }
-            for (Taking t : to) {
-                CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
-                if (!recordOnly) link(load, t.k().load, null, null);
-            }
+            for (Taking t : to)
+                for (CablePart at : t.all()) CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
         }
     }
 
@@ -2880,39 +3349,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (pin == null || !SignalFitting.across(pin)) continue;
             for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), maskElectricalGate)) {
                 if (!fittingCable(t.k())) continue;
-                CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
-                if (recordOnly) continue;
-                if (a == this) across(dir, b, load, t.k().load, null, null, maskElectricalGate, t.k().mask());
-                else across(dir.getInverse(), a, t.k().load, load, null, null, t.k().mask(), maskElectricalGate);
+                for (CablePart at : t.all())
+                    CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
             }
         }
     }
 
     /** Hosted elements and cable ends meeting at a point in this block (on the element's face, or an inner corner). */
     private void connectElementsToCables() {
-        if (!recordOnly) {
-            elementLinksE.clear();
-            elementLinksT.clear();
-        }
         List<End> all = ends();
         for (End a : all) {
             if (a.elSide < 0) continue;
             for (End b : all) {
-                if (b.elSide >= 0 || !a.at(new int[]{b.x, b.y, b.z}) || !compareConnectionMask(a.mask, b.mask)) continue;
+                if (b.elSide >= 0 || !a.at(new int[]{b.x, b.y, b.z})) continue;
+                // (where a cable ends at a device's edge is geometry; the kinds decide the link, as a device's turn or a
+                // Hub's slots change them: elementsFromJoints)
                 CableLinks.add(b.part, CableLinks.implied(CableLinks.TERM_ELEMENT, b.pend, 0, 0, 0, a.elSide, a.lrdu.toInt(), a.pin));
-                if (recordOnly) continue;
-                lrduElementMask.set(Direction.fromInt(a.elSide), a.lrdu, true);
-                mods.eln.bus.BusNet.link(a.bus, b.bus);
-                if (a.load == null || b.load == null) continue;
-                for (var e : mods.eln.sixnode.electricalcable.CableConnections.create(a.load,a.mask,b.load,b.mask)) {
-                    Eln.simulator.addElectricalComponent(e);
-                    elementLinksE.add(e);
-                }
-                if (a.thermal != null && b.thermal != null) {
-                    var t = new mods.eln.sim.ThermalConnection(a.thermal, b.thermal);
-                    Eln.simulator.addThermalConnection(t);
-                    elementLinksT.add(t);
-                }
             }
         }
     }
@@ -2956,18 +3408,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     private void pinToCables(Direction dir, VoxelNode a, Pin p, VoxelNode b, int[] contact) {
-        for (Taking t : cableTaking(b, contact, p.mask)) {
-            CableNet.Conductor k = t.k();
-            CablePart at = t.at();
-            var step = dir.getInverse().toEnumFacing();   // (from b's block to a's)
-            CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, step.getStepX(), step.getStepY(), step.getStepZ(), p.slot, p.lrdu.toInt(), 0));
-            if (recordOnly) continue;
-            a.sideElementList[p.slot].slotMask.set(p.lrdu, true);
-            // a bus pin on a bus cable: a bus link, not a NodeConnection (that would merge fault networks)
-            if (p.bus != null && k.port != null) mods.eln.bus.BusNet.link(p.bus, k.port);
-            else if (a == this) across(dir, b, p.load, k.load, p.thermal, k.thermal,p.mask,k.mask());
-            else across(dir.getInverse(), a, k.load, p.load, k.thermal, p.thermal,k.mask(),p.mask);
-        }
+        var step = dir.getInverse().toEnumFacing();   // (from b's block to a's)
+        for (Taking t : cableTaking(b, contact, 0))
+            for (CablePart at : t.all())
+                CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, step.getStepX(), step.getStepY(), step.getStepZ(), p.slot, p.lrdu.toInt(), 0));
     }
 
     /** A link to the neighbour v toward dir, kept by both nodes (dropped when either disconnects). */
@@ -2999,10 +3443,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (a.out != f) continue;
             CablePart.Port m = new CablePart.Port(a.out, a.x, a.y, a.z).mirrored();
             for (End b : theirs) {
-                if (b.out != m.face() || b.x != m.x() || b.y != m.y() || b.z != m.z() || !compareConnectionMask(a.mask, b.mask)) continue;
+                if (b.out != m.face() || b.x != m.x() || b.y != m.y() || b.z != m.z()) continue;
                 boolean cable = a.part != null || b.part != null;
                 if (cable ? nonCableOnly : recordOnly) continue;
-                recordAcross(dir, a, b);
+                boolean element = a.part == null || b.part == null;
+                if (element && recordOnly) recordAcross(dir, a, b);   // (a cable end at a device's edge: geometry, as in the block)
+                if (!compareConnectionMask(a.mask, b.mask)) continue;
+                if (!element || !recordOnly) recordAcross(dir, a, b);
                 if (recordOnly) {   // (what the links would join, so touching bodies skip the pairs ends already join)
                     if (a.bus != null && b.bus != null) continue;
                     if (a.load != null && b.load != null) joined.add(java.util.List.of(a.load, b.load));
@@ -3052,54 +3499,33 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (ka.load != null && kb.load != null && joined.contains(java.util.List.of(ka.load, kb.load))) continue;
                 if (ka.thermal != null && kb.thermal != null && joined.contains(java.util.List.of(ka.thermal, kb.thermal))) continue;
                 if (ka.port != null && kb.port != null && joined.contains(java.util.List.of(ka.port, kb.port))) continue;
-                CablePart[] pq = touchingAcross(ka, kb, axis, plane);
-                if (pq == null) continue;
-                CableLinks.recordTouch(pq[0], pq[1], d[0], d[1], d[2]);
-                if (recordOnly) continue;
-                if (ka.port != null && kb.port != null) {
-                    mods.eln.bus.BusNet.link(ka.port, kb.port);
-                    v.setNeedPublish(true);
-                    continue;
-                }
-                mods.eln.sim.ElectricalConnection e = null;
-                mods.eln.sim.ThermalConnection t = null;
-                if (ka.load != null && kb.load != null) {
-                    e = new mods.eln.sim.ElectricalConnection(ka.load, kb.load);
-                    Eln.simulator.addElectricalComponent(e);
-                }
-                if (ka.thermal != null && kb.thermal != null) {
-                    t = new mods.eln.sim.ThermalConnection(ka.thermal, kb.thermal);
-                    Eln.simulator.addThermalConnection(t);
-                }
-                if (e == null && t == null) continue;
-                var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, v, dir.getInverse(), LRDU.Up, e, t);
-                nodeConnectionList.add(c);
-                v.nodeConnectionList.add(c);
-                v.setNeedPublish(true);
+                List<CablePart[]> pqs = touchingPairs(ka, kb, axis, plane);
+                if (pqs.isEmpty()) continue;
+                for (CablePart[] pq : pqs) CableLinks.recordTouch(pq[0], pq[1], d[0], d[1], d[2]);   // (every pair: geometry)
             }
     }
 
-    /** Do a box of ka's touching the boundary plane (axis, plane) and one of kb's (on the other side) overlap there? */
-    static boolean touchAcross(CableNet.Conductor ka, CableNet.Conductor kb, int axis, int plane) {
-        return touchingAcross(ka, kb, axis, plane) != null;
+    /** Every pair of pieces (ka's, kb's) that touch across the boundary plane, as touchAcross. */
+    static List<CablePart[]> touchingPairs(CableNet.Conductor ka, CableNet.Conductor kb, int axis, int plane) {
+        List<CablePart[]> out = new ArrayList<>();
+        for (CablePart p : ka.parts) for (CablePart q : kb.parts) if (touchAcross(p, q, axis, plane)) out.add(new CablePart[]{p, q});
+        return out;
     }
 
-    /** The first pair of pieces (ka's, kb's) that touch across the boundary plane, as touchAcross; null if none. */
-    static CablePart[] touchingAcross(CableNet.Conductor ka, CableNet.Conductor kb, int axis, int plane) {
+    /** Does a box of p's touching the boundary plane (axis, plane) overlap one of q's (on the other side) there? */
+    static boolean touchAcross(CablePart p, CablePart q, int axis, int plane) {
         int other = 16 - plane;
-        for (CablePart p : ka.parts)
-            for (int[] a : p.boxes()) {
-                if ((plane == 16 ? a[axis + 3] : a[axis]) != plane) continue;
-                for (CablePart q : kb.parts)
-                    for (int[] b : q.boxes()) {
-                        if ((other == 16 ? b[axis + 3] : b[axis]) != other) continue;
-                        boolean over = true;
-                        for (int k = 0; k < 3 && over; k++)
-                            if (k != axis) over = Math.min(a[k + 3], b[k + 3]) > Math.max(a[k], b[k]);
-                        if (over) return new CablePart[]{p, q};
-                    }
+        for (int[] a : p.boxes()) {
+            if ((plane == 16 ? a[axis + 3] : a[axis]) != plane) continue;
+            for (int[] b : q.boxes()) {
+                if ((other == 16 ? b[axis + 3] : b[axis]) != other) continue;
+                boolean over = true;
+                for (int k = 0; k < 3 && over; k++)
+                    if (k != axis) over = Math.min(a[k + 3], b[k + 3]) > Math.max(a[k], b[k]);
+                if (over) return true;
             }
-        return null;
+        }
+        return false;
     }
 
     /** (Element stubs are set by the connections themselves; a neighbour dropping its links reconnects at once.) */
@@ -3116,6 +3542,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Record a TERM_NEIGHBOUR joint on the cable end taking EA's (side, edge) connection (legacy), if any. */
     private void recordNeighbour(Direction side, LRDU lrdu, int sub) {
+        if (linksFrozen && !recordOnly) return;   // (frozen: only an edit's record pass writes joints)
         CablePart[] c = new CablePart[1];
         CablePart.Port p = legacyPort(side, lrdu, c);
         if (p != null) CableLinks.add(c[0], CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(c[0], p), side.getInt(), lrdu.toInt(), sub));
@@ -3150,6 +3577,26 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         activeAwg.clear();
         mods.eln.bus.BusNet.detach(busPorts());
         FluidWorld.remove(this);
+    }
+
+    /**
+     * Links freeze: the cable end that a stored joint puts on EA's (side, edge) connection (TERM_NEIGHBOUR, edge rule or a
+     * bus peer's port), its piece in piece[0]; null if none. The machine's kind there decides the link, as always.
+     */
+    private CablePart.Port jointPort(Direction side, LRDU lrdu, CablePart[] piece) {
+        int f = side.toEnumFacing().get3DDataValue();
+        for (CableNet.Conductor k : cables.live())
+            for (CablePart c : k.parts)
+                for (int[] j : c.joints) {
+                    if (CableLinks.kind(j) != CableLinks.TERM_NEIGHBOUR || j.length < 5 || c.ruleOnly.contains(j)) continue;
+                    if (j[2] != side.getInt() || j[3] != lrdu.toInt() || j[4] != CableLinks.TERM_EDGE && j[4] != CableLinks.TERM_BUS) continue;
+                    for (CablePart.Port p : c.cablePorts())
+                        if (p.face() == f && CableLinks.endOf(c, p) == j[1]) {
+                            piece[0] = c;
+                            return p;
+                        }
+                }
+        return null;
     }
 
     /** The cable conductor taking EA's (side, edge) connection, or null: see connectJob. Not for voxel neighbours
@@ -3194,6 +3641,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private CablePart.Port legacyPort(Direction side, LRDU lrdu, CablePart[] piece) {
         mods.eln.node.NodeBase other = getNeighbor(side);
         if (other == null || other instanceof VoxelNode) return null;
+        if (linksFrozen && !recordOnly) return jointPort(side, lrdu, piece);
         int f = side.toEnumFacing().get3DDataValue(), a = side.applyLRDU(lrdu).toEnumFacing().get3DDataValue();
         if (other instanceof mods.eln.node.FacePins fp)   // an edge with several pins: only by pin (connectPeerPins)
             for (var pin : fp.facePins(side.getInverse()))
@@ -3220,7 +3668,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * link, the others an electrical one (kept by both nodes, dropped when either disconnects; never twice).
      */
     public void connectPeerPins(Direction dir, mods.eln.node.NodeBase other) {
-        connectAwgDevices();
+        if (!recordOnly) connectAwgDevices();
         if (!(other instanceof mods.eln.node.FacePins fp) || isDestructing()) return;
         var fwd = dir.toEnumFacing();
         if (fwd.getAxis().isVertical()) return;   // (positions are on side faces)
@@ -3229,35 +3677,49 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (var pin : fp.facePins(dir.getInverse())) {
             int a = dir.getInverse().applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue();
             int along = 8 + pin.leftward() * (lx != 0 ? lx : lz);
+            boolean byJoint = linksFrozen && !recordOnly;   // (frozen: the pins its stored joints name)
             for (CableNet.Conductor k : cables.live()) {
-                if (k.face != a) continue;
+                if (!byJoint && k.face != a) continue;
                 CablePart at = null;
                 CablePart.Port atPort = null;
                 for (CablePart c : k.parts)
-                    for (CablePart.Port p : c.cablePorts())
-                        if (at == null && !c.isKnuckle() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
-                            at = c;
-                            atPort = p;
-                        }
+                    if (byJoint) {
+                        for (int[] j : c.joints)
+                            if (at == null && CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR && j.length >= 6 && j[4] == CableLinks.TERM_PIN && !c.ruleOnly.contains(j)
+                                && j[2] == dir.getInt() && j[3] == pin.lrdu().toInt() && j[5] == pin.leftward()) at = c;
+                    } else
+                        for (CablePart.Port p : c.cablePorts())
+                            if (at == null && !c.isKnuckle() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
+                                at = c;
+                                atPort = p;
+                            }
                 if (at == null) continue;
+                if (byJoint) {
+                    linkPeerPin(dir, other, pin, k);
+                    continue;
+                }
                 if (pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask()))
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(at, atPort), dir.getInt(), pin.lrdu().toInt(),
                         CableLinks.TERM_PIN, pin.leftward()));
-                if (pin.bus() != null) {
-                    if (k.port != null) mods.eln.bus.BusNet.link(pin.bus(), k.port);
-                    continue;
-                }
-                if (k.load == null || pin.load() == null || !compareConnectionMask(pin.mask(), k.mask())) continue;
-                boolean already = false;
-                for (var c : nodeConnectionList) already |= c.electrical() != null && c.electrical().joins(k.load, pin.load());
-                if (already) continue;
-                var e = new mods.eln.sim.ElectricalConnection(k.load, pin.load());
-                Eln.simulator.addElectricalComponent(e);
-                var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, other, dir.getInverse(), pin.lrdu(), e, null);
-                nodeConnectionList.add(c);
-                other.nodeConnectionList.add(c);
-                other.setNeedPublish(true);
+                if (!recordOnly) linkPeerPin(dir, other, pin, k);
             }
+        }
+    }
+
+    /** A machine's face pin (toward dir) to conductor k: a bus link, or an electrical one if the kinds match (never twice). */
+    private void linkPeerPin(Direction dir, mods.eln.node.NodeBase other, mods.eln.node.FacePins.FacePin pin, CableNet.Conductor k) {
+        if (pin.bus() != null) {
+            if (k.port != null) mods.eln.bus.BusNet.link(pin.bus(), k.port);
+            return;
+        }
+        if (k.load == null || pin.load() == null || !compareConnectionMask(pin.mask(), k.mask())) return;
+        for (var c : nodeConnectionList) if (c.electrical() != null && c.electrical().joins(k.load, pin.load())) return;
+        for (var electrical : mods.eln.sixnode.electricalcable.CableConnections.create(k.load, k.mask(), pin.load(), pin.mask())) {
+            Eln.simulator.addElectricalComponent(electrical);
+            var connection = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, other, dir.getInverse(), pin.lrdu(), electrical, null);
+            nodeConnectionList.add(connection);
+            other.nodeConnectionList.add(connection);
+            other.setNeedPublish(true);
         }
     }
 
@@ -3331,6 +3793,33 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * What a terminal joint (TERM_ELEMENT, TERM_NEIGHBOUR, TERM_FITTING) of a piece here leads to: {electrical load,
      * thermal load, bus port}, any null (a burnt device: both loads null); null if the device is gone (CableVerify).
      */
+    /** Do the kinds of conductor k and the terminal joint j names match (NodeBase.compareConnectionMask), as the links
+     *  are made: joints say where a cable meets a device's edge or pin, or ends at a machine's edge; what each offers
+     *  there now (a device turned, a Hub's slots, a machine's faces) decides the link. */
+    boolean terminalMatches(CableNet.Conductor k, int[] j) {
+        int m = terminalMask(j);
+        return m == -1 || compareConnectionMask(k.mask(), m);
+    }
+
+    /** The kind (connection mask) of what terminal joint j names, 0 if nothing there, -1 if no kind is checked. */
+    int terminalMask(int[] j) {
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_NEIGHBOUR && j.length > 4 && j[4] == CableLinks.TERM_EDGE) {
+            Direction d = Direction.fromInt(j[2]);
+            mods.eln.node.NodeBase other = getNeighbor(d);
+            return other == null ? 0 : other.getSideConnectionMask(d.getInverse(), LRDU.fromInt(j[3]).inverseIfLR());
+        }
+        if (kind != CableLinks.TERM_ELEMENT) return -1;
+        VoxelNode n = at(j[2], j[3], j[4]);
+        if (n == null || j[5] < 0 || j[5] >= SLOTS || n.sideElementList[j[5]] == null) return 0;
+        var e = n.sideElementList[j[5]];
+        LRDU l = LRDU.fromInt(j[6]);
+        if (j[5] >= 6) return e.connectionMask(l);
+        for (var p : e.edgePins()) if (p.lrdu() == l && p.offset() == j[7])
+            return mods.eln.transparentnode.cord.CordSupport.mask(e, p.load(), p.mask());
+        return j[7] != 0 ? 0 : e.connectionMask(l);
+    }
+
     Object[] terminal(int[] j) {
         switch (CableLinks.kind(j)) {
             case CableLinks.TERM_ELEMENT -> {
@@ -3341,7 +3830,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 boolean burnt = e.isBurnt();
                 if (j[5] >= 6) {
                     for (Pin p : pins(e)) if (p.lrdu == l) return new Object[]{p.load, p.thermal, p.bus};
-                    return null;
+                    return new Object[3];   // (no pin there now: a Hub's slot emptied; nothing to link, the device is there)
                 }
                 for (var p : e.edgePins())
                     if (p.lrdu() == l && p.offset() == j[7])
@@ -3456,7 +3945,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     @Override
     public void onBreakBlock() {
-        CableLinks.forget(this);
+        neighbourGone(this);   // (its neighbours' joints into it, and their edits waiting for it)
         if (!activeAwg.isEmpty()) disconnect();
         for (VoxelPart p : parts) dropPart(p);
         // (the fittings' signal loads and sensors' output processes: disconnectJob takes only the parts still here, so
@@ -3538,10 +4027,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nbt.putInt("parts", parts.size());
         nbt.putInt("nextPartId", nextPartId);
         if (linksRecorded) nbt.putBoolean("lk", true);
+        if (linksFrozenBlock) nbt.putInt("lf", 1);
+        // (edits waiting: per face for a neighbour out of the simulation; -1, this block's own while it is out)
+        net.minecraft.nbt.ListTag ld = new net.minecraft.nbt.ListTag();
+        for (var e : deferred.entrySet()) ld.add(livePart(e.getValue()).write(e.getKey()));
+        if (!isAdded() && pending.any()) ld.add(livePart(pending).write(-1));
+        if (pendingAtBoot != null) ld.add(livePart(pendingAtBoot).write(-1));
+        if (!ld.isEmpty()) nbt.put("ld", ld);
         for (int i = 0; i < parts.size(); i++) {
             CompoundTag t = new CompoundTag();
             t.putString("kind", parts.get(i).kind());
             parts.get(i).write(t);
+            if (linksFrozenBlock && parts.get(i) instanceof CablePart c) c.writeJoints(t, false);   // (the rules' own joints: not saved)
             if (parts.get(i).id >= 0) t.putInt("id", parts.get(i).id);
             nbt.put("p" + i, t);
         }
@@ -3559,6 +4056,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int n = nbt.getIntOr("parts", 0);
         nextPartId = nbt.getIntOr("nextPartId", 1);
         linksRecorded = nbt.getBooleanOr("lk", false);
+        linksFrozenBlock = nbt.getIntOr("lf", 0) >= 1;
+        deferred.clear();
+        pendingAtBoot = null;
+        var ld = nbt.getListOrEmpty("ld");
+        for (int i = 0; i < ld.size(); i++) {
+            Pending p = Pending.read(ld.getCompoundOrEmpty(i));
+            int face = ld.getCompoundOrEmpty(i).getIntOr("f", -1);
+            if (face >= 0 && face < 6) deferred.put(face, p);
+            else {
+                if (pendingAtBoot == null) pendingAtBoot = new Pending();
+                pendingAtBoot.add(p, -1);
+            }
+        }
+        migrateAtBoot = !linksRecorded;
         for (int i = 0; i < n; i++) {
             CompoundTag pt = nbt.getCompoundOrEmpty("p" + i);
             VoxelPart p = VoxelPart.read(pt, coordonate.y);
@@ -3572,7 +4083,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             p.id = pt.getIntOr("id", -1);
             parts.add(p);
         }
-        ensureIds();   // (parts saved before ids get theirs now, in list order, once)
+        ensureIds(true);   // (parts saved before ids get theirs now, in list order, once)
         if (six) super.readFromNBT(nbt);
         else {
             CompoundTag wrap = new CompoundTag();
@@ -3778,10 +4289,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 : String.format("%.0f%% open", v.opening() * 100));
         for (VoxelPart p : parts)
             if (p instanceof PipeSensorPart s) out.headline(sensorKeys.get(s), sensorLine(s));
-        // a fitting from before the pins, still on the nearest cable (plan #653: until wrenched or wired)
+        // a fitting from before the pins (Baughn 2026-12-02: to be replaced, or given its pin by the wrench or a route)
         for (VoxelPart p : parts)
             if (p instanceof SignalFitting f && f.hasSignal() && !f.pinned())
-                out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old wiring: lay a signal cable to its pin"));
+                out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old fitting: replace it, or give it a pin with the wrench"));
         EaUnits.putViscosity(out, n, details);
         if (!details) return out;
         out.detail(mods.eln.i18n.I18N.tr("Liquid"), EaUnits.volume(n.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L / EaUnits.KG_PER_MB_WATER));

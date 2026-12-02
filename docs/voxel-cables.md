@@ -68,33 +68,106 @@ knuckle's port index) or its body (-1) connects to: CONT (the next piece, here o
 (an end on another piece's line; on the branch), TERM_ELEMENT (a device in this or the neighbouring voxel block: slot,
 edge, terminal offset), TERM_NEIGHBOUR (a machine in a non-voxel neighbour: EA's edge rule, a bus peer, a face pin),
 TERM_FITTING (a valve's or pipe sensor's signal, at its point; with the fitting's block offset appended when its pin's
-tip is on the face and the cable in the next block), TOUCH (bodies touching across a face). Networks are still built by
-the rules above; the joints are kept alongside:
+tip is on the face and the cable in the next block), TOUCH (bodies touching across a face). The networks are built
+from the joints (below); the rules above only record them:
 - **Implied** joints (flag `IMPLIED`): every rule that links a piece records one (`CableNet.build`, `connectElementsToCables`,
   `connectPins`, fittings (`connectFittings`, `connectFittingsAcross`), `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
-  `connectPeerPins`). `CableLinks.clearImplied` drops them at each `connectJob` (and the neighbours' into the block),
-  so they say what the network had; joints toward a block out of the simulation and burnt pieces' are kept.
-- **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`; the
-  route's free ends stay implied); `removePart` drops joints pointing at the piece (`forgetPiece`), a block broken or
-  reverted drops all joints into it (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces
-  (`CableLinks.cut`); a recolour keeps id and joints (`copyStateFrom`).
+  `connectPeerPins`); joints toward a block out of the simulation and burnt pieces' are kept.
+- **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`);
+  `removePart` drops joints pointing at the piece (`forgetPiece`), a block broken or reverted drops all joints into it
+  (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces (`CableLinks.cut`); a recolour
+  keeps id and joints (`copyStateFrom`).
+- **What an edit makes, recorded (links freeze, todo #681):** every connect runs the rules in record-only mode, and
+  the joints they add that touch what an edit just made become the editor's (`VoxelNode.pending`, `settle`): a part
+  given its id (laid, cut, converted, fitted), a device placed in a slot or turned by the wrench (`elementPlaced`,
+  `scopeSlot`: its old joints go first), a fitting fitted, turned or given its pin (`refit`, `applyPins`: the joints at
+  its point go first), a pin whose kind changed (a Hub's slots: `scopePins`), a machine placed beside (EA's
+  `NodeBase.onBlockPlacedBy` and a six-node element in a plain block: `neighbourPlaced`; a Machine API machine hosted
+  for the first time, no saved `eln:machine` state yet: `MachineNode.place`), any conductor holding a new piece, or the
+  whole block if it never connected under stored links (`lk` absent). A joint a rule adds that touches none of these is
+  contact no edit asked for: still linked under the rules, but marked (`CablePart.ruleOnly`) and reported (`Unwritten`:
+  the log at most once a minute, the GameTest harness's `linksExplicit`), as is a stored joint the rules stop giving.
+  The rules' joints are geometry, not order: a pin or fitting records a joint on every piece taking its contact, touching
+  conductors on every touching pair, an old fitting on the piece already holding its joint (else its noted one, handed
+  on with the note); where a cable meets a device's edge or pin, or ends at a machine's edge, is recorded whatever the
+  kinds, and the kinds decide the link (`terminalMatches`: a device turned, a Hub's slots, a machine's faces). Joints
+  toward a machine's edge that is a voxel block now always go (`pruneUnconfirmed`). After the connect the implied joints
+  its rules no longer give go (`pruneUnconfirmed`, after the connect, so a joint given again keeps its identity).
+- **Frozen links (`[cables] linksFrozen`, default on):** stored joints alone are the links. A frozen connect drops the rules' own
+  joints (ruleOnly, here and in the voxel neighbours) and this block's joints to what is surely gone (`purgeUntrusted`:
+  a piece, device or fitting missing from a block that is there; a machine's edge that is a voxel block now; joints
+  toward a block not loaded yet stay), runs the rules only if an edit made something (`pending`), keeps what they find
+  that touches it as the editor's and drops the rest (contact no edit wrote: no joint, no link, reported), then builds
+  every link from the stored joints (`CableLinks.trustAll`), the kinds checked as always. A pair of conductors joined end
+  to end across a face takes no touch link besides (as `connectTouching`). The block is marked `lf` (persistence.md).
+  Off: the rules record at every connect (routing phase 3b, with the editors' joints above). `ElnGameTests.linksNeutral`
+  reconnects every test's voxel blocks under the rules and frozen and compares their links, conductors and connection
+  flags (`LinksDiff`; tests in `LINKS_BY_CONTACT` must differ); `/elnlab links diff frozen [r]` does the same on a world
+  (`eln-links-diff-frozen.txt`). GameTests `links_frozen_contact_no_link`, `links_frozen_migrates_unrecorded_block`.
+- **Machines (legacy terminals) from joints:** frozen, a cable takes EA's (side, edge) connection to a non-voxel
+  neighbour only where a TERM_NEIGHBOUR joint (edge rule or bus port) puts one of its ends (`VoxelNode.jointPort`): so
+  `getSideConnectionMask`, its loads and `busPortAt` answer from the joints, whichever side connects
+  (`tryConnectTwoNode` from the voxel block, `TransparentNode` and `MachineNode` from theirs), and a machine's face pins
+  link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
+  joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine or low-level circuit hosted
+  at a position for the first time counts as placed (new, moved, or saved before: `eln:machine`'s `hostedAt`, the
+  `eln:hosted` attachment; `HostFaces.placed`); one back with its chunk, or swapped in place with its data, is not, and
+  its retirement then keeps the joints (`HostFaces.unloading`: the chunk unloaded, `ChunkEvent.Unload` that tick, or
+  another block entity in its place). A six-node block a revert puts back is placed too (`CableConverter.revert`). A machine turned (the wrench on a
+  `TransparentNode`, a hosted machine's or circuit's block turned: `followFacing`) is an edit too: the cables at its
+  faces record what they meet now. GameTests `links_api_machine_*` (`turned_toward` too), `links_api_circuit_*`.
+- **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
+  so whatever takes the place of one that went would inherit its links. A device leaving its slot (`SixNode.deleteSlot`,
+  however: a player, dropped unsupported) forgets the joints toward that slot here and in the face neighbours
+  (`elementRemoved`, `CableLinks.forgetSlot`); a fitting removed, turned or given its pin those at its point
+  (`removePart`, `refit`, `CableLinks.forgetPoint`); a whole voxel block those into it (`forget`); a non-voxel node that
+  goes for good (`NodeBase.onBreakBlock`: broken, replaced by `/setblock` or `/fill`, blown up, broken by another mod;
+  `physicalSelfDestruction`: burnt out, a voxel block's too) the TERM_NEIGHBOUR joints of the voxel blocks beside it
+  (`neighbourGone`), but not
+  a Machine API machine or circuit leaving with its chunk (`NodeBase.unloadingOnly`, `HostFaces.unloading`: they come
+  back to the same place). A node removed as an orphan (`NodeOrphans.remove`: its block went another way) or never
+  placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. Removals forget whether
+  or not the blocks are in the simulation: a device broken beside a block Stasis froze still takes its joints there.
+  `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
+- **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
+  that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
+  unloaded or a block entity there: a Machine API machine or circuit hosted a tick later; `mayHostLater`). It keeps, per face, what the edit made (`deferred`: its pieces,
+  slots, fitting points, a machine's face, or the whole block if it was never recorded), never a whole face, and never
+  from the adoption pass or under the rules. When the neighbour joins (`neighbourConnected`, from `NodeBase.connect`),
+  the block reconnects and records exactly those (`connectFromJoints` takes them back into `pending`). Kept while the
+  neighbour isn't in the node manager yet (blocks load one by one; API machines are hosted later); dropped when it
+  goes for good (`neighbourGone`), or at `globalBoot` when nothing can come there (`mayHostLater` false). An edit
+  inside a block that is itself out of the simulation waits in its `pending` and is saved too, replayed at `globalBoot`
+  (and again when the machines are hosted: their joining replays what waits for them); a device's inventory change in
+  such a block (a Hub's cables) is such an edit (`scopeHeld`). Pieces and fittings gone since are left out of the save. Saved as `ld` (a list per face; face -1: the block's own). A block loaded without stored
+  links records again at `globalBoot`, its neighbours there. A save/load in between keeps all of it.
+  `links_deferred_scope_*`, `links_deferred_scope_unrelated_edit_no_link` (an edit elsewhere links no old contact).
+- **Adopting a save written by the rules (`lk`, no `lf`):** its joints are the old rules' (one touching pair per
+  conductor pair, terminals only where the kinds matched). Its first frozen connect runs the rules once and keeps what
+  changes no link (`Adoption`): in the block or touching across a face between pieces already joined (one conductor,
+  or conductors an existing joint pairs; not a CONT across a face, which is a link of its own), and terminals already
+  joined to the same conductor through another piece. Not a terminal whose kinds don't match now: it would link later
+  without an edit. A player changing a plain six-node device's inventory (a Hub's cables) is an edit when what the block
+  offers at its faces changes (`SixNodeElementInventory`, `SixNode.sideMasks`), so its new edges link. One difference
+  stays: a block recorded by this version keeps joints to terminals whose kinds don't match yet (they link when the
+  kinds change, edit or not), while an adopted save has only those the old rules stored, so there a kind changed without
+  an edit links nothing. What the adoption leaves out is logged and counted apart (`Unwritten.adoptionLeftovers`).
+  `links_adopted_*`.
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never
   connected under stored links (`VoxelNode.linksRecorded`, NBT `lk`) and ends meeting a block out of the simulation with
   no joint. `/elnlab links verify [r]` (report `eln-links.txt`), and the GameTest harness after every test
   (`ElnGameTests.links`).
-- **Networks from joints (routing phase 3b, config `[cables] linksBuild`, default true):** `connectFromJoints` runs the
-  rules in record-only mode (`recordOnly`: joints, no simulator objects or flags); each joint they give is confirmed for
+- **Networks from joints (routing phase 3b):** `connectFromJoints` runs the rules in record-only mode (`recordOnly`: joints, no simulator objects or flags); each joint they give is confirmed for
   this connect (`CableLinks.pass`). Then the links are made from confirmed joints only: `CableNet.buildFromJoints`
   (conductors = same-cable same-face pieces joined by same-block CONT/SPLICE; other same-block joints pair conductors,
   one link per pair), `elementsFromJoints` (face elements' ends, off-centre pins), `fittingsFromJoints`,
   `acrossFromJoints` (CONT one NodeConnection each, TERM_ELEMENT either side, pins across, TOUCH one per conductor pair).
   Links that aren't a cable's (pin to pin, element to element across a face; `nonCableOnly`) and links to non-voxel
   neighbours (`connectLegacy`: EA's edge rule, bus peers, face pins) stay rule-made. Editors' joints no rule gives now are
-  logged (`[eln links]`), not linked. `linksBuild = false` is `connectByRules` (3a). Implied joints are still recorded
-  afresh at every connect, so the network is the rules' (neutral); the "freeze" (joints persist, rules stop) is a later
-  step. `ElnGameTests.linksNeutral` reconnects every test's voxel blocks with the switch off and on and compares links and
-  connection flags (`gametest/LinksDiff`); `/elnlab links diff [r]` does the same on a world (`eln-links-diff.txt`).
+  logged (`[eln links]`), not linked. With `[cables] linksFrozen` off, the rules run at every connect and the network is
+  theirs; on, the joints alone (Frozen links, above). The rules make no link themselves any more (the 3a path,
+  `linksBuild`, went with the freeze); they record joints, and make only the links that aren't a cable's.
 
 ## Devices off centre (chips)
 
@@ -311,17 +384,16 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   TERM_FITTING joint on the piece taking the contact. A tip on the block's face takes a cable in the face neighbour
   (`connectFittingsAcross`, from either block's connect, a NodeConnection either drops; the joint carries the
   fitting's block offset, and `acrossFromJoints` links those).
-- **Old fittings** (plan option B): a valve or sensor saved before the pins (no `pin` key) loads pinless with its
-  head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
-  (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
-  is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
-  signal route is laid to it (`givePin`, head by the placing rule below). It keeps the cable it has
-  (`VoxelNode.oldRuleCable`; Baughn: the old rule lasts until the player rewires; the coordinator's call 2026-11-30): its
-  first choice under this jar, by the old rule, is noted (`wire`: its nearest piece's id, saved), and used while that
-  piece is a working signal cable piece in the block; a cable laid later nearer its line never takes it over (a cable to
-  a new pin beside it would pull it off its own, two outputs then on one). A noted piece removed (trimmed, shorn) or cut
-  by a device hands the note to the nearest piece left of the same cable (`handOnWire`); only with its cable gone does
-  it choose again. The pin (a laid route, the wrench) clears the note. Jade shows "Signal: old wiring: lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
+- **Old fittings** (plan option B; Baughn 2026-12-02: "there's no way to make them sensible", so they are listed and
+  players replace them): a valve or sensor saved before the pins (no `pin` key) loads pinless with its head where it
+  was. No rule wires it any more (the nearest-cable rule is gone: a route laid through its block once took it over, as
+  AdventurAgent saw at Incognito 561 73 340). A link it has as a stored joint (TERM_FITTING at its point, the old rule's
+  from a save) stays, and moves with the piece holding it to the nearest piece of the same cable left when that piece is
+  trimmed or cut (`handOnWire`); nothing new. It gets its pin when the wrench turns it or a signal route is laid to it
+  (`givePin`, head by the placing rule below), which drops the old joint (`refit`). Jade: "Signal: old fitting: replace
+  it, or give it a pin with the wrench". `/elnlab oldfittings [r]` lists them, every voxel block or within r blocks,
+  with coordinates, wired or not, chunk loaded or not (eln-oldfittings.txt). The `wire` note is kept for older
+  versions. Fittings fitted since are pin-only.
 - **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the

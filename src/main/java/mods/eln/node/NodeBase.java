@@ -174,11 +174,16 @@ public abstract class NodeBase {
         return destructed;
     }
 
+    /** Set before onBreakBlock when the node only leaves with its block entity's chunk (a Machine API machine or circuit
+     *  unloading): the voxel cables beside it keep their joints to it, for when it comes back. */
+    protected boolean unloadingOnly;
+
     public void physicalSelfDestruction(float explosionStrength) {
         if (destructed == true) return;
         destructed = true;
         if (!Eln.explosionEnable) explosionStrength = 0;
         disconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourGone(this);   // (a voxel block too: its block's setRemoved skips onBreakBlock now)
         coordonate.world().removeBlock(coordonate.pos(), false);
         NodeManager.instance.removeNode(this);
         if (explosionStrength != 0) {
@@ -194,6 +199,8 @@ public abstract class NodeBase {
         NodeManager.instance.addNode(this);
 
         initializeFromThat(front, entityLiving, itemStack);
+        // (voxel cables already ending at its faces record their links to it: links come from stored joints)
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);
 
         if (!Utils.isEmpty(itemStack))
             Utils.println("Node::constructor( " + itemStack + ")");
@@ -216,6 +223,7 @@ public abstract class NodeBase {
     public void removeUnplaced() {
         destructed = true;
         disconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourGone(this);   // (joints its brief connect left beside it)
         NodeManager.instance.removeNode(this);
     }
 
@@ -223,6 +231,7 @@ public abstract class NodeBase {
     public void onBreakBlock() {
         destructed = true;
         disconnect();
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode) && !unloadingOnly) mods.eln.node.voxel.VoxelNode.neighbourGone(this);
         NodeManager.instance.removeNode(this);
         Utils.println("Node::onBreakBlock()");
     }
@@ -563,6 +572,8 @@ public abstract class NodeBase {
         }
 
         isAdded = true;
+        // (voxel blocks beside it waiting to record an edit that touched it while it was out of the simulation)
+        mods.eln.node.voxel.VoxelNode.neighbourConnected(this);
 
         setNeedPublish(true);
 

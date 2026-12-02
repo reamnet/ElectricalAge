@@ -19,4 +19,5 @@ public interface HostedNode {
 
     /** Is a cable or EA device linked at face? */
     boolean connected(RelativeFace face);
+
 }

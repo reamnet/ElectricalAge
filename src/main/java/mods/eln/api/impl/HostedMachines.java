@@ -51,6 +51,9 @@ public final class HostedMachines implements MachineRegistry {
     /** eln:machine: a hosted machine's saved state and its clients' view (MachineData). */
     public static final Supplier<AttachmentType<MachineData>> DATA = ATTACHMENTS.register("machine",
         () -> AttachmentType.builder(MachineData::new).serialize(MachineData.SERIALIZER).sync(MachineData.SYNC).build());
+    /** eln:hosted: where a low-level circuit's block entity was last hosted (HostFaces.HostedAt), as eln:machine's hostedAt. */
+    public static final Supplier<AttachmentType<HostFaces.HostedAt>> HOSTED = ATTACHMENTS.register("hosted",
+        () -> AttachmentType.builder(HostFaces.HostedAt::new).serialize(HostFaces.HostedAt.SERIALIZER).build());
 
     /** A placeholder spec for the inert machine of a type never registered. */
     private static final MachineSpec UNREGISTERED = MachineSpec.consumer(1).ratedWatts(1).build();
@@ -69,6 +72,9 @@ public final class HostedMachines implements MachineRegistry {
         ATTACHMENTS.register(modBus);
         modBus.addListener(RegisterCapabilitiesEvent.class, INSTANCE::capabilities);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ServerTickEvent.Pre.class, e -> INSTANCE.tick());
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Unload.class, e -> {
+            if (e.getLevel() instanceof ServerLevel l) HostFaces.chunkUnloaded(l, net.minecraft.world.level.ChunkPos.pack(e.getChunk().getPos().x(), e.getChunk().getPos().z()));
+        });
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> INSTANCE.clear());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> INSTANCE.clear());
     }
@@ -151,6 +157,7 @@ public final class HostedMachines implements MachineRegistry {
         }
         for (MachineNode n : new ArrayList<>(hosted.values())) n.followFacing();
         mods.eln.api.impl.lowlevel.CircuitHosts.INSTANCE.tick();   // (the low level's circuits, the same way)
+        HostFaces.retired();
     }
 
     private void host(BlockEntity be, MachineData d) {
@@ -164,12 +171,15 @@ public final class HostedMachines implements MachineRegistry {
             LOG.warn("Electrical Age: a stale {} node at {} gives way to the machine of {}", old.getClass().getSimpleName(), c, name(be.getType()));
             mods.eln.node.NodeOrphans.remove(old);
         }
+        // (placed: never hosted here, i.e. new, moved, or saved before the links freeze; else back with its chunk, or swapped
+        // in place with its data: it keeps its links)
+        boolean placed = HostFaces.placed(d.hostedAt, be);
         MachineNode n = new MachineNode(level, be, d.handle.spec(), d);
         d.node = n;
         hosted.put(be, n);
         ((HostedMachine) d.handle).attach(n.host);
         if (ApiTrace.enabled()) ApiTrace.log("host machine %s at %s (%s)", d.handle.spec(), be.getBlockPos().toShortString(), name(be.getType()));
-        n.place();
+        n.place(placed);
     }
 
     private static void retire(MachineNode n) {

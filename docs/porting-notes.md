@@ -590,8 +590,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   out of the code on 2026-11-23, Baughn: none were left on the server), the Modbus TCP server.
 - New in 26.x: oil (lakes, tar sand, pumps, heaters, boiler, column, flare stack), pipes and the fluid core, steam
   turbines, voxel cables (see voxel-cables.md), cable kits, chisel, item capabilities on machines (`ItemCapabilityCases`).
-- Lamp sockets remove monsters that appear within 9 blocks only while lit (Baughn 2026-10-27; 1.12 did it for every
-  socket, lit or not). Mobs already near a lamp when it lights stay (`MonsterPopFreeProcess`, `LampMonsterCases`).
+- Lamp sockets keep monsters from spawning naturally within 9 blocks (Manhattan) only while lit (Baughn 2026-10-27;
+  1.12 did it for every socket, lit or not). 1.12 deleted every new monster in range, which also took mobs from spawn
+  eggs, soul gems, spawners and summons; 26.x refuses only NATURAL spawns, at the spawn position check (nero
+  2026-12-02), so patrols, sieges and spawners come as they would without the lamp. Mobs already there, endermen and withers stay (`MonsterPopFreeProcess`, `LampMonsterCases`).
 - New in 26.x: the Electrical Engineer's Ledger (`eln:handbook`, Baughn 2026-10-27), a GuideME guide (`eln:handbook`;
   GuideME optional). Book + 4 copper cables; every player gets one once, when a slot is free (persisted NBT
   `eln_handbook_given`). EA ships a stub start page; a content mod adds pages under `guides/eln/handbook/` in its own
@@ -799,6 +801,18 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   drawn within, a device used to vanish whole; its parts in the chunk now stay, without what moves or glows ("keep
   them visible; it's an improvement even without the details"). Client config `rendering.staticPartsInChunks` turns
   it off (docs/rendering.md).
+
+### Links freeze (2026-12-01, todo #681)
+
+Baughn: stored joints are authoritative for every link of a voxel cable; contact rules make links only when a player
+lays or places something, and write what they find as joints (before cables may rest on cables and pipes, where contact
+would wire things by accident). Legacy terminals (machines beside cable ends) are in the same batch, with the Machine
+API telling a placement from a chunk load by itself (where a block entity was hosted is saved: API 1.3.0). Contact no edit wrote is no link; it is
+to be shown as unjoined (a rendering issue, its own todo). A single-step switch, `[cables] linksFrozen` (on), the rules'
+mode kept for one release as the in-jar rollback; a world rollback is a snapshot. An older jar loading a save this one
+wrote keeps the editors' (non-implied) joints this jar wrote beyond what its rules give, and logs them once each
+connect ("no rule gives now, not linked": first 20 a session); they link nothing there. Details: voxel-cables.md,
+Stored links; persistence.md (`lf`, `ld`).
 
 ## Behaviour changes vs 1.12
 

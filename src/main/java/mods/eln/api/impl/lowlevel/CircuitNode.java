@@ -59,6 +59,9 @@ final class CircuitNode extends GhostNode implements HostedNode {
         NodeManager.instance.addNode(this);
         connect();
         placed = true;
+        // (hosted here for the first time: placed, so the cables at its faces record their links; else back with its chunk)
+        if (mods.eln.api.impl.HostFaces.placed(be.getData(mods.eln.api.impl.HostedMachines.HOSTED.get()), be))
+            mods.eln.node.voxel.VoxelNode.scopeNeighbours(this);
         for (Direction d : Direction.values()) {
             NodeBase n = getNeighbor(d);
             if (n != null && n.isAdded() && !(n instanceof CircuitNode) && !(n instanceof MachineNode)) n.reconnect();
@@ -71,6 +74,8 @@ final class CircuitNode extends GhostNode implements HostedNode {
         if (retired) return;
         retired = true;
         if (placed) {
+            unloadingOnly = mods.eln.api.impl.HostFaces.unloading(be, level);   // (its chunk unloading: the cables keep their joints)
+            if (!unloadingOnly) mods.eln.api.impl.HostFaces.forgotten(be, level);
             if (NodeManager.instance != null && NodeManager.instance.getNodeFromCoordonate(coordonate) == this) onBreakBlock();
             else disconnect();
         }
@@ -90,9 +95,11 @@ final class CircuitNode extends GhostNode implements HostedNode {
         if (f == front) return;
         front = f;
         reconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);   // (turned: the voxel cables at its faces record what they meet now)
     }
 
     // ---- HostedNode
+
 
     @Override
     public BlockPos blockPos() {
