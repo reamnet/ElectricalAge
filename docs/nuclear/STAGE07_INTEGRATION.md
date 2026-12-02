@@ -41,7 +41,7 @@ Keep the first tests at the existing 20-tick tool cooldown, six-point equipped m
 
 | Requirement | State | Remaining evidence or work |
 |---|---|---|
-| Survival material chain, powered centrifuge and rod former | Complete for the verified port stages | Retain reference and hand routes. Test final equipment recipes against the installed progression. |
+| Survival material chain, powered centrifuge and rod former | Complete for the verified port stages | Retain reference and hand routes. Stage 03 native visual captures sample one orientation, with four facings covered on the dedicated server. A visual sweep of every ore and material appearance and translated menu remains open. Test final equipment recipes against the installed progression. |
 | Reactor housing, linked local and remote controls, annunciator and packaged turbine-to-load fixture | Complete for Stage 05I packaged regression and two-client controls | Record the separate fresh player-laid pipe test in [Progress](PROGRESS.md#stage-05i-v3-verification). |
 | Server-owned exposure, passive read and per-level failure markers | Implemented | Current package and live lifecycle evidence belong in [Progress](PROGRESS.md#stage-06-server-adapter). Tool and protective equipment remain separate Stage 07 features. |
 | Handheld detector, equipped vest, one-cell waste inventory | Prepared programming and graphical contracts | Supervised local pilot, candidate review, native integration, graphical delivery and exact-package acceptance. There are no published Stage 07 items yet. |
