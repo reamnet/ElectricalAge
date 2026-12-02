@@ -4,12 +4,10 @@ import mods.eln.Eln;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.sim.ElectricalLoad;
-import mods.eln.sim.PvCurve;
 import mods.eln.sim.mna.component.Component;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.process.BuckConverterProcess;
-import mods.eln.sim.mna.process.PvSourceBipole;
 import mods.eln.sixnode.mppt.MpptElement;
 import mods.eln.transparentnode.solarpanel.SolarPanelElement;
 
@@ -101,11 +99,10 @@ public final class MpptCases {
 
         public void measure(TestContext ctx) {
             BuckConverterProcess conv = TestContext.field(mppt, "conv");
-            PvSourceBipole pv = TestContext.field(panel, "pv");
-            PvCurve curve = pv.curve();
-            double peak = curve.maxPowerPoint()[1];
+            double[] point = panel.panelPowerPoint();
+            double peak = point[1];
             String got = String.format("panel %.1f W at %.1f V (peak %.1f W at %.1f V), out %.1f W at %.1f V, ratio %.3f, %s",
-                pv.getP(), pv.getU(), peak, curve.maxPowerPoint()[0], conv.getOutputP(), conv.getOutputU(), conv.getRatio(),
+                panel.panelPower(), panel.panelVoltage(), peak, point[0], conv.getOutputP(), conv.getOutputU(), conv.getRatio(),
                 mppt.getWaila().get(mods.eln.i18n.I18N.tr("State")));
             if (minShare < 0) {
                 ctx.check(id + ": the default 5 A charging current holds", conv.isFlowing() && conv.getOutputI() <= 5.05 && conv.getOutputI() > 4.5, got);

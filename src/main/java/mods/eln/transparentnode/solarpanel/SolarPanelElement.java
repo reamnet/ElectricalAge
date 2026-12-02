@@ -17,7 +17,10 @@ import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.transparent.TransparentNodeElementInventory;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.ThermalLoad;
+import mods.eln.sim.mna.component.CurrentSource;
+import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.VoltageSource;
+import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
 import mods.eln.sim.mna.process.PvSourceBipole;
 import mods.eln.sim.nbt.NbtElectricalLoad;
 import mods.eln.sim.nbt.NbtThermalLoad;
@@ -41,11 +44,11 @@ public class SolarPanelElement extends TransparentNodeElement {
     SolarPanelDescriptor descriptor;
     NbtElectricalLoad positiveLoad = new NbtElectricalLoad("positiveLoad");
     NbtElectricalLoad negativeLoad = new NbtElectricalLoad("negativeLoad");
-    VoltageSource positiveSrc = new VoltageSource("posSrc", positiveLoad, null);
-    VoltageSource negativeSrc = new VoltageSource("negSrc", negativeLoad, null);
-
-    /** The panel's diode curve driving its two terminals (Baughn's option B+, board #79). */
+    /** Upstream's diode panel for the small modules. */
     final PvSourceBipole pv;
+    /** Qualified Norton model for the 2x3 modules used in large series/parallel arrays. */
+    final SolarPanelPowerProcess arraySource;
+    private final IRootSystemPreStepProcess circuitSource;
     /** The panel's own temperature: sunlight heats it, the power taken out and the air cool it. */
     final NbtThermalLoad panelHeat = new NbtThermalLoad("panel");
 
@@ -63,7 +66,26 @@ public class SolarPanelElement extends TransparentNodeElement {
 
         grounded = false;
 
-        pv = new PvSourceBipole(positiveLoad, negativeLoad, positiveSrc, negativeSrc, this.descriptor.newCurve());
+        if (this.descriptor.groundCoordinate != null) {
+            var currentSource = new CurrentSource("panelSrc", positiveLoad, negativeLoad);
+            var shunt = new Resistor(positiveLoad, negativeLoad);
+            arraySource = new SolarPanelPowerProcess(positiveLoad, negativeLoad, currentSource, shunt,
+                this.descriptor.openCircuitVoltage, this.descriptor.optimumVoltage,
+                this.descriptor.optimumCurrent, this.descriptor.shortCircuitCurrent);
+            pv = null;
+            circuitSource = arraySource;
+            electricalComponentList.add(currentSource);
+            electricalComponentList.add(shunt);
+            electricalComponentList.add(new Resistor(negativeLoad, null).pullDown());
+        } else {
+            var positiveSrc = new VoltageSource("posSrc", positiveLoad, null);
+            var negativeSrc = new VoltageSource("negSrc", negativeLoad, null);
+            pv = new PvSourceBipole(positiveLoad, negativeLoad, positiveSrc, negativeSrc, this.descriptor.newCurve());
+            arraySource = null;
+            circuitSource = pv;
+            electricalComponentList.add(positiveSrc);
+            electricalComponentList.add(negativeSrc);
+        }
         double rp = this.descriptor.panelRp();
         panelHeat.set(1e9, rp, SolarPanelDescriptor.THERMAL_TAU / rp);
         panelHeat.setAsSlow();
@@ -75,22 +97,19 @@ public class SolarPanelElement extends TransparentNodeElement {
         electricalLoadList.add(negativeLoad);
 
 
-        electricalComponentList.add(positiveSrc);
-        electricalComponentList.add(negativeSrc);
-
         slowProcessList.add(slowProcess);
     }
 
     @Override
     public void connectJob() {
-        Eln.simulator.mna.addProcess(pv);
+        Eln.simulator.mna.addProcess(circuitSource);
         super.connectJob();
     }
 
     @Override
     public void disconnectJob() {
         super.disconnectJob();
-        Eln.simulator.mna.removeProcess(pv);
+        Eln.simulator.mna.removeProcess(circuitSource);
     }
 
     @Override
@@ -126,7 +145,23 @@ public class SolarPanelElement extends TransparentNodeElement {
 
     @Override
     public String multiMeterString(Direction side) {
-        return Utils.plotUIP(pv.getU(), pv.getI());
+        return Utils.plotUIP(panelVoltage(), panelCurrent());
+    }
+
+    public double panelVoltage() {
+        return arraySource != null ? positiveLoad.getU() - negativeLoad.getU() : pv.getU();
+    }
+
+    double panelCurrent() {
+        return arraySource != null ? arraySource.getGeneratedCurrent(panelVoltage()) : pv.getI();
+    }
+
+    public double panelPower() {
+        return arraySource != null ? arraySource.getPower() : pv.getP();
+    }
+
+    public double[] panelPowerPoint() {
+        return arraySource != null ? arraySource.powerPoint() : pv.curve().maxPowerPoint();
     }
 
     @Override
@@ -183,7 +218,8 @@ public class SolarPanelElement extends TransparentNodeElement {
     @Override
     public void writeToNBT(CompoundTag nbt) {
         super.writeToNBT(nbt);
-        pv.writeToNBT(nbt, "pv");
+        if (arraySource != null) arraySource.writeToNBT(nbt, "powerSource");
+        else pv.writeToNBT(nbt, "pv");
         nbt.putDouble("panelAlpha", panelAlpha);
         if (roofMountKnown) nbt.putInt("roofUphill", roofMount.getUphill() == null ? -1 : roofMount.getUphill().get3DDataValue());
     }
@@ -191,7 +227,8 @@ public class SolarPanelElement extends TransparentNodeElement {
     @Override
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
-        pv.readFromNBT(nbt, "pv");   // (saves before B+ carry powerSourceP/Umax/Imax: re-derived, ignored)
+        if (arraySource != null) arraySource.readFromNBT(nbt, "powerSource");
+        else pv.readFromNBT(nbt, "pv");
         panelAlpha = ClientValues.load(nbt.getDoubleOr("panelAlpha", 0.0), descriptor.alphaMin, descriptor.alphaMax, descriptor.alphaTrunk(Math.PI / 2));
         // Global node restore must not sample supports or request unloaded chunks. Old saves are flat.
         roofMount = SolarRoofMount.fromId(nbt.getIntOr("roofUphill", -1));
@@ -250,9 +287,9 @@ public class SolarPanelElement extends TransparentNodeElement {
 
     @Override
     public Map<String, String> getWaila() {
-        double[] mpp = pv.curve().maxPowerPoint();
+        double[] mpp = panelPowerPoint();
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(I18N.tr("Power"), Meters.watts(Math.max(0, pv.getP())) + " @ " + Meters.volts(pv.getU()))
+            .headline(I18N.tr("Power"), Meters.watts(Math.max(0, panelPower())) + " @ " + Meters.volts(panelVoltage()))
             .headline(I18N.tr("Best"), mpp[1] > 0 ? Meters.watts(mpp[1]) + " @ " + Meters.volts(mpp[0]) : I18N.tr("No light"))
             .headline(I18N.tr("Panel temperature"), Meters.celsius(panelCelsius()))
             .detail(I18N.tr("Sun angle"), Utils.plotValue(((slowProcess.getSolarAlpha()) * (180 / Math.PI)) - 90, "\u00B0"))

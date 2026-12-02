@@ -30,14 +30,15 @@ public class SolarPannelSlowProcess implements IProcess {
         SolarPanelElement p = solarPannel;
         if (timeCounter < 0) {
             light = getSolarLight();
-            p.pv.curve().at(light, p.panelCelsius());
+            if (p.arraySource != null) p.arraySource.setLightFactor(light);
+            else p.pv.curve().at(light, p.panelCelsius());
             p.coolPanel(light);
             timeCounter += Math.random() * timeCounterRefreshMax / 2 + timeCounterRefreshMax / 2;
         }
         // what it delivers leaves; what it takes in when driven backwards (through its bypass, by a reversed battery or a
         // string) and its terminals' I^2 R stay as heat
-        double i = p.pv.getI();
-        double absorbed = light * p.descriptor.absorbedAtFullSun() - p.pv.getP() + i * i * 2 * p.descriptor.electricalRs;
+        double i = p.panelCurrent();
+        double absorbed = light * p.descriptor.absorbedAtFullSun() - p.panelPower() + i * i * 2 * p.descriptor.electricalRs;
         p.panelHeat.moveEnergyTo(absorbed * time);
     }
 
