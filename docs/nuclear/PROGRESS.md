@@ -350,3 +350,21 @@ The integrated offline JAR build and all six original JUnit selections passed, t
 The loaded reactor controller now contributes ambient points and records a bounded marker on a native transition to FAILED when both server settings are enabled. The server samples eligible players on the configured interval, applies the strongest tagged gear once, persists the checked score in a native player attachment and syncs it to the owner. The detector read is passive. A versioned per-level saved-data record keeps the first receipt and marker together.
 
 The offline JAR build and focused nuclear JUnit run passed 170 tests. The dedicated development selection passed 62/62. A second dedicated selection passed 2/2 with both hazard switches enabled. The native fixture observed the dry cooldown transition, one marker for the failed identity, first-receipt retention and unloaded detection. The default run verified the same failure cannot create a marker while the switches are off. Evidence is in `build/nuclear-stage06-v3/`.
+
+## Stage 07Q preparation
+
+The queue assigns 22 bounded programming tasks around detector use, the protective vest, waste storage, native transfers, and exposure and marker persistence. Every task pins the verified Stage 06 implementation base, declares literal paths and dependencies, and requires a named JUnit suite and a named dedicated assertion. The locker and equipment contracts are in [API](API.md#stage-07q-supporting-equipment). The next three asset surfaces are in [ASSETS](ASSETS.md#stage-07-equipment-graphical-handoff).
+
+The two-task pilot covers the checked waste serialization schema and a native player attachment save and reload fixture. Both are independent. Both attempts share the task's original model allowance and 12 minutes of validation time. The 18-hour queue limit covers the manifest's time allowances. Actual duration depends on model and validation time, and prerequisite failure can defer dependent work. Confirm the pilot's candidate diffs and named checks before authorizing the full queue.
+
+```bash
+source ~/.config/eln/java-env.sh
+manifest_rev=$(git log -1 --format=%H -- docs/nuclear/qwen-queue-stage07q.json)
+queue=(--base "$manifest_rev" --phase stage07q --profile local --provider lan-ollama
+       --model qwen3.8:27b --ollama-url http://192.168.1.217:11434
+       --context 98304 --compact 85000 --catalog "$HOME/.codex/qwen96k-model.json"
+       --gradle-home "$HOME/.gradle-eln-nuclear-qwen-v3" --check-minutes 12 --no-merge --recover)
+python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 18 --limit 22 --dry-run
+python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 2 --limit 2 --only waste-storage-codec exposure-player-save
+python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 18 --limit 22
+```

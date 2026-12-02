@@ -1,0 +1,467 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "id": "waste-storage-codec",
+      "title": "Persist the sealed locker's sole stored stack",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement public record NuclearWasteContents(ItemStack stack) with public static final Codec<NuclearWasteContents> CODEC.\n    The value owns a copy and stack() returns a copy. ItemStack.EMPTY is valid for an empty locker. A nonempty stack must pass NuclearWasteInputs.accepts.\n    Target schema: required version=1 and stack using ItemStack.OPTIONAL_CODEC. Use RecordCodecBuilder.create and DataResult validation; corrupt or wrong-version data may not award items.\n    Preserve all components and count. Inspect NuclearReactorController.saveAdditional for native OPTIONAL_CODEC. CompoundTag.getCompound returns Optional<CompoundTag>.\n    JUnit uses the empty value and tests null/unknown/missing version independently. RegistryAdditions runs after registries load. Encode/decode real spent via NbtOps.INSTANCE, assert enclosed count and unrelated component retained, mutate output copy, and reject a fresh fuel or forged grade. Keep this test after the existing waste predicate checks.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteContents.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteContentsTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteContentsTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 30
+    },
+    {
+      "id": "waste-native-container",
+      "title": "Back the sealed locker with one native slot",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement public final NuclearWasteBin extends SimpleContainer implements WorldlyContainer with public NuclearWasteBin(BooleanSupplier available, Runnable dirty).\n    Only slot 0 exists; getSlotsForFace(Direction) exposes slot 0 to all six faces, and canPlaceItem(int, ItemStack), canPlaceItemThroughFace(int, ItemStack, Direction), canTakeItemThroughFace(int, ItemStack, Direction) reuse NuclearWasteInputs and availability.\n    Use NuclearReactorInventory as the compiled example. Keep native setChanged() and invoke the provided dirty action once per real mutation. public NuclearWasteContents contents() and public void restore(NuclearWasteContents data) use the checked copy; restore must not feed an untrusted stack to a player.\n    JUnit covers empty snapshots, fixed slot count, unavailable and wrong slots. RegistryAdditions accepts a real spent stack, refuses fresh fuel, and confirms copied contents and no mutation on pure acceptance checks. Test an unavailable bin separately.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteBin.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteBinTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "waste-storage-codec"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteBinTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 32
+    },
+    {
+      "id": "waste-native-slot",
+      "title": "Apply the waste predicate to the player's menu slot",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement public final NuclearWasteSlot extends Slot with constructor (NuclearWasteBin bin, int x, int y) calling Slot(Container,int,int,int) with index 0. Override public boolean mayPlace(ItemStack) through the bin's predicate and public boolean mayPickup(Player) through the bin's loaded witness, without widening native per-stack capacity. Add public boolean available() on NuclearWasteBin exposing its existing supplier if required by the slot.\n    JUnit verifies the constructor targets slot 0 with no registered item and unavailable mayPickup refuses. RegistryAdditions uses a ListeningPlayer and a real spent stack, comparing manual acceptance with the native container. Exercise empty/wrong material and a replaced or unavailable witness. Leave stack count unchanged on pure queries.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteSlot.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteSlotTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java",
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteBin.java"
+      ],
+      "depends_on": [
+        "waste-native-container"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteSlotTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 25
+    },
+    {
+      "id": "waste-automation-commit",
+      "title": "Prove native transaction rollback and commit on the waste bin",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Reuse WorldlyContainerWrapper(WorldlyContainer, Direction) from NuclearReactorInventory. In RegistryAdditions exercise actual ItemResource.of(ItemStack), Transaction.openRoot(), handler insert/extract and Transaction.commit. The existing AutomationRollback fixture is a compiled example. Test committed fill, uncommitted insertion and extraction, full capacity and stale available=false. Hold a previously created wrapper across the availability change. Count must match before each refusal and after each commit; fresh assembly is refused. JUnit covers a zero/invalid operation and an empty rollback with SimpleContainer backing, without constructing unregistered mod items.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteTransactionTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "waste-native-container"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteTransactionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 32
+    },
+    {
+      "id": "waste-menu-transfer",
+      "title": "Implement the single-slot native inventory menu",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement the server-side menu with public NuclearWasteMenu(@Nullable MenuType<?> type, int id, NuclearWasteBin bin, NuclearWasteSlot chamber, List<Slot> playerSlots).\n    Preserve one native chamber index followed by 36 player indices. The hosted caller supplies the slots, including their coordinates. Implement quickMoveStack(Player,int) and stillValid(Player); use the bin availability witness for every movement and keep failed quick moves empty and idempotent. Follow NuclearReactorMenu for AbstractContainerMenu and moveItemStackTo.\n    The menu can be exercised with null MenuType from a server-only fixture; no network opening through FakePlayer. JUnit covers rejected indices and expected menu sizes without manufacturing any UI. In RegistryAdditions create fixture slots with zero test coordinates, test shift moving a real spent stack in and out, then wrong item, full and stale separate refusals. Close/reset the player's fake menu and clear its inventory at the end.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteMenu.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteMenuTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "waste-native-slot"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteMenuTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 42
+    },
+    {
+      "id": "waste-save-after-rollback",
+      "title": "Round-trip only committed contents after a native rollback",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Compose the existing NuclearWasteContents, NuclearWasteBin and native WorldlyContainerWrapper. After a committed fill, perform an uncommitted extraction with try (Transaction tx = Transaction.openRoot()); wait for rollback before encoding. Encode with NbtOps.INSTANCE, restore a new bin from the decoded value, and use a distinct committed extraction to prove exact stack count and components without duplication. Test empty then malformed version in JUnit. In RegistryAdditions use a registered spent assembly with a valid extra display component, and keep an independent untouched neighboring bin to detect aliasing.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteReloadTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "waste-automation-commit"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteReloadTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 30
+    },
+    {
+      "id": "dosimeter-message",
+      "title": "Format checked readings for the native action bar",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement public static Component reading(NuclearDetectorReading value) in NuclearDosimeterText. Use Component.translatable(String,Object...) keys message.eln.nuclear_dosimeter.points with only its bounded points argument and message.eln.nuclear_dosimeter.unavailable without points; translations are handled by a later data task. Do not format the server tick or state as a raw localization key parameter. In HazardAdapter add checks immediately after its loaded cold and disabled controls at tick 4. Compare TranslatableContents.getKey()/getArgs() for available zero, positive and unavailable. JUnit covers zero, max, and unavailable selections with native Component contents inspection.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearDosimeterText.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearDosimeterTextTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearDosimeterTextTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 25
+    },
+    {
+      "id": "dosimeter-server-use",
+      "title": "Read the source on native item use with one cooldown",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement a server-side held item adapter public NuclearDosimeterItem(Item.Properties), overriding InteractionResult use(Level, Player, InteractionHand). Delegate on the authoritative side through public static InteractionResult sample(ServerPlayer, ItemStack, NuclearHazardSettings). Call NuclearHazards.reading(player.level(),player.blockPosition(),settings) and sendSystemMessage(Component,true); use getCooldowns().isOnCooldown(ItemStack) and addCooldown(ItemStack,int) with 20 ticks. Avoid registration and custom packets, acquire the passed hand's item, and report unavailable if the adapter setting is off. Do not construct unregistered Item types outside registration. JUnit checks any separate mode/cooldown logic used by the adapter rather than stubbing the native registry. HazardAdapter at tick 9 can call sample with Items.CLOCK.getDefaultInstance() as a fixture token and a ListeningPlayer. Check the first action bar response, unchanged exposure and a repeated call within the cooldown. Let the fake player's own item cooldown be the witness, never call a packet handler.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearDosimeterItem.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearDosimeterUseTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "dosimeter-message"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearDosimeterUseTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 35
+    },
+    {
+      "id": "dosimeter-packet-boundary",
+      "title": "Pin the existing detector wire and truncated data contract",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Keep NuclearDetectorReading.STREAM_CODEC's native writeLong/writeBoolean/writeInt order. JUnit encodes an available and unavailable value using Unpooled.buffer(), asserts the exact fields/13-byte width, checks truncated tick, flag and points reads, and releases every buffer. In HazardAdapter at tick 9 round-trip the real loaded reading through the codec using Unpooled.buffer() and verify the detector result does not modify NuclearHazards.EXPOSURE. Compare a separate corrupt unavailable/positive wire to a valid available-zero control. Do not register a packet or change the existing record.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearDosimeterFramingTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearDosimeterFramingTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 25
+    },
+    {
+      "id": "vest-equippable-properties",
+      "title": "Define the chest-slot protective vest item properties",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement public static Item.Properties properties() in NuclearProtectiveVest for later DeferredRegister.Items.registerSimpleItem(String,Supplier<Item.Properties>). Use Item.Properties.stacksTo(1).component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST).setAsset(ResourceKey<EquipmentAsset>).build()). Verify installed net.minecraft.world.item.equipment.Equippable and EquipmentAssets. Use ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(\"eln\",\"nuclear_protective_vest\")). No graphical asset or registration edit. Expose public static Equippable equippable() to share the exact component in construction and tests. A negative control uses an independent wrong slot; do not construct an unregistered Item directly. JUnit tests native component fields slot() and assetId().orElseThrow(); RegistryAdditions checks both with the actual installed component type.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearProtectiveVest.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearProtectiveVestTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearProtectiveVestTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 30
+    },
+    {
+      "id": "exposure-player-save",
+      "title": "Prove native player save and corrupt exposure recovery",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Add native player attachment persistence coverage to HazardAdapter after its tick-9 sample sets 6 points. TagValueOutput.createWithContext(ProblemReporter.DISCARDING, HolderLookup.Provider), Entity.saveWithoutId(ValueOutput), TagValueOutput.buildResult(), TagValueInput.create(ProblemReporter,HolderLookup.Provider,CompoundTag), and Entity.load(ValueInput) are the native APIs. See BikeCases for compiled save calls. Save the ListeningPlayer and restore a fresh untracked ListeningPlayer without adding it to the world or changing game mode. The native tag path is neoforge:attachments -> eln:nuclear_exposure -> value -> points/version. CompoundTag.getCompound(String) returns Optional<CompoundTag>; use orElseThrow() only after the positive save proves the path exists. Copy the saved root before replacing the exact points field with a StringTag or wrong version. Test a positive round trip and independently ensure malformed data recovers to zero without modifying the prior live holder. Use focused JUnit against the same versioned Exposure value at its strict boundary. Keep the old reactor and its fixtures intact.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearExposurePlayerSaveTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearExposurePlayerSaveTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 32
+    },
+    {
+      "id": "exposure-game-modes",
+      "title": "Check survival and adventure eligibility in the native sampler",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Expose public static boolean acceptsExposure(GameType) and make applySample use it. Only GameType.SURVIVAL/ADVENTURE should pass. Test all four values in JUnit. In HazardAdapter use independent FakePlayer subclasses overriding public GameType gameMode() (the default ListeningPlayer has no connection and ServerPlayer.setGameMode sends to it). Move them to the known tick-9 positive source position with setPos(Vec3), call NuclearHazards.applySample once, and prove that survival/adventure add the same positive points, creative/spectator preserve their previous points. Do not change the player's mode in the event bus or change source strength.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearHazards.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearExposureModeTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearExposureModeTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 27
+    },
+    {
+      "id": "hazard-source-eviction",
+      "title": "Prove a native detector lookup never keeps a reactor chunk loaded",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Extend ChunkEviction only. Use NuclearHazards.reading(ServerLevel,BlockPos,NuclearHazardSettings) with explicit enabled settings and the existing ORIGIN. At tick 65 the active reactor is the positive control before ticket release. At tick 220 after the existing save and real eviction checks, capture tickets using ctx.level().getChunkSource().getDataStorage().computeIfAbsent(TicketStorage.TYPE).getTickets(chunk.pack()) and capture both again after reading. Unavailable must carry 0; both chunks remain absent. Keep the existing tick-245 reload. JUnit checks available zero vs unavailable zero and invalid unavailable positive. Read native chunk APIs from the verified ChunkEviction fixture; do not introduce a loadOrGenerate read for the assertion.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearDetectorEvictionTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearDetectorEvictionTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_chunk_eviction"
+      ],
+      "assertion_case": "nuclear_reactor_chunk_eviction",
+      "minutes": 34
+    },
+    {
+      "id": "marker-persisted-cap",
+      "title": "Pin the persistent marker cap and duplicate receipt behavior",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Keep the existing NuclearHazardData.MAX_MARKERS and first receipt policy. Tests use NuclearHazardData.TYPE.factory().create(null), package-local latch(binding,long,settings), CODEC.encodeStart/parse, and receipt(UUID). JUnit fills exact capacity with distinct UUIDs, reattempts the first UUID and a new overflow UUID, round-trips the legal full record and verifies neither changes or evicts the first receipt. Independently mutate a valid NBT marker list above the bound to verify lossless rejection. HazardAdapter measure uses its real failed owner as the positive witness and confirms the original tick remains stable on the second recordFailure call. Keep the existing formula and lookup rules.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearMarkerCapacityTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearMarkerCapacityTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 30
+    },
+    {
+      "id": "marker-receipt-tombstone",
+      "title": "Retain the first receipt when a fictional marker is cleared",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Introduce public boolean clearMarker(UUID) on the per-level NuclearHazardData. Keep the UUID/tick receipt. Persist an active boolean beside the marker radius with default true for pre-existing version-1 entries. Idempotent clear marks dirty only once; cleared entries still count toward MAX_MARKERS and suppress duplicate latch. No removal of world blocks or new user controls. JUnit round-trips an old entry without active and a cleared entry separately. HazardAdapter measure must first verify its positive marker and then clear it. Prove loaded sample becomes zero, the receipt remains through codec reload, and re-latching the same failed controller is refused. Use RecordCodecBuilder optionalFieldOf and Element NbtOps versions already in the file.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearHazardData.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearMarkerClearTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "marker-persisted-cap"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearMarkerClearTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 38
+    },
+    {
+      "id": "marker-cross-dimension",
+      "title": "Check a copied marker cannot sample in the wrong dimension",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Use Native HazardAdapter measure and its real failed marker, with NuclearHazardData.sample(ServerLevel,BlockPos,NuclearHazardSettings). Resolve the test server's Nether through world.getServer().getLevel(Level.NETHER). Only fixture setup may acquire a native temporary chunk in the other level with TicketType.FORCED. Match add/remove radius and use a try/finally; avoid teleporting the main fixture player or claiming OS visibility. Compare an enabled same-level low-distance positive with another dimension at identical coordinates, loaded independently, and recheck no state change. JUnit verifies NuclearFailureReceipt binding dimension round-trips and changes in the copied receipt cannot alter the original UUID/tick.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearMarkerDimensionTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearMarkerDimensionTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 30
+    },
+    {
+      "id": "hazard-runtime-bounds",
+      "title": "Verify configured caps on overlapping live inputs",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. In HazardAdapter tick 9 use its existing running owner and one exact carried stack. Native NuclearHazardSettings(boolean,boolean,int,int,int) supports a point cap as low as 1 and radius cap zero. Show underlying available positive before small cap, that the pocket bounds are inclusive at the origin, that one-block-away at radius zero is available zero, and that applySample never exceeds the named cap even when it already had more points. A disabled control must leave a prior value unchanged. JUnit exercises NuclearHazards.nextExposure with bounded absent/large samples and distinct rating controls.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearHazardCapsTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearHazardCapsTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 28
+    },
+    {
+      "id": "equipment-native-registration",
+      "title": "Register the two supporting equipment items for integration",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Add additive DeferredRegister.Items registrations in NuclearHazardEquipment for eln:nuclear_dosimeter and eln:nuclear_protective_vest. Use registerItem(String,Function<Item.Properties,? extends Item>) for NuclearDosimeterItem, registerSimpleItem(String,Supplier<Item.Properties>) for the vest, and hook NuclearHazardEquipment.register(IEventBus) from NuclearContent.register. Use NuclearReactorContent as the compiled example. Preserve all legacy descriptor IDs and creative acquisition. Neither item enters creative or recipes until assets are integrated. RegistryAdditions reads BuiltInRegistries.ITEM.getOptional(Identifier) for both exact IDs, verifies the dosimeter class and the vest components on a new stack, and independently rejects the planned locker block ID as an alias for either item. JUnit asserts the declared native IDs through DeferredHolder.getId() without dereferencing items before the game registry loads.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearHazardEquipment.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearHazardEquipmentIdsTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java",
+        "src/main/java/mods/eln/nuclear/NuclearContent.java"
+      ],
+      "depends_on": [
+        "dosimeter-server-use",
+        "vest-equippable-properties"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearHazardEquipmentIdsTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 38
+    },
+    {
+      "id": "vest-native-integration",
+      "title": "Integrate the vest with native equipped-stack protection",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Add only one data tag membership for the exact registered vest in eln:nuclear_protective_gear. The canonical location is data/eln/tags/item/nuclear_protective_gear.json. No asset changes. HazardAdapter tick 9 uses a new ListeningPlayer at the known nonzero ambient point; use setItemSlot(EquipmentSlot,ItemStack) and getItemBySlot. Prove the same vest carried in inventory gives rating zero, worn in the chest gives NuclearHazards.GEAR_POINTS, removal returns zero, and a vanilla chest item is a distinct negative. Applied protection must not change the ambient detector reading. JUnit validates the documented rating's exact subtraction and saturation. The runner also checks recipes_no_two_alike for data changes.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearVestRatingTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java",
+        "src/main/resources/data/eln/tags/item/nuclear_protective_gear.json"
+      ],
+      "depends_on": [
+        "equipment-native-registration"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearVestRatingTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 32
+    },
+    {
+      "id": "locker-native-entity",
+      "title": "Give the sealed locker a native owner and saved contents",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Register additive native block, block item and block entity under eln:nuclear_waste_locker. Use DeferredRegister.createBlocks/createItems, registerBlock(String, Function<BlockBehaviour.Properties,? extends Block>, UnaryOperator<BlockBehaviour.Properties>), registerSimpleBlockItem(Holder<Block>) and BlockEntityType<>(factory, block). See actual installed DeferredRegister and NuclearReactorContent for supported overloads. Add NuclearWasteLockerContent.register(IEventBus) to NuclearContent.register, with no creative/recipes because art and use wiring follow. NuclearWasteLockerEntity owns a NuclearWasteBin with public bin(), dirty callback and a loaded identity predicate using getChunkNow; do not use getChunkAt for validation. Save and load one checked NuclearWasteContents via ValueOutput.store and ValueInput.read; empty/corrupt state awards nothing. Base block implements EntityBlock.newBlockEntity and only vanilla fallback shape. No asset, collision-shape design, menu or redstone edits. In RegistryAdditions place on its native floor at a free fixture coordinate, verify real loaded identity and exact count across saveWithFullMetadata, removeBlockEntity, BlockEntity.loadStatic and setBlockEntity. Prove the old bin is unavailable, the fresh bin accepts exactly one correct item type, and a fresh native replacement has no old contents. JUnit asserts constants and empty/corrupt save schema independently.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteLockerContent.java",
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteLockerBlock.java",
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteLockerEntity.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteLockerSaveTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java",
+        "src/main/java/mods/eln/nuclear/NuclearContent.java"
+      ],
+      "depends_on": [
+        "waste-save-after-rollback"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteLockerSaveTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 47
+    },
+    {
+      "id": "locker-break-release",
+      "title": "Release the actual stored stack once through native break",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Implement drop behavior in NuclearWasteLockerEntity's public preRemoveSideEffects(BlockPos,BlockState) using the compiled NuclearReactorController pattern and a one-time guard. Only release exact bin contents at native destruction; setRemoved and onChunkUnloaded must never drop. Confirm available bin witness guards active native access. RegistryAdditions establishes a positive stored two-item stack and independently uses BlockEntity removal/reload (zero drops), then native removeBlock on the real installed block (exact two), and a same-position empty replacement (zero more). Use ItemEntity.getItem and a bounded AABB anchored to the real test cell. Clear original drops and neighboring control in finally. JUnit covers native empty save release decision and positive use of a copied snapshot without mutating source. Runtime assets and graphics are out of scope.",
+      "allowed_paths": [
+        "src/main/java/mods/eln/nuclear/hazard/NuclearWasteLockerEntity.java",
+        "src/test/java/mods/eln/nuclear/hazard/NuclearWasteReleaseTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java"
+      ],
+      "depends_on": [
+        "locker-native-entity"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearWasteReleaseTest"
+      ],
+      "game_tests": [
+        "nuclear_reactor_registry_additions"
+      ],
+      "assertion_case": "nuclear_reactor_registry_additions",
+      "minutes": 38
+    },
+    {
+      "id": "equipment-language-keys",
+      "title": "Supply the player text for the three equipment surfaces",
+      "base_commit": "1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6",
+      "prompt": "Read API.md Stage 06 and Stage 07Q. All values are fictional game points, slots and ticks. Use the exact Minecraft 26.3 signatures given below. Do not create any assets, renderer, GUI layout or screenshot. For the selected GameTest, add the substantive qwen assertion to the named fixture at the described phase. Use new values for each negative control so one mutation cannot explain several failures. GameTestContext.after(int, Runnable) schedules relative to the current fixture tick. ListeningPlayer is a FakePlayer with a dummy connection. Use its state or lastActionBar(), never expect real packets or call ServerPlayer.setGameMode on it. Add the new English source strings to NuclearLang.EN_US Map.ofEntries, following the existing compiled examples. Required keys are item.eln.nuclear_dosimeter, item.eln.nuclear_protective_vest, block.eln.nuclear_waste_locker, container.eln.nuclear_waste_locker, message.eln.nuclear_dosimeter.points and message.eln.nuclear_dosimeter.unavailable. Points has exactly one %s placeholder and uses fictional points. Unavailable has none. Do not run datagen; hosted integration regenerates its output after candidate review. JUnit asserts the new keys and placeholder counts. In HazardAdapter tick 4 pair the native TranslatableContents keys/args from NuclearDosimeterText.reading with their source strings and prove the unavailable string displays no number. No assets or GUI layout.",
+      "allowed_paths": [
+        "src/test/java/mods/eln/nuclear/hazard/NuclearEquipmentLanguageTest.java",
+        "src/main/java/mods/eln/gametest/cases/NuclearReactorCases.java",
+        "src/main/java/mods/eln/nuclear/NuclearLang.java"
+      ],
+      "depends_on": [
+        "dosimeter-message"
+      ],
+      "unit_tests": [
+        "mods.eln.nuclear.hazard.NuclearEquipmentLanguageTest"
+      ],
+      "game_tests": [
+        "nuclear_hazard_adapter"
+      ],
+      "assertion_case": "nuclear_hazard_adapter",
+      "minutes": 25
+    }
+  ]
+}
