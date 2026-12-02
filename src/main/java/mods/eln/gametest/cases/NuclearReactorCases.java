@@ -2,11 +2,10 @@ package mods.eln.gametest.cases;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
-import java.util.Arrays;
-import java.util.Optional;
 import mods.eln.fluid.FluidPlacement;
 import mods.eln.fluid.FluidSaves;
 import mods.eln.fluid.FluidWorld;
+import mods.eln.gametest.ListeningPlayer;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
@@ -29,6 +28,10 @@ import mods.eln.nuclear.NuclearReactorState;
 import mods.eln.nuclear.NuclearReactorStatus;
 import mods.eln.nuclear.NuclearReactorWork;
 import mods.eln.nuclear.hazard.NuclearDetectorReading;
+import mods.eln.nuclear.hazard.NuclearWasteContents;
+import mods.eln.nuclear.hazard.NuclearWasteLockerContent;
+import mods.eln.nuclear.hazard.NuclearWasteLockerEntity;
+import mods.eln.nuclear.hazard.NuclearDosimeterItem;
 import mods.eln.nuclear.hazard.NuclearDosimeterText;
 import mods.eln.nuclear.hazard.NuclearHazardData;
 import mods.eln.nuclear.hazard.NuclearHazardSettings;
@@ -37,10 +40,14 @@ import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -52,6 +59,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
@@ -63,15 +71,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -618,6 +629,10 @@ public final class NuclearReactorCases {
         private NuclearReactorFragment priorInlet;
         private NuclearReactorBinding binding;
         private int savedWork;
+        private final BlockPos lockerPos = ORIGIN.offset(-3, 0, 3);
+        private NuclearWasteLockerEntity locker;
+        private ResourceHandler<ItemResource> lockerCap;
+        private ItemStack stored;
 
         @Override public String id() { return "nuclear_reactor_chunk_eviction"; }
         @Override public int ticks() { return 285; }
@@ -633,6 +648,17 @@ public final class NuclearReactorCases {
             prior = owner(ctx, ORIGIN);
             priorInlet = (NuclearReactorFragment) ctx.level().getBlockEntity(footprint.waterInlet().position());
             binding = prior.binding();
+            ctx.floor(lockerPos.below());
+            var lockerState = NuclearWasteLockerContent.BLOCK.get().defaultBlockState();
+            ctx.level().setBlockAndUpdate(lockerPos, lockerState);
+            locker = (NuclearWasteLockerEntity) ctx.level().getBlockEntity(lockerPos);
+            lockerCap = Objects.requireNonNull(ctx.level().getCapability(Capabilities.Item.BLOCK, lockerPos, UP));
+            stored = NuclearEquipmentFixtures.spent(2, "Eviction fixture assembly");
+            try (var tx = Transaction.openRoot()) {
+                ctx.check("locker starts with a committed component-bearing stack",
+                    lockerCap.insert(0, ItemResource.of(stored), 2, tx) == 2, "");
+                tx.commit();
+            }
             ctx.after(30, () -> {
                 var menu = attachMenu(ctx, prior, player);
                 ctx.check("both housing columns are ready for native operation", prior.status().available()
@@ -645,6 +671,9 @@ public final class NuclearReactorCases {
                 var status = prior.status();
                 ctx.check("active work remains when both fixture tickets are released",
                     status.state() == NuclearReactorState.RUNNING && status.remainingWork() > 0, status.toString());
+                var reading = NuclearHazards.reading(ctx.level(), ORIGIN, HazardAdapter.ENABLED);
+                ctx.check("loaded reactor contributes a positive detector sample before eviction",
+                    reading.available() && reading.points() > 0, reading.toString());
                 player.containerMenu = player.inventoryMenu;
                 releaseHousing(ctx);
             });
@@ -663,6 +692,16 @@ public final class NuclearReactorCases {
                 var resolved = NuclearReactorController.resolve(ctx.level(), binding);
                 ctx.check("passive lookup keeps both housing chunks unloaded", resolved == null
                     && chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null, "");
+                var beforeLeft = List.copyOf(ticketStorage.getTickets(left.pack()));
+                var beforeRight = List.copyOf(ticketStorage.getTickets(right.pack()));
+                var reading = NuclearHazards.reading(ctx.level(), ORIGIN, HazardAdapter.ENABLED);
+                ctx.check("qwen hazard-source-eviction", leftUnloaded && rightUnloaded && !reading.available() && reading.points() == 0
+                    && chunks.getChunkNow(left.x(), left.z()) == null && chunks.getChunkNow(right.x(), right.z()) == null
+                    && beforeLeft.equals(List.copyOf(ticketStorage.getTickets(left.pack())))
+                    && beforeRight.equals(List.copyOf(ticketStorage.getTickets(right.pack()))), reading.toString());
+                ctx.check("eviction invalidates the held locker handler", locker.isRemoved() && !locker.bin().available()
+                    && NuclearEquipmentFixtures.refuses(lockerCap, ItemResource.of(stored))
+                    && chunks.getChunkNow(left.x(), left.z()) == null, "");
                 savedWork = prior.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("nuclear")
                     .getCompoundOrEmpty("active_charge").getIntOr("remaining_work", 0);
             });
@@ -683,7 +722,18 @@ public final class NuclearReactorCases {
                     fresh != prior && NuclearReactorController.resolve(ctx.level(), binding) == fresh && status.available()
                         && status.state() != NuclearReactorState.RUNNING && savedWork > 0 && status.remainingWork() == savedWork,
                     "work at eviction " + savedWork + ", " + status);
+                var restored = (NuclearWasteLockerEntity) ctx.level().getBlockEntity(lockerPos);
+                var items = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(lockerPos).inflate(1));
+                ctx.check("locker chunk reload preserves exact contents without emitting drops",
+                    restored != null && restored != locker && restored.bin().available()
+                        && ItemStack.matches(stored, restored.bin().contents().stack()) && items.isEmpty()
+                        && NuclearEquipmentFixtures.refuses(lockerCap, ItemResource.of(stored)), "");
             } finally {
+                if (ctx.level().getBlockEntity(lockerPos) instanceof NuclearWasteLockerEntity restored) {
+                    restored.bin().restore(NuclearWasteContents.EMPTY);
+                }
+                ctx.level().removeBlock(lockerPos, false);
+                ctx.level().removeBlock(lockerPos.below(), false);
                 ctx.level().removeBlock(ORIGIN, false);
                 for (BlockPos pos : footprint.cells()) {
                     if (pos.getY() == ORIGIN.getY()) ctx.level().removeBlock(pos.below(), false);
@@ -796,6 +846,73 @@ public final class NuclearReactorCases {
                 "positive=" + wastePositive + " emptyRejected=" + wasteEmptyRejected
                     + " fuelRejected=" + wasteFuelRejected + " markedRejected=" + wasteMarkedRejected
                     + " oversizeRejected=" + wasteOversizeRejected + " inputsUnchanged=" + wasteInputsUnchanged);
+
+            var wasteOps = ctx.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            var lockedStack = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            lockedStack.setCount(7);
+            lockedStack.set(DataComponents.CUSTOM_NAME, Component.literal("qwen sealed locker sample"));
+            lockedStack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("qwen locker lore"))));
+            var locker = new NuclearWasteContents(lockedStack);
+            lockedStack.setCount(1);
+            lockedStack.remove(DataComponents.CUSTOM_NAME);
+            boolean ownsCopy = locker.stack().getCount() == 7
+                && Component.literal("qwen sealed locker sample").equals(locker.stack().get(DataComponents.CUSTOM_NAME));
+            var savedLocker = (CompoundTag) NuclearWasteContents.CODEC.encodeStart(wasteOps, locker).getOrThrow();
+            boolean schemaVersionOne = savedLocker.getInt("version").orElseThrow() == NuclearWasteContents.VERSION;
+            boolean enclosedCount = savedLocker.getCompound("stack")
+                .map(stackTag -> stackTag.get("count"))
+                .map(countTag -> countTag instanceof IntTag count && count.value() == 7)
+                .orElse(false);
+            NuclearWasteContents reloaded = NuclearWasteContents.CODEC.parse(wasteOps, savedLocker).result().orElse(null);
+            boolean reloadedCount = reloaded != null && reloaded.stack().getCount() == 7;
+            boolean componentsRetained = reloaded != null
+                && Component.literal("qwen sealed locker sample").equals(reloaded.stack().get(DataComponents.CUSTOM_NAME))
+                && reloaded.stack().get(DataComponents.LORE) != null
+                && List.of(Component.literal("qwen locker lore")).equals(reloaded.stack().get(DataComponents.LORE).lines());
+            boolean copyMutationIsolated = false;
+            if (reloaded != null) {
+                var handedOut = reloaded.stack();
+                handedOut.setCount(3);
+                copyMutationIsolated = handedOut.getCount() == 3 && reloaded.stack().getCount() == 7;
+            }
+
+            var freshFuelControl = NuclearContent.FUEL_ASSEMBLY.toStack();
+            freshFuelControl.setCount(3);
+            freshFuelControl.set(DataComponents.CUSTOM_NAME, Component.literal("qwen fresh fuel control"));
+            var freshFuelSchema = new CompoundTag();
+            freshFuelSchema.putInt("version", NuclearWasteContents.VERSION);
+            freshFuelSchema.put("stack", ItemStack.OPTIONAL_CODEC.encodeStart(wasteOps, freshFuelControl).getOrThrow());
+            boolean freshFuelNeverAwarded = NuclearWasteContents.CODEC.parse(wasteOps, freshFuelSchema).isError();
+
+            var forgedGradeControl = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            forgedGradeControl.setCount(5);
+            forgedGradeControl.set(NuclearGrade.COMPONENT.get(), 2);
+            var forgedGradeSchema = new CompoundTag();
+            forgedGradeSchema.putInt("version", NuclearWasteContents.VERSION);
+            forgedGradeSchema.put("stack", ItemStack.OPTIONAL_CODEC.encodeStart(wasteOps, forgedGradeControl).getOrThrow());
+            boolean forgedGradeNeverAwarded = NuclearWasteContents.CODEC.parse(wasteOps, forgedGradeSchema).isError();
+
+            ctx.check("qwen waste-storage-codec",
+                ownsCopy && schemaVersionOne && enclosedCount && reloadedCount && componentsRetained
+                    && copyMutationIsolated && freshFuelNeverAwarded && forgedGradeNeverAwarded,
+                "ownsCopy=" + ownsCopy + " version=" + schemaVersionOne + " count=" + enclosedCount
+                    + " reloadedCount=" + reloadedCount + " components=" + componentsRetained
+                    + " copyIsolated=" + copyMutationIsolated + " freshFuelRejected=" + freshFuelNeverAwarded
+                    + " forgedGradeRejected=" + forgedGradeNeverAwarded);
+            ctx.check("the locker value owns its own copy of the stored stack", ownsCopy,
+                "count=" + locker.stack().getCount());
+            ctx.check("the waste storage schema is version 1 and preserves the enclosed count",
+                schemaVersionOne && enclosedCount, "version=" + schemaVersionOne + " count=" + enclosedCount);
+            ctx.check("decode preserves the enclosed count and unrelated components",
+                reloadedCount && componentsRetained, "count=" + reloadedCount + " components=" + componentsRetained);
+            ctx.check("mutating a handed-out copy leaves the locked value intact", copyMutationIsolated,
+                "locked=" + (reloaded == null ? null : reloaded.stack().getCount()));
+            ctx.check("a fresh fuel assembly is never awarded through the waste codec", freshFuelNeverAwarded, "");
+            ctx.check("a spent assembly carrying a forged grade is never awarded", forgedGradeNeverAwarded, "");
+            NuclearEquipmentFixtures.registrations(ctx);
+            NuclearEquipmentFixtures.binAndTransactions(ctx);
+            NuclearEquipmentFixtures.menu(ctx);
+            NuclearEquipmentFixtures.locker(ctx, ctx.at(4, 1, 1));
         }
 
         @Override
@@ -1137,7 +1254,7 @@ public final class NuclearReactorCases {
 
         private void verifyAutomation(TestContext ctx) {
             var pos = reactor.getBlockPos();
-            var caps = new java.util.ArrayList<net.neoforged.neoforge.transfer.ResourceHandler<ItemResource>>();
+            var caps = new java.util.ArrayList<ResourceHandler<ItemResource>>();
             for (var side : net.minecraft.core.Direction.values()) {
                 caps.add(Objects.requireNonNull(
                     ctx.level().getCapability(Capabilities.Item.BLOCK, pos, side),
@@ -1709,21 +1826,22 @@ public final class NuclearReactorCases {
                 var cold = NuclearHazards.reading(world, pos, ENABLED);
                 ctx.check("cold housing reads zero, and disabled sampling reports unavailable",
                     cold.available() && cold.points() == 0 && !disabled.available() && disabled.points() == 0, "");
+                NuclearHazardFixtures.language(ctx, cold, disabled);
                 var zeroText = NuclearDosimeterText.reading(cold);
                 ctx.check("qwen dosimeter-message",
-                    zeroText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    zeroText.getContents() instanceof TranslatableContents t
                         && "message.eln.nuclear_dosimeter.points".equals(t.getKey())
                         && Arrays.equals(t.getArgs(), new Object[]{0}),
                     String.valueOf(zeroText));
                 var positiveText = NuclearDosimeterText.reading(new NuclearDetectorReading(4L, true, 47));
                 ctx.check("positive dosimeter reading carries its bounded points argument",
-                    positiveText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    positiveText.getContents() instanceof TranslatableContents t
                         && "message.eln.nuclear_dosimeter.points".equals(t.getKey())
                         && Arrays.equals(t.getArgs(), new Object[]{47}),
                     String.valueOf(positiveText));
                 var unavailableText = NuclearDosimeterText.reading(disabled);
                 ctx.check("unavailable dosimeter reading uses the dedicated argument-free key",
-                    unavailableText.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    unavailableText.getContents() instanceof TranslatableContents t
                         && "message.eln.nuclear_dosimeter.unavailable".equals(t.getKey())
                         && t.getArgs().length == 0,
                     String.valueOf(unavailableText));
@@ -1740,11 +1858,44 @@ public final class NuclearReactorCases {
                 ctx.check("detector uses the live loaded source and Manhattan distance without changing exposure",
                     local.available() && local.points() == 4 && player.getData(NuclearHazards.EXPOSURE).points() == 0,
                     local.toString());
+                NuclearHazardFixtures.framing(ctx, player, local);
+                NuclearHazardFixtures.nativeDosimeter(ctx, player);
+                NuclearHazardFixtures.gameModes(ctx, player.position(), local.points(), ENABLED);
+                NuclearHazardFixtures.vest(ctx, player.position(), local.points(), ENABLED);
+                NuclearHazardFixtures.bounds(ctx, pos, ENABLED);
+                var token = Items.CLOCK.getDefaultInstance();
+                var listener = (ListeningPlayer) player;
+                var firstBars = listener.actionBar.size();
+                var first = NuclearDosimeterItem.sample(player, token, ENABLED);
+                var firstBar = listener.lastActionBar();
+                ctx.check("qwen dosimeter-server-use",
+                    first == InteractionResult.SUCCESS
+                        && NuclearDosimeterText.reading(local).getString().equals(firstBar)
+                        && listener.actionBar.size() == firstBars + 1
+                        && player.getCooldowns().isOnCooldown(token)
+                        && player.getData(NuclearHazards.EXPOSURE).points() == 0,
+                    "result=" + first + ", bar=" + firstBar + ", exposure=" + player.getData(NuclearHazards.EXPOSURE).points());
+                var second = NuclearDosimeterItem.sample(player, token, ENABLED);
+                ctx.check("a repeated dosimeter use inside the native cooldown is gated and does not re-report",
+                    second == InteractionResult.PASS
+                        && listener.actionBar.size() == firstBars + 1
+                        && player.getCooldowns().isOnCooldown(token)
+                        && player.getData(NuclearHazards.EXPOSURE).points() == 0,
+                    "result=" + second + ", bars=" + listener.actionBar.size() + ", exposure=" + player.getData(NuclearHazards.EXPOSURE).points());
+                var probe = Items.COMPASS.getDefaultInstance();
+                var disabled = NuclearDosimeterItem.sample(player, probe, new NuclearHazardSettings(false, false, 20, 100, 4));
+                ctx.check("a dosimeter use while the adapter is disabled reports unavailable and still cools down",
+                    disabled == InteractionResult.SUCCESS
+                        && NuclearDosimeterText.reading(new NuclearDetectorReading(0, false, 0)).getString().equals(listener.lastActionBar())
+                        && player.getCooldowns().isOnCooldown(probe)
+                        && player.getData(NuclearHazards.EXPOSURE).points() == 0,
+                    "result=" + disabled + ", bar=" + listener.lastActionBar() + ", exposure=" + player.getData(NuclearHazards.EXPOSURE).points());
                 player.getInventory().setItem(0, NuclearContent.FUEL_ROD.toStack());
                 NuclearHazards.applySample(player, ENABLED);
                 int points = player.getData(NuclearHazards.EXPOSURE).points();
                 ctx.check("server sampling adds the ambient and exact carried-stack contributions",
                     points == 6, "exposure points=" + points + ", mode=" + player.gameMode());
+                NuclearHazardFixtures.playerSave(ctx, player);
                 ctx.check("physical owner controls can still stop with hazards available",
                     action(player, (NuclearReactorMenu) player.containerMenu, 1), reactor.status().toString());
                 player.containerMenu = player.inventoryMenu;
@@ -1789,6 +1940,7 @@ public final class NuclearReactorCases {
                 !NuclearReactorController.isLoaded(world, absent)
                     && !NuclearHazards.reading(world, absent, ENABLED).available()
                     && !NuclearReactorController.isLoaded(world, absent), "");
+            NuclearHazardFixtures.markers(ctx, origin(ctx), binding, data, ENABLED);
             ctx.level().removeBlock(reactor.getBlockPos(), false);
         }
     }

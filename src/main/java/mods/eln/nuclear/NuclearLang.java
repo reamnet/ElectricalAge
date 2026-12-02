@@ -4,6 +4,13 @@ import java.util.Map;
 
 public final class NuclearLang {
     public static final Map<String, String> EN_US = Map.ofEntries(
+        Map.entry("item.eln.nuclear_dosimeter", "Dosimeter"),
+        Map.entry("item.eln.nuclear_protective_vest", "Protective Vest"),
+        Map.entry("item.eln.nuclear_protective_vest.desc", "Wear in the chest slot to reduce exposure by up to 6 points per sample."),
+        Map.entry("block.eln.nuclear_waste_locker", "Waste Locker"),
+        Map.entry("container.eln.nuclear_waste_locker", "Waste Locker"),
+        Map.entry("message.eln.nuclear_dosimeter.points", "Ambient exposure: %s points"),
+        Map.entry("message.eln.nuclear_dosimeter.unavailable", "Ambient reading unavailable"),
         Map.entry("block.eln.nuclear_ore", "Uranium Ore"),
         Map.entry("block.eln.deepslate_nuclear_ore", "Deepslate Uranium Ore"),
         Map.entry("item.eln.nuclear_raw_ore", "Raw Uranium Ore"),

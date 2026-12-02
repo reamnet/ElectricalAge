@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:leather_chestplate",
+    "eln:alloy_plate",
+    "eln:alloy_plate"
+  ],
+  "result": {
+    "id": "eln:nuclear_protective_vest",
+    "count": 1
+  }
+}

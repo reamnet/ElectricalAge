@@ -20,13 +20,15 @@ public final class NuclearHazardData extends SavedData {
     public static final int MAX_MARKERS = 4096;
     static final int MARKER_STRENGTH = 24;
 
-    private record Marker(NuclearFailureReceipt receipt, int radius) {
+    private record Marker(NuclearFailureReceipt receipt, int radius, boolean active) {
         static final Codec<Marker> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             NuclearFailureReceipt.CODEC.fieldOf("receipt").forGetter(Marker::receipt),
-            Codec.intRange(0, NuclearHazardSource.MAX_RADIUS).fieldOf("radius").forGetter(Marker::radius)
+            Codec.intRange(0, NuclearHazardSource.MAX_RADIUS).fieldOf("radius").forGetter(Marker::radius),
+            Codec.BOOL.optionalFieldOf("active", true).forGetter(Marker::active)
         ).apply(instance, Marker::new));
 
         int sample(ServerLevel world, BlockPos position, int radiusCap) {
+            if (!active) return 0;
             var binding = receipt.binding();
             if (!binding.dimension().equals(world.dimension().identifier())) return 0;
             int strength = new NuclearHazardSource(binding, MARKER_STRENGTH, Math.min(radius, radiusCap)).sample(position);
@@ -51,7 +53,15 @@ public final class NuclearHazardData extends SavedData {
     boolean latch(NuclearReactorBinding binding, long tick, NuclearHazardSettings settings) {
         if (markers.containsKey(binding.identity()) || markers.size() >= MAX_MARKERS) return false;
         var receipt = new NuclearFailureReceipt(binding, tick);
-        markers.put(receipt.eventId(), new Marker(receipt, settings.radiusCap()));
+        markers.put(receipt.eventId(), new Marker(receipt, settings.radiusCap(), true));
+        setDirty();
+        return true;
+    }
+
+    public boolean clearMarker(UUID identity) {
+        var marker = markers.get(identity);
+        if (marker == null || !marker.active()) return false;
+        markers.put(identity, new Marker(marker.receipt(), marker.radius(), false));
         setDirty();
         return true;
     }

@@ -1,6 +1,8 @@
 package mods.eln.nuclear;
 
 import mods.eln.Eln;
+import mods.eln.nuclear.hazard.NuclearHazardEquipment;
+import mods.eln.nuclear.hazard.NuclearWasteLockerContent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -40,6 +42,8 @@ public final class NuclearContent {
     public static void register(IEventBus modBus) {
         NuclearGrade.register(modBus);
         NuclearReactorContent.register(modBus);
+        NuclearHazardEquipment.register(modBus);
+        NuclearWasteLockerContent.register(modBus);
         mods.eln.nuclear.hazard.NuclearHazards.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
@@ -61,5 +65,8 @@ public final class NuclearContent {
     public static void addCreativeItems(CreativeModeTab.Output output) {
         ITEMS.getEntries().forEach(holder -> output.accept(holder.get()));
         NuclearReactorContent.addCreativeItems(output);
+        output.accept(NuclearHazardEquipment.DOSIMETER.get());
+        output.accept(NuclearHazardEquipment.VEST.get());
+        output.accept(NuclearWasteLockerContent.ITEM.get());
     }
 }

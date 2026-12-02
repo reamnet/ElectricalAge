@@ -1,6 +1,5 @@
 package mods.eln.nuclear.hazard;
 
-import java.util.List;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
 

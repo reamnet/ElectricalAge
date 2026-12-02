@@ -105,9 +105,12 @@ public final class NuclearHazards {
         }
     }
 
+    public static boolean acceptsExposure(GameType mode) {
+        return mode == GameType.SURVIVAL || mode == GameType.ADVENTURE;
+    }
+
     public static void applySample(ServerPlayer player, NuclearHazardSettings settings) {
-        var mode = player.gameMode();
-        if (!settings.enabled() || (mode != GameType.SURVIVAL && mode != GameType.ADVENTURE)) return;
+        if (!settings.enabled() || !acceptsExposure(player.gameMode())) return;
         var reading = reading(player.level(), player.blockPosition(), settings);
         if (!reading.available()) return;
         var inventory = player.getInventory();

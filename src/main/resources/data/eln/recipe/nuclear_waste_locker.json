@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "eln:alloy_plate",
+    "C": "minecraft:chest",
+    "L": "minecraft:lever"
+  },
+  "pattern": [
+    " A ",
+    "ACL",
+    " A "
+  ],
+  "result": {
+    "id": "eln:nuclear_waste_locker",
+    "count": 1
+  }
+}

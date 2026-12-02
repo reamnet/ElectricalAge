@@ -28,6 +28,8 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ElnModels implements DataProvider {
     static final Set<String> HANDHELD = Set.of();
+    private static final Set<String> AUTHORED_EQUIPMENT = Set.of(
+        "nuclear_dosimeter", "nuclear_protective_vest", "nuclear_waste_locker");
 
     final PackOutput output;
     final List<String> missing = new ArrayList<>();
@@ -98,7 +100,7 @@ public class ElnModels implements DataProvider {
             var id = BuiltInRegistries.BLOCK.getKey(b);
             if (!id.getNamespace().equals(Eln.MODID)) continue;
             String name = id.getPath();
-            if (name.equals("nuclear_ore") || name.equals("deepslate_nuclear_ore")) continue; // Authored nuclear assets.
+            if (name.equals("nuclear_ore") || name.equals("deepslate_nuclear_ore") || AUTHORED_EQUIPMENT.contains(name)) continue; // Authored nuclear assets.
             String model;
             if (b instanceof mods.eln.ore.OreBlock ore) {
                 String tex = iconTexture(ore.descriptor.getIconName(), true);
@@ -179,6 +181,7 @@ public class ElnModels implements DataProvider {
         for (var h : ElnRegistry.ALL_ITEMS) {
             Item item = h.get();
             String name = BuiltInRegistries.ITEM.getKey(item).getPath();
+            if (AUTHORED_EQUIPMENT.contains(name)) continue;
             String model = "eln:item/" + name;
             Object d = item instanceof IDescriptorItem di ? di.getEaDescriptor() : null;
             boolean equipmentGui = d instanceof mods.eln.transparentnode.kitchen.KitchenDescriptor

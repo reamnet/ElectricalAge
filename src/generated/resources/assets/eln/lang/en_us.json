@@ -246,6 +246,7 @@
   "block.eln.nuclear_reactor": "Reactor Controller",
   "block.eln.nuclear_reactor_fragment": "Reactor Housing",
   "block.eln.nuclear_rod_former": "Nuclear Rod Former",
+  "block.eln.nuclear_waste_locker": "Waste Locker",
   "block.eln.off_grid_inverter_charger": "Off-grid Inverter Charger",
   "block.eln.old_480v_arc_furnace": "Old 480V Arc Furnace",
   "block.eln.one_way_boost_buck_vdc_dc_converter": "One-way Boost/Buck vDC/DC Converter",
@@ -367,6 +368,7 @@
   "block.eln.wire_insulator": "Wire Insulator",
   "block.eln.wire_roller": "Wire Roller",
   "container.eln.electric_bike": "Bike Trunk",
+  "container.eln.nuclear_waste_locker": "Waste Locker",
   "death.attack.eln.scald": "%1$s was scalded by steam",
   "death.attack.eln.scald.player": "%1$s was scalded by steam while fighting %2$s",
   "eln.headlamp.none": "No headlamp worn, no flashlight in hand",
@@ -1155,8 +1157,11 @@
   "item.eln.nuclear_alarm": "Nuclear Alarm",
   "item.eln.nuclear_centrifuge": "Nuclear Centrifuge",
   "item.eln.nuclear_concentrate": "Reactor Concentrate",
+  "item.eln.nuclear_dosimeter": "Dosimeter",
   "item.eln.nuclear_fuel_assembly": "Reactor Fuel Assembly",
   "item.eln.nuclear_fuel_rod": "Reactor Fuel Rod",
+  "item.eln.nuclear_protective_vest": "Protective Vest",
+  "item.eln.nuclear_protective_vest.desc": "Wear in the chest slot to reduce exposure by up to 6 points per sample.",
   "item.eln.nuclear_raw_ore": "Raw Uranium Ore",
   "item.eln.nuclear_reactor": "Reactor Kit",
   "item.eln.nuclear_rod_blank": "Reactor Rod Blank",
@@ -1542,5 +1547,7 @@
   "key.eln.radar_low_up": "Radar goggles: band's low edge up",
   "key.eln.wrench": "Wrench (hold: a switch's screen on click; the chisel's brush menu)",
   "message.eln.electric_bike.flat_battery": "The battery is flat: pedalling only",
-  "message.eln.electric_bike.no_battery": "No battery: pedalling only"
+  "message.eln.electric_bike.no_battery": "No battery: pedalling only",
+  "message.eln.nuclear_dosimeter.points": "Ambient exposure: %s points",
+  "message.eln.nuclear_dosimeter.unavailable": "Ambient reading unavailable"
 }
