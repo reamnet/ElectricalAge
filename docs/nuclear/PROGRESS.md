@@ -403,3 +403,59 @@ python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 18 --limit 22 -
 python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 2 --limit 2 --only waste-storage-codec exposure-player-save
 python3 tools/nuclear/run-qwen-verified.py "${queue[@]}" --hours 18 --limit 22
 ```
+
+## Stage 07Q hosted integration
+
+The development branch started clean at Terra's `4944645de9e4fe0268e13c35d625702d35246212`, with the verified Stage 06 checkpoint `cc9e56427a5ba69cbb24e2990cf36f1f0fe2f35b` and the audited manifest revision `eb28efc0b6a6bcaf68b25f211e6543738fb4621d` in its ancestry. The queue retained the `1e9c0c39ac5b8607b6bc4548e35fa24e39850ea6` implementation pin. Its saved 22-entry manifest matches the tasks in the committed manifest. The local runner and validation processes had exited before hosted validation. The run ledger contains seven results and ends after the dosimeter-message recovery. The dosimeter-server-use worktree contains untracked source and a truncated compile log, with no final result, JUnit report, dedicated result or candidate commit. The original and recovery worktrees, untracked source, prompts and diagnostics remain in `../ElectricalAge-nuclear-qwen-runs/stage07q-20261201-225522-36921/`.
+
+| Assignment | Local result | Integrated disposition |
+|---|---|---|
+| `waste-storage-codec` | Original and diagnostic compile failed | Hosted recovery of the copied stack and versioned format. Decode validates a raw saved record before creating the checked public value. The native fixture uses `ItemLore` and the installed lowercase `count` field. |
+| `waste-native-container` | Blocked | Hosted one-slot native bin with independent snapshots and a committed dirty notification. |
+| `waste-native-slot` | Blocked | Hosted chamber slot shares the bin's acceptance and availability checks. |
+| `waste-automation-commit` | Blocked | Hosted sided native wrapper with exact resource matching and commit and rollback coverage. |
+| `waste-menu-transfer` | Blocked | Hosted menu uses the chamber first, then 27 main inventory slots and nine hotbar slots. |
+| `waste-save-after-rollback` | Blocked | Hosted component-preserving round trip with a separate untouched bin and committed extraction. |
+| `dosimeter-message` | Diagnostic recovery passed | Reviewed `1cda32957736ef1cd86f21c6e8e77d222fa94186` and applied it as `a5b650825`. Three JUnit checks and the named dedicated assertion passed in the original recovery. |
+| `dosimeter-server-use` | Interrupted during compiler output | Hosted recovery of the retained item and unit draft. It checks the cooldown before reading, compares translated action-bar content and counts messages from before the use. |
+| `dosimeter-packet-boundary` | Unattempted | Hosted framing and truncation tests retain the 13-byte value contract. |
+| `vest-equippable-properties` | Unattempted | Hosted chest component, stack limit and equipment asset key. |
+| `exposure-player-save` | Unattempted | Hosted native fake-player save/load and independent corrupt-field coverage. |
+| `exposure-game-modes` | Unattempted | Hosted explicit survival and adventure predicate with all four native modes exercised. |
+| `hazard-source-eviction` | Unattempted | Hosted passive detector coverage before and after actual chunk eviction, with both ticket lists compared. |
+| `marker-persisted-cap` | Unattempted | Hosted full-capacity, oversized-save and first-receipt coverage. |
+| `marker-receipt-tombstone` | Unattempted | Hosted idempotent clear, backward-compatible active flag and persistent duplicate suppression. |
+| `marker-cross-dimension` | Unattempted | Hosted same-data lookup against the loaded Overworld and Nether, plus receipt codec coverage. |
+| `hazard-runtime-bounds` | Unattempted | Hosted point-cap, radius-zero and disabled controls on real samples. |
+| `equipment-native-registration` | Unattempted | Hosted additive dosimeter and vest registrations with exact ID and equipment checks. |
+| `vest-native-integration` | Unattempted | Hosted one protective tag entry and native carried, equipped, removed and ordinary-chest controls. |
+| `locker-native-entity` | Unattempted | Hosted additive block, item, entity and menu, loaded owner checks and native ValueInput/ValueOutput storage. |
+| `locker-break-release` | Unattempted | Hosted one-time exact release under the normal block drop rule, with replacement and unload controls. |
+| `equipment-language-keys` | Unattempted | Hosted localized names, GUI title and two bounded readings, plus the vest tooltip. |
+
+The two codec attempts first failed record-builder inference. The original also used a noncanonical record constructor and passed a list to the native lore component. The recovery fixed the lore call but still left the builder inferred as `Object` and would have validated after calling the rejecting constructor. The hosted fix retains defensive copies, uses a typed saved record and validates before construction. Empty, null, missing, unknown and fractional version tests use the installed NBT and JSON operations. The dosimeter recovery and integration use the current branch's owner-only exposure sync and frozen-clock guard.
+
+The equipment integration checkpoint `1a665eefc` uses Terra's existing textures, equipment asset, CAD model and fixed GUI. Slot 0 maps directly to `spent`; the native player rows and hotbar follow the authored inventory rectangle in the 176 × 136 panel. The locker hull, latch outline, interaction region and single rendered part use the same facing. The particle-only block model stays available to vanilla hit and break effects. Existing registry IDs and goldens remain at their Stage 06 versions. The three recipes use copper and a power resistor for the dosimeter, a leather chestplate and alloy plates for the vest, and a chest, lever and alloy plates for the locker. Each unlocks from an ingredient available before the first spent assembly.
+
+The focused JUnit run passed 216 tests with one skip, and the final development dedicated selection passed all five required tests, including all 22 manifest-named assertions. Logs and the clean archive live in `build/nuclear-stage07/`.
+
+### Stage 07 exact-package and native acceptance
+
+The clean archive embeds `1a665eefc90e` from `1a665eefc90ebe7529c6dad4adbcd8e4cc8f4482`. It is 40,155,128 bytes and its SHA-256 is `b296b4d6a3735fc220757629de8a1e12c2173628175d0acaadf7dd0ea465734a`. The exact file is `build/nuclear-stage07/eln-26.3-0.1.0-port.jar`. The dedicated GameTest install, both native clients and both live server launches used byte-identical copies. The archive contains 26 audited equipment resource entries. The existing registry manifest matches the Stage 06 checkpoint in both the source tree and archive.
+
+- Packaged nuclear selection passed all 62 required cases. `assignment-evidence.tsv` pairs every manifest task with its focused JUnit XML and passing dedicated assertion. The native recipe audit found zero clashes across 2,023 recipes. Both legacy registry checks passed.
+- The dedicated fixtures exercised checked copies, exact component equality, commit and rollback, save after a rolled-back extraction, real eviction and reload, cached handler invalidation, and replacement with an empty owner. They verified that two viewers' menu click paths refuse mutation while a transfer is open. The release unit test checks the empty path. The dedicated and live cases cover a positive release with exact count and components.
+- The two normal clients joined a disposable copy of the Stage 06 world. The physical controller at `30 63 8` retained UUID `4b21df9a-70ff-4703-96e6-40d6922e8e79`. The dosimeter showed 0 points in the quiet area and 19 points next to the saved marker, using the main and off hand respectively. Reconnection after the exposure-disabled restart showed the native unavailable action bar message.
+- Native item use placed the locker in all four facings. The dedicated fixture checked the corresponding hull, outline, front face and latch region for each facing. The clients opened the east and west latches and the rear click left the world view open. Native F2 captures show the original item icons, held and dropped items, the latch and particles, and both GUI scales with a localized title and the server-synced item tooltip. The slim and wide client profiles each rendered the vest on their peer. Both used the native equip action and the wearer removed the vest through the inventory. The second player's chest stack survived restart.
+- Two survival viewers opened the same locker. A normal click inserted Alpha ×3, the second viewer's Beta ×2 and stick shift-clicks were refused, and two extraction attempts yielded a single Alpha ×3 in the second player's inventory. A hopper inserted Epsilon into another locker while the menu stayed open and the slot updated. Moving the viewer out of reach closed the menu. An independent hopper retained fresh fuel when it tried to insert into the locker. The live recipe book acquired all three recipes when the player received alloy plates and a power resistor.
+- The first sustained mining attempt also broke a floor cell behind the locker and yielded an incomplete drop observation. The controlled repeat used a single locker over a thick floor. A normal player break emitted one locker item and exactly the stored named two-item stack. The earlier native screenshot captures the authored block-particle swatch during mining. The dedicated fixtures also cover native block removal and same-position replacement. Native save and restart preserved Gamma ×2 and Delta ×4 in separate lockers, including both names, and retained the second player's equipped vest.
+
+The command transcripts, including the controlled mining run, are `live-menu.log`, `live-automation.log`, `live-equipment.log`, `live-physical-break-control.log` and `live-restart.log` beneath `build/nuclear-stage07/`. The same directory holds the F2 captures, launches, package proofs and native saves.
+
+### Stage 07 regression and reproducibility
+
+The isolated checkout at `1a665eefc90e` passed `:build`. The full root JUnit run passed 1,629 tests across 287 suites with six skips. Gradle retrieved the unchanged CAD and fluid-core results from cache, with 18 and 102 passes respectively and two fluid-core skips. The isolated build reproduced the production JAR byte for byte. Both datagen runs wrote zero files, all 4,523 generated-tree hashes matched, and the isolated checkout stayed clean. The three packaged configuration selections each passed both required cases.
+
+### Stage 08 release handoff
+
+Prepare the release notes and distribution metadata for the pinned Minecraft, NeoForge and Java versions. Document the default-off fictional settings, survival recipes, saved-data compatibility and the established regression exceptions. The final distribution install should exercise the archive on a fresh survival world and a copy of a released save, including a longer multiplayer and plant soak. The short grade-3 turbine route and long unattended operation remain open plant balance checks. Player or operator marker cleanup and automatic ageing remain separate gameplay policy decisions. The production archive is available locally for release review.

@@ -161,7 +161,7 @@ A loaded reactor entering FAILED can register one 24-point marker through `Nucle
 
 ### Stage 07Q supporting equipment
 
-The planned equipment IDs are `eln:nuclear_dosimeter`, `eln:nuclear_protective_vest` and `eln:nuclear_waste_locker`. Supporting code may use these IDs in its planned registration. Hosted integration owns creative and survival exposure after asset and gameplay acceptance.
+The registered equipment IDs are `eln:nuclear_dosimeter`, `eln:nuclear_protective_vest` and `eln:nuclear_waste_locker`. All three have creative entries, survival recipes and recipe unlocks.
 
 - The dosimeter reports the ambient reading at the holder's feet on normal use. It reports unavailable explicitly and uses the native item cooldown for 20 ticks. It uses the server action bar, and a client preview or unrelated packet cannot change the reading or player exposure. Keep the accumulated player exposure attachment separate from the ambient number shown by the tool.
 - The vest occupies the chest slot. Only its equipped stack counts toward the existing tag-driven 6-point rating. It uses native equippable stack data. The current protection contract has no additional wear, custom packet or maintenance slot.
