@@ -13,7 +13,13 @@ class CordStateTest {
         val a=CordAnchor(0,BlockPos(12,64,-8),UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"),Direction.ZP,CordRating.V240_30,1)
         assertEquals(a,CordAnchor.read(a.write()))
         val t=a.write();t.putString("rating","future");assertNull(CordAnchor.read(t));t.putString("rating","V240_30");t.putInt("socket",6);assertNull(CordAnchor.read(t))
-        t.putInt("socket",0);t.putInt("facing",Direction.YP.int);assertNull(CordAnchor.read(t));assertNull(CordAnchor.read(CompoundTag()))
+        for(front in listOf(Direction.YP,Direction.YN)) {
+            val oriented=a.copy(front=front,socket=0)
+            assertEquals(oriented,CordAnchor.read(oriented.write()))
+            assertNull(CordAnchor.read(oriented.copy(recessed=true).write()))
+            assertNull(CordAnchor.read(oriented.copy(rating=CordRating.V240,cabinet=true).write()))
+        }
+        assertNull(CordAnchor.read(CompoundTag()))
     }
     @Test fun recessedAnchorsRetainTheirPhysicalPlaneAndRejectImpossibleSocketKinds() {
         for(front in listOf(Direction.XN,Direction.XP,Direction.ZN,Direction.ZP)) {

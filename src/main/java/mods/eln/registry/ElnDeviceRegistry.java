@@ -99,7 +99,7 @@ public final class ElnDeviceRegistry {
         transparentNodeItem.addDescriptor(4480,new mods.eln.transparentnode.fabricator.FabricatorDescriptor(TR_NAME(Type.NONE,"Fabricator")));
         String[] fabricationParts={"Silicon Wafer","Transistor","NTC Thermistor","Nibble Memory Chip","Arithmetic Logic Unit"};
         for(int i=0;i<fabricationParts.length;i++) sharedItem.addElement(8064+i,new mods.eln.generic.GenericItemUsingDamageDescriptor(TR_NAME(Type.NONE,fabricationParts[i]),fabricationParts[i]));
-        transparentNodeItem.addDescriptor(7968, new mods.eln.transparentnode.cord.OutletDescriptor(mods.eln.transparentnode.cord.CordRating.V120, false));
+        transparentNodeItem.addWithoutRegistry(7968, new mods.eln.transparentnode.cord.OutletDescriptor(mods.eln.transparentnode.cord.CordRating.V120, false));
         sharedItem.addElement(7874, new mods.eln.transparentnode.cord.CordDescriptor(TR_NAME(Type.NONE,"Flexible Appliance Cord"), mods.eln.transparentnode.cord.CordRating.V120));
         transparentNodeItem.addDescriptor(7969, new mods.eln.transparentnode.cord.OutletDescriptor(mods.eln.transparentnode.cord.CordRating.V240, false));
         sharedItem.addElement(7875, new mods.eln.transparentnode.cord.CordDescriptor(TR_NAME(Type.NONE,"240 V Appliance Cord"), mods.eln.transparentnode.cord.CordRating.V240));

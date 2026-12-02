@@ -1,10 +1,14 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    "eln:experimental_wall_outlet",
-    "eln:experimental_wall_outlet",
-    "eln:experimental_wall_outlet",
-    "eln:iron_plate"
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:copper_cable",
+    "P": "eln:iron_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CCC",
+    "RPR",
+    "PPP"
   ],
   "result": {
     "id": "eln:six_socket_power_strip"

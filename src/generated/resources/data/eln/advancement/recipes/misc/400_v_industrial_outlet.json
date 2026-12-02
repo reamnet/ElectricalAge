@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "eln:experimental_wall_outlet"
+            "items": "eln:240_v_wall_outlet"
           }
         ]
       },

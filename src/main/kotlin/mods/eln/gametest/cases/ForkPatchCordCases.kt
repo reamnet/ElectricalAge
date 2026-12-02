@@ -546,21 +546,25 @@ object ForkPatchCordCases {
             tab.buildContents(net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(c.level().enabledFeatures(), false, c.level().registryAccess()))
             for (id in ids + 7991) {
                 val stack = requireNotNull(Eln.transparentNodeItem.getDescriptor(id)).newItemStack()
-                c.check("cord outlet is listed in the Electrical Age creative tab", tab.contains(stack), "$id: $stack")
+                val visible=id!=7968
+                c.check("outlet creative and JEI visibility matches its gameplay availability",tab.contains(stack)==visible
+                    && mods.eln.compat.JeiPages.hidden().contains(stack.item)!=visible,"$id: $stack")
             }
             fun craft(inputs: List<ItemStack>,width: Int=inputs.size,height: Int=1): ItemStack {
                 val input=net.minecraft.world.item.crafting.CraftingInput.of(width,height,inputs)
                 return c.level().recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,c.level()).map { it.value().assemble(input) }.orElse(ItemStack.EMPTY)
             }
             fun checkRecipe(name: String,inputs: List<ItemStack>,width: Int=inputs.size,height: Int=1) { val out=craft(inputs,width,height);c.check("cord crafting: actual native manager preserves source recipe",out.item===item(name).item && out.count==1,"$name -> $out") }
-            checkRecipe("Experimental Wall Outlet",listOf(ItemStack.EMPTY,item("Iron Plate"),ItemStack.EMPTY,item("Copper Cable"),ItemStack(Items.REDSTONE),item("Copper Cable"),ItemStack.EMPTY,item("Iron Plate"),ItemStack.EMPTY),3,3)
+            val oldOutletGrid=listOf(ItemStack.EMPTY,item("Iron Plate"),ItemStack.EMPTY,item("Copper Cable"),ItemStack(Items.REDSTONE),item("Copper Cable"),ItemStack.EMPTY,item("Iron Plate"),ItemStack.EMPTY)
+            c.check("retired outlet's recipe no longer crafts it",craft(oldOutletGrid,3,3).item!==item("Experimental Wall Outlet").item,"")
             checkRecipe("Flexible Appliance Cord",listOf(item("Copper Cable"),item("Copper Cable"),item("Rubber")))
             val dyeNames=listOf("purple","light_gray","green","red","black","yellow","cyan");var i=0
             fun dye(name: String)=ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(name+"_dye")))
-            for(r in CordRating.entries.filter { it.industrial }) { val d=dye(dyeNames[i++]);checkRecipe(r.cordName,listOf(item("Flexible Appliance Cord"),item("Rubber"),d));checkRecipe(r.outletName,listOf(item("Experimental Wall Outlet"),item("Iron Plate"),d.copy())) }
-            checkRecipe("240 V Wall Outlet",listOf(item("Experimental Wall Outlet"),dye("orange")));checkRecipe("240 V Appliance Cord",listOf(item("Flexible Appliance Cord"),dye("orange")))
+            for(r in CordRating.entries.filter { it.industrial }) { val d=dye(dyeNames[i++]);checkRecipe(r.cordName,listOf(item("Flexible Appliance Cord"),item("Rubber"),d));checkRecipe(r.outletName,listOf(item("240 V Wall Outlet"),item("Iron Plate"),d.copy())) }
+            checkRecipe("240 V Wall Outlet",oldOutletGrid.toMutableList().apply { this[8]=dye("orange") },3,3);checkRecipe("240 V Appliance Cord",listOf(item("Flexible Appliance Cord"),dye("orange")))
             checkRecipe("240 V 30 A Dryer Outlet",listOf(item("240 V Wall Outlet"),item("Copper Cable"),item("Iron Plate")));checkRecipe("240 V 30 A Dryer Cord",listOf(item("240 V Appliance Cord"),item("Copper Cable"),item("Rubber")))
-            checkRecipe("Six Socket Power Strip",listOf(item("Experimental Wall Outlet"),item("Experimental Wall Outlet"),item("Experimental Wall Outlet"),item("Iron Plate")),2,2)
+            checkRecipe("Six Socket Power Strip",listOf(item("Copper Cable"),item("Copper Cable"),item("Copper Cable"),
+                ItemStack(Items.REDSTONE),item("Iron Plate"),ItemStack(Items.REDSTONE),item("Iron Plate"),item("Iron Plate"),item("Iron Plate")),3,3)
         }
     }
 }

@@ -1,8 +1,15 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    "eln:experimental_wall_outlet",
-    "minecraft:orange_dye"
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:copper_cable",
+    "D": "minecraft:orange_dye",
+    "P": "eln:iron_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " P ",
+    "CRC",
+    " PD"
   ],
   "result": {
     "id": "eln:240_v_wall_outlet"
