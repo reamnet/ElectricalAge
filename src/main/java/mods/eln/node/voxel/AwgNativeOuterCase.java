@@ -51,7 +51,7 @@ public final class AwgNativeOuterCase implements TestCase {
         var cornerPos = support.relative(first).relative(second);
         var knob = layout.parts().stream().filter(part -> part.visual().isKnuckle()).findFirst().orElseThrow();
         var nativeKnob = nativePieces.stream().filter(piece -> piece.face() < 0).findFirst().orElseThrow();
-        var nativeShape = CablePart.utilityGeometry(wire.name, -1, nativeKnob.points(), kind.width(), kind.height());
+        var nativeShape = CablePart.utilityGeometry(wire, -1, nativeKnob.points());
         ctx.check(label + " outline uses native knuckle bounds", Arrays.equals(knob.boxes().getFirst(), nativeShape.boxes().getFirst()), "");
 
         var spool = wire.newItemStack();

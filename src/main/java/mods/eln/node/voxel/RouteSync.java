@@ -108,7 +108,9 @@ public final class RouteSync {
                 out.writeInt(s.tier());
                 out.writeBoolean(s.spec() != null);
                 if (s.spec() != null) {
-                    out.writeInt(s.spec().mm2());
+                    // Nonnegative values keep the original cross-section encoding. Negative values name a utility profile.
+                    var wire = s.spec().utility();
+                    out.writeInt(wire == null ? s.spec().mm2() : -1 - wire.parentItemDamage);
                     out.writeInt(s.spec().colour());
                 }
                 writeEnd(out, s.start());
@@ -127,7 +129,13 @@ public final class RouteSync {
         int id = in.readInt();
         if (id == 0) return PlanState.NONE;
         int revision = in.readInt(), kind = in.readByte(), tier = in.readInt();
-        CableSpec spec = in.readBoolean() ? new CableSpec(in.readInt(), in.readInt()) : null;
+        CableSpec spec = null;
+        if (in.readBoolean()) {
+            int profile = in.readInt(), colour = in.readInt();
+            spec = profile >= 0 ? new CableSpec(profile, colour) : CableSpec.utilityById(-1 - profile);
+            if (spec == null || spec.utility() != null && tier != CableSpec.UTILITY_TIER)
+                throw new IOException("Unknown utility cable route profile");
+        }
         CableRouter.End start = readEnd(in);
         long[] sj = readPoint(in);
         int n = in.readShort();

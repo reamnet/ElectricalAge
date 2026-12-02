@@ -66,7 +66,7 @@ public final class AwgCablePart extends VoxelPart {
         x1 = face < 0 ? x0 : points[3];
         z1 = face < 0 ? z0 : points[5];
         this.wire = wire;
-        geometry = CablePart.utilityGeometry(wire.name, face, points, width(wire), height(wire));
+        geometry = CablePart.utilityGeometry(wire, face, points);
         if (!geometry.valid()) throw new IllegalArgumentException("AWG cross-section does not fit");
     }
 
@@ -102,11 +102,11 @@ public final class AwgCablePart extends VoxelPart {
     }
 
     static int width(UtilityCableDescriptor wire) {
-        return Math.max(1, (int) Math.ceil(wire.render.width * 16));
+        return CableSpec.utility(wire).width(CableSpec.UTILITY_TIER);
     }
 
     static int height(UtilityCableDescriptor wire) {
-        return Math.max(1, (int) Math.ceil(wire.render.height * 16));
+        return CableSpec.utility(wire).height(CableSpec.UTILITY_TIER);
     }
 
     private static UtilityCableDescriptor wire(int id) {
@@ -533,8 +533,8 @@ public final class AwgCablePart extends VoxelPart {
             if (collinear && cut > Math.min(line[axis], line[axis + 3]) && cut < Math.max(line[axis], line[axis + 3])) {
                 int[] left = line.clone(), right = line.clone();
                 System.arraycopy(point, 0, left, 3, 3); System.arraycopy(point, 0, right, 0, 3);
-                a.add(CablePart.utilityGeometry(wire.name, visual.face, left, width(wire), height(wire)));
-                b.add(CablePart.utilityGeometry(wire.name, visual.face, right, width(wire), height(wire)));
+                a.add(CablePart.utilityGeometry(wire, visual.face, left));
+                b.add(CablePart.utilityGeometry(wire, visual.face, right));
             } else if (visualOverlap(first.geometry, visual.face, line) >= visualOverlap(second.geometry, visual.face, line)) a.add(visual);
             else b.add(visual);
         }
@@ -822,7 +822,7 @@ public final class AwgCablePart extends VoxelPart {
                 }
                 if (best < 0) return "Native decorative piece has no paid owner";
                 var owner = parts.get(best);
-                var visual = CablePart.utilityGeometry(owner.wire.name, piece.face(), line, kind.width(), kind.height());
+                var visual = CablePart.utilityGeometry(owner.wire, piece.face(), line);
                 if (!visual.valid()) return "Invalid native decorative geometry";
                 assigned.get(best).add(visual);
             }
@@ -1234,7 +1234,7 @@ public final class AwgCablePart extends VoxelPart {
             for (int v : line) if (v < 0 || v > 16) throw new IllegalArgumentException("Invalid native visual point");
             if (face < 0 || face > 5 || visualOverlap(geometry, face, line) < 0)
                 throw new IllegalArgumentException("Unowned native visual");
-            var visual = CablePart.utilityGeometry(wire.name, face, line, width(wire), height(wire));
+            var visual = CablePart.utilityGeometry(wire, face, line);
             if (!visual.valid()) throw new IllegalArgumentException("Invalid native visual");
             visuals.add(visual);
         }
@@ -1244,10 +1244,6 @@ public final class AwgCablePart extends VoxelPart {
     CablePart visual() { return geometry; }
 
     int bareTint() {
-        if (wire.getInsulated()) return 0;
-        return switch (wire.getMaterial()) {
-            case COPPER -> 0xffb87345;
-            case ALUMINUM -> 0xffaeb7bd;
-        };
+        return geometry.spec.bareTint();
     }
 }

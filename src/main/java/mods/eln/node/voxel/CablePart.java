@@ -2,7 +2,9 @@ package mods.eln.node.voxel;
 
 import mods.eln.Eln;
 import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,6 +112,15 @@ public final class CablePart extends VoxelPart {
 
     public int dropLength() {
         return paid >= 0 ? paid : isKnuckle() ? 0 : length();
+    }
+
+    ItemStack itemForLength(int length) {
+        if (spec == null || spec.utility() == null) return CableKitItem.kit(tier, spec, length);
+        if (length <= 0) return ItemStack.EMPTY;
+        UtilityCableDescriptor wire = spec.utility();
+        ItemStack stack = wire.newItemStack();
+        wire.setRemainingLengthMeters(stack, length / 16.0);
+        return stack;
     }
 
     /**
@@ -260,13 +271,11 @@ public final class CablePart extends VoxelPart {
         this.spec = CableSpec.power(tier) ? (spec != null ? spec.forTier(tier) : CableSpec.preset(tier)) : null;
         this.face = face;
         this.points = points;
+        if (this.spec != null && this.spec.utility() != null) paid = 0;
     }
 
-    /** Geometry proxy for a utility wire. It never enters the generic conductor network. */
-    static CablePart utilityGeometry(String name, int face, int[] points, int width, int height) {
-        var geometry = new CablePart(1, new CableSpec(3, CableSpec.BLACK), face, points);
-        geometry.info = new Tier(name, width, height);
-        return geometry;
+    static CablePart utilityGeometry(UtilityCableDescriptor wire, int face, int[] points) {
+        return new CablePart(CableSpec.UTILITY_TIER, CableSpec.utility(wire), face, points);
     }
 
     /** The same cable (tier and spec): pieces of one conductor, one kit. */
@@ -331,7 +340,11 @@ public final class CablePart extends VoxelPart {
 
     public Tier tierInfo() {
         if (spec == null) return TIERS[tier];
-        if (info == null) info = new Tier(TIERS[tier].name, spec.width(tier), spec.height(tier), TIERS[tier].kind);
+        if (info == null) {
+            Tier base = TIERS[tier];
+            String name = spec.utility() == null ? base.name : spec.utility().name;
+            info = new Tier(name, spec.width(tier), spec.height(tier), base.kind);
+        }
         return info;   // (its spec's cross-section)
     }
 
@@ -523,7 +536,9 @@ public final class CablePart extends VoxelPart {
     @Override
     public void write(CompoundTag tag) {
         tag.putString("tier", TIERS[tier].name);
-        if (spec != null) {
+        if (spec != null && spec.utility() != null) {
+            tag.putInt("wire", spec.utility().parentItemDamage);
+        } else if (spec != null) {
             tag.putInt("mm2", spec.mm2());
             tag.putInt("col", spec.colour());
         }
@@ -556,8 +571,14 @@ public final class CablePart extends VoxelPart {
         int tier = tierOf(tag.getStringOr("tier", ""));
         if (tier < 0) return null;
         // (a power cable saved before specs is its tier's preset: Baughn's in-place upgrade)
-        CableSpec spec = CableSpec.power(tier) && tag.contains("mm2")
-            ? new CableSpec(tag.getIntOr("mm2", 0), tag.getIntOr("col", 0)) : null;
+        CableSpec spec = null;
+        if (tag.contains("wire")) {
+            if (tier != CableSpec.UTILITY_TIER) return null;
+            spec = CableSpec.utilityById(tag.getIntOr("wire", -1));
+            if (spec == null) return null;
+        } else if (CableSpec.power(tier) && tag.contains("mm2")) {
+            spec = new CableSpec(tag.getIntOr("mm2", 0), tag.getIntOr("col", 0));
+        }
         CablePart p = new CablePart(tier, spec, tag.getIntOr("face", 0), tag.getIntArray("pts").orElse(new int[0]));
         if (!p.valid()) return null;
         String b = tag.getStringOr("burnt", "");
@@ -569,7 +590,8 @@ public final class CablePart extends VoxelPart {
             }
         }
         p.byConverter = tag.getBooleanOr("conv", false);
-        p.paid = tag.getIntOr("paid", -1);
+        p.paid = tag.getIntOr("paid", p.paid);
+        if (p.spec != null && p.spec.utility() != null && (p.paid < 0 || p.paid > p.length())) return null;
         int[] hg = tag.getIntArray("hang").orElse(null);
         if (hg != null && hg.length >= 3) p.hang = hg;
         int[] hg2 = tag.getIntArray("hang2").orElse(null);
@@ -584,8 +606,11 @@ public final class CablePart extends VoxelPart {
 
     @Override
     public void serialize(java.io.DataOutputStream out) throws java.io.IOException {
-        out.writeByte(tier | (burnt != null ? 0x80 : 0));
-        if (spec != null) {
+        boolean utility = spec != null && spec.utility() != null;
+        out.writeByte(tier | (burnt != null ? 0x80 : 0) | (utility ? 0x40 : 0));
+        if (utility) {
+            out.writeShort(spec.utility().parentItemDamage);
+        } else if (spec != null) {
             out.writeByte(spec.mm2());
             out.writeByte(spec.colour());
         }
@@ -606,8 +631,14 @@ public final class CablePart extends VoxelPart {
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
         int b = in.readByte();
-        int tier = Math.max(0, Math.min(TIERS.length - 1, b & 0x7F));
-        CableSpec spec = CableSpec.power(tier) ? new CableSpec(in.readByte(), in.readByte()) : null;
+        int tier = Math.max(0, Math.min(TIERS.length - 1, b & 0x3F));
+        CableSpec spec;
+        if ((b & 0x40) != 0) {
+            spec = CableSpec.utilityById(in.readUnsignedShort());
+            if (tier != CableSpec.UTILITY_TIER || spec == null) throw new java.io.IOException("Unknown utility cable profile");
+        } else {
+            spec = CableSpec.power(tier) ? new CableSpec(in.readByte(), in.readByte()) : null;
+        }
         int face = in.readByte();
         int n = in.readByte();
         int[] pts = new int[3 * n];

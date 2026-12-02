@@ -2,10 +2,11 @@ package mods.eln.node.voxel;
 
 import mods.eln.Eln;
 import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 
 /**
  * A power cable's specification (Baughn 2026-11-06, Wires stage 3): its copper cross-section and its insulation colour.
- * Its insulation is its tier (CablePart.TIERS 1..4 and 7: 48 V, 230 V, 400 V, 11 kV and 1 kV; in voltage order
+ * A utility spool supplies an existing registered cable descriptor. For standard kits the insulation is the tier (CablePart.TIERS 1..4 and 7: 48 V, 230 V, 400 V, 11 kV and 1 kV; in voltage order
  * {@link #POWER_TIERS}). Signal, thermal and bus cables have none.
  * <p>
  * The rated current follows real building wire (2.5 mm²: 21 A); the resistance follows copper (0.0172 ohm mm²/m),
@@ -13,7 +14,26 @@ import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
  * voltage presets lose a smaller share a block, as in life (Baughn's Q2). The insulation trips at 1.3 x its voltage, the
  * copper burns at 1.2 x its rated current, as every EA cable.
  */
-public record CableSpec(int mm2, int colour) {
+public record CableSpec(int mm2, int colour, UtilityCableDescriptor utility) {
+    /** Utility spools use the standard power connection class. Their ratings come from the descriptor. */
+    public static final int UTILITY_TIER = 1;
+
+    public CableSpec(int mm2, int colour) {
+        this(mm2, colour, null);
+    }
+
+    public static CableSpec utility(UtilityCableDescriptor wire) {
+        if (!wire.getActsAsSingleConductor() || wire.getMelted())
+            throw new IllegalArgumentException("Expected an intact single-conductor utility wire");
+        return new CableSpec(0, BLACK, wire);
+    }
+
+    static CableSpec utilityById(int id) {
+        if (Eln.sixNodeItem.getDescriptor(id) instanceof UtilityCableDescriptor wire
+            && wire.getActsAsSingleConductor() && !wire.getMelted()) return utility(wire);
+        return null;
+    }
+
     /** Cross-sections, mm² (index: mm2). */
     public static final double[] MM2 = {0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95};
     /**
@@ -92,20 +112,21 @@ public record CableSpec(int mm2, int colour) {
     }
 
     public double squareMillimetres() {
-        return MM2[mm2];
+        return utility == null ? MM2[mm2] : utility.getConductorAreaMm2();
     }
 
     public double amps() {
-        return AMPS[mm2];
+        return utility == null ? AMPS[mm2] : utility.getAmpacity();
     }
 
     /** Resistance a block (both ways, as EA cables count it), ohms. */
     public double ohmsPerBlock() {
-        return RESISTANCE_SCALE * COPPER / MM2[mm2];
+        return utility == null ? RESISTANCE_SCALE * COPPER / MM2[mm2] : utility.resistanceOhms(1, 20);
     }
 
     /** Width along its face, voxels: by insulation, thicker copper wider (at most 4). */
     public int width(int tier) {
+        if (utility != null) return Math.max(1, (int) Math.ceil(utility.render.width * 16));
         int w = switch (tier) {
             case 3, CablePart.KV -> 3;
             case 4 -> 4;
@@ -118,7 +139,16 @@ public record CableSpec(int mm2, int colour) {
 
     /** Height off its face, voxels. */
     public int height(int tier) {
+        if (utility != null) return Math.max(1, (int) Math.ceil(utility.render.height * 16));
         return tier == 4 || MM2[mm2] >= 16 ? 2 : 1;
+    }
+
+    int bareTint() {
+        if (utility == null || utility.getInsulated()) return 0;
+        return switch (utility.getMaterial()) {
+            case COPPER -> 0xffb87345;
+            case ALUMINUM -> 0xffaeb7bd;
+        };
     }
 
     /** A jacket drawn in its own colours (the 1 kV tier's red and black twist), not tinted by the dye. */
@@ -139,6 +169,8 @@ public record CableSpec(int mm2, int colour) {
 
     /** "2.5 mm², 48V". */
     public String label(int tier) {
+        if (utility != null) return utility.getSizeLabel() + ", " + (utility.getInsulated()
+            ? mm2Number(utility.getInsulationVoltageRating()) + "V" : "bare");
         return mm2Number(MM2[mm2]) + " mm², " + voltsLabel(tier);
     }
 
@@ -158,7 +190,7 @@ public record CableSpec(int mm2, int colour) {
 
     /** Its electrical and thermal constants, as a cable descriptor (one per tier and cross-section: 70 at most). */
     public ElectricalCableDescriptor descriptor(int tier) {
-        return DESCRIPTORS.computeIfAbsent(tier * 64 + mm2, k -> make(tier));
+        return utility == null ? DESCRIPTORS.computeIfAbsent(tier * 64 + mm2, k -> make(tier)) : utility;
     }
 
     private ElectricalCableDescriptor make(int tier) {

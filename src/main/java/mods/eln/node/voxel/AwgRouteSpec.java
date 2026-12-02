@@ -83,7 +83,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
         var boxes = new ArrayList<int[]>();
         var kind = AwgCablePart.routeKind(wire);
         for (var piece : CableRouter.pieces(route.path().steps, kind.width(), kind.height())) {
-            var geometry = CablePart.utilityGeometry(wire.name, piece.face(), piece.points(), kind.width(), kind.height());
+            var geometry = CablePart.utilityGeometry(wire, piece.face(), piece.points());
             for (int[] b : geometry.boxes()) boxes.add(new int[]{(int) piece.bx() * 16 + b[0], (int) piece.by() * 16 + b[1],
                 (int) piece.bz() * 16 + b[2], (int) piece.bx() * 16 + b[3], (int) piece.by() * 16 + b[4], (int) piece.bz() * 16 + b[5]});
         }

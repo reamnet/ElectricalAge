@@ -59,7 +59,7 @@ public final class AwgNativeDecorCase implements TestCase {
         var nativeBounds = new HashMap<BlockPos, Set<String>>();
         for (var piece : pieces) {
             var pos = new BlockPos((int) piece.bx(), (int) piece.by(), (int) piece.bz());
-            var geometry = CablePart.utilityGeometry(wire.name, piece.face(), piece.points(), kind.width(), kind.height());
+            var geometry = CablePart.utilityGeometry(wire, piece.face(), piece.points());
             nativeBounds.computeIfAbsent(pos, p -> new HashSet<>()).addAll(voxels(geometry.boxes()));
         }
         var awgBounds = new HashMap<BlockPos, Set<String>>();

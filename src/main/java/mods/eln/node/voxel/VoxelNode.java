@@ -464,7 +464,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** The item a part was made from (what it drops), or empty: a burst pipe, a burnt cable. */
     static ItemStack partItem(VoxelPart p) {
         if (p instanceof PipePart pipe) return pipe.burst ? ItemStack.EMPTY : PipeKitItem.kit(pipe.tier, pipe.length());
-        if (p instanceof CablePart c) return c.burnt != null ? ItemStack.EMPTY : CableKitItem.kit(c.tier, c.spec, c.dropLength());
+        if (p instanceof CablePart c) return c.burnt != null ? ItemStack.EMPTY : c.itemForLength(c.dropLength());
         if (p instanceof ValvePart v) return valveItem(v);
         if (p instanceof AdapterPart) return new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
         if (p instanceof SafetyValvePart sv) return new ItemStack(switch (sv.mode) {
@@ -494,7 +494,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** A part's item for a middle-click: a cable or pipe as a one-block kit of its tier (burnt or burst too). */
     static ItemStack pickPart(VoxelPart p) {
         if (p instanceof PipePart pipe) return PipeKitItem.kit(pipe.tier, 16);
-        if (p instanceof CablePart c) return CableKitItem.kit(c.tier, c.spec, 16);
+        if (p instanceof CablePart c) return c.itemForLength(16);
         return partItem(p);
     }
 
@@ -622,6 +622,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     boolean recolour(Player player, int index, CablePart c) {
         ItemStack held = player.getMainHandItem();
         if (!(mods.eln.item.BrushDescriptor.getDescriptor(held) instanceof mods.eln.item.BrushDescriptor brush)) return false;
+        if (c.spec.utility() != null) return false;
         int colour = 15 - brush.getColor(held);
         if (CableSpec.twisted(c.tier)) {   // (its red and black twist takes no paint)
             player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("A 1 kV cable's twist takes no paint")));
@@ -2060,7 +2061,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             handOnWire(old, now);
             changed();   // (the cable's conductors and links rebuilt round the device)
             // the cut-out cable back to the player: cable is neither made nor lost
-            ItemStack back = CableKitItem.kit(old.tier, old.spec, cut.returned());
+            ItemStack back = old.itemForLength(cut.returned());
             if (!back.isEmpty() && player != null && !player.isCreative() && !player.getInventory().add(back)) dropItem(back);
         }
         return null;
@@ -4193,7 +4194,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (p == null) {
                 // Keep the entire node through NodeManager's logged orphan path. A corrupt ledger
                 // cannot safely authorize a refund, and skipping it would erase the paid wire.
-                if (AwgCablePart.KIND.equals(pt.getStringOr("kind", "")))
+                String kind = pt.getStringOr("kind", "");
+                if (AwgCablePart.KIND.equals(kind) || CablePart.KIND.equals(kind) && pt.contains("wire"))
                     throw new IllegalArgumentException("Cannot load AWG part p" + i + " at " + coordonate);
                 continue;
             }

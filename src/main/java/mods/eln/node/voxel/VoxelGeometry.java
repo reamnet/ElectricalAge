@@ -1141,6 +1141,8 @@ public final class VoxelGeometry {
      *  for a twisted jacket. */
     static int insulation(CablePart c) {
         if (CableSpec.twisted(c.tier)) return 0xFFFFFFFF;   // (its own colours: the twist sprite)
+        int metal = c.spec == null ? 0 : c.spec.bareTint();
+        if (metal != 0) return metal;
         if (c.spec == null || c.spec.colour() == CableSpec.BLACK) return rgb(0.22f, 0.22f, 0.24f);
         return 0xFF000000 | net.minecraft.world.item.DyeColor.byId(c.spec.colour()).getTextureDiffuseColor();
     }
