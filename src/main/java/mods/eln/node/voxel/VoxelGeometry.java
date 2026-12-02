@@ -374,8 +374,9 @@ public final class VoxelGeometry {
                 pipe(m, pipe, PIPE[pipe.tier], argb, adapters);
             } else if (part instanceof AwgCablePart awg) {
                 int bare = awg.bareTint();
+                // AWG owns these visual segments. Their joined defaults preserve their full drawn extent.
                 for (var visual : awg.visuals())
-                    cable(m, visual, bare == 0 ? insulation(visual) : bare, cableBoxes);
+                    cable(m, visual, bare == 0 ? insulation(visual) : bare, cableBoxes, parts);
             } else if (part instanceof CablePart c) {
                 // (insulation: a power cable's spec colour (Baughn 2026-11-06), else black; burnt: the char sprite)
                 // (the field bus: violet, as real Profibus cable is)
