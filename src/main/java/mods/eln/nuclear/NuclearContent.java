@@ -40,6 +40,7 @@ public final class NuclearContent {
     public static void register(IEventBus modBus) {
         NuclearGrade.register(modBus);
         NuclearReactorContent.register(modBus);
+        mods.eln.nuclear.hazard.NuclearHazards.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(NuclearContent::materialDefaults);

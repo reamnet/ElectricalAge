@@ -1,0 +1,139 @@
+package mods.eln.nuclear.hazard;
+
+import mods.eln.Eln;
+import mods.eln.ElnConfig;
+import mods.eln.nuclear.NuclearContent;
+import mods.eln.nuclear.NuclearGrade;
+import mods.eln.nuclear.NuclearReactorBinding;
+import mods.eln.nuclear.NuclearReactorController;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.attachment.IAttachmentSerializer;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.List;
+import java.util.function.Supplier;
+
+/** Server sampling and presentation of the expansion's invented game points. */
+public final class NuclearHazards {
+    private static final NuclearExposure EMPTY = new NuclearExposure(0);
+    private static final List<EquipmentSlot> WORN = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+        EquipmentSlot.LEGS, EquipmentSlot.FEET);
+    public static final TagKey<Item> PROTECTIVE_GEAR = TagKey.create(Registries.ITEM,
+        Identifier.fromNamespaceAndPath(Eln.MODID, "nuclear_protective_gear"));
+    public static final int GEAR_POINTS = 6;
+    private static final NuclearProtection UNPROTECTED = new NuclearProtection(0);
+    private static final NuclearProtection PROTECTED = new NuclearProtection(GEAR_POINTS);
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, NuclearExposure> EXPOSURE_PACKET = StreamCodec.of(
+        (buf, exposure) -> buf.writeVarInt(exposure.points()), buf -> new NuclearExposure(buf.readVarInt()));
+    private static final IAttachmentSerializer<NuclearExposure> EXPOSURE_SAVE = new IAttachmentSerializer<>() {
+        @Override public NuclearExposure read(IAttachmentHolder holder, ValueInput input) {
+            return input.read("value", CompoundTag.CODEC).flatMap(NuclearExposure::read).orElse(EMPTY);
+        }
+
+        @Override public boolean write(NuclearExposure exposure, ValueOutput output) {
+            if (exposure.points() == 0) return false;
+            output.store("value", CompoundTag.CODEC, exposure.write());
+            return true;
+        }
+    };
+
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+        DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Eln.MODID);
+    public static final Supplier<AttachmentType<NuclearExposure>> EXPOSURE = ATTACHMENTS.register("nuclear_exposure",
+        () -> AttachmentType.builder(() -> EMPTY).serialize(EXPOSURE_SAVE).copyOnDeath()
+            .sync((holder, viewer) -> holder == viewer, EXPOSURE_PACKET).build());
+
+    private NuclearHazards() {}
+
+    public static void register(IEventBus bus) {
+        ATTACHMENTS.register(bus);
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, NuclearHazards::tick);
+    }
+
+    private static void tick(ServerTickEvent.Post event) {
+        var settings = ElnConfig.nuclearHazards();
+        var server = event.getServer();
+        if (!settings.enabled() || server.overworld().getGameTime() % settings.intervalTicks() != 0) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            applySample(player, settings);
+        }
+    }
+
+    public static void applySample(ServerPlayer player, NuclearHazardSettings settings) {
+        var mode = player.gameMode();
+        if (!settings.enabled() || (mode != GameType.SURVIVAL && mode != GameType.ADVENTURE)) return;
+        var reading = reading(player.level(), player.blockPosition(), settings);
+        if (!reading.available()) return;
+        var inventory = player.getInventory();
+        int carried = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            carried = Math.max(carried, carriedPoints(inventory.getItem(slot)));
+        }
+        var prior = player.getData(EXPOSURE);
+        var next = nextExposure(prior, Math.min(settings.pointCap(), reading.points() + carried),
+            wornProtection(player), settings);
+        if (!next.equals(prior)) player.setData(EXPOSURE, next);
+    }
+
+    public static NuclearDetectorReading reading(ServerLevel world, BlockPos position, NuclearHazardSettings settings) {
+        long tick = Math.max(0, world.getGameTime());
+        if (!settings.enabled() || !NuclearReactorController.isLoaded(world, position)) {
+            return new NuclearDetectorReading(tick, false, 0);
+        }
+        var saved = world.getDataStorage().get(NuclearHazardData.TYPE);
+        int markers = saved == null ? 0 : saved.sample(world, position, settings);
+        int active = NuclearReactorController.sampleActiveHazards(world, position, settings);
+        return new NuclearDetectorReading(tick, true, Math.min(settings.pointCap(), active + markers));
+    }
+
+    static NuclearExposure nextExposure(NuclearExposure prior, int points, NuclearProtection protection,
+                                        NuclearHazardSettings settings) {
+        int effective = protection.apply(points);
+        int next = prior.points() + (effective == 0 ? -1 : effective);
+        return new NuclearExposure(Math.clamp(next, 0, settings.pointCap()));
+    }
+
+    static int carriedPoints(ItemStack stack) {
+        if (NuclearWasteInputs.accepts(stack)) return 6;
+        if (stack.is(NuclearContent.FUEL_ASSEMBLY.get()) || stack.is(NuclearContent.FUEL_ROD.get())) {
+            return 2 * NuclearGrade.read(stack).orElse(0);
+        }
+        return 0;
+    }
+
+    public static NuclearProtection wornProtection(ServerPlayer player) {
+        for (var slot : WORN) {
+            if (player.getItemBySlot(slot).is(PROTECTIVE_GEAR)) return PROTECTED;
+        }
+        return UNPROTECTED;
+    }
+
+    public static boolean recordFailure(ServerLevel world, NuclearReactorBinding binding, NuclearHazardSettings settings) {
+        if (!settings.enabled() || !settings.failureMarkers()) return false;
+        var reactor = NuclearReactorController.resolve(world, binding);
+        if (reactor == null || !reactor.hasFailed()) return false;
+        return world.getDataStorage().computeIfAbsent(NuclearHazardData.TYPE)
+            .latch(binding, Math.max(0, world.getGameTime()), settings);
+    }
+}

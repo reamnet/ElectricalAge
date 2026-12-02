@@ -344,3 +344,9 @@ Reviewed the eight assignments from `03c5b99ce0aa8b90e13c817df00d9e666545a726` a
 | `hazard-config-values` | Recovered the original bounded record and all negative controls. The NBT codec checks canonical boolean bytes and exact integer tags before reading. Integer-as-boolean, noncanonical bytes, and coerced numeric tags are refused. |
 
 The integrated offline JAR build and all six original JUnit selections passed, totaling 48 tests. The original dedicated selections passed all three required tests, including both named `qwen panel-live-reload-fixture` and `qwen waste-stack-predicate` assertions. `foundation-junit.log`, the JUnit XML and `foundation-game.log` record the integrated gates.
+
+## Stage 06 server adapter
+
+The loaded reactor controller now contributes ambient points and records a bounded marker on a native transition to FAILED when both server settings are enabled. The server samples eligible players on the configured interval, applies the strongest tagged gear once, persists the checked score in a native player attachment and syncs it to the owner. The detector read is passive. A versioned per-level saved-data record keeps the first receipt and marker together.
+
+The offline JAR build and focused nuclear JUnit run passed 170 tests. The dedicated development selection passed 62/62. A second dedicated selection passed 2/2 with both hazard switches enabled. The native fixture observed the dry cooldown transition, one marker for the failed identity, first-receipt retention and unloaded detection. The default run verified the same failure cannot create a marker while the switches are off. Evidence is in `build/nuclear-stage06-v3/`.

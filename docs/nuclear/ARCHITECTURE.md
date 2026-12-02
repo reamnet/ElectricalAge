@@ -55,3 +55,9 @@ The server menu uses native slot synchronization and a session-bound action pack
 ## Stage 05I integration
 
 The controller, linked console and annunciator now use Terra's CAD assets and published reactor state. Control requests from menus retain the open-menu session witness. A physical button is a native block interaction with server authorization at the placed console. The annunciator and console save the same UUID-bound address and publish status at their own locations. The housing uses one renderer over its rotated footprint, with the separate reservations supplying small routing updates and per-cell selection. The three placeable items have survival recipes. The spent assembly remains a reactor product.
+
+## Stage 06 fictional hazards
+
+The reactor work ledger retains ownership of its lifecycle. The hazard adapter samples that loaded owner and records only the actual transition to FAILED. Online player points use a NeoForge player attachment with versioned NBT and owner-only sync. The level's native saved-data record stores each failure receipt and local marker together. Both sampled regions and marker creation use loaded-only lookups. Server settings bound the sample rate, score and radius.
+
+Stage 07 equipment adapters use those contracts for the detector, equipped protection and a one-slot waste locker. The player-facing items and locker art follow their own handoff. Existing reactor meshes, controls and recipes continue to use the Stage 05I integration.

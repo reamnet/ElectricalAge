@@ -1,10 +1,14 @@
 package mods.eln.nuclear;
 
 import mods.eln.Eln;
+import mods.eln.ElnConfig;
 import mods.eln.fluid.FluidWorld;
 import mods.eln.fluid.GhostPortHost;
 import mods.eln.misc.Direction;
 import mods.eln.misc.Dimensions;
+import mods.eln.nuclear.hazard.NuclearHazardSettings;
+import mods.eln.nuclear.hazard.NuclearHazardSource;
+import mods.eln.nuclear.hazard.NuclearHazards;
 import mods.eln.sim.Ambient;
 import mods.eln.sim.fluid.FluidDevice;
 import net.minecraft.core.BlockPos;
@@ -120,6 +124,29 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     static void validateConnected() {
         for (NuclearReactorController controller : List.copyOf(CONNECTED)) controller.validateStructure();
+    }
+
+    public static int sampleActiveHazards(ServerLevel world, BlockPos position, NuclearHazardSettings settings) {
+        int points = 0;
+        for (NuclearReactorController controller : CONNECTED) {
+            if (controller.level != world) continue;
+            int strength = switch (controller.work.state()) {
+                case RUNNING -> 4 + 4 * controller.work.charge().map(NuclearActiveCharge::grade).orElse(NuclearGrade.BASE);
+                case COOLDOWN -> 2;
+                default -> 0;
+            };
+            if (strength == 0) continue;
+            var source = new NuclearHazardSource(controller.binding, strength, settings.radiusCap());
+            int contribution = source.sample(position);
+            if (contribution == 0 || resolve(world, controller.binding) != controller) continue;
+            points = Math.min(settings.pointCap(), points + contribution);
+            if (points == settings.pointCap()) break;
+        }
+        return points;
+    }
+
+    public boolean hasFailed() {
+        return work.state() == NuclearReactorState.FAILED;
     }
 
     void serverTick() {
@@ -260,7 +287,12 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     @Override
     public void beforeFluidStep(double dt) {
         fluid.beforeStep();
+        var prior = work.state();
         fluid.exchangeHeat(work.step(true, fluid.water()));
+        if (prior != NuclearReactorState.FAILED && work.state() == NuclearReactorState.FAILED
+            && level instanceof ServerLevel server) {
+            NuclearHazards.recordFailure(server, binding, ElnConfig.nuclearHazards());
+        }
         if (work.pendingSpent() && inventory.acceptSpent()) work.acknowledgeSpent();
     }
 

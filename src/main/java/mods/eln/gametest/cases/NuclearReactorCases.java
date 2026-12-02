@@ -26,6 +26,10 @@ import mods.eln.nuclear.NuclearReactorInventory;
 import mods.eln.nuclear.NuclearReactorMenu;
 import mods.eln.nuclear.NuclearReactorState;
 import mods.eln.nuclear.NuclearReactorStatus;
+import mods.eln.nuclear.NuclearReactorWork;
+import mods.eln.nuclear.hazard.NuclearHazardData;
+import mods.eln.nuclear.hazard.NuclearHazardSettings;
+import mods.eln.nuclear.hazard.NuclearHazards;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
@@ -100,6 +104,7 @@ public final class NuclearReactorCases {
         cases.add(new ActionCodec());
         cases.add(new WaterFace());
         cases.add(new NativeWaterFilter());
+        cases.add(new HazardAdapter());
     }
 
     private interface Fixture extends TestCase {
@@ -1675,6 +1680,94 @@ public final class NuclearReactorCases {
                     dome == null ? 0 : dome.water(), vessel == null ? "absent" : String.valueOf(vessel.extra()), foreignKilograms));
             ctx.line(String.format("mixed feed network progress: %.2f s longest stall, %.2f s dropped",
                 feedNode.longestStall, feedNode.droppedTime));
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class HazardAdapter implements Fixture {
+        private static final NuclearHazardSettings ENABLED = new NuclearHazardSettings(true, true, 20, 100, 4);
+        private static final NuclearHazardSettings MARKERS_DISABLED = new NuclearHazardSettings(true, false, 20, 100, 4);
+        private ServerPlayer player;
+        private NuclearReactorController reactor;
+        private NuclearReactorBinding binding;
+
+        @Override public String id() { return "nuclear_hazard_adapter"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            player = ctx.listener();
+            var pos = origin(ctx);
+            tryPlace(ctx, player, pos, 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, pos);
+            binding = reactor.binding();
+            ctx.after(4, () -> {
+                var world = ctx.level();
+                var disabled = NuclearHazards.reading(world, pos, NuclearHazardSettings.DEFAULT);
+                var cold = NuclearHazards.reading(world, pos, ENABLED);
+                ctx.check("cold housing reads zero, and disabled sampling reports unavailable",
+                    cold.available() && cold.points() == 0 && !disabled.available() && disabled.points() == 0, "");
+                ctx.check("marker creation refuses a healthy loaded controller",
+                    !NuclearHazards.recordFailure(world, binding, ENABLED), "");
+                for (int i = 0; i < 12; i++) fillBucket(ctx, reactor);
+                reactor.inventory().setItem(0, NuclearContent.FUEL_ASSEMBLY.toStack());
+                ctx.check("native Start enters running before exposure is sampled",
+                    action(player, attachMenu(ctx, reactor, player), 0), reactor.status().toString());
+            });
+            ctx.after(9, () -> {
+                var world = ctx.level();
+                var local = NuclearHazards.reading(world, player.blockPosition(), ENABLED);
+                ctx.check("detector uses the live loaded source and Manhattan distance without changing exposure",
+                    local.available() && local.points() == 4 && player.getData(NuclearHazards.EXPOSURE).points() == 0,
+                    local.toString());
+                player.getInventory().setItem(0, NuclearContent.FUEL_ROD.toStack());
+                NuclearHazards.applySample(player, ENABLED);
+                int points = player.getData(NuclearHazards.EXPOSURE).points();
+                ctx.check("server sampling adds the ambient and exact carried-stack contributions",
+                    points == 6, "exposure points=" + points + ", mode=" + player.gameMode());
+                ctx.check("physical owner controls can still stop with hazards available",
+                    action(player, (NuclearReactorMenu) player.containerMenu, 1), reactor.status().toString());
+                player.containerMenu = player.inventoryMenu;
+            });
+            ctx.after(14, () -> {
+                var saved = reactor.saveWithFullMetadata(ctx.level().registryAccess());
+                var work = saved.getCompound("nuclear").orElseThrow();
+                work.putInt("damage", NuclearReactorWork.MAX_DAMAGE - 1);
+                work.putInt("residual_work", 1);
+                work.putString("state", NuclearReactorState.COOLDOWN.name());
+                // The normal dry cooldown tick will latch the failure after native restore.
+                saved.remove("reactor_vessel");
+                reactor = restore(ctx, reactor, saved);
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var world = ctx.level();
+            ctx.check("a loaded failed reactor respects the marker creation switch",
+                reactor.status().state() == NuclearReactorState.FAILED
+                    && !NuclearHazards.recordFailure(world, binding, MARKERS_DISABLED), reactor.status().toString());
+            var configured = mods.eln.ElnConfig.nuclearHazards();
+            var before = world.getDataStorage().get(NuclearHazardData.TYPE);
+            boolean autoRecorded = before != null && before.receipt(binding.identity()) != null;
+            ctx.check("the native dry cooldown transition records a marker only when both switches allow it",
+                autoRecorded == (configured.enabled() && configured.failureMarkers()), configured.toString());
+            boolean created = NuclearHazards.recordFailure(world, binding, ENABLED);
+            ctx.check("one failed identity adds exactly one marker",
+                created != autoRecorded && !NuclearHazards.recordFailure(world, binding, ENABLED), "");
+            var data = world.getDataStorage().get(NuclearHazardData.TYPE);
+            var encoded = NuclearHazardData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+            var decoded = NuclearHazardData.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow();
+            var active = NuclearHazards.reading(world, origin(ctx), MARKERS_DISABLED);
+            ctx.check("the marker and first receipt persist together even when new markers are disabled",
+                active.available() && active.points() == 24
+                    && Objects.equals(data.receipt(binding.identity()), decoded.receipt(binding.identity()))
+                    && data.receipt(binding.identity()) != null
+                    && decoded.sample(world, origin(ctx), ENABLED) == active.points(), active.toString());
+            var absent = new BlockPos(1_091_113, 100, 1_091_113);
+            ctx.check("a detector lookup leaves an unrelated unloaded chunk absent",
+                !NuclearReactorController.isLoaded(world, absent)
+                    && !NuclearHazards.reading(world, absent, ENABLED).available()
+                    && !NuclearReactorController.isLoaded(world, absent), "");
             ctx.level().removeBlock(reactor.getBlockPos(), false);
         }
     }

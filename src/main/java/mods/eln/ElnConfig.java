@@ -1,5 +1,6 @@
 package mods.eln;
 
+import mods.eln.nuclear.hazard.NuclearHazardSettings;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** EA's server-side balancing knobs (config/eln-synced.toml). The first: battery lifespan (Baughn 2026-10-17). */
@@ -24,6 +25,8 @@ public final class ElnConfig {
     static final ModConfigSpec.IntValue ANVIL_BURSTS;
     static final ModConfigSpec.DoubleValue BANK_FARADS, BANK_VOLTS, BANK_LEAK, POWER_CAP_LEAK;
     private static final ModConfigSpec.DoubleValue ROD_FORMER_JOULES;
+    private static final ModConfigSpec.BooleanValue NUCLEAR_HAZARDS, NUCLEAR_FAILURE_MARKERS;
+    private static final ModConfigSpec.IntValue NUCLEAR_SAMPLE_INTERVAL, NUCLEAR_POINT_CAP, NUCLEAR_RADIUS_CAP;
     static final ModConfigSpec.DoubleValue LAKE_SIZE, FULL_AT, SEEP_SHARE, STEAM_SHARE, STEAM_PER_BUCKET;
 
     public static double sourceLampHours(int technology) {return SPEC.isLoaded()?SOURCE_LAMP_HOURS[technology].get():new double[]{24,12,168,48,672,96}[technology];}
@@ -179,6 +182,18 @@ public final class ElnConfig {
         ROD_FORMER_JOULES = b.comment("Electrical Age joules for one fictional rod-forming operation.",
                 "Changing this cost discards paid progress at the old cost.")
             .defineInRange("rodFormerJoules", mods.eln.nuclear.RodFormerWork.COST_JOULES, 1.0, 1e9);
+        var hazards = NuclearHazardSettings.DEFAULT;
+        b.push("hazards");
+        NUCLEAR_HAZARDS = b.define("enabled", hazards.enabled());
+        NUCLEAR_FAILURE_MARKERS = b.comment("Allow new fictional failure markers. Previously saved markers remain.")
+            .define("failureMarkers", hazards.failureMarkers());
+        NUCLEAR_SAMPLE_INTERVAL = b.defineInRange("intervalTicks", hazards.intervalTicks(),
+            NuclearHazardSettings.INTERVAL_TICKS_MIN, NuclearHazardSettings.INTERVAL_TICKS_MAX);
+        NUCLEAR_POINT_CAP = b.defineInRange("pointCap", hazards.pointCap(),
+            NuclearHazardSettings.POINT_CAP_MIN, NuclearHazardSettings.POINT_CAP_MAX);
+        NUCLEAR_RADIUS_CAP = b.defineInRange("radiusCap", hazards.radiusCap(),
+            NuclearHazardSettings.RADIUS_CAP_MIN, NuclearHazardSettings.RADIUS_CAP_MAX);
+        b.pop();
         b.pop();
 
         b.push("introspect");
@@ -197,6 +212,12 @@ public final class ElnConfig {
 
     public static double rodFormerJoules() {
         return SPEC.isLoaded() ? ROD_FORMER_JOULES.get() : mods.eln.nuclear.RodFormerWork.COST_JOULES;
+    }
+
+    public static NuclearHazardSettings nuclearHazards() {
+        if (!SPEC.isLoaded()) return NuclearHazardSettings.DEFAULT;
+        return new NuclearHazardSettings(NUCLEAR_HAZARDS.get(), NUCLEAR_FAILURE_MARKERS.get(),
+            NUCLEAR_SAMPLE_INTERVAL.get(), NUCLEAR_POINT_CAP.get(), NUCLEAR_RADIUS_CAP.get());
     }
 
     static void refresh() {
