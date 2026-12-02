@@ -78,6 +78,12 @@ final class GoldenCase implements TestCase {
         // the 230V compressor gained latex ports and the dandelion recipe (the rubber chain, 2026-11-07): its own class
         "200V Compressor", java.util.Set.of("nominalP", "outStackCount", "boosterEfficiency", "boosterSpeedUp"));
 
+    /**
+     * Plain 1.12 items that gained a tooltip (Baughn 2026-11-27, the wording pass): now the WithComment subclass of
+     * their 1.12 class; their numbers are compared as before.
+     */
+    static final java.util.Set<String> COMMENTED = java.util.Set.of("Multimeter", "Thermometer", "Universal-Meter");
+
     /** Fields changed on purpose (golden/README.md): name -> field -> why. */
     static final Map<String, Map<String, String>> CHANGED = changed();
 
@@ -198,6 +204,8 @@ final class GoldenCase implements TestCase {
 
     /** Items new in 26.x (no 1.12 twin): Copper Coil, the thin winding wire (Baughn 2026-10-13). */
     static final java.util.Set<String> NEW_IN_26 = java.util.Set.of("eln:shared_item@4163",
+        "eln:six_node@8000", "eln:six_node@8001",   // the MPPT charge controllers (Baughn 2026-11-25, board #79)
+        "eln:six_node@2068",   // the 1kV Cable tier's descriptor (Baughn 2026-11-25; voxel only, hidden)
         "eln:shared_item@4165",   // the Hot Blade Set (Baughn 2026-11-25)
         "eln:transparent_node@5308",   // the Pipe Mixer (Baughn 2026-11-11)
         "eln:transparent_node@5888",   // the Industrial Resin Collector (the rubber chain, 2026-11-07)
@@ -231,6 +239,7 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@5328",   // the Large Boiler, 2x2x2 (todo #472, Baughn 2026-11-15)
         "eln:transparent_node@5332",   // the Still Pot, 2x2x2 (refinery M2, todo #591, Baughn 2026-11-24)
         "eln:transparent_node@5336",   // the Condenser Coil, 1x1x2 (refinery M2, Baughn 2026-11-24)
+        "eln:transparent_node@5400",   // the Pipe Heater (todo #623, Baughn 2026-11-26)
         "eln:transparent_node@5200",   // the steam injection wellhead (oil lakes, todo #138; Baughn 2026-10-30)
         "eln:transparent_node@5504",   // the Linear Servo Drive (the servo layer, Baughn 2026-11-02)
         "eln:transparent_node@5568",   // the computer (robotics phase 3, Baughn 2026-11-05)
@@ -240,7 +249,7 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@8300", "eln:transparent_node@8301",   // the new nuclear processors
         "eln:ore@7");   // Deepslate Lead Ore: lead in deepslate's middle (Baughn 2026-10-20)
     /** Devices new in 26.x by display name (no 1.12 container to compare slots with). */
-    static final java.util.Set<String> NEW_IN_26_NAMES = java.util.Set.of("48V Tar Sand Separator", "230V Tar Sand Separator", "Signal-Tapped DC-DC Converter",
+    static final java.util.Set<String> NEW_IN_26_NAMES = java.util.Set.of("230V Pipe Heater", "48V Tar Sand Separator", "230V Tar Sand Separator", "Signal-Tapped DC-DC Converter",
         "48V Electric Heater", "230V Electric Heater", "Smelter", "Steam Oven", "Small Steam Condenser", "Steam Condenser",
         "48V Steam Turbine", "230V Steam Turbine", "48V Compact Steam Turbine",
         "Electrical Anvil",   // (their screen: Baughn 2026-10-26)
@@ -272,7 +281,10 @@ final class GoldenCase implements TestCase {
             ctx.check("golden " + name + ": recreated, kept numbers as in 1.12", diff.length() == 0, diff.toString());
             return 1;
         }
-        if (!g.has("descriptorClass") || !g.get("descriptorClass").getAsString().endsWith("." + descriptor.getClass().getSimpleName())) {
+        String nowClass = descriptor.getClass().getSimpleName();
+        if (COMMENTED.contains(name) && descriptor instanceof mods.eln.generic.GenericItemUsingDamageDescriptorWithComment)
+            nowClass = descriptor.getClass().getSuperclass().getSimpleName();
+        if (!g.has("descriptorClass") || !g.get("descriptorClass").getAsString().endsWith("." + nowClass)) {
             ctx.check("golden " + name + ": same descriptor class", false,
                 (g.has("descriptorClass") ? g.get("descriptorClass").getAsString() : "none") + " vs " + descriptor.getClass().getName());
             return 1;

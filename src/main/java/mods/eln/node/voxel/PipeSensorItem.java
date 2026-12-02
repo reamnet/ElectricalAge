@@ -17,10 +17,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * A pipe sensor: places the pipe sensor device of its kind (PipeTransmitterDescriptor) on the floor, wall or ceiling
- * clicked (Baughn 2026-11-02: fitted on a pipe it ended up in mid-air, where signal cables can't go). The player then
- * lays pipe from its port to the pipe to measure. It no longer fits a sensor on a pipe; those already fitted
- * (PipeSensorPart) keep working.
+ * A pipe sensor item (pressure, temperature, steam quality): right-click a straight stretch of pipe to fit a sensor
+ * (PipeSensorPart) on it, at the lattice point where the line of sight meets the pipe, its pin on its dial turned as a
+ * new valve's (plan #653, step 2; Baughn 2026-11-28: sensors back on the pipe, with real pins). Several may go in one
+ * block. From 2026-11-02 until then it placed a pipe sensor device on a face (PipeTransmitterDescriptor, Baughn: fitted
+ * on a pipe the sensor ended up in mid-air, where a cable couldn't reach it); those already placed keep working, and drop
+ * this item when broken (Baughn 2026-11-29: option b, retired, not converted).
  */
 public class PipeSensorItem extends Item implements PipeTool {
     public final int sensing;
@@ -32,17 +34,21 @@ public class PipeSensorItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        var level = ctx.getLevel();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        Player player = ctx.getPlayer();
-        String err = place(level, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getClickLocation(), sensing, player);
-        if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(err));
-            return InteractionResult.FAIL;
-        }
-        if (player != null) player.sendOverlayMessage(Component.literal("Now lay pipe from its port to the pipe to measure"));
-        if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
-        return InteractionResult.SUCCESS;
+        return use(ctx, VoxelNode.eyeOf(ctx.getPlayer()));
+    }
+
+    /** The click with the eye the line of sight comes from (GameTests: a fake player has none, VoxelNode.eyeOf). */
+    public InteractionResult useOnForTests(UseOnContext ctx, Vec3 eye) {
+        return use(ctx, eye);
+    }
+
+    private InteractionResult use(UseOnContext ctx, Vec3 eye) {
+        return fitByClick(ctx, eye, sensing);
+    }
+
+    /** A sensor of a kind fitted by a click (this item's, and the retired devices' own items', SixNodeItem.useOn). */
+    public static InteractionResult fitByClick(UseOnContext ctx, Vec3 eye, int sensing) {
+        return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing), null, err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
     }
 
     /** The device descriptor of a kind of sensor. */
@@ -51,31 +57,32 @@ public class PipeSensorItem extends Item implements PipeTool {
     }
 
     /**
-     * Place the device of a kind for a click on face `clicked` of the block at `at` (hit in world coordinates): on the
+     * GameTests only (the devices are retired: Baughn 2026-11-29, option b; the item fits a sensor on a pipe now): place
+     * the device of a kind for a click on face `clicked` of the block at `at` (hit in world coordinates): on the
      * face behind the click in the block in front of it, or in the voxel block clicked. Its centre goes on the pipe
      * routers' lattice (4, 8 or 12 voxels across the face), nearest the click where it fits, so a pipe kit can end at
      * its port; its signal pin faces the player if it fits that way. Null if placed, else why not.
      */
-    public static String place(Level level, BlockPos at, net.minecraft.core.Direction clicked, Vec3 hit, int sensing, Player player) {
+    public static String placeDeviceForTests(Level level, BlockPos at, net.minecraft.core.Direction clicked, Vec3 hit, int sensing, Player player) {
         mods.eln.node.six.SixNodeDescriptor d = device(sensing);
-        if (d == null) return "Can't place that";
+        if (d == null) return mods.eln.i18n.I18N.tr("Can't place that");
         BlockPos pos = at.relative(clicked);
         mods.eln.misc.Direction face = mods.eln.misc.Direction.fromIntMinecraftSide(clicked.get3DDataValue()).getInverse();
         VoxelNode v = null;
         if (level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
-            double hx = hit.x - at.getX(), hy = hit.y - at.getY(), hz = hit.z - at.getZ();
-            int part = n.aimed(hx, hy, hz).part();
+            VoxelNode.Aimed aimed = n.aimed(VoxelNode.eyeOf(player), hit);   // (by the player's line of sight: VoxelPick)
+            int part = aimed.part();
             if (part >= 0 && !(n.parts.get(part) instanceof CablePart))
-                return "It goes on a floor, wall or ceiling: place it there and lay pipe to it";
+                return mods.eln.i18n.I18N.tr("Must be placed on a solid face");
             pos = at;
-            face = n.placeFace(clicked, hx, hy, hz);
+            face = n.placeFace(clicked, aimed);
             v = n;
         } else if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) v = n;
-        if (!mods.eln.node.six.SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, face)) return "It needs a solid floor, wall or ceiling behind it";
+        if (!mods.eln.node.six.SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, face)) return mods.eln.i18n.I18N.tr("Needs a solid face behind it");
         boolean fresh = v == null;
         if (fresh) {
             var old = level.getBlockState(pos);
-            if (!(old.isAir() || old.canBeReplaced())) return "Something is in the way there";
+            if (!(old.isAir() || old.canBeReplaced())) return mods.eln.i18n.I18N.tr("Something is in the way");
             v = new VoxelNode();
             v.onBlockPlacedBy(new Coordonate(pos, level), face, player, ItemStack.EMPTY);
         }
@@ -117,7 +124,7 @@ public class PipeSensorItem extends Item implements PipeTool {
         return err;
     }
 
-    static final String NEAR_PIPE = "Too close to a pipe: put it on a free spot of the face and lay pipe to it";
+    static final String NEAR_PIPE = mods.eln.i18n.I18N.tr("Too close to a pipe");
 
     /**
      * Would the device there, with its port, touch a pipe or fitting? Its body and the column up to just past its port,
@@ -138,9 +145,11 @@ public class PipeSensorItem extends Item implements PipeTool {
 
     /** Its tooltip lines (client ItemTooltips). */
     public java.util.List<String> tooltip() {
-        return java.util.List.of(sensing == PipeSensorPart.PRESSURE ? "Reads a pipe's pressure"
-                : sensing == PipeSensorPart.TEMPERATURE ? "Reads a pipe's temperature" : "Reads how wet a pipe's steam is",
-            "Goes on a floor, wall or ceiling: lay pipe from its port to the pipe to measure",
-            "0-5 V out on its signal pin", "Right-click it with an empty hand to step its full scale");
+        var list = new java.util.ArrayList<String>();
+        list.add(mods.eln.i18n.I18N.tr(sensing == PipeSensorPart.PRESSURE ? "Reads pipe pressure (0–5 V signal)."
+            : sensing == PipeSensorPart.TEMPERATURE ? "Reads pipe temperature (0–5 V signal)." : "Reads steam quality (0–5 V signal)."));
+        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a signal cable to the pin on its dial."),
+            mods.eln.i18n.I18N.tr("Right-click with empty hand to cycle full scale."));
+        return list;
     }
 }

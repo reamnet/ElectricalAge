@@ -383,6 +383,18 @@ abstract public class GridElement extends TransparentNodeElement {
     }
 
     @Override
+    public java.util.Map<String, String> getWaila() {
+        var info = mods.eln.compat.jade.ProbeLines.of();
+        ElectricalLoad load = getGridElectricalLoad(this.front);
+        if (load != null) {
+            info.headline(mods.eln.i18n.I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
+            info.headline(mods.eln.i18n.I18N.tr("Current"), Utils.plotAmpere("", load.getI()));
+            info.detail(mods.eln.i18n.I18N.tr("Power"), Utils.plotPower("", load.getU() * load.getI()));
+        }
+        return info;
+    }
+
+    @Override
     public String multiMeterString(Direction side) {
         ElectricalLoad electricalLoad = getGridElectricalLoad(side);
         return Utils.plotUIP(electricalLoad.getU(), electricalLoad.getI());

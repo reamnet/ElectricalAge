@@ -27,6 +27,11 @@ import java.util.Map;
  */
 public class TankElement extends TransparentNodeElement implements FluidDevice, mods.eln.fluid.FluidPlacement.Turnable {
     final TankDescriptor desc;
+
+    /** Its tier's descriptor (ratings, the pipe that suits it). */
+    public TankDescriptor descriptor() {
+        return desc;
+    }
     /** Its ports' conductance (m^3): made for a large alloy pipe (they take any; the pipe's own end limits a smaller one). */
     public static final double PORT_K = mods.eln.node.voxel.PipePart.LARGE_END_K;
     /** Heat it loses to the air (W/K): a bare steel vessel's. */
@@ -47,22 +52,11 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
 
     /** Its liquid layers for the sight glass, from the bottom: each one's top (share of the volume) and colour. */
     float[] layerTops() {
-        float[] t = new float[vessel.layers()];
-        for (int l = 0; l < t.length; l++) t[l] = (float) vessel.layerTop(l);
-        return t;
+        return SightGlass.tops(vessel);
     }
 
     int[] layerColours() {
-        var reg = mods.eln.sim.fluid.SpeciesRegistry.get();
-        int[] c = new int[vessel.layers()];
-        for (int l = 0; l < c.length; l++) {
-            int best = -1;
-            double most = 0;
-            for (int id = 0; id < vessel.speciesBound(); id++)
-                if (vessel.layerOf(id) == l && vessel.liquid(id) > most) { best = id; most = vessel.liquid(id); }
-            c[l] = best < 0 ? 0 : reg.byId(best).colour;
-        }
-        return c;
+        return SightGlass.colours(vessel);
     }
 
     /** What the sight glass's layers look like, to publish when it changes: their count and colours, tops to 2 %. */
@@ -359,25 +353,44 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
             loaded = mods.eln.fluid.FluidSaves.array(nbt, "vessel");
     }
 
+    /**
+     * Baughn 2026-11-25: a broken tank drops as an item that keeps its contents (any mix, a partial fill, a gas), frozen
+     * until placed back; a block of a box takes its share, by layer (TankGroup.share), and the rest keeps the rest. One
+     * that holds what a fresh tank does (TankContents.empty), or is over its burst pressure, drops plain, so it stacks. Called as the block breaks, before
+     * the node leaves the box (disconnectJob), which then re-forms the rest from their shares without this one's.
+     */
+    @Override
+    public net.minecraft.world.item.ItemStack getDropItemStack() {
+        if (own == null) return desc.newItemStack();
+        // (what buckets and other mods' pipes put in or took out since the last step first: a box's go through its master's view)
+        for (TankElement m : group == null ? List.of(this) : group.members) m.syncWater();
+        if (group != null) group.writeBack();
+        return desc.dropStack(own);
+    }
+
+    /** Middle-click gives a plain tank: a copy of its contents is not a pick. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickItemStack() {
+        return desc.newItemStack();
+    }
+
+    /** A tank item's contents (TankContents) go into the placed tank as they were taken: initialize restores them. */
+    @Override
+    public void readItemStack(net.minecraft.world.item.ItemStack stack) {
+        TankContents c = stack.get(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get());
+        if (c != null) loaded = c.saved();
+    }
+
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new java.util.LinkedHashMap<>();   // (in order: Jade's headline is the first lines)
+        var info = mods.eln.compat.jade.ProbeLines.of();
         if (vessel == null) return info;
-        info.put(I18N.tr("Pressure"), String.format("%.2f bar of %s, %s", vessel.P() / 1e5, EaUnits.contents(vessel), mods.eln.api.Meters.celsius(vessel.T() - Water.T0)));
-        info.put(I18N.tr("Contents"), EaUnits.composition(vessel));
-        // (all its liquids: "Water" counted only water while the share counted latex too, LabAssistant)
-        info.put(I18N.tr("Liquid"), EaUnits.volume(vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER) + ", " + mods.eln.misc.Utils.plotPercent(fill()) + " full");
-        EaUnits.putViscosity(info, vessel);
-        info.put(I18N.tr("Vessel"), group == null ? I18N.tr("one block") : String.format("%d x %d x %d blocks, %.0f buckets", group.sx, group.sy, group.sz,
+        desc.putProbe(info, vessel);
+        info.detail(I18N.tr("Vessel"), group == null ? I18N.tr("1 block") : String.format("%d×%d×%d (%.0f B)", group.sx, group.sy, group.sz,
             vessel.volume * Water.RHO_L / EaUnits.KG_PER_MB_WATER / 1000));
-        // (its ports are drawn only where a pipe meets them: say where they are)
-        info.put(I18N.tr("Ports"), group == null ? I18N.tr("steam: top, and 12 px up on the sides; water: bottom, and 4 px up on the sides (not the glass's)")
-            : I18N.tr("on its outer faces: steam: top, and 12 px up a side; water: bottom, and 4 px up a side"));
-        // (the whole box's: "0 of 2 ports here" on one block of a box piped elsewhere read as a fault, Baughn 2026-11-11)
         int piped = 0;
         for (TankElement t : group == null ? List.of(this) : group.members) piped += Integer.bitCount(t.coupled);
-        info.put(I18N.tr("Pipes"), piped == 0 ? I18N.tr("none connected") : String.format(I18N.tr("%d connected"), piped));
-        if (vessel.P() > desc.workingPa) info.put(I18N.tr("Warning"), String.format("over its %.0f bar working pressure", desc.workingPa / 1e5));
+        info.detail(I18N.tr("Pipes"), piped == 0 ? I18N.tr("None connected") : String.format(I18N.tr("%d connected"), piped));
         return info;
     }
 }

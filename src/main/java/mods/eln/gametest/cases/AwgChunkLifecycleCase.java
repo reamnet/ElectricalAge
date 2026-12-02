@@ -54,7 +54,7 @@ final class AwgChunkLifecycleCase implements TestCase {
             @Override public void checkValue(String what, double measured, double expected) { ctx.checkValue(what, measured, expected); }
         };
         for (int x = 0; x <= 4; x++) remote.floor(remote.at(x, 0, 0));
-        Wp9aCases.source(remote, Wp9aCases.SOURCE, 0, 0, 12);
+        remote.source(Wp9aCases.SOURCE, remote.at(0, 1, 0), 12);
         load = Wp9aCases.resistor(remote, Wp9aCases.POWER_RESISTOR, 3, 0, CableCases.CORE);
         remote.placeSix(Wp9aCases.GROUND, remote.at(4, 1, 0));
         var wire = (UtilityCableDescriptor) Eln.sixNodeItem.getDescriptor(2200);

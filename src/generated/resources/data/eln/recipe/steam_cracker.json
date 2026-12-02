@@ -5,7 +5,13 @@
     "H": "eln:200v_tungsten_heating_corp",
     "M": "eln:advanced_machine_block",
     "P": "eln:iron_plate",
-    "T": "eln:iron_tank"
+    "T": {
+      "neoforge:ingredient_type": "neoforge:components",
+      "components": {
+        "!eln:tank_contents": {}
+      },
+      "items": "eln:iron_tank"
+    }
   },
   "pattern": [
     "PTP",

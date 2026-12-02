@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * The fluid devices in the simulation (notes/pipes/DESIGN.md phase 2), stepped once per tick as one of the simulator's
  * slow processes. Two ports couple when they sit on neighbouring blocks, open on the faces that touch, at the same
- * spot on that face, in the same level: a boiler set on a turbine feeds it. Devices join and leave with their EA node (connectJob / disconnectJob), so
+ * spot on that face, in the same level: a boiler set on a turbine feeds it. Devices join and leave with their EA node (connectJob / disconnectJob; the Tank Loading Station with its docked cart), so
  * a node Stasis keeps frozen is out of its network; the networks are rebuilt when that set changes.
  */
 public final class FluidWorld implements IProcess {
@@ -69,6 +69,8 @@ public final class FluidWorld implements IProcess {
         INSTANCE.heavyAt.clear();
         INSTANCE.heavyNote.clear();
         INSTANCE.overBudgetLogged.clear();
+        INSTANCE.wallNanos = INSTANCE.wallTicks = INSTANCE.pooledTicks = INSTANCE.beginNanos = INSTANCE.solveNanos = 0;
+        java.util.Arrays.fill(INSTANCE.recent, 0);
         return INSTANCE;
     }
 
@@ -161,12 +163,34 @@ public final class FluidWorld implements IProcess {
         List<FluidNetwork> ns = new ArrayList<>(INSTANCE.networks);
         ns.sort((x, y) -> Long.compare(y.nanos, x.nanos));
         long total = 0, steps = 0;
+        double workers = 0;
+        int bg = 0;
         for (FluidNetwork n : ns) {
             total += n.nanos;
             steps = Math.max(steps, n.steps);
+            workers += n.backgroundNanosPerTick();
+            if (n.background()) bg++;
         }
         List<String> out = new ArrayList<>();
-        out.add(String.format("%d networks, %.3f ms/tick in all", ns.size(), steps == 0 ? 0 : total / 1e6 / steps));
+        // (what the server thread waits for, the networks' own time on whichever thread, and the background workers'
+        // share: off the server thread still costs, Baughn 1575818571764858992)
+        long sum = 0, max = 0;
+        int counted = 0;
+        for (long r : INSTANCE.recent) {
+            if (r == 0) continue;
+            sum += r;
+            max = Math.max(max, r);
+            counted++;
+        }
+        double wt = Math.max(1, INSTANCE.wallTicks) * 1e6;
+        // (preparing: also applying and loading the background networks' steps; applying: also the stall and budget marks)
+        out.add(String.format("%d networks; the server thread spends %.3f ms/tick on them since the server started (preparing %.3f, solving %.3f, applying %.3f; last %d ticks: %.3f, "
+                + "worst %.3f), solving on %d threads "
+                + "(%.0f%% of ticks; else alone); their own time since they were built %.3f ms/tick in all; %.3f ms/tick on the background workers (%d networks there now)",
+            ns.size(), INSTANCE.wallNanos / wt, INSTANCE.beginNanos / wt, INSTANCE.solveNanos / wt,
+            (INSTANCE.wallNanos - INSTANCE.beginNanos - INSTANCE.solveNanos) / wt, counted, counted == 0 ? 0 : sum / 1e6 / counted, max / 1e6,
+            mods.eln.sim.fluid.CoreStep.threads(), INSTANCE.wallTicks == 0 ? 0 : 100.0 * INSTANCE.pooledTicks / INSTANCE.wallTicks,
+            steps == 0 ? 0 : total / 1e6 / steps, workers / 1e6, bg));
         for (FluidNetwork n : ns) {
             String where = "?";
             outer:
@@ -180,6 +204,16 @@ public final class FluidWorld implements IProcess {
         }
         return out;
     }
+
+    /**
+     * What the networks' ticks cost the server thread (ns of wall time, prepare to apply, since the server started), over
+     * how many ticks, how many of those were solved on several threads, and the last ticks' wall times (stats: the
+     * threads hide the networks' own time from the server thread's profile; Baughn 1575818571764858992).
+     */
+    private long wallNanos, wallTicks, pooledTicks;
+    /** Of wallNanos: preparing the networks (one by one) and waiting for their solves (together); the rest applies them. */
+    private long beginNanos, solveNanos;
+    private final long[] recent = new long[200];
 
     /** A network stalled this long (s: its steps covering under half the tick) is called out in Jade. */
     static final double STUCK_SECONDS = 2;
@@ -236,6 +270,7 @@ public final class FluidWorld implements IProcess {
         if (last != null && now - last < 60_000) return;
         if (overBudgetLogged.size() > 256) overBudgetLogged.clear();
         overBudgetLogged.put(where, now);
+        if (n.background() && n.span() <= 1) return;   // (keeping up a tick at a time: nothing to warn of)
         if (n.background())
             mods.eln.Eln.LOG.warn("[fluidcore] a network of {} nodes is too heavy for the server thread ({} ms a step): it runs in the background, near {}",
                 n.nodes.size(), Math.round(n.lastStepMs()), where);
@@ -278,8 +313,8 @@ public final class FluidWorld implements IProcess {
                     heavyAt.values().removeIf(t -> now - t > 5_000);
                     heavyNote.keySet().retainAll(heavyAt.keySet());
                 }
-                String note = n.span() > 1 ? mods.eln.i18n.I18N.tr("Heavy fluid network: it updates every %1$ ticks", n.span())
-                    : mods.eln.i18n.I18N.tr("Heavy fluid network: stepped in the background");
+                String note = n.span() > 1 ? mods.eln.i18n.I18N.tr("Heavy pipe network (updates every %1$ ticks)", n.span())
+                    : mods.eln.i18n.I18N.tr("Heavy pipe network (background)");
                 java.util.Set<FluidNode> in = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
                 in.addAll(n.nodes);
                 for (FluidDevice d : devices)
@@ -356,6 +391,7 @@ public final class FluidWorld implements IProcess {
         // crashed on a ConcurrentModificationException when a steam turbine's casing burst; the ones gone are skipped)
         List<FluidDevice> stepping = new ArrayList<>(devices);
         for (FluidDevice d : stepping) if (devices.contains(d)) d.beforeFluidStep(time);
+        rebuildIfDirty();   // (what a device changed in its own step joins now, before the networks step)
         // a run's wall: its pieces' heat links summed, at their mean wall temperature
         for (var e : lumps.entrySet()) {
             double ua = 0, uat = 0;
@@ -384,11 +420,33 @@ public final class FluidWorld implements IProcess {
             l.edge.relief = l.relief;
         }
         for (FluidDevice.Flow f : flows) settings(f);
-        for (FluidNetwork n : networks) {
-            n.step(time);
-            if (n.overBudget()) overBudget(n);
-            markIfStuck(n);
+        // every network's tick: prepared here, solved all at once (CoreStep.solveAll: on the fluid threads, this one among
+        // them), applied here in the list's order. Networks share no node or edge, so the result is as one by one.
+        long wall0 = System.nanoTime();
+        List<FluidNetwork> solving = new ArrayList<>();
+        boolean pooled;
+        long wall1, wall2;
+        inStep = true;
+        try {
+            for (FluidNetwork n : networks) if (n.begin(time)) solving.add(n);
+            wall1 = System.nanoTime();
+            pooled = mods.eln.sim.fluid.CoreStep.solveAll(solving);
+            wall2 = System.nanoTime();
+            for (FluidNetwork n : networks) {
+                n.finish();
+                if (n.overBudget()) overBudget(n);
+                markIfStuck(n);
+            }
+        } finally {
+            inStep = false;
         }
+        beginNanos += wall1 - wall0;
+        solveNanos += wall2 - wall1;
+        long wall = System.nanoTime() - wall0;
+        wallNanos += wall;
+        wallTicks++;
+        if (pooled) pooledTicks++;
+        recent[(int) (wallTicks % recent.length)] = wall;
         // (what each flow moved, onto its device's Flow at once: a trace below may rebuild the networks and their edges)
         for (FluidDevice.Flow f : flows) {
             f.delivered = f.edge.flow;
@@ -610,8 +668,16 @@ public final class FluidWorld implements IProcess {
         }
     }
 
+    /**
+     * The networks are stepping (begin to finish): a rebuild asked for now waits for the next tick. Lookups made then
+     * (nodeFor, whereIs, the heavy-network marks) rebuilt the networks inside the loop over them (Incognito crashed on
+     * a ConcurrentModificationException 2026-11-28: a steam generator re-aimed its nozzle at a new condenser in its
+     * beforeFluidStep, beside a heavy plant).
+     */
+    private boolean inStep;
+
     private void rebuildIfDirty() {
-        if (!dirty) return;
+        if (!dirty || inStep) return;
         dirty = false;
         apply(plan(devices));
     }
@@ -874,18 +940,27 @@ public final class FluidWorld implements IProcess {
                 // as liquid goes out and gas comes back. Vents and links stay single edges.
                 FluidNode o = sA > 0 ? a : b, d = sA > 0 ? b : a;
                 double dO = sA > 0 ? dA : dB, dD = sA > 0 ? dB : dA, span = Math.max(sA, sB);
-                net.connect(o, dO, d, dD, k).kind(FluidEdge.Kind.CHECK).spanA = span;
-                net.connect(d, dD, o, dO, k).kind(FluidEdge.Kind.CHECK).entrySpan = span;
+                double shareO = (sA > 0 ? rA : rB) / (rA + rB);   // (its ends' shares of the resistance: option A')
+                var out = net.connect(o, dO, d, dD, k).kind(FluidEdge.Kind.CHECK);
+                out.spanA = span;
+                out.shareA = shareO;
+                out.shareB = 1 - shareO;
+                var in = net.connect(d, dD, o, dO, k).kind(FluidEdge.Kind.CHECK);
+                in.entrySpan = span;
+                in.shareA = 1 - shareO;
+                in.shareB = shareO;
             } else {
                 var edge = net.connect(a, dA, b, dB, k);
                 edge.spanA = sA;
                 edge.spanB = sB;
+                edge.shareA = rA / (rA + rB);   // (each end's share of its viscosity: option A')
+                edge.shareB = rB / (rA + rB);
             }
         }
         for (FluidDevice.Link l : plan.links) {
             FluidNode a = repr.apply(l.a), b = repr.apply(l.b);
             if (a == b) continue;   // (both sides in one run: the valve can't hold anything back)
-            double r = 1 / l.k + (a != l.a ? runR.get(a) / 2 : 0) + (b != l.b ? runR.get(b) / 2 : 0);
+            double rA = a != l.a ? runR.get(a) / 2 : 0, rB = b != l.b ? runR.get(b) / 2 : 0, r = 1 / l.k + rA + rB;
             double lsA = spanOn(a, l.a, l.spanA), lsB = spanOn(b, l.b, l.spanB);
             if ((lsA > 0) != (lsB > 0)) {
                 // an opening on a point (a pipe arm's end into a junction): the couplings' counter-flow pair, above
@@ -893,15 +968,24 @@ public final class FluidWorld implements IProcess {
                 double dO = drawOn(o, lsA > 0 ? l.a : l.b, lsA > 0 ? l.drawA : l.drawB), dD = drawOn(d, lsA > 0 ? l.b : l.a, lsA > 0 ? l.drawB : l.drawA);
                 double span = Math.max(lsA, lsB);
                 var net = netOf.get(a);
+                // (its runs' halves each at their own end's viscosity, its own at the upstream's: option A')
+                double rO = lsA > 0 ? rA : rB, rD = lsA > 0 ? rB : rA;
                 l.edge = net.connect(o, dO, d, dD, 1 / r).kind(FluidEdge.Kind.CHECK);
                 l.edge.spanA = span;
-                net.connect(d, dD, o, dO, 1 / r).kind(FluidEdge.Kind.CHECK).entrySpan = span;
+                l.edge.shareA = rO / r;
+                l.edge.shareB = rD / r;
+                var back = net.connect(d, dD, o, dO, 1 / r).kind(FluidEdge.Kind.CHECK);
+                back.entrySpan = span;
+                back.shareA = rD / r;
+                back.shareB = rO / r;
                 links.add(l);
                 continue;
             }
             l.edge = netOf.get(a).connect(a, drawOn(a, l.a, l.drawA), b, drawOn(b, l.b, l.drawB), 1 / r).kind(l.kind);
             l.edge.spanA = lsA;   // (two openings, as two pipes' side ends: the mix over their spans; valves 0)
             l.edge.spanB = lsB;
+            l.edge.shareA = rA / r;   // (its runs' halves at their own ends' viscosity, its own at the upstream's: option A')
+            l.edge.shareB = rB / r;
             l.edge.area = l.area;
             l.edge.open = l.open;
             l.edge.boost = l.boost;

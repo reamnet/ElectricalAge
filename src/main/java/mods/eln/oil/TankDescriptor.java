@@ -15,6 +15,8 @@ import java.util.List;
  * Model: mods.eln.cad.models.Tank.
  */
 public class TankDescriptor extends TransparentNodeDescriptor {
+    /** The Iron and Alloy Tanks' descriptor keys (Wp10aContent, group 82). */
+    public static final int IRON_ID = 40 + (82 << 6), ALLOY_ID = 44 + (82 << 6);
     final double volume, workingPa, burstPa;
     final Obj3D obj;
 
@@ -24,6 +26,20 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         this.workingPa = workingPa;
         this.burstPa = burstPa;
         this.obj = Eln.obj.getObj(model);
+    }
+
+    /** The pressure it is rated for (Pa). */
+    public double workingPa() {
+        return workingPa;
+    }
+
+    /**
+     * The pipe that suits it (PipePart tier): the lowest of iron and alloy whose working pressure covers the tank's, so
+     * iron for the Iron Tank and alloy for the Alloy Tank. What a valve clicked on the tank builds its stub of
+     * (SafetyValveItem.onTank): iron pipe on an Alloy Tank at its pressure would burst.
+     */
+    public int pipeTier() {
+        return workingPa <= mods.eln.node.voxel.PipePart.WORKING_PA[0] ? 0 : 1;
     }
 
     /**
@@ -38,6 +54,38 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     /** Volume (m^3) of so many buckets of water (EA units). */
     public static double bucketsVolume(double buckets) {
         return buckets * 1000 * mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / mods.eln.sim.fluid.Water.RHO_L;
+    }
+
+    /**
+     * What a tank of this tier holding n drops as (Baughn 2026-11-25): a tank item carrying n's contents; a plain,
+     * stackable tank if n holds what a fresh tank does (TankContents.empty) or is over its burst pressure (it vents as
+     * it breaks). The Tank Minecart's tank drops by the same rule.
+     */
+    public ItemStack dropStack(mods.eln.sim.fluid.FluidNode n) {
+        ItemStack stack = newItemStack();
+        n.update();
+        if (n.P() > burstPa || TankContents.empty(n)) return stack;
+        stack.set(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get(), TankContents.of(n));
+        stack.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1);   // (filled tanks don't stack)
+        return stack;
+    }
+
+    /** Its size and pressure rating, a tooltip line (the tank's and its minecart's). */
+    public String ratingLine() {
+        return mods.eln.i18n.I18N.tr("Capacity: %1$ B", String.format("%.0f", volume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000))
+            + " | " + mods.eln.sim.fluid.EaUnits.ratedLine(workingPa, burstPa);
+    }
+
+    /** A vessel's Jade headline as a tank shows it (pressure with inline rating/burst warning, contents, liquid, viscosity). */
+    public void putProbe(mods.eln.compat.jade.ProbeLines info, mods.eln.sim.fluid.FluidNode v) {
+        double fill = Math.min(1, v.liquidVolume() / v.volume);
+        String warn = v.P() > 0.85 * burstPa ? " — " + mods.eln.i18n.I18N.tr("near bursting")
+            : v.P() > workingPa ? " (" + String.format(mods.eln.i18n.I18N.tr("over %.0f bar rating"), workingPa / 1e5) + ")" : "";
+        info.headline(mods.eln.i18n.I18N.tr("Pressure"), mods.eln.sim.fluid.EaUnits.pressureLine(v) + warn);
+        info.headline(mods.eln.i18n.I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(v, mods.eln.sim.fluid.EaUnits.TRACE_MB));
+        info.headline(mods.eln.i18n.I18N.tr("Liquid"), mods.eln.sim.fluid.EaUnits.volume(v.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L
+            / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER) + ", " + mods.eln.misc.Utils.plotPercent(fill));
+        mods.eln.sim.fluid.EaUnits.putViscosity(info, v);
     }
 
     /** The vessel's shell (a box's render scales it to the box). */
@@ -189,10 +237,16 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
+        // (a broken tank's contents, as Jade read them when it was taken, frozen while carried: its name, contents and
+        // pressure only, Baughn 2026-11-25; an empty tank has the usual lines)
+        TankContents c = stack == null ? null : stack.get(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get());
+        if (c != null) {
+            list.addAll(c.lines());
+            return;
+        }
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Holds %.0f buckets of water. Works at up to %.0f bar; bursts over %.0f.",
-            volume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000, workingPa / 1e5, burstPa / 1e5));
-        list.add("Steam off the top and the high side ports; water off the bottom and the low ones.");
-        list.add("A steam drum, a separator for wet steam, or a hotwell for a pump to draw from.");
+        list.add(ratingLine());
+        mods.eln.client.ItemTooltips.detail(list,
+            "Gas ports: top & high sides. Liquid ports: bottom & low sides.");
     }
 }

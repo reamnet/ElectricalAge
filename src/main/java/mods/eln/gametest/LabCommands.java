@@ -99,6 +99,25 @@ public final class LabCommands {
                         .then(Commands.argument("r", IntegerArgumentType.integer(0, 512))
                             .executes(c -> netdump(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos"), IntegerArgumentType.getInteger(c, "r"))))))
                 // (Baughn 2026-11-12: the route debug kit and its replay; RouteDebug)
+                // (a level-run rig and driving a drive by command, so one client can ride and test alone: track B checks)
+                .then(Commands.literal("servorig").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                    .then(Commands.argument("travel", IntegerArgumentType.integer(2, 32)).executes(c -> {
+                        BlockPos head = mods.eln.gametest.cases.ServoCases.labRig(c.getSource().getLevel(),
+                            BlockPosArgument.getLoadedBlockPos(c, "pos"), IntegerArgumentType.getInteger(c, "travel"));
+                        c.getSource().sendSuccess(() -> Component.literal("level-run drive at " + head.toShortString() + " (car south of it, runs east)"), false);
+                        return 1;
+                    }))))
+                .then(Commands.literal("servogo").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                    .then(Commands.argument("target", IntegerArgumentType.integer(0, 64)).executes(c -> {
+                        var d = mods.eln.robotics.servo.LinearServoDriveElement.at(c.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(c, "pos"));
+                        if (d == null) {
+                            c.getSource().sendFailure(Component.literal("no Linear Servo Drive there"));
+                            return 0;
+                        }
+                        d.command(IntegerArgumentType.getInteger(c, "target"));
+                        c.getSource().sendSuccess(() -> Component.literal("drive called to " + IntegerArgumentType.getInteger(c, "target")), false);
+                        return 1;
+                    }))))
                 .then(Commands.literal("debugkit").executes(c -> {
                     String res = mods.eln.node.voxel.RouteDebug.give(c.getSource().getPlayerOrException());
                     c.getSource().sendSuccess(() -> Component.literal(res), false);
@@ -124,6 +143,49 @@ public final class LabCommands {
                         c.getSource().sendSuccess(() -> Component.literal(res), false);
                         return 1;
                     }))))
+                // (router study G2: the router's view round a block as the server has it, against the client's `/elnc spacecheck`)
+                .then(Commands.literal("spacecheck").then(Commands.argument("at", BlockPosArgument.blockPos())
+                    .then(Commands.argument("r", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 8))
+                        .executes(c -> spaceCheck(c, ""))
+                        .then(Commands.argument("client", com.mojang.brigadier.arguments.StringArgumentType.word())
+                            .executes(c -> spaceCheck(c, com.mojang.brigadier.arguments.StringArgumentType.getString(c, "client")))))))
+                // (the route lab: the router's view of a box written for experiments off the server, and routes timed live)
+                .then(Commands.literal("voxeldump").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
+                    .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                        String res;
+                        try {
+                            res = VoxelDump.dump(c.getSource().getLevel(), BlockPosArgument.getBlockPos(c, "from"), BlockPosArgument.getBlockPos(c, "to"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                        } catch (java.io.IOException | RuntimeException ex) {
+                            res = "dump failed: " + ex;
+                        }
+                        String out = res;
+                        c.getSource().sendSuccess(() -> Component.literal(out), false);
+                        return 1;
+                    })))))
+                .then(Commands.literal("routebench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    String res = mods.eln.node.voxel.RouteBench.start(c.getSource().getLevel(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                    c.getSource().sendSuccess(() -> Component.literal(res), false);
+                    return 1;
+                })))
+                .then(Commands.literal("previewbench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    String res = mods.eln.node.voxel.RouteBench.startPreview(c.getSource().getLevel(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                    c.getSource().sendSuccess(() -> Component.literal(res), false);
+                    return 1;
+                })))
+                // (for removal with LegacySurfaceRouter: the router against the one before it)
+                .then(Commands.literal("routecompare").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
+                    .executes(c -> {
+                        var src = c.getSource();
+                        mods.eln.node.voxel.CablePlacer.routeCompareForTests(src.getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"),
+                            BlockPosArgument.getLoadedBlockPos(c, "to"), res -> src.getServer().execute(() -> src.sendSuccess(() -> Component.literal(res), false)));
+                        return 1;
+                    }))))
+                .then(Commands.literal("placebench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    String res = mods.eln.node.voxel.RouteBench.startPlacements(c.getSource().getLevel(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                    c.getSource().sendSuccess(() -> Component.literal(res), false);
+                    return 1;
+                })))
                 .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(c -> remove(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos")))))
                 .then(Commands.literal("reconnect").then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -182,6 +244,7 @@ public final class LabCommands {
                 .then(Commands.literal("wiredrawing").executes(c -> demo(c.getSource(), () -> wiredrawing(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
                 .then(Commands.literal("cores").executes(c -> demo(c.getSource(), () -> cores(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
                 .then(Commands.literal("rubber").executes(c -> demo(c.getSource(), () -> rubber(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
+                .then(Commands.literal("glasses").executes(c -> demo(c.getSource(), () -> glasses(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
                 .then(Commands.literal("itemanim").executes(c -> demo(c.getSource(), () -> itemAnim(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
                 .then(Commands.literal("cracker").executes(c -> demo(c.getSource(), () -> cracker(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
                 .then(Commands.literal("oilrubber").executes(c -> demo(c.getSource(), () -> oilRubber(c.getSource(), BlockPos.containing(c.getSource().getPosition())))))
@@ -208,19 +271,29 @@ public final class LabCommands {
                     }
                     var net = mods.eln.fluid.FluidWorld.networkOf(d.fluidPorts().get(0).node());
                     String text = net == null ? null : net.dump(0.05);
+                    var src = c.getSource();
+                    java.util.function.Consumer<String> write = t -> {
+                        try {
+                            var dir = java.nio.file.Path.of("fluidcore-fail");
+                            java.nio.file.Files.createDirectories(dir);
+                            var f = dir.resolve("dump-" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ() + ".txt");
+                            java.nio.file.Files.writeString(f, t);
+                            src.sendSuccess(() -> Component.literal("written to " + f.toAbsolutePath()), false);
+                        } catch (java.io.IOException ex) {
+                            src.sendFailure(Component.literal("could not write: " + ex));
+                        }
+                    };
+                    if (text == null && net != null && net.pending()) {
+                        // (a heavy network steps in the background, nearly always mid-step: dump its next step as it starts)
+                        net.dumpWanted = write;
+                        src.sendSuccess(() -> Component.literal("a background step is running: the next one is dumped as it starts (lost if the network is rebuilt meanwhile)"), false);
+                        return 1;
+                    }
                     if (text == null) {
-                        c.getSource().sendFailure(Component.literal("no network stepped there yet"));
+                        src.sendFailure(Component.literal("no network stepped there yet"));
                         return 0;
                     }
-                    try {
-                        var dir = java.nio.file.Path.of("fluidcore-fail");
-                        java.nio.file.Files.createDirectories(dir);
-                        var f = dir.resolve("dump-" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ() + ".txt");
-                        java.nio.file.Files.writeString(f, text);
-                        c.getSource().sendSuccess(() -> Component.literal("written to " + f.toAbsolutePath()), false);
-                    } catch (java.io.IOException ex) {
-                        c.getSource().sendFailure(Component.literal("could not write: " + ex));
-                    }
+                    write.accept(text);
                     return 1;
                 })))
                 .then(Commands.literal("fluidstats").executes(c -> {
@@ -634,12 +707,16 @@ public final class LabCommands {
         }
         // the goggles' view in a few bands, from over the radar looking down into the cone (radar-...-view-BAND.png)
         var rv = new mods.eln.transparentnode.groundradar.RadarView(scan);
-        double[][] bands = {{-0.3, 0.6}, {2.2, 3.2}, {4.0, 8.5}, {4.0, 4.6}, {4.6, 6.0}};
-        String[] names = {"air", "rock", "ores", "copper", "iron"};
-        for (int bi = 0; bi < bands.length; bi++) {
+        // (every named band, then two custom ones: copper and iron)
+        java.util.List<mods.eln.transparentnode.groundradar.RadarBand> bands = new java.util.ArrayList<>();
+        for (int k = 0; k <= mods.eln.transparentnode.groundradar.RadarBand.ORES; k++) bands.add(mods.eln.transparentnode.groundradar.RadarBand.of(k));
+        bands.add(new mods.eln.transparentnode.groundradar.RadarBand(mods.eln.transparentnode.groundradar.RadarBand.CUSTOM, 4.0, 4.6));
+        bands.add(new mods.eln.transparentnode.groundradar.RadarBand(mods.eln.transparentnode.groundradar.RadarBand.CUSTOM, 4.6, 6.0));
+        String[] names = {"everything", "caves", "water", "oil", "soil", "rock", "ores", "copper", "iron"};
+        for (int bi = 0; bi < bands.size(); bi++) {
             int vw = 384, vh = 216;
             int[] px = new int[vw * vh];
-            rv.render(px, vw, vh, pos.getX() + 0.5, pos.getY() + 16, pos.getZ() + 0.5 - 12, 0, 50, 70, bands[bi][0], bands[bi][1], 0, 1);
+            rv.render(px, vw, vh, pos.getX() + 0.5, pos.getY() + 16, pos.getZ() + 0.5 - 12, 0, 50, 70, bands.get(bi), 0, 1);
             var vimg = new java.awt.image.BufferedImage(vw, vh, java.awt.image.BufferedImage.TYPE_INT_RGB);
             vimg.setRGB(0, 0, vw, vh, px, 0, vw);
             try {
@@ -944,6 +1021,52 @@ public final class LabCommands {
      * The four electrical machines at work, 230V in a row along +x and 48V in a row 5 blocks along +z, each powered and
      * with a stack in its input (iron ore, coal dust, iron ingots, copper ingots): their items in process (todo #278).
      */
+    /**
+     * Gauge glasses at set levels, for a client check (the levels are drawn from the contents, so they have to be seen
+     * at several): a row to the east, 4 blocks apart. Still Pots empty, 16 B and 24 B of crude, and 8 B of heavy oil on
+     * 8 B of water; a Fractionating Column Base with 1 B of residue under 5 B of crude; Boilers empty, half and full;
+     * Large Boilers half and full; the Tar Sand Separators with a film (5 %) and a full basin.
+     */
+    static int glasses(CommandSourceStack src, BlockPos pos) {
+        var level = src.getLevel();
+        var player = src.getPlayer();
+        if (player == null) throw new IllegalStateException("a player's command");
+        double bucket = mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER * 1000, rho = mods.eln.sim.fluid.Water.RHO_L;
+        int crude = mods.eln.gametest.cases.StillPotCases.sp("crude_oil"), heavy = mods.eln.gametest.cases.StillPotCases.sp("heavy_oil");
+        double[][] pots = {{}, {crude, 16 * bucket / rho * 850}, {crude, 24 * bucket / rho * 850},
+            {mods.eln.sim.fluid.SpeciesRegistry.WATER, 8 * bucket, heavy, 8 * bucket / rho * 950}};
+        int x = 0;
+        for (double[] charge : pots) {
+            var pot = (mods.eln.oil.StillPotElement) placeTransparent(level, player, "Still Pot", pos.offset(x, 0, 0));
+            mods.eln.gametest.cases.StillPotCases.charge(pot, 300, 300, charge);
+            x += 4;
+        }
+        var col = (mods.eln.oil.ColumnBaseElement) placeTransparent(level, player, "Fractionating Column Base", pos.offset(x, 0, 0));
+        col.tanks.setResidue(1000);
+        col.tanks.setCrude(5000);
+        x += 4;
+        for (double share : new double[]{0, 0.5, 0.95}) {
+            var b = (mods.eln.oil.BoilerElement) placeTransparent(level, player, "Boiler", pos.offset(x, 0, 0));
+            b.fromTanks((int) (share * ((mods.eln.oil.BoilerDescriptor) b.getDescriptor()).waterMb), 0);
+            x += 4;
+        }
+        for (double share : new double[]{0.5, 0.95}) {
+            var b = (mods.eln.oil.BoilerElement) placeTransparent(level, player, "Large Boiler", pos.offset(x, 0, 0));
+            b.fromTanks((int) (share * ((mods.eln.oil.BoilerDescriptor) b.getDescriptor()).waterMb), 0);
+            x += 4;
+        }
+        for (String name : new String[]{"48V Tar Sand Separator", "230V Tar Sand Separator"})
+            for (double share : new double[]{0.05, 1}) {
+                var s = (mods.eln.transparentnode.electricalmachine.OilSeparatorElement) placeTransparent(level, player, name, pos.offset(x, 0, 0));
+                s.putFluid(mods.eln.oil.Oil.CRUDE.get(), (int) (share * mods.eln.transparentnode.electricalmachine.OilSeparatorDescriptor.TANK_MB));
+                x += 4;
+            }
+        int n = x / 4;
+        src.sendSuccess(() -> Component.literal("glasses: " + n + " devices east from " + pos.toShortString()
+            + ": still pots (empty, 16 B, 24 B, oil on water), column base, boilers (0, half, full), large boilers (half, full), separators 48V/230V (film, full)"), false);
+        return 1;
+    }
+
     static int itemAnim(CommandSourceStack src, BlockPos pos) {
         String[] kinds = {"Macerator", "Compressor", "Magnetizer", "Plate Machine"};
         net.minecraft.world.item.ItemStack[] inputs = {new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_ORE, 64),
@@ -1639,5 +1762,25 @@ public final class LabCommands {
         for (String l : b.toString().split("\n")) src.sendSuccess(() -> Component.literal(l), false);
         src.sendSuccess(() -> Component.literal("voxelgallery: " + r.legend().size() + " blocks, " + r.errors().size() + " failed; legend in eln-voxelgallery.txt"), true);
         return r.legend().size() - r.errors().size();
+    }
+
+    /** `/elnlab spacecheck X Y Z R [CLIENT_HASH]`: SpaceCheck.fingerprintAround on the server, compared with the client's. */
+    static int spaceCheck(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, String client) {
+        var level = c.getSource().getLevel();
+        BlockPos at = BlockPosArgument.getBlockPos(c, "at");
+        int r = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "r");
+        String res;
+        try {
+            long t0 = System.nanoTime();
+            String h = mods.eln.node.voxel.SpaceCheck.fingerprintAround(level, at.getX(), at.getY(), at.getZ(), r,
+                level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("eln-dumps"), "spacecheck-server");
+            res = "server space " + h + " (" + (System.nanoTime() - t0) / 1_000_000 + " ms)"
+                + (client.isEmpty() ? "" : client.equals(h) ? ": SAME as the client's" : ": DIFFERS from the client's " + client);
+        } catch (java.io.IOException | RuntimeException ex) {
+            res = "spacecheck failed: " + ex;
+        }
+        String out = res;
+        c.getSource().sendSuccess(() -> Component.literal(out), false);
+        return 1;
     }
 }

@@ -72,7 +72,8 @@ public final class Wp9aCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ResistorCase());
-        cases.add(new RheostatCase());
+        cases.add(new RheostatCase(0.5));
+        cases.add(new RheostatCase(null));
         cases.add(new DiodeCase());
         cases.add(new SwitchCase());
         cases.add(new RelayCase());
@@ -108,10 +109,6 @@ public final class Wp9aCases {
     /** Connection resistance between a's +X load and b's -X load. */
     static double link(SixNodeElement a, SixNodeElement b) {
         return load(a, Direction.XP).getRs() + load(b, Direction.XN).getRs();
-    }
-
-    static ElectricalSourceElement source(TestContext ctx, int damage, int x, int z, double u) {
-        return ctx.source(damage, ctx.at(x, 1, z), u);
     }
 
     static ItemStack coal(int n) {
@@ -168,7 +165,7 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            src = source(ctx, SOURCE, 0, 1, U);
+            src = ctx.source(SOURCE, ctx.at(0, 1, 1), U);
             r = resistor(ctx, POWER_RESISTOR, 1, 1, 48);
             gnd = ctx.placeSix(GROUND, ctx.at(2, 1, 1));
             t0 = ctx.world().getGameTime();
@@ -194,14 +191,22 @@ public final class Wp9aCases {
         }
     }
 
-    /** Rheostat 100 ohm nominal, control gate at half of SVU (Signal Source): R = Rnom * (0.5 + 0.01) / 1.01. */
+    /**
+     * Rheostat 100 ohm nominal, control gate at half of SVU (Signal Source): R = Rnom * (0.5 + 0.01) / 1.01. With
+     * nothing on the control gate (signal null) it is at full resistance, Rnom (Baughn 2026-11-27).
+     */
     static final class RheostatCase implements TestCase {
+        final Double signal;
         ElectricalSourceElement src;
         ResistorElement r;
         SixNodeElement gnd;
 
+        RheostatCase(Double signal) {
+            this.signal = signal;
+        }
+
         public String name() {
-            return "wp9a rheostat";
+            return signal == null ? "wp9a rheostat unconnected" : "wp9a rheostat";
         }
 
         public int width() {
@@ -209,22 +214,25 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            src = source(ctx, SOURCE, 0, 1, U);
-            source(ctx, SIGNAL_SOURCE, 1, 0, 0.5 * Eln.SVU);
+            src = ctx.source(SOURCE, ctx.at(0, 1, 1), U);
+            if (signal != null) ctx.source(SIGNAL_SOURCE, ctx.at(1, 1, 0), signal * Eln.SVU);
             r = resistor(ctx, RHEOSTAT, 1, 1, 48);
             orient(r, f -> f, Direction.ZN); // control gate (front) toward the signal source; terminals stay on X
             gnd = ctx.placeSix(GROUND, ctx.at(2, 1, 1));
         }
 
         public void measure(TestContext ctx) {
-            double rEff = r.nominalRs * (0.5 + 0.01) / 1.01;
+            double c = signal == null ? 1 : signal;
+            double rEff = r.nominalRs * (c + 0.01) / 1.01;
             double rt = link(src, r) + rEff + link(r, gnd);
             double i = U / rt;
             double drop = load(r, Direction.XN).getU() - load(r, Direction.XP).getU();
-            ctx.line(f("wp9a rheostat model: control SVU / 2 -> 0.5, R = 100 * 0.51 / 1.01 = %.4f ohm, I = %.5f A", rEff, i));
-            ctx.checkValue("wp9a rheostat control [normalized]", r.control.getNormalized(), 0.5);
-            ctx.checkValue("wp9a rheostat voltage drop [V]", drop, i * rEff);
-            ctx.checkValue("wp9a rheostat resistance U/I [ohm]", drop / (U - drop) * (rt - rEff), rEff);
+            String n = name();
+            ctx.line(f("%s model: control %.2f, R = 100 * %.2f / 1.01 = %.4f ohm, I = %.5f A", n, c, c + 0.01, rEff, i));
+            ctx.check(n + ": control connected iff a signal source is", r.control.isConnected() == (signal != null), "");
+            ctx.checkValue(n + " control [normalized]", r.controlNormalized(), c);
+            ctx.checkValue(n + " voltage drop [V]", drop, i * rEff);
+            ctx.checkValue(n + " resistance U/I [ohm]", drop / (U - drop) * (rt - rEff), rEff);
         }
     }
 
@@ -244,13 +252,13 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            srcF = source(ctx, SOURCE, 0, 0, U);
+            srcF = ctx.source(SOURCE, ctx.at(0, 1, 0), U);
             dF = (DiodeElement) ctx.placeSix(DIODE_10A, ctx.at(1, 1, 0));
             orient(dF, f -> f, Direction.XN); // anode (front) toward the source
             rF = resistor(ctx, POWER_RESISTOR, 2, 0, 48);
             gF = ctx.placeSix(GROUND, ctx.at(3, 1, 0));
 
-            srcR = source(ctx, SOURCE, 0, 2, U);
+            srcR = ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             dR = (DiodeElement) ctx.placeSix(DIODE_10A, ctx.at(1, 1, 2));
             orient(dR, f -> f, Direction.XP); // anode toward the load: reverse biased
             rR = resistor(ctx, POWER_RESISTOR, 2, 2, 48);
@@ -290,14 +298,14 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            srcA = source(ctx, SOURCE, 0, 0, U);
+            srcA = ctx.source(SOURCE, ctx.at(0, 1, 0), U);
             on = (ElectricalSwitchElement) ctx.placeSix(SWITCH_LV, ctx.at(1, 1, 0));
             orient(on, f -> f, Direction.XN);
             rA = resistor(ctx, POWER_RESISTOR, 2, 0, 48);
             gA = ctx.placeSix(GROUND, ctx.at(3, 1, 0));
             use(ctx, on, ItemStack.EMPTY); // 1.12: empty hand is ItemStack.EMPTY
 
-            source(ctx, SOURCE, 0, 2, U);
+            ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             off = (ElectricalSwitchElement) ctx.placeSix(SWITCH_LV, ctx.at(1, 1, 2));
             orient(off, f -> f, Direction.XN);
             rB = resistor(ctx, POWER_RESISTOR, 2, 2, 48);
@@ -331,8 +339,8 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            src = source(ctx, SOURCE, 0, 1, U);
-            source(ctx, SIGNAL_SOURCE, 1, 0, Eln.SVU);
+            src = ctx.source(SOURCE, ctx.at(0, 1, 1), U);
+            ctx.source(SIGNAL_SOURCE, ctx.at(1, 1, 0), Eln.SVU);
             relay = (ElectricalRelayElement) ctx.placeSix(RELAY_LV, ctx.at(1, 1, 1));
             orient(relay, f -> f, Direction.ZN);
             r = resistor(ctx, POWER_RESISTOR, 2, 1, 48);
@@ -375,12 +383,12 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            srcA = source(ctx, SOURCE, 0, 0, U);
+            srcA = ctx.source(SOURCE, ctx.at(0, 1, 0), U);
             bA = breaker(ctx, 0, 100F);
             rA = resistor(ctx, POWER_RESISTOR, 2, 0, 48);
             gA = ctx.placeSix(GROUND, ctx.at(3, 1, 0));
 
-            source(ctx, SOURCE, 0, 2, U);
+            ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             bB = breaker(ctx, 2, 40F);
             rB = resistor(ctx, POWER_RESISTOR, 2, 2, 48);
             ctx.placeSix(GROUND, ctx.at(3, 1, 2));
@@ -422,7 +430,7 @@ public final class Wp9aCases {
         }
 
         ElectricalBreakerElement breaker(TestContext ctx, int z, float amps) {
-            source(ctx, SOURCE, 0, z, U);
+            ctx.source(SOURCE, ctx.at(0, 1, z), U);
             ElectricalBreakerElement b = (ElectricalBreakerElement) ctx.placeSix(BREAKER, ctx.at(1, 1, z));
             orient(b, f -> f, Direction.XN);
             b.networkUnserialize(ctx.stream(out -> {
@@ -441,7 +449,7 @@ public final class Wp9aCases {
 
         public void build(TestContext ctx) {
             low = breaker(ctx, 0, 2F);
-            source(ctx, SOURCE, 0, 2, U);
+            ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             fuse = (ElectricalFuseHolderElement) ctx.placeSix(FUSE_HOLDER, ctx.at(1, 1, 2));
             orient(fuse, f -> f, Direction.XN);
             use(ctx, fuse, Eln.sharedItem.getDescriptor(FUSE_LV).newItemStack());
@@ -497,7 +505,7 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            srcA = source(ctx, SOURCE, 0, 0, U);
+            srcA = ctx.source(SOURCE, ctx.at(0, 1, 0), U);
             hA = (ElectricalFuseHolderElement) ctx.placeSix(FUSE_HOLDER, ctx.at(1, 1, 0));
             orient(hA, f -> f, Direction.XN);
             rA = resistor(ctx, POWER_RESISTOR, 2, 0, 48);
@@ -506,7 +514,7 @@ public final class Wp9aCases {
             use(ctx, hA, fuse);
             leftInHand = fuse.getCount();
 
-            source(ctx, SOURCE, 0, 2, U);
+            ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             hB = (ElectricalFuseHolderElement) ctx.placeSix(FUSE_HOLDER, ctx.at(1, 1, 2));
             orient(hB, f -> f, Direction.XN);
             rB = resistor(ctx, POWER_RESISTOR, 2, 2, 48);
@@ -548,12 +556,12 @@ public final class Wp9aCases {
         }
 
         public void build(TestContext ctx) {
-            source(ctx, SOURCE, 0, 0, U);
+            ctx.source(SOURCE, ctx.at(0, 1, 0), U);
             cap = ctx.placeSix(POWER_CAPACITOR, ctx.at(1, 1, 0));
             orient(cap, LRDU::right, Direction.XN); // positive load = front.right()
             gC = ctx.placeSix(GROUND, ctx.at(2, 1, 0));
 
-            srcI = source(ctx, SOURCE, 0, 2, U);
+            srcI = ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             ind = (SignalInductorElement) ctx.placeSix(SIGNAL_INDUCTOR, ctx.at(1, 1, 2));
             orient(ind, f -> f, Direction.XN);
             rI = resistor(ctx, POWER_RESISTOR, 2, 2, 48);
@@ -630,7 +638,7 @@ public final class Wp9aCases {
             orient(socket, f -> f, Direction.XN);
             // no cable in its (1.12, hidden) slot: built-in LV cable (Baughn 2026-10-17)
 
-            srcC = source(ctx, SOURCE, 0, 2, U);
+            srcC = ctx.source(SOURCE, ctx.at(0, 1, 2), U);
             charger = (BatteryChargerElement) ctx.placeSix(CHARGER_WEAK, ctx.at(1, 1, 2));
             orient(charger, f -> f, Direction.XN);
             charger.networkUnserialize(ctx.stream(out -> out.writeByte(BatteryChargerElement.toogleCharge)));
@@ -663,8 +671,8 @@ public final class Wp9aCases {
             // (Baughn: its LEDs go dark without power; the client reads this from the publish)
             ctx.check("wp9a battery charger: on and fed counts as powered; the unfed one doesn't", charger.powered() && !unfed.powered(),
                 f("%.3f V", uC));
-            ctx.check("wp9a battery charger: Jade says an unfed one has no power in, and a fed one doesn't",
-                unfed.getWaila().containsKey("Power in") && !charger.getWaila().containsKey("Power in"), "" + unfed.getWaila());
+            ctx.check("wp9a battery charger: Jade says an unfed one has no power, and a fed one shows power",
+                "No power".equals(unfed.getWaila().get("State")) && charger.getWaila().containsKey("Power"), "" + unfed.getWaila());
             ctx.check("wp9a battery charger took energy", e > 0.01 * pNom && e <= 2 * pNom * 1.01,
                 f("buffer %.1f J (expected 0 < E <= 2 s * %.0f W, no batteries to give it to)", e, pNom));
         }

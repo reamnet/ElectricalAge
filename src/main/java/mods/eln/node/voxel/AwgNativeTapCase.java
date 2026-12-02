@@ -77,7 +77,7 @@ public final class AwgNativeTapCase implements TestCase {
         var hit = new Vec3(target.x() / 16.0, target.y() / 16.0, target.z() / 16.0)
             .subtract(mount.getStepX() / 16.0, mount.getStepY() / 16.0, mount.getStepZ() / 16.0);
         long[][] join = new long[1][];
-        var tap = CablePlacer.endForSupply(level, center, mount.getOpposite(), hit, false, join, supply);
+        var tap = CablePlacer.endForSupply(level, center, mount.getOpposite(), hit, null, false, join, supply);
         ctx.check(mount + " hit snaps to the off-center native grid point", target.equals(tap), String.valueOf(tap));
         if (!target.equals(tap)) return;
         var route = CableRouter.route(CablePlacer.around(CablePlacer.space(level), join[0]), AwgCablePart.routeKind(wire),

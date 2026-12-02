@@ -1,11 +1,9 @@
 package mods.eln.node.voxel;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 
 /**
  * Cable routing's entry point and output stage (notes/cables/PLAN.md step 3; Baughn: cables share the pipes'
@@ -27,12 +25,53 @@ public final class CableRouter {
      *  cable on (full blocks, and the shapes of imitated decorative blocks: a stair's step). */
     public interface Space extends PipeRouter.Space {
         boolean solid(long x0, long y0, long z0, long x1, long y1, long z1);
+
+        /** In the way and not a voxel block's part: a block, a machine, a decorative shape. An air run keeps its clearance
+         *  from these and from wires, not from pipes and other parts (Baughn 2026-11-30, D3). Default: blocked. */
+        default boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return blocked(x0, y0, z0, x1, y1, z1);
+        }
+
+        /** Voxels a cable touching them would be wired to (VoxelNode.wireBoxes: cables, device and fitting pin contacts;
+         *  until joints alone decide links, #409). Default: blocked. */
+        default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return blocked(x0, y0, z0, x1, y1, z1);
+        }
+
+        /** Is every voxel of the box in the way (no cable lies anywhere in it: SurfaceRouter's block distances)? Default:
+         *  asked voxel by voxel. */
+        default boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+            for (long x = x0; x < x1; x++)
+                for (long y = y0; y < y1; y++)
+                    for (long z = z0; z < z1; z++) if (!blocked(x, y, z, x + 1, y + 1, z + 1)) return false;
+            return true;
+        }
     }
 
     /** A routing end: a point on a face plane, the face its cable lies against (3D value), and, for a device or cable
      *  end, the direction the cable must arrive along (or leave along, for a start); -1 for a free point. RoutePlacer's
-     *  end for both kinds: a pipe's has attach -1 and its dir as a face too (PipePlacer.end adapts it). */
-    public record End(long x, long y, long z, int attach, int dir) {
+     *  end for both kinds: a pipe's has attach -1 and its dir as a face too (PipePlacer.end adapts it). pin: a pin's tip
+     *  (a fitting's or an off-centre device's), which counts as a support for a cable's air limit (Router.toPin; Baughn
+     *  2026-11-29, plan #653 Q3 (c)); a device's or machine's face connector is no pin. fit: an old pinless fitting
+     *  this end is its would-be pin of (it gets the pin when the route lays: CablePlacer.lay), else null. */
+    public record End(long x, long y, long z, int attach, int dir, boolean pin, Fit fit) {
+        public End(long x, long y, long z, int attach, int dir) {
+            this(x, y, z, attach, dir, false, null);
+        }
+
+        public End(long x, long y, long z, int attach, int dir, boolean pin) {
+            this(x, y, z, attach, dir, pin, null);
+        }
+
+        /** This end on another face. */
+        public End withAttach(int a) {
+            return new End(x, y, z, a, dir, pin, fit);
+        }
+    }
+
+    /** An old pinless fitting a route end was aimed at: its block (BlockPos.asLong), its part id, and the way its head
+     *  will point when it gets its pin (SignalFitting). */
+    public record Fit(long block, int part, int way) {
     }
 
     /** One step of a route: the point, the face the cable lies against there, and whether it came round an outer
@@ -50,6 +89,16 @@ public final class CableRouter {
         }
 
         /** Length in voxels (corners add nothing). */
+        /** Its length in voxels, summed as a long (a route from a client may be anything: CablePlacer.validated). */
+        public long lengthLong() {
+            long n = 0;
+            for (int i = 1; i < steps.size(); i++) {
+                Step a = steps.get(i - 1), b = steps.get(i);
+                n += Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+            }
+            return n;
+        }
+
         public int length() {
             int n = 0;
             for (int i = 1; i < steps.size(); i++) {

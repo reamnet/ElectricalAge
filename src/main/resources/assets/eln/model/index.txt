@@ -197,6 +197,7 @@ minitwindot/minitwindot.obj
 modernbladewalklight/modernbladewalklight.obj
 modernceilingfan/modernceilingfan.obj
 modernledstreetlight/modernledstreetlight.obj
+mpptcontroller/mpptcontroller.obj
 multicolorchristmaslights/multicolorchristmaslights.obj
 mushroompathlight/mushroompathlight.obj
 nauticalpierbollard/nauticalpierbollard.obj
@@ -221,6 +222,7 @@ passivethermaldissipatora/passivethermaldissipatora.obj
 patioglobestring/patioglobestring.obj
 patiotropicalfan/patiotropicalfan.obj
 pierlanternpost/pierlanternpost.obj
+pipeheater200v/pipeheater200v.obj
 pipemixer/pipemixer.obj
 plantcondenser/plantcondenser.obj
 platemachinea/platemachinea.obj

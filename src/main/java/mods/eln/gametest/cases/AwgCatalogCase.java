@@ -78,7 +78,7 @@ final class AwgCatalogCase implements TestCase {
         ctx.check("melted and multicore entries stay out of voxel placement",
             UtilityCables.INSTANCE.getAll().stream().filter(w -> w.getMelted() || !w.getActsAsSingleConductor())
                 .noneMatch(AwgCablePart::supportsSpool), "");
-        Wp9aCases.source(ctx, Wp9aCases.SOURCE, 0, 1, 0.5);
+        ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 1), 0.5);
         load = CableCases.end(ctx, 2, 1);
         at = ctx.at(1, 1, 1);
         player = FakePlayerFactory.get(ctx.level(), new GameProfile(

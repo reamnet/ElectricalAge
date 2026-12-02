@@ -339,6 +339,15 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         return null;
     }
 
+    /** Middle-click's item (TransparentNode.pickItem): the drop, unless the drop carries what a copy must not (a tank's contents). */
+    public ItemStack getPickItemStack() {
+        return getDropItemStack();
+    }
+
+    /** The placing stack, before initializeFromThat: for what an item carries outside its custom data (an item component). */
+    public void readItemStack(ItemStack stack) {
+    }
+
 
     private mods.eln.transparentnode.cord.MachineCordDevice machineCord;
     private boolean machineCordChecked;
@@ -602,8 +611,9 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
     }
 
     public Map<String, String> getWaila() {
-        Map<String, String> wailaList = new HashMap<String, String>();
-        wailaList.put("Info", multiMeterString(this.front));
+        var wailaList = mods.eln.compat.jade.ProbeLines.of();
+        String info = multiMeterString(this.front);
+        if (info != null && !info.isEmpty()) wailaList.headline("Info", info);
         return wailaList;
     }
 }

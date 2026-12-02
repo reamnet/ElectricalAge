@@ -107,7 +107,7 @@ public class WireDrawingElement extends TransparentNodeElement {
     }
 
     public CableSpec spec() {
-        return new CableSpec(mm2, colour);
+        return new CableSpec(mm2, colour).forTier(tier);
     }
 
     /** Copper and rubber for the whole item. */
@@ -149,7 +149,7 @@ public class WireDrawingElement extends TransparentNodeElement {
         mode = mode == WINDING || mode == BARE || mode == OVERHEAD || mode == POLE && makesPoleTransformers() ? mode : KIT;
         mm2 = Math.max(0, Math.min(descriptor.maxMm2, mm2));
         // (a pole transformer's tier is its low side's: 48, 230 or 400 V)
-        tier = Math.max(1, Math.min(mode == POLE ? 3 : descriptor.maxTier, tier));
+        tier = CableSpec.clampTier(tier, mode == POLE ? 3 : descriptor.maxTier);   // (voltage order: 1 kV is tier 7)
         colour = Math.max(0, Math.min(15, colour));
         amount = Math.max(1, Math.min(WireDrawingDescriptor.maxAmount(mode), amount));
         if (mode != this.mode || mm2 != this.mm2 || tier != this.tier || colour != this.colour || amount != this.amount) done = 0;
@@ -343,27 +343,27 @@ public class WireDrawingElement extends TransparentNodeElement {
         if (mode == BARE) return I18N.tr("Bare wire: %1$ Copper Cable", amount);
         if (mode == OVERHEAD) return I18N.tr("Overhead cable: %1$ blocks of %2$ mm²", amount, CableSpec.mm2Number(CableSpec.MM2[mm2]));
         if (mode == POLE) return I18N.tr("Pole transformer: line to %1$, %2$ mm²", CableSpec.voltsLabel(tier), CableSpec.mm2Number(CableSpec.MM2[mm2]));
-        String what = new CableSpec(mm2, colour).label(tier) + ", " + net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
+        String what = new CableSpec(mm2, colour).label(tier) + ", " + CableSpec.jacketName(tier, colour);
         return mode == KIT ? I18N.tr("Cable kit: %1$ blocks of %2$", amount, what) : I18N.tr("Winding: %1$ turns of %2$", amount, what);
     }
 
     public static String statusText(byte status) {
         return switch (status) {
             case RUNNING -> I18N.tr("Drawing wire");
-            case NO_COPPER -> I18N.tr("Needs copper (ingots or dust)");
+            case NO_COPPER -> I18N.tr("Needs copper");
             case NO_RUBBER -> I18N.tr("Needs rubber");
-            case OUTPUT_FULL -> I18N.tr("Take the finished item out");
+            case OUTPUT_FULL -> I18N.tr("Output full");
             case NO_POWER -> I18N.tr("No power");
-            case NO_CORE -> I18N.tr("Needs a ferromagnetic core");
+            case NO_CORE -> I18N.tr("Needs ferromagnetic core");
             default -> I18N.tr("Stopped");
         };
     }
 
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new HashMap<>(machine.wailaLines());
-        info.put(I18N.tr("Making"), jobText(mode, mm2, tier, colour, amount));
-        info.put(I18N.tr("State"), statusText(status) + (running && done > 0 ? String.format(" (%.0f%%)", progress() * 100) : ""));
-        return info;
+        return mods.eln.compat.jade.ProbeLines.of()
+            .addAll(machine.wailaLines())
+            .headline(I18N.tr("Making"), jobText(mode, mm2, tier, colour, amount))
+            .headline(I18N.tr("State"), statusText(status) + (running && done > 0 ? String.format(" (%.0f%%)", progress() * 100) : ""));
     }
 }

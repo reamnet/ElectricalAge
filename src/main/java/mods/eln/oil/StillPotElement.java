@@ -58,7 +58,7 @@ import java.util.Map;
  * and energy are conserved exactly. (A check link from the pot's floor into a neck node, solved in the core, made
  * the network stiff: overfired, it crawled for a second at a time.) It is how a badly run still fouls engines.
  */
-public class StillPotElement extends TransparentNodeElement implements FluidDevice, GhostCells.Host {
+public class StillPotElement extends TransparentNodeElement implements FluidDevice, GhostCells.Host, SightGlass.Host {
     /** The pot: 32 B, two blocks high; its working charge (the view's fill limit) 24 B. */
     public static final double POT_B = 32, CHARGE_B = 24, HEIGHT = 2;
     public static final double VOLUME = TankDescriptor.bucketsVolume(POT_B);
@@ -111,13 +111,10 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
     /** Venting through its safety valve over this (kg/s, a second's mean) shows "Relieving". */
     public static final double RELIEVING_KG_S = 1e-5;
 
-    /** Its tooltip lines (Neon's wording). */
+    /** Its tooltip lines. */
     static List<String> tooltip() {
-        return List.of(I18N.tr("2x2x2, placed at front bottom left; extends right, back, up"),
-            I18N.tr("Heat on back low right; vapour out at top back left"),
-            I18N.tr("Front: temp low left 1 V/100 °C, drain low right; low rear sides: fill left, steam right"),
-            I18N.tr("Holds 32 B; fill with up to 24 B of crude"),
-            I18N.tr("Safety valve relieves to air at 0.5 bar gauge; bursts past 2 bar"));
+        return List.of(I18N.tr("Batch crude-oil still (2×2×2 multiblock; 32 B capacity)."),
+            I18N.tr("Relieves at 0.5 bar gauge; bursts over 2 bar."));
     }
 
     public final NbtThermalLoad thermal = new NbtThermalLoad("thermal");
@@ -151,6 +148,9 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
             if (vessel != null) tempOutProcess.setOutputNormalized(Math.max(0, Math.min(1, (vessel.T() - Water.T0) / SIGNAL_MAX_C)));
         });
         slowProcessList.add(new NodePeriodicPublishProcess(node, 2, 1));
+        slowProcessList.add((mods.eln.sim.IProcess) t -> {
+            if (glass().differs(shownGlass)) needPublish();
+        });
         // (boiled down to residue, the shell climbs as fast as the burner heats it: it fails at its limit)
         slowProcessList.add(new ThermalLoadWatchDog().set(thermal).setTMax(SHELL_MAX_K - WATCH_MARGIN_K - PhysicalConstant.Tref).setBudget(WATCH_BUDGET)
             .set(new Failure(this).machine()));
@@ -370,7 +370,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
             (net.minecraft.core.BlockPos.getZ(a) + net.minecraft.core.BlockPos.getZ(b)) / 2.0 + 0.5);
         double q = mods.eln.node.voxel.SteamJet.tick(sl, top, net.minecraft.core.Direction.UP, re, 1.0);
         if (q > 200 && mods.eln.node.voxel.SteamJet.gasShare(re) > 0.5 && sl.getGameTime() % 4 == 0)
-            sl.playSound(null, net.minecraft.core.BlockPos.containing(top), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_FLUTE.value(), net.minecraft.sounds.SoundSource.BLOCKS,
+            sl.playSound(null, net.minecraft.core.BlockPos.containing(top), mods.eln.sound.ElnSounds.event("eln:valve_whistle"), net.minecraft.sounds.SoundSource.BLOCKS,
                 (float) Math.min(2, 0.4 + q / 10000), (float) Math.min(2, 1.4 + q / 40000));
     }
 
@@ -502,27 +502,51 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
 
     // ---- what the player reads
 
+    /** Its sight glass as last published (network only). */
+    SightGlass shownGlass;
+
+    /**
+     * What its sight glass shows (Lashtear 2026-11-28: the glass was painted part full, in an empty pot too; Baughn: do
+     * it properly): the pot's liquid layers, their tops as shares of the pot's 32 B (Jade's percent), each in its main
+     * species' colour.
+     */
+    @Override
+    public SightGlass glass() {
+        return SightGlass.of(vessel);
+    }
+
+    @Override
+    public void networkSerialize(java.io.DataOutputStream stream) {
+        super.networkSerialize(stream);
+        try {
+            shownGlass = glass();
+            shownGlass.write(stream);
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new java.util.LinkedHashMap<>();
+        var info = mods.eln.compat.jade.ProbeLines.of();
         if (vessel == null) return info;
-        // (warnings first: Jade's headline is the first lines; values by Neon)
-        if (entrainRate > 1e-6) info.put(I18N.tr("Boiling over"), String.format(I18N.tr("%s/s liquid in vapour; lower heat"), EaUnits.grams(entrainRate * 1000)));
-        if (onlyResidue()) info.put(I18N.tr("Only residue left"), I18N.tr("shell overheating; cut heat and drain"));
-        if (reliefRate > RELIEVING_KG_S) info.put(I18N.tr("Relieving"), I18N.tr("outlet blocked"));
-        if (vessel.P() < VACUUM_PA) info.put(I18N.tr("Under vacuum"), String.format(I18N.tr("%.2f bar; fit a breather on the receiver"), vessel.P() / 1e5));
-        // (Jade's headline is the first three lines, all a player sees without sneaking: the temperature, what boils off
-        // while it does, how full (as a tank's liquid line); AdventurAgent never saw "Boiling now" in fourth place)
-        info.put(I18N.tr("Temperature"), mods.eln.api.Meters.celsius(vessel.T() - Water.T0));
+        if (entrainRate > 1e-6) info.headline(I18N.tr("Boiling over"), String.format(I18N.tr("%s/s liquid carry-over"), EaUnits.grams(entrainRate * 1000)));
+        if (onlyResidue()) info.headline(I18N.tr("Only residue left"), I18N.tr("Shell overheating"));
+        if (reliefRate > RELIEVING_KG_S) info.headline(I18N.tr("Relieving"), I18N.tr("Outlet blocked"));
+        if (vessel.P() < VACUUM_PA) info.headline(I18N.tr("Under vacuum"), String.format("%.2f bar", vessel.P() / 1e5));
+        boolean highP = vessel.P() > 0.85 * BURST_PA;
+        String pStr = String.format("%.2f bar%s", vessel.P() / 1e5, highP ? " (" + I18N.tr("near bursting") + ")" : "");
+        if (highP) info.headline(I18N.tr("Pressure"), pStr);
+        info.headline(I18N.tr("Temperature"), mods.eln.api.Meters.celsius(vessel.T() - Water.T0));
         Object[] b = boiling();
-        if (b != null) info.put(I18N.tr("Boiling now"), String.format(I18N.tr("mostly %s, %s"), b[0], Utils.plotPercent((Double) b[1])));
-        info.put(I18N.tr("Liquid"), EaUnits.volume(vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER) + ", "
-            + Utils.plotPercent(vessel.liquidVolume() / VOLUME) + " full");
-        info.put(I18N.tr("Pressure"), String.format("%.2f bar", vessel.P() / 1e5));
-        info.put(I18N.tr("Shell"), mods.eln.api.Meters.celsius(thermal.Tc + PhysicalConstant.Tref - Water.T0));
-        info.put(I18N.tr("Contents"), EaUnits.composition(vessel));
+        if (b != null) info.headline(I18N.tr("Boiling now"), String.format(I18N.tr("mostly %s (%s)"), b[0], Utils.plotPercent((Double) b[1])));
+        info.headline(I18N.tr("Liquid"), EaUnits.volume(vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER) + ", "
+            + Utils.plotPercent(vessel.liquidVolume() / VOLUME));
+        if (!highP) info.detail(I18N.tr("Pressure"), pStr);
+        info.detail(I18N.tr("Shell"), mods.eln.api.Meters.celsius(thermal.Tc + PhysicalConstant.Tref - Water.T0));
+        info.detail(I18N.tr("Contents"), EaUnits.composition(vessel, EaUnits.TRACE_MB));
         EaUnits.putViscosity(info, vessel);
-        info.put(I18N.tr("Signal"), mods.eln.api.Meters.volts(tempOut.getU()));
+        info.detail(I18N.tr("Signal"), mods.eln.api.Meters.volts(tempOut.getU()));
         return info;
     }
 }

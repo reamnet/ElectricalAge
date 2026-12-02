@@ -21,11 +21,11 @@ object CordInteraction {
         return if(tag.contains("carriedAppliance"))CordAnchor.read(tag.getCompoundOrEmpty("carriedAppliance").getCompoundOrEmpty("applianceCord"))
         else CordAnchor.read(tag.getCompoundOrEmpty("cordSelection"))
     }
-    private fun owner(world: Level,hit: BlockHitResult): Any? {
+    private fun owner(player: Player, world: Level, hit: BlockHitResult): Any? {
         val n=NodeManager.instance.getNodeFromCoordonate(Coordonate(hit.blockPos,world))
         return when(n) {
             is TransparentNode->n.element
-            is VoxelNode->{val p=hit.location;val x=p.x-hit.blockPos.x;val y=p.y-hit.blockPos.y;val z=p.z-hit.blockPos.z;var slot=n.elementAt(x,y,z,0);if(slot<0 && n.partAt(x,y,z)<0)slot=n.elementAt(x,y,z,2);n.getElement(slot)}
+            is VoxelNode -> n.getElement(n.aimed(VoxelNode.eyeOf(player), hit.location).element())
             is SixNode->{val entity = world.getBlockEntity(hit.blockPos) as? mods.eln.node.six.SixNodeEntity; entity?.let { SixNodeBlock.sideAt(it, hit.blockPos, hit) }?.let { n.getElement(it) }}
             else->null
         }
@@ -42,7 +42,7 @@ object CordInteraction {
             return if(attached)InteractionResult.SUCCESS else InteractionResult.PASS
         }
         if(player !is ServerPlayer || !player.mayUseItemAt(hit.blockPos,hit.direction,player.mainHandItem))return InteractionResult.FAIL
-        val target=owner(world,hit) ?: return InteractionResult.PASS
+        val target=owner(player, world, hit) ?: return InteractionResult.PASS
         // An empty-handed sneak click on a socket retains source unplug behavior.
         if(target is CordSocketSource) {
             val slot=(0 until target.capacity).filter(target::occupied).minByOrNull { i->
@@ -57,7 +57,7 @@ object CordInteraction {
         val desc=GenericItemUsingDamageDescriptor.getDescriptor(held) as? CordDescriptor ?: return InteractionResult.PASS
         if(world.isClientSide)return InteractionResult.SUCCESS
         if(player !is ServerPlayer || player.mainHandItem!==held || !player.mayUseItemAt(hit.blockPos,hit.direction,held))return InteractionResult.FAIL
-        val owner=owner(world,hit)
+        val owner=owner(player, world, hit)
         val device=owner?.let(CordSupport::device)
         if(player.isShiftKeyDown) {
             if(owner is CordSocketSource) {

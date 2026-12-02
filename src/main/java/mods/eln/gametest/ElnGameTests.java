@@ -38,6 +38,7 @@ public final class ElnGameTests {
         l.add(new HistoricalCompatibilityCase());
         l.addAll(mods.eln.gametest.cases.Batch1Cases.cases());
         l.addAll(mods.eln.gametest.cases.SolarCases.cases());
+        mods.eln.gametest.cases.MpptCases.addTo(l);
         l.addAll(mods.eln.gametest.cases.ForkPatchSolarControllerCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchOffGridCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchStandbyCases.cases());
@@ -135,6 +136,9 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.ShaftMoreCases.addTo(l);
         mods.eln.gametest.cases.ShaftSteamCases.addTo(l);
         mods.eln.gametest.cases.PlumbingCases.addTo(l);
+        mods.eln.gametest.cases.PipeHeaterCases.addTo(l);
+        mods.eln.gametest.cases.TankItemCases.addTo(l);
+        mods.eln.gametest.cases.TankCartCases.addTo(l);
         mods.eln.gametest.cases.ShaftPlantCases.addTo(l);
         mods.eln.gametest.cases.HpPlantCases.addTo(l);
         mods.eln.gametest.cases.StillPotCases.addTo(l);
@@ -175,8 +179,15 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.FluidSpeciesCases.addTo(l);
         mods.eln.gametest.cases.CableCases.addTo(l);
         mods.eln.gametest.cases.CableAirCases.addTo(l);
+        mods.eln.gametest.cases.RouteGateCases.addTo(l);
+        mods.eln.gametest.cases.RouteClientViewCases.addTo(l);
+        mods.eln.gametest.cases.RouteClientClickCases.addTo(l);
+        mods.eln.gametest.cases.RouteClientGrowthCases.addTo(l);
+        mods.eln.gametest.cases.FittingPinCases.addTo(l);
+        mods.eln.gametest.cases.PipeSensorFitCases.addTo(l);
         mods.eln.gametest.cases.ToolbagCases.addTo(l);
         mods.eln.gametest.cases.JunctionCases.addTo(l);
+        mods.eln.gametest.cases.VoxelPickCases.addTo(l);
         mods.eln.gametest.cases.PipeBreakCases.addTo(l);
         mods.eln.gametest.cases.SpecCases.addTo(l);
         mods.eln.gametest.cases.VoxelDeviceCases.addTo(l);
@@ -251,6 +262,9 @@ public final class ElnGameTests {
         // At 4x it lets the test plants' start-up transients through (a fuel furnace's first steps took over 400 ms; at
         // 40 ms 27 tests stalled), and fails them if the game's budget is ever as tight as 10 ms was)
         mods.eln.sim.fluid.CoreStep.budgetNanos = 4 * mods.eln.sim.fluid.CoreStep.GAME_BUDGET;
+        // (the old threshold, a tenth of the test budget, not the game's 5 ms: the cases' plants stay on the server thread,
+        // where their results land in the tick they're measured; PlumbingCases and HpPlantCases put one in the background)
+        mods.eln.sim.fluid.CoreStep.heavyNanos = 0;
         GameTestContext ctx = new GameTestContext(helper, c.id());
         // tests share one level: a node left by an earlier test here would join this test's circuits
         net.minecraft.world.phys.AABB bounds = helper.getBounds();
@@ -366,11 +380,13 @@ public final class ElnGameTests {
         mods.eln.fluid.FluidWorld.watchAll = true;
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
             Identifier.fromNamespaceAndPath(Eln.MODID, "default"), new TestEnvironmentDefinition.AllOf(List.of()));
-        // (-Deln.gametests=a,b,...: only the cases whose ids are listed; for re-running a handful while working)
+        // (-Deln.gametests=a,b,...: only the cases whose ids are listed, or start with what comes before a trailing *; for
+        // re-running a handful while working)
         String only = System.getProperty("eln.gametests");
         java.util.Set<String> wanted = only == null || only.isBlank() ? null : java.util.Set.of(only.split(","));
         for (TestCase c : cases()) {
-            if (wanted != null && !wanted.contains(c.id())) continue;
+            if (wanted != null && wanted.stream().noneMatch(w -> w.endsWith("*") ? c.id().startsWith(w.substring(0, w.length() - 1)) : w.equals(c.id())))
+                continue;
             Identifier id = Identifier.fromNamespaceAndPath(Eln.MODID, c.id());
             Identifier structure = Identifier.fromNamespaceAndPath(Eln.MODID,
                 "floor_" + c.width() + "x" + c.height() + "x" + c.depth());

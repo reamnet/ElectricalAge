@@ -63,7 +63,7 @@ import java.util.UUID;
  * or overvolted it holds (the last two are faults; it never burns).
  * <p>
  * Commands: its setpoint wire (a share of the travel) while connected (Baughn: wires override), else its registers
- * on the RS485 bus (Baughn 2026-11-05: a plain actuator, an addressed device): 0 target (blocks above its foot), 1
+ * on the RS485 bus (Baughn 2026-11-05: a plain actuator, an addressed device): 0 target (blocks along its path from the start), 1
  * position, 2 speed limit (m/s; 0: none), 3 state (STATUS_NAMES' order), 4 load (kg). It takes `write` (0 and 2),
  * answers `read` with `reply` to the asker, and sends `fault` (its code, FAULT_NAMES' order) to everyone when a fault
  * starts.
@@ -84,7 +84,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
     /** The drive's clock (ticks it has run with its chunks loaded); segments start on it. */
     public long clock;
     public Segment seg = Segment.rest(0, 0);
-    /** Where the car is to go (whole blocks from the bottom). */
+    /** Where the car is to go (whole blocks along its path from the start). */
     public double target;
     public byte fault = NO_FAULT;
     /** The speed limit written to register 2 (m/s; 0: none). */
@@ -141,9 +141,21 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
 
     // ---- geometry
 
-    /** The rail's direction from the drive (up: an elevator). */
+    /**
+     * The rail's direction (Baughn 2026-11-26, straight paths in any direction): up for an elevator; along either flank
+     * for a level run, its rail lying on the drive's top and on beside the car at that height (a guide rail on the
+     * car's back wall), so the drive's faces stay free for its cables. Set by scan() from the rail on its top; saved
+     * (NBT axis, absent: up), so a reload with the top rail gone doesn't put the car on another path.
+     */
     net.minecraft.core.Direction axis() {
-        return net.minecraft.core.Direction.UP;
+        return axis;
+    }
+
+    public net.minecraft.core.Direction axis = net.minecraft.core.Direction.UP;
+
+    /** Can a rail run this way from the drive: up, or along either flank? */
+    public boolean railAxis(net.minecraft.core.Direction d) {
+        return d == net.minecraft.core.Direction.UP || d == front.left().toEnumFacing() || d == front.right().toEnumFacing();
     }
 
     /** The car's side of the drive (its front). */
@@ -157,17 +169,170 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         return new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
     }
 
-    /** Blocks of rail from the drive along its axis (0..MAX_TRAVEL). */
+    // ---- a laid track (track B: TrackPlacer, the Track Kit); null: it runs on its rail as before
+
+    /** Its track's points (blocks; the first is origin()) and which are stops; null without one. Saved ("track"). */
+    @org.jspecify.annotations.Nullable List<Vec3> trackPoints;
+    @org.jspecify.annotations.Nullable boolean[] trackStops;
+    private mods.eln.node.voxel.TrackPlacer.@org.jspecify.annotations.Nullable Track trackCache;
+
+    /** Is there a Servo Rail on its top (it is a mast or a level run: no track can be laid from it)? */
+    public boolean hasRail() {
+        return node.coordonate.world().getBlockState(node.coordonate.pos().above()).getBlock() instanceof ServoRailBlock;
+    }
+
+    /** Where a track laid from it starts: its car's place at position 0. */
+    public Vec3 trackStart() {
+        return origin();
+    }
+
+    /** The drive whose track starts at s (its car's start), or null. */
+    public static @org.jspecify.annotations.Nullable LinearServoDriveElement atTrackStart(Level level, Vec3 s) {
+        BlockPos c = BlockPos.containing(s.x, s.y + 0.01, s.z);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            LinearServoDriveElement e = at(level, c.relative(d, 2));
+            if (e != null && e.origin().distanceToSqr(s) < 1e-6) return e;
+        }
+        return null;
+    }
+
+    /** Its laid track (points, stops, path), or null. */
+    public mods.eln.node.voxel.TrackPlacer.@org.jspecify.annotations.Nullable Track track() {
+        if (trackPoints == null || trackStops == null) return null;
+        if (trackCache == null) {
+            try {
+                trackCache = mods.eln.node.voxel.TrackPlacer.build(trackPoints, trackStops);
+            } catch (IllegalArgumentException ex) {   // (a saved track the rules no longer allow: dropped, said in the log)
+                mods.eln.Eln.LOG.warn("Linear Servo Drive at {}: its track no longer fits ({}); dropped", node.coordonate.pos(), ex.getMessage());
+                trackPoints = null;
+                trackStops = null;
+                return null;
+            }
+        }
+        return trackCache;
+    }
+
+    /** Lay a track from it (TrackPlacer): replaces any track it had; the car goes back to the start. Null if laid, else why not. */
+    public @org.jspecify.annotations.Nullable String setTrack(List<Vec3> points, boolean[] stops) {
+        if (hasRail()) return mods.eln.i18n.I18N.tr("it runs on its rail");
+        if (points.isEmpty() || points.get(0).distanceToSqr(origin()) > 1e-6) return mods.eln.i18n.I18N.tr("the track doesn't start at its car");
+        trackPoints = List.copyOf(points);
+        trackStops = stops.clone();
+        trackCache = null;
+        if (track() == null) return mods.eln.i18n.I18N.tr("that track doesn't fit");
+        removeGhost();
+        seg = Segment.rest(clock, 0);
+        target = 0;
+        travel = -1;   // (read again from the track)
+        wired = Double.NaN;   // (the setpoint wire is read afresh on the new track)
+        if (car != null) {   // (riders other than players stay where they were: the car is put back, not driven)
+            setup(car);
+            car.placeAt(0);
+            car.drive(seg, clock);
+            car.broadcastTrack();
+            car.broadcast();
+        }
+        needPublish();
+        return null;
+    }
+
+    /** How far the car can go (m): its track's length, or its rail's travel (blocks). */
+    double reach() {
+        var t = track();
+        return t != null ? t.path().length() : travel;
+    }
+
+    /** Its track's stops (m along it), or null on a rail (every whole block a stop). */
+    double @org.jspecify.annotations.Nullable [] stops() {
+        var t = track();
+        return t != null ? t.path().stops() : null;
+    }
+
+    /** Is p a stop (a whole block on a rail; one of the track's stops)? */
+    boolean atStop(double p) {
+        double[] st = stops();
+        return st != null ? Stations.atStop(p, st) : Math.abs(p - Math.rint(p)) < 1e-6;
+    }
+
+    /** The car's path: its laid track, or from origin() along its rail, travel blocks long. */
+    public mods.eln.robotics.motion.Path path() {
+        var t = track();
+        if (t != null) return t.path();
+        return new mods.eln.robotics.motion.StraightPath(origin(), axis(), Math.max(0, travel));
+    }
+
+    /**
+     * The rail from the drive: its direction (the rail on its top: up, or lying along a flank) and the car's travel, in
+     * blocks: an elevator's rail blocks (the car's floor rises to the top one's height); a level run's rail blocks past
+     * the one on the drive (the car goes as far as the rail beside it). A level run is read only as far as its chunks
+     * are loaded (reading on would load them); cut short there, the travel stays as it was. The rail turned another
+     * way: the car is put back at the start.
+     */
     void scan(Level level) {
-        var ax = axis();
-        BlockPos p = node.coordonate.pos();
+        var tr = track();
+        if (tr != null) {   // (a laid track: no rail to read; the travel shown is its length in whole metres)
+            travel = (int) Math.floor(tr.path().length() + 1e-9);
+            return;
+        }
+        BlockPos top = node.coordonate.pos().above();
+        var s0 = level.getBlockState(top);
+        var ax = s0.getBlock() instanceof ServoRailBlock && railAxis(s0.getValue(ServoRailBlock.FACING)) ? s0.getValue(ServoRailBlock.FACING) : axis;
         int n = 0;
-        while (n < LinearServoDriveDescriptor.MAX_TRAVEL) {
-            var s = level.getBlockState(p.relative(ax, n + 1));
+        boolean cut = false;
+        while (n <= LinearServoDriveDescriptor.MAX_TRAVEL) {
+            BlockPos b = top.relative(ax, n);
+            if (ax != net.minecraft.core.Direction.UP && !level.isLoaded(b)) {   // (an elevator's mast stays in its own column)
+                cut = true;
+                break;
+            }
+            var s = level.getBlockState(b);
             if (!(s.getBlock() instanceof ServoRailBlock) || s.getValue(ServoRailBlock.FACING) != ax) break;
             n++;
         }
-        travel = n;
+        int t = Math.min(LinearServoDriveDescriptor.MAX_TRAVEL, ax == net.minecraft.core.Direction.UP ? n : Math.max(0, n - 1));
+        if (ax != axis) {
+            axis = ax;
+            removeGhost();
+            seg = Segment.rest(clock, 0);
+            target = 0;
+            wired = Double.NaN;
+            if (car != null) {   // (riders other than players stay where they were: the car is put back, not driven)
+                setup(car);
+                car.placeAt(0);
+                car.drive(seg, clock);
+                car.broadcast();
+            }
+            needPublish();
+        } else if (cut) {   // (the run's far end is in an unloaded chunk: as it was; first read after a load: as far as it goes to)
+            // (cut short, it can only undercount: the travel may grow, never shrink)
+            int known = travel < 0 ? (int) Math.ceil(Math.max(target, posAt(clock)) - 1e-9) : travel;
+            travel = Math.min(LinearServoDriveDescriptor.MAX_TRAVEL, Math.max(t, known));
+            return;
+        }
+        travel = t;
+    }
+
+    /** Is the ground the car stands on and moves into next (its cabin's reach and 2 blocks more, along a level run) loaded? */
+    boolean carGround(Level level) {
+        double p = posAt(clock);
+        var path = path();
+        if (track() != null) {   // (a laid track: the ground either side of the car where it is and 3 m either way)
+            for (double s : new double[]{p - 3, p, p + 3}) {
+                double q = Math.max(0, Math.min(path.length(), s));
+                Vec3 at = path.at(q), t = path.tangent(q);
+                double h = Math.max(1e-6, Math.sqrt(t.x * t.x + t.z * t.z));
+                for (int side = -2; side <= 2; side += 4)
+                    if (!level.isLoaded(BlockPos.containing(at.x + t.z / h * side, at.y, at.z - t.x / h * side))) return false;
+            }
+            return true;
+        }
+        // (the cabin reaches 1.5 m either side of its centre: from 1 block behind the start to 1 past the end)
+        for (double s : new double[]{p - 3, (travel < 0 ? p : Math.min(p, travel)) + 3}) {
+            BlockPos b = BlockPos.containing(path.at(s));
+            for (int out = -2; out <= 2; out += 4)   // (the rail line to past the car's far side)
+                if (!level.isLoaded(b.relative(carSide(), out))) return false;
+        }
+        return true;
     }
 
     /** Position (blocks along the axis) and velocity (m/tick) at clock tick t. */
@@ -188,7 +353,8 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
 
     /** Go to stop t (a new command also clears an obstruction). */
     public void command(double t) {
-        target = Math.max(0, Math.min(Math.max(0, travel), Math.round(t)));
+        double[] st = stops();
+        target = st != null ? Stations.nearest(t, st) : Math.max(0, Math.min(Math.max(0, travel), Math.round(t)));
         if (fault == OBSTRUCTED) fault = NO_FAULT;
         needPublish();
     }
@@ -206,12 +372,12 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         int kind = kindOf(hand);
         if (panel[i] == ElevatorCar.PANEL_NONE) {
             if (kind == ElevatorCar.PANEL_NONE) {
-                say(player, I18N.tr("Put an Addressable Button or Light here"));
+                say(player, I18N.tr("Needs an Addressable Button or Light"));
                 return;
             }
             panel[i] = kind;
             if (!player.getAbilities().instabuild) hand.shrink(1);
-            if (panelBase == 0) say(player, I18N.tr("Set the panel's first address in the drive's screen"));
+            if (panelBase == 0) say(player, I18N.tr("Panel address unset"));
         } else if (player.isShiftKeyDown() && hand.isEmpty()) {
             player.getInventory().add(stackOf(panel[i]));
             panel[i] = ElevatorCar.PANEL_NONE;
@@ -352,6 +518,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         BlockPos hp = node.coordonate.pos();
         BlockPos col = hp.relative(carSide());
         if (!level.isLoaded(hp) || !level.isLoaded(col)) return;   // (unloaded: the clock stops, the car with it; it asks for nothing)
+        if ((axis != net.minecraft.core.Direction.UP || track() != null) && !carGround(level)) return;   // (a level run reaching an unloaded chunk: the same)
         long t0 = clock;
         clock++;
         if (travel < 0 || clock % 20 == 0) scan(level);
@@ -378,14 +545,16 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         byte trip = ms == MachineState.OVERHEAT_TRIPPED ? OVERHEAT : ms == MachineState.OVERVOLTAGE_TRIPPED ? OVERVOLTAGE : NO_FAULT;
         if ((fault == OVERHEAT || fault == OVERVOLTAGE) && fault != trip) fault = NO_FAULT;
         if (trip != NO_FAULT && fault != OBSTRUCTED) fault = trip;
-        boolean railOk = travel >= LinearServoDriveDescriptor.MIN_TRAVEL && p <= travel + 1e-9;
+        double reach = reach();
+        boolean railOk = reach >= LinearServoDriveDescriptor.MIN_TRAVEL && p <= reach + 1e-9;
         if (!railOk && fault != OBSTRUCTED) fault = NO_RAIL;
         else if (railOk && fault == NO_RAIL) fault = NO_FAULT;
 
         // commands from the wires
         if (wiredUp() && travel >= 0) {
             double in = machine.signal(LinearServoDriveDescriptor.SETPOINT);
-            double want = Stations.proportional(in, travel);
+            double[] st = stops();
+            double want = st != null ? Stations.nearest(Math.max(0, Math.min(1, in)) * reach, st) : Stations.proportional(in, travel);
             if (want != wired) {
                 wired = want;
                 command(want);
@@ -394,7 +563,12 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         boolean en = enabled();
         if (en && !wasEnabled && fault == OBSTRUCTED) fault = NO_FAULT;   // (enable toggled: try again)
         wasEnabled = en;
-        if (railOk) target = Math.max(0, Math.min(travel, target));
+        if (railOk) target = Math.max(0, Math.min(reach, target));
+        // round a corner no faster than its lateral acceleration allows (track B: v <= sqrt(a r)); one limit per move
+        if (track() != null) {
+            double r = track().path().minRadius(p, target);
+            if (Double.isFinite(r)) vlim = Math.min(vlim, Math.sqrt(LinearServoDriveDescriptor.LATERAL_ACCEL * r) / 20);
+        }
 
         // the motion: the voltage's speed limit (the energy's comes with the step below)
         Segment next = seg;
@@ -407,7 +581,8 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
             }
         } else if (!en) {
             if (moving) {   // disabled: stop at the next whole block it can
-                int stop = Stations.stopAhead(p, v, a, travel);
+                double[] st = stops();
+                double stop = st != null ? Stations.stopAhead(p, v, a, st) : Stations.stopAhead(p, v, a, travel);
                 if (seg.to() != stop) next = seg.retarget(t0, stop, Math.max(seg.vmax(), Math.abs(v)), a);
             }
         } else if (seg.to() != target) {
@@ -432,7 +607,8 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
             riders = riders(level, c, c.boxAt(p), Riders.tolerance(p1 - p));
             for (Entity e : riders) loadKg += massOf(e);
         }
-        forceN = Drive.G * (loadKg - LinearServoDriveDescriptor.counterweightKg) * axis().getStepY();
+        // (the weight along the path where it is: all of it going straight up, none on the level)
+        forceN = Drive.G * (loadKg - LinearServoDriveDescriptor.counterweightKg) * path().grade(p);
         double need = drive.joules(p1 - p, forceN);
         double got = need > 0 ? machine.takeJoules(Math.min(need, machine.ratedJoulesPerTick())) : 0;
         double sustain = Math.max(0, machine.watts() - drive.idleWatts()) / 20;   // (J a tick)
@@ -464,9 +640,10 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
                     }
                 }
             } else if (c.position().distanceToSqr(c.at(p1)) > 1e-8) c.placeAt(p1);   // (snapped back where it belongs)
+            if (c.round()) clampMobs(level, c);
             c.drive(seg, clock);
             if (changed) c.broadcast();
-            if (!movingAt(clock) && Math.abs(p1 - Math.rint(p1)) < 1e-6) floorGhost(level, c, p1);
+            if (!movingAt(clock) && atStop(p1)) floorGhost(level, c, p1);
         }
         sinceRetarget = changed ? 0 : sinceRetarget + 1;
         speed = (p1 - p) * 20;
@@ -478,7 +655,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         boolean there = stopped && fault == NO_FAULT && Math.abs(p1 - target) < 1e-6 && railOk;
         machine.setSignal(LinearServoDriveDescriptor.IN_POSITION, there ? 1 : 0);
         machine.setSignal(LinearServoDriveDescriptor.FAULT, fault != NO_FAULT ? 1 : 0);
-        machine.setSignal(LinearServoDriveDescriptor.POSITION, travel > 0 ? Math.max(0, Math.min(1, p1 / travel)) : 0);
+        machine.setSignal(LinearServoDriveDescriptor.POSITION, reach > 0 ? Math.max(0, Math.min(1, p1 / reach)) : 0);
         if (fault != faultSent) {   // (a fault starting: everyone hears it)
             if (fault != NO_FAULT) port.send(new Packet(Packet.BROADCAST, port.address(), PacketType.FAULT, fault, 0));
             faultSent = fault;
@@ -518,9 +695,20 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
     }
 
     void setup(ElevatorCar c) {
+        c.setTrack(trackPoints, trackStops);
         c.origin = origin();
         c.axis = axis();
         c.railSide = carSide().getOpposite();
+        var tr = track();
+        if (tr != null) {   // (a laid track: its rail beside the car, on the drive's side where it can be; walls and panel face it)
+            Vec3 t = tr.path().tangent(0);
+            double h = Math.sqrt(t.x * t.x + t.z * t.z);
+            if (h > 1e-6) {
+                Vec3 left = new Vec3(t.z / h, 0, -t.x / h);
+                double sign = left.x * c.railSide.getStepX() + left.z * c.railSide.getStepZ() < -1e-6 ? -1 : 1;
+                c.railSide = net.minecraft.core.Direction.getApproximateNearest(left.x * sign, 0, left.z * sign);
+            }
+        }
         c.head = node.coordonate.pos();
     }
 
@@ -549,6 +737,18 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
             && !b0.contains(e.getBoundingBox().getCenter())))
             for (AABB s : swept) if (e.getBoundingBox().intersects(s)) return true;
         return false;
+    }
+
+    /** The radial limit for creatures in a round cabin (track B; players: their clients do it). */
+    static void clampMobs(ServerLevel level, ElevatorCar c) {
+        double s0 = c.posNow();
+        Vec3 out = c.towardRail(Double.isNaN(s0) ? 0 : s0).scale(-1);
+        for (Entity e : level.getEntities(c, c.getBoundingBox().setMaxY(c.getY() + ElevatorCar.CABIN).inflate(0.5, 0, 0.5),
+            e -> e instanceof LivingEntity && !(e instanceof Player) && e.isAlive())) {
+            var k = Riders.clampInside(e.getBoundingBox(), c.getX(), c.getZ(), ElevatorCar.ROUND_IN, c.getY(), c.getY() + ElevatorCar.CABIN,
+                out.x, out.z, ElevatorCar.DOOR_HALF_ANGLE, c.doorOpen());
+            if (k != null) e.setPos(e.position().add(k));
+        }
     }
 
     /** A rider's weight on the car (kg): players a set weight, other creatures by their size, anything else a little. */
@@ -732,11 +932,23 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         nbt.putDouble("segAccel", seg.accel());
         nbt.putDouble("target", target);
         nbt.putByte("fault", fault);
+        if (axis != net.minecraft.core.Direction.UP) nbt.putByte("axis", (byte) axis.get3DDataValue());   // (absent: up, an elevator)
         if (speedLimit > 0) nbt.putDouble("speedLimit", speedLimit);
         if (port.address() != 0) nbt.putInt("addr", port.address());
         if (panelBase != 0) nbt.putInt("panelBase", panelBase);
         nbt.putIntArray("panel", panel);
         if (panelLit != 0) nbt.putInt("panelLit", panelLit);
+        if (trackPoints != null && trackStops != null) {   // (voxels: x, y, z, stop per point)
+            int[] t = new int[trackPoints.size() * 4];
+            for (int i = 0; i < trackPoints.size(); i++) {
+                Vec3 q = trackPoints.get(i);
+                t[4 * i] = (int) Math.round(q.x * 16);
+                t[4 * i + 1] = (int) Math.round(q.y * 16);
+                t[4 * i + 2] = (int) Math.round(q.z * 16);
+                t[4 * i + 3] = trackStops[i] ? 1 : 0;
+            }
+            nbt.putIntArray("track", t);
+        }
         if (carId != null) {
             nbt.putLong("carMost", carId.getMostSignificantBits());
             nbt.putLong("carLeast", carId.getLeastSignificantBits());
@@ -752,6 +964,8 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
             nbt.getDoubleOr("segTo", 0), vmax > 0 ? vmax : 1, accel > 0 ? accel : 1);
         target = nbt.getDoubleOr("target", 0);
         fault = nbt.getByteOr("fault", NO_FAULT);
+        var ax = net.minecraft.core.Direction.from3DDataValue(nbt.getByteOr("axis", (byte) net.minecraft.core.Direction.UP.get3DDataValue()));
+        axis = ax.getAxis() == net.minecraft.core.Direction.Axis.Y ? net.minecraft.core.Direction.UP : ax;
         speedLimit = Math.max(0, nbt.getDoubleOr("speedLimit", 0));   // ("proportional" of before 2026-11-05 is ignored: always)
         port.setAddress(nbt.getIntOr("addr", 0));
         panelBase = nbt.getIntOr("panelBase", 0);
@@ -759,37 +973,54 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         for (int i = 0; i < panel.length; i++) panel[i] = i < p.length && p[i] >= 0 && p[i] <= 2 ? p[i] : ElevatorCar.PANEL_NONE;
         panelLit = nbt.getIntOr("panelLit", 0);
         panelPorts();
+        int[] t = nbt.getIntArray("track").orElse(new int[0]);
+        if (t.length >= 8 && t.length % 4 == 0) {
+            List<Vec3> pts = new ArrayList<>();
+            boolean[] st = new boolean[t.length / 4];
+            for (int i = 0; i < st.length; i++) {
+                pts.add(new Vec3(t[4 * i] / 16.0, t[4 * i + 1] / 16.0, t[4 * i + 2] / 16.0));
+                st[i] = t[4 * i + 3] != 0;
+            }
+            trackPoints = pts;
+            trackStops = st;
+        } else {
+            trackPoints = null;
+            trackStops = null;
+        }
+        trackCache = null;
         carId = nbt.contains("carMost") ? new UUID(nbt.getLongOr("carMost", 0), nbt.getLongOr("carLeast", 0)) : null;
     }
 
     @Override
-    /** The machine's lines (volts, power drawn, its state when not running), then the drive's. */
+    /** State/faults first, then position/target and power; secondary telemetry in details. */
     public Map<String, String> getWaila() {
-        Map<String, String> info = new LinkedHashMap<>(machine.wailaLines());
+        var info = mods.eln.compat.jade.ProbeLines.of();
         double p = posAt(clock);
-        info.put(I18N.tr("Position"), String.format("%.1f m", p));
-        info.put(I18N.tr("Target"), String.format("%.0f m", target));
-        info.put(I18N.tr("Speed"), String.format("%.2f m/s", Math.abs(speed)));
-        info.put(I18N.tr("Address"), port.address() == 0 ? I18N.tr("none (set it in its screen)") : String.valueOf(port.address()));
+        info.headline(I18N.tr("State"), stateText());
+        info.headline(I18N.tr("Position"), String.format("%.1f / %.0f m", p, target));
+        info.headline(I18N.tr("Power"), Utils.plotPower("", machine.watts()));
+        info.detail(I18N.tr("Speed"), String.format("%.2f m/s", Math.abs(speed)));
+        info.detail(I18N.tr("Voltage"), Utils.plotVolt("", machine.volts()));
+        info.detail(I18N.tr("Address"), port.address() == 0 ? I18N.tr("None") : String.valueOf(port.address()));
         int buttons = 0, lights = 0;
         for (int k : panel) if (k == ElevatorCar.PANEL_BUTTON) buttons++; else if (k == ElevatorCar.PANEL_LIGHT) lights++;
         if (buttons + lights > 0)
-            info.put(I18N.tr("Car panel"), (buttons == 1 ? I18N.tr("1 button") : I18N.tr("%1$ buttons", buttons)) + ", "
+            info.detail(I18N.tr("Car panel"), (buttons == 1 ? I18N.tr("1 button") : I18N.tr("%1$ buttons", buttons)) + ", "
                 + (lights == 1 ? I18N.tr("1 light") : I18N.tr("%1$ lights", lights)) + ", " + (panelBase == 0 ? I18N.tr("no address")
-                : I18N.tr("addresses %1$ to %2$", panelBase, Math.min(255, panelBase + ElevatorPanel.SLOTS - 1))));
-        info.put(I18N.tr("State"), stateText());
+                : I18N.tr("addresses %1$–%2$", panelBase, Math.min(255, panelBase + ElevatorPanel.SLOTS - 1))));
         return info;
     }
 
     /** The state in words (Jade). */
     public String stateText() {
         return switch (fault) {
-            case OBSTRUCTED -> I18N.tr("Fault: something is in the way");
-            case OVERHEAT -> I18N.tr("Fault: the motor is too hot");
-            case OVERVOLTAGE -> I18N.tr("Fault: the line voltage is too high");
-            case NO_RAIL -> travel < LinearServoDriveDescriptor.MIN_TRAVEL ? I18N.tr("Fault: needs a rail of %1$ to %2$ blocks on top",
-                LinearServoDriveDescriptor.MIN_TRAVEL, LinearServoDriveDescriptor.MAX_TRAVEL) : I18N.tr("Fault: the rail is broken");
-            default -> stalled && machine.state() == MachineState.RUNNING ? I18N.tr("The line is too weak")
+            case OBSTRUCTED -> I18N.tr("Fault: obstructed");
+            case OVERHEAT -> I18N.tr("Fault: overheated");
+            case OVERVOLTAGE -> I18N.tr("Fault: overvoltage");
+            case NO_RAIL -> travel < LinearServoDriveDescriptor.MIN_TRAVEL
+                ? I18N.tr("Fault: needs %1$–%2$ blocks of rail", LinearServoDriveDescriptor.MIN_TRAVEL, LinearServoDriveDescriptor.MAX_TRAVEL)
+                : I18N.tr("Fault: rail broken");
+            default -> stalled && machine.state() == MachineState.RUNNING ? I18N.tr("Line too weak")
                 : machine.state() != MachineState.RUNNING ? I18N.tr("No power")
                 : !enabled() ? I18N.tr("Disabled") : movingAt(clock) ? I18N.tr("Moving") : I18N.tr("In position");
         };
@@ -803,6 +1034,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
     public void describe(mods.eln.introspect.Report r) {
         var st = r.state();
         st.choice(mods.eln.introspect.Keys.STATUS, STATUS_NAMES.get(status()), STATUS_NAMES);
+        st.choice("axis", axis);
         st.num(mods.eln.introspect.Keys.POSITION, posAt(clock), mods.eln.introspect.Unit.M).range(0, Math.max(0, travel));
         st.num(mods.eln.introspect.Keys.TARGET, target, mods.eln.introspect.Unit.M);
         st.num(mods.eln.introspect.Keys.SPEED, speed, mods.eln.introspect.Unit.M_PER_S);

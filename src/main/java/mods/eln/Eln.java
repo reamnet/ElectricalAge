@@ -141,14 +141,22 @@ public class Eln {
     public static final byte packetToolbagRadial = 28;
     /** 26.x, client -> server: the Toolbag radial's choice (action, kind: ToolbagItem.choice). */
     public static final byte packetToolbagChoice = 29;
+    /** 26.x, server -> client: the player's route plan after each change (node.voxel.RouteSync.readPlan). */
+    public static final byte packetRoutePlan = 30;
+    /** 26.x, server -> client: the end the player's aim resolves to (node.voxel.RouteSync.readAim). */
+    public static final byte packetRouteAim = 31;
+    /** 26.x, client -> server: the route the client found for its next click (node.voxel.RouteSync.receiveClick). */
+    public static final byte packetRouteClick = 32;
     /** Client -> server: held AWG spool identity and placement mode from the tool radial. */
-    public static final byte packetAwgPlacementMode = 30;
+    public static final byte packetAwgPlacementMode = 33;
 
     // Voltage / power levels: real-world values (Baughn 2026-11-06: 48 V, 230 V, 400 V and 11 kV replace 1.12's 50, 200,
     // 800 and 3200 V; signals are 0-5 V instead of 0-50 V). Cable resistances follow from U and P, so power limits stay.
     public static final double gateOutputCurrent = 0.100;
     public static final double SVU = 5, SVII = gateOutputCurrent / SVU, SVUinv = 1.0 / SVU;
     public static final double LVU = 48, MVU = 230, HVU = 400, VVU = 11000;
+    /** The 1 kV cable tier (Baughn 2026-11-25, for solar strings: real string cable is rated 1 kV). */
+    public static final double KVU = 1000;
     public static final double SVP = gateOutputCurrent * SVU;
     /** config balancing.cablePowerFactor (1.12 default 1.0; config arrives with the ModConfigSpec) */
     public static double cablePowerFactor = 1.0;
@@ -166,6 +174,12 @@ public class Eln {
         return 5000 * cablePowerFactor;
     }
 
+    /** The 1 kV tier's nominal power (as the Advanced MPPT Charge Controller's rating; a voxel cable's comes from its
+     *  spec: volts x its cross-section's amps). */
+    public static double KVP() {
+        return 8000 * cablePowerFactor;
+    }
+
     public static double VVP() {
         return 15000 * cablePowerFactor;
     }
@@ -177,9 +191,6 @@ public class Eln {
         cableWarmLimit, -100, cableHeatingTime, cableThermalConductionTao);
     public static final mods.eln.sim.ThermalLoadInitializer sixNodeThermalLoadInitializer = new mods.eln.sim.ThermalLoadInitializer(
         cableWarmLimit, -100, cableHeatingTime, 1000);
-
-    /** config balancing.wailaEasyMode: more detailed probe info on some machines */
-    public static boolean wailaEasyMode = false;
 
     /** EA's OBJ models (assets/eln/model), loaded at mod construction like 1.12 preInit: descriptors take parts. */
     public static mods.eln.misc.Obj3DFolder obj = new mods.eln.misc.Obj3DFolder();
@@ -280,6 +291,7 @@ public class Eln {
             mods.eln.registry.ElnMachineRecipes.registerAll();
             simulator.init();
             mods.eln.sim.fluid.CoreStep.budgetNanos = mods.eln.sim.fluid.CoreStep.GAME_BUDGET;   // (a stiff fluid network runs slow, not the server)
+            mods.eln.sim.fluid.CoreStep.heavyNanos = Long.getLong("eln.fluidHeavyMs", 5L) * 1_000_000L;   // (heavy plants off the server thread)
             simulator.addSlowProcess(wind = new mods.eln.misc.WindProcess());
             simulator.addSlowProcess(mods.eln.fluid.FluidWorld.reset());   // (before the devices' own: they see this tick's state)
             for (ElnContent c : CONTENT) c.serverAboutToStart();
@@ -298,12 +310,11 @@ public class Eln {
         // 1.12 ran the simulator in ServerTickEvent phase START
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, e -> simulator.tick());
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre.class, mods.eln.node.voxel.KitItem::onPickup);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.KitItem::tick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close.class, mods.eln.node.voxel.KitItem::onClose);
         // (after Open Parties and Claims' cancel, and seeing it: a bike's owner may pick it up in any claim)
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true,
             net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, mods.eln.bike.ElectricBike::ownerMayAttack);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre.class, mods.eln.gridnode.OverheadCableItem::onPickup);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent.class, mods.eln.node.voxel.CableKitRecipes::crafted);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent.class, mods.eln.node.voxel.PipeKitRecipes::crafted);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.node.voxel.ChiselItem::onLeftClick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.node.voxel.ToolbagShears::onLeftClick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, mods.eln.node.voxel.ChiselItem::forget);
@@ -313,7 +324,7 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.handbook.Handbook::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
             e -> {
-                mods.eln.node.voxel.KitPreview.forget(e.getEntity().getUUID());
+                mods.eln.node.voxel.KitPreview.loggedOut(e.getEntity().getUUID());
                 mods.eln.node.voxel.DevicePreview.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagItem.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagShears.forget(e.getEntity().getUUID());

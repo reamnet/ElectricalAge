@@ -2,7 +2,13 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "P": "minecraft:glass_pane",
-    "T": "eln:iron_tank",
+    "T": {
+      "neoforge:ingredient_type": "neoforge:components",
+      "components": {
+        "!eln:tank_contents": {}
+      },
+      "items": "eln:iron_tank"
+    },
     "a": "eln:alloy_ingot"
   },
   "pattern": [

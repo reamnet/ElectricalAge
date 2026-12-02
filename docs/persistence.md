@@ -16,6 +16,7 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Oil ponds done | vanilla SavedData `eln:oil_ponds` (codec key `lakes`: the oil lakes whose pond was placed or skipped) | `oil/OilPonds` |
 | Tutorial sign texts | `<world>/EA/tutorialSign.txt`, read only (the `.xml` reader is commented out) | `sixnode/tutorialsign/TutorialSignElement` via `Utils.readMapFile` |
 | Block entities | nothing persistent | `node/NodeBlockEntity` |
+| Tank Minecart contents | the entity's own data, key `tank` (in the chunk) | `oil/TankCart` |
 | Machines at other mods' block entities (Machine API) | that block entity's NeoForge data attachment `eln:machine`, in the chunk | `api/impl/MachineData` |
 
 - `<dim>` = `misc/Dimensions.id(level)`: overworld 0, nether -1, end 1, others the hash of the dimension id.
@@ -132,7 +133,7 @@ preserves evidence and paid state; it cannot reconstruct information that was al
 | Node | + `lastLight` | `node/Node` |
 | TransparentNode | `node` {NodeBase}, `eid` (short, 1.12 device id), `element` {element} | `node/transparent/TransparentNode` |
 | SixNode | `node` {NodeBase}, `cacheBlockId` (always 0), `cacheBlockMeta`, `EID0..5` (short, 0 = empty face), `ED0..5` {element}; slots past the faces (voxel blocks: devices off centre, `SixNode.SLOTS`): `EID<s>`, `ED<s>`, `EP<s>` = int[]{face, ox, oy, oz} (world voxels off the face's centre), only for taken slots. An older version ignores them (those devices are lost on a rollback). | `node/six/SixNode` |
-| VoxelNode | SixNode keys + NodeBase keys copied to the root (older versions read them there), `legacy` {six-node tag}, `host` {block state}, `carved` (long[]), `parts`, `nextPartId`, `p0..` {`kind`, `id` + part data; a cable's joints `j`} | `node/voxel/VoxelNode`, `VoxelPart.read` |
+| VoxelNode | SixNode keys + NodeBase keys copied to the root (older versions read them there), `legacy` {six-node tag}, `host` {block state}, `carved` (long[]), `parts`, `nextPartId`, `p0..` {`kind`, `id` + part data; a cable's joints `j`; a valve's `head` and `pin`, a pipe sensor's `pin`: see below} | `node/voxel/VoxelNode`, `VoxelPart.read` |
 | Transparent element | `others` (front + 8 if grounded), `burnt`, `burntKind`, `inv`, sim parts | `node/transparent/TransparentNodeElement` |
 | Six element | `sixFront`, `burnt`, `burntKind`, `inv`, sim parts | `node/six/SixNodeElement` |
 | GhostElement | flat `elemCoordx/y/z/d`, `obserCoordx/y/z/d`, `UUID` | `ghost/GhostElement` |
@@ -164,6 +165,19 @@ preserves evidence and paid state; it cannot reconstruct information that was al
   is the legacy solver's: on load it is taken at the temperature the legacy Flash finds for it and recomputed by the
   core there (its vapour energies differ by up to ~40 kJ/kg), so nothing jumps. One-way: an older build reads the core's
   energies as its own.
+- A broken tank's item (Baughn 2026-11-25): the item component `eln:tank_contents` (`oil/TankContents`, codec keys
+  `W`, `A`, `U` (water and air kg, energy J, full doubles), `S` (other species by key, kg; absent if none), `Fv` (the
+  FluidSaves format the energy was taken in), `V` (the vessel's volume, m^3; informational: placed, the contents go into
+  the tank's own volume), and what it read when taken: `kelvin`
+  (informational), `pascal`, `contents`, `composition` (the tooltip's)). Saved with the stack wherever stacks are (inventories, item
+  entities, chests) and synced to clients. Placed, it goes through `FluidSaves.array`/`restore` as a saved node does
+  (a missing `Fv` is a legacy energy, an unknown species key is kept, corrupt contents heal at the ambient). A tank item
+  without it is a fresh tank. Placed tanks save as before (`vessel*`).
+- A Tank Minecart (entity `eln:iron_tank_minecart` / `eln:alloy_tank_minecart`, `oil/TankCart`; Baughn 2026-11-25):
+  vanilla's minecart data plus `tank`, its contents as the tank item's component (`TankContents.CODEC`: `W`, `A`, `U`,
+  `S`, `Fv`, `V`, and what it read), restored through `FluidSaves` as a tank item is. Absent: a fresh cart (air at
+  1 atm). Saved with the entity in the chunk. Docked or not makes no difference: the cart always holds its own node;
+  the Tank Loading Station's block entity saves nothing and docks the cart again when both are loaded.
 - Oil pump and tar sand separator (2026-11-11): each one's tank is a fluid node saved as `vessel*` (with `vesselFv`),
   and its outlet node behind the flange keeps the old PortBridge stub's key (`discharge*`, `outlet*`), so a stub's
   contents load as the outlet's. An older save's `tank*` (an 8- or 4-bucket fluid tank) is read only when `vesselW` is
@@ -216,6 +230,16 @@ preserves evidence and paid state; it cannot reconstruct information that was al
   quality, hidden items `pipe_*_transmitter`; placed by the pipe sensor items): `scale` (full scale, double), plus the
   gate output's keys. Pipe sensors fitted on pipes before 2026-11-02 stay `PipeSensorPart`s (voxel part kind
   `pipe_sensor`, voxel-cables.md) and load and read as before.
+- Fitting pins (plan #653, 2026-11-29; voxel-cables.md "Fitting pins"): a `valve` part's `head` (int, the way its head
+  points, a Direction 3D value; written only when it isn't the old way: up, or east on an upright pipe, so an absent
+  key reads as before) and `pin` (true: wired by its pin; written only when true); a `pipe_sensor` part's `pin` (its
+  head's way is its `outlet`, in `at` as before). An old pinless valve's or sensor's `wire` (int, the id of the nearest
+  piece of the signal cable the nearest-cable rule chose for it at its first connect under this jar; it keeps that
+  cable, so a cable laid nearer later doesn't take it over; absent until it has had a choice, cleared with its pin). A valve or sensor saved without `pin` loads pinless, on the
+  nearest-cable rule, until a wrench turn or a signal route laid to it gives it its pin, which is then saved. An older jar
+  ignores both keys (the valve's head drawn up again, the fitting on the nearest-cable rule). Cable joints may hold a
+  TERM_FITTING with the fitting's block offset appended (`{kind, -1, x, y, z, dx, dy, dz}`, a pin whose tip is on the
+  block's face); implied, so recorded afresh at every connect.
 - Signal processor: no new keys for the bus; its channels are in `expression`, claimed again on load. A
   `bus.<dye name> = ...` line's stateful functions are saved under `equation.bus.<dye name>.`, as other components'.
 - Data logger: per channel n `busc<n>`, a byte, the bus channel 0-15 it records (absent, or any other value: its
@@ -249,7 +273,9 @@ preserves evidence and paid state; it cannot reconstruct information that was al
 - Linear Servo Drive (`robotics/servo/LinearServoDriveElement`): `clock` (long, the drive's own tick count; segments
   start on it, and it stops while its chunks are unloaded), the current segment `segStart` (long), `segFrom`, `segV0`,
   `segTo`, `segVmax`, `segAccel` (blocks and ticks), `target`, `fault` (byte: 0 none, 1 obstructed, 2 overheat, 3 no
-  rail, 4 overvoltage), `proportional`, `carMost`/`carLeast` (the car's UUID); its power, heat and signals are a
+  rail, 4 overvoltage), `proportional`, `carMost`/`carLeast` (the car's UUID), `track` (int array, absent without
+  one: a laid track's points in voxels, x y z and a stop flag (0/1) per point, exactly as TrackPlacer.lay made them, so
+  TrackPlacer.build rebuilds the same path; track B 2026-11-27); its power, heat and signals are a
   Machine API machine (the `api.machine.*` keys above: buffer, temperature, a trip, running; parts `powerUc`,
   `in0Uc` setpoint, `in1Uc` enable, `out0Uc`/`drive0*` in-position, `out1Uc`/`drive1*` fault). Before the API (never
   shipped, no upgrade path) it wrote `powerUc`, `setpointUc`, `enableUc`, `inPositionUc`, `faultOutUc`, `thermalTc`
@@ -257,6 +283,11 @@ preserves evidence and paid state; it cannot reconstruct information that was al
   entity is not saved (`noSave`, `shouldBeSaved` false): the drive finds it by UUID within a session, else spawns it
   again where its segment says. A stopped car's floor ghost (GhostBlock tFloor, UUID 0x5E7A, observer the drive) is an
   ordinary saved ghost, so a player logging in on a car mid-shaft stands on it before the car is back.
+
+Solar panels (2026-11-25): `pvU` (last operating voltage, a warm start) and `panelTc` (panel temperature, Tc scale);
+saves before carry `powerSourceP`/`powerSourceUmax`/`powerSourceImax`, which are ignored (re-derived each tick).
+MPPT charge controllers (six_node@8000/8001, 2026-11-25): `chargeVolts` (the charge voltage), `chargeAmps` (the most charging current) and `ratio` (the
+converter's ratio, a warm start), plus the loads `pvPosUc`, `pvNegUc`, `batPosUc`, `batNegUc`.
 
 ## Real-world voltages (2026-11-06)
 
@@ -272,9 +303,10 @@ source targets, signal levels) are left as they were (Baughn).
 
 ## Cable specs (2026-11-06, Wires stage 3)
 
-A voxel power cable (tiers 1-4: 48 V, 230 V, 400 V, 11 kV insulation) carries a `CableSpec`: `mm2` (an index into
+A voxel power cable (tiers 1-4: 48 V, 230 V, 400 V, 11 kV insulation; tier 7: 1 kV, 2026-11-25, saved by its name
+"1kV Cable", its kit `cable_kit_1kv`, its hidden six-node descriptor six_node@2068) carries a `CableSpec`: `mm2` (an index into
 CableSpec.MM2) and `col` (a DyeColor id) beside `tier`. A piece saved without them is its tier's preset (2.5 mm² brown,
-1.5 mm² black, 1.5 mm² grey, 0.5 mm² red): every cable laid before specs. On the network the two bytes follow the tier
+1.5 mm² black, 1.5 mm² grey, 0.5 mm² red; 1 kV: 1.5 mm²): every cable laid before specs. On the network the two bytes follow the tier
 byte of a power cable. A cable kit keeps a non-preset spec in its custom data (`mm2`, `col`); a kit without them is
 the preset. The breaker saves `tripAmps` and the fuse holder `rating` (0: the cable's or the fuse's own, as before).
 

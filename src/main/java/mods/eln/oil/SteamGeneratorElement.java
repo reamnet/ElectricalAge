@@ -267,7 +267,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
                 new mods.eln.sim.process.destruct.Failure(SteamGeneratorElement.this)
                     .fail(mods.eln.sim.process.destruct.FailureCause.FLOODED, condenser.floodShare());
             else if (omega > 1.1 && node.coordonate.world() instanceof net.minecraft.server.level.ServerLevel sl && sl.getGameTime() % 10 == 0)
-                sl.playSound(null, node.coordonate.pos(), net.minecraft.sounds.SoundEvents.MINECART_RIDING, net.minecraft.sounds.SoundSource.BLOCKS,
+                sl.playSound(null, node.coordonate.pos(), mods.eln.sound.ElnSounds.event("eln:turbine_overspeed"), net.minecraft.sounds.SoundSource.BLOCKS,
                     0.8f, (float) Math.min(2, omega * 1.4));   // (the whine of a shaft over speed)
             // (Baughn: a tip for players) loaded on under LOW_PA for LOW_SECONDS: an advancement telling its placer it asks
             // for more steam than the boiler makes (add heat or lighten the load; a valve before it would only lose more)
@@ -504,21 +504,21 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
 
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new HashMap<>();
-        // (Baughn: steam in grams, and the pressure of what)
-        info.put(I18N.tr("Steam used"), EaUnits.steamGrams(steamRate) + "/s");
-        if (inlet != null) info.put(I18N.tr("Inlet pressure"), String.format("%.2f bar of %s", inlet.P() / 1e5, EaUnits.contents(inlet)));
-        // (Baughn: so players see what pressure buys; 100% = its rating, 10 bar venting to air)
-        if (condenser != null) info.put(I18N.tr("Exhaust"), String.format("condenser, %.2f bar", condenser.vessel.P() / 1e5));
-        if (inlet != null) info.put(I18N.tr("Pressure efficiency"), String.format("%.0f%% of its %.0f bar rating", pressureEfficiency() * 100,
-            SteamGeneratorDescriptor.NOMINAL_PA / 1e5));
-        if (waterShare() > 0.01) info.put(I18N.tr("Water in inlet"), Utils.plotPercent(waterShare()));
-        info.put(I18N.tr("Speed"), Utils.plotPercent(omega));
-        info.put(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));
-        info.put(I18N.tr("Control"), controls.controlExternal ? String.format("external, %.0f%%", limit * 100)
-            : controls.hasRegulator() ? String.format("holds %.1f bar at the inlet", controls.targetBar) : String.format("throttle %.0f%%", controls.throttle * 100));
-        info.put(I18N.tr("Generated power"), Utils.plotPower("", source.getEffectiveP()));
-        info.put(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
+        var info = mods.eln.compat.jade.ProbeLines.of();
+        if (waterShare() > 0.01) info.headline(I18N.tr("Water in inlet"), Utils.plotPercent(waterShare()));
+        info.headline(I18N.tr("Power"), Utils.plotPower("", source.getEffectiveP()));
+        info.headline(I18N.tr("Speed"), Utils.plotPercent(omega));
+        if (inlet != null) {
+            String warn = inlet.P() > 0.85 * SteamGeneratorDescriptor.BURST_PA ? " (" + I18N.tr("near bursting") + ")" : "";
+            info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet) + warn);
+        }
+        info.detail(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
+        info.detail(I18N.tr("Steam used"), EaUnits.steamGrams(steamRate) + "/s");
+        if (condenser != null) info.detail(I18N.tr("Exhaust"), String.format(I18N.tr("Condenser (%.2f bar)"), condenser.vessel.P() / 1e5));
+        if (inlet != null) info.detail(I18N.tr("Pressure efficiency"), String.format("%.0f%%", pressureEfficiency() * 100));
+        info.detail(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));
+        info.detail(I18N.tr("Control"), controls.controlExternal ? String.format(I18N.tr("External (%.0f%%)"), limit * 100)
+            : controls.hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), controls.targetBar) : String.format(I18N.tr("Throttle (%.0f%%)"), controls.throttle * 100));
         return info;
     }
 }

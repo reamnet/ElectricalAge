@@ -82,6 +82,11 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.REPLICATOR.get(), mods.eln.client.entity.ReplicatorRenderer::new);
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
+            // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest
+            e.registerEntityRenderer(ElnRegistry.IRON_TANK_MINECART_ENTITY.get(),
+                ctx -> new net.minecraft.client.renderer.entity.MinecartRenderer(ctx, net.minecraft.client.model.geom.ModelLayers.CHEST_MINECART));
+            e.registerEntityRenderer(ElnRegistry.ALLOY_TANK_MINECART_ENTITY.get(),
+                ctx -> new net.minecraft.client.renderer.entity.MinecartRenderer(ctx, net.minecraft.client.model.geom.ModelLayers.CHEST_MINECART));
         });
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent.class,
             e -> e.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "device"),
@@ -140,6 +145,25 @@ public final class ElnClient {
                 RenderBenchClient.start();
                 return 1;
             })));
+        // (router study G3: the route plan and aim of a server left behind are not kept)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut.class, e -> {
+            RouteClient.reset();
+            mods.eln.node.voxel.ClientRoutePreview.reset();
+        });
+        // (router study G4: the cable route preview runs on the client)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> RoutePreviewClient.tick());
+        // (router study G2: the client's route view round the player against the server's, `/elnc spacecheck [r]`)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class, e -> e.getDispatcher().register(
+            net.minecraft.commands.Commands.literal("elnc").then(net.minecraft.commands.Commands.literal("routedebug").executes(c -> {
+                RoutePreviewClient.debug = !RoutePreviewClient.debug;
+                mods.eln.node.voxel.ClientRoutePreview.debug(RoutePreviewClient.debug);
+                var p = net.minecraft.client.Minecraft.getInstance().player;
+                if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("client route preview timing " + (RoutePreviewClient.debug ? "on" : "off")));
+                return 1;
+            })).then(net.minecraft.commands.Commands.literal("spacecheck")
+                .executes(c -> SpaceCheckClient.run(3))
+                .then(net.minecraft.commands.Commands.argument("r", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 8))
+                    .executes(c -> SpaceCheckClient.run(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "r")))))));
         mods.eln.gl.Bake.host = mods.eln.client.render.bake.ChunkBake.INSTANCE;
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterSpriteSourcesEvent.class,
             e -> e.register(mods.eln.client.render.bake.ModelSprites.ID, mods.eln.client.render.bake.ModelSprites.CODEC));
@@ -161,6 +185,8 @@ public final class ElnClient {
         ClientScreens.registerAll();
         mods.eln.client.render.WornCurios.register(modBus);
         mods.eln.gui.ElnNodeMenu.clientLayout = mods.eln.client.gui.ElnLayouts::apply;
+        // (Jade's tooltip picks as the outline does: the plugin itself names no client class)
+        mods.eln.compat.jade.VoxelProbe.clientAimed = (v, hit) -> mods.eln.client.render.VoxelOutline.aimed(v, hit, true);
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class, ClientKeys::register);
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class, ForkliftKeys::register);
         modBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class, DrillSpin::registerExtensions);
@@ -183,6 +209,7 @@ public final class ElnClient {
             });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,RoadVehicleKeys::tick);
         XRayScan.install();
+        ItemTooltips.isShiftDown = () -> net.minecraft.client.Minecraft.getInstance().hasShiftDown();
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class, ItemTooltips::onTooltip);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> XRayScan.tick());
         // the hand drill's bit spin and sound

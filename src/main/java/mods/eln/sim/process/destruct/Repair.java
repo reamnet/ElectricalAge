@@ -4,7 +4,6 @@ import mods.eln.Eln;
 import mods.eln.misc.Utils;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.BlockPos;
@@ -80,8 +79,8 @@ public final class Repair {
             if (!creative) held.shrink(1);
             b.repair();
             BlockPos pos = new BlockPos(b.getBurnableCoordonate().x, b.getBurnableCoordonate().y, b.getBurnableCoordonate().z);
-            player.level().playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5f, 1.4f);
-            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Repaired."));
+            player.level().playSound(null, pos, mods.eln.sound.ElnSounds.event("eln:repaired"), SoundSource.BLOCKS, 0.5f, 1.4f);
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Repaired.")));
             return true;
         }
         player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(describe(b)));
@@ -89,7 +88,7 @@ public final class Repair {
     }
 
     public static String describe(IBurnable b) {
-        return "Burnt out (" + b.getBurnt().text + "). Repair: right-click with 1 " + partName(b) + ".";
+        return mods.eln.i18n.I18N.tr("Burnt out (%1$) — repair with 1 %2$", b.getBurnt().text, partName(b));
     }
 
     /** The repair part's name, "?" if there is none (the action-bar message and Jade). */

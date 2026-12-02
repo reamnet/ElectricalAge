@@ -17,7 +17,6 @@ import static mods.eln.gametest.cases.Wp9aCases.POWER_RESISTOR;
 import static mods.eln.gametest.cases.Wp9aCases.SOURCE;
 import static mods.eln.gametest.cases.Wp9aCases.current;
 import static mods.eln.gametest.cases.Wp9aCases.resistor;
-import static mods.eln.gametest.cases.Wp9aCases.source;
 
 /**
  * Voxel cables against six-node cables (notes/cables/PLAN.md step 1): each case builds a circuit twice, once with
@@ -101,7 +100,7 @@ public final class CableCases {
         Layout mixed = (c, six, z) -> {
             // source -> 2 cables -> resistor -> a block with a floor cable and a Ground Cable on its wall (inner corner)
             c.floor(c.at(4, 1, z + 1));
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             for (int x = 1; x <= 2; x++) c.placeSix(LV_CABLE, c.at(x, 1, z));
             ResistorElement r = resistor(c, POWER_RESISTOR, 3, z, CORE);
             c.placeSix(LV_CABLE, c.at(4, 1, z));
@@ -113,7 +112,7 @@ public final class CableCases {
         Layout deviceCorner = (c, six, z) -> {
             // ... -> resistor -> floor cable up the side of a bump -> round its top edge -> a Ground Cable on top
             c.floor(c.at(5, 1, z));
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             for (int x = 1; x <= 2; x++) c.placeSix(LV_CABLE, c.at(x, 1, z));
             ResistorElement r = resistor(c, POWER_RESISTOR, 3, z, CORE);
             c.placeSix(LV_CABLE, c.at(4, 1, z));
@@ -147,7 +146,7 @@ public final class CableCases {
         for (int[] pm : perms) cases.add(new ConvertCase("converted wall device round two corners, order " + pm[0] + pm[1] + pm[2], wallCorners, false, false, pm));
         Layout wet = (c, six, z) -> {
             // a cable and the resistor under water (waterlogged six-node blocks): they convert and stay wet
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             for (int x = 1; x <= 6; x++) {
                 if (x >= 3) c.level().setBlock(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
                 if (x <= 5) c.placeSix(LV_CABLE, c.at(x, 1, z));
@@ -158,7 +157,7 @@ public final class CableCases {
         cases.add(new Case("hosted device between voxel cables", (c, six, z) -> {
             // source -> 3 cables -> resistor -> a cable -> ground: six-node row, and a voxel row where the resistor
             // sits in a voxel block (its edges meet voxel cable ports across the faces)
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             for (int x = 1; x <= 3; x++) {
                 if (six) c.placeSix(LV_CABLE, c.at(x, 1, z));
                 else voxel(c, c.at(x, 1, z), CablePart.arms(LV, DOWN, WEST, EAST));
@@ -191,7 +190,7 @@ public final class CableCases {
 
     static void addLayouts(List<TestCase> cases) {
         cases.add(new Case("voxel cable straight", (c, six, z) -> {
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             for (int x = 1; x <= 6; x++) {
                 if (six) c.placeSix(LV_CABLE, c.at(x, 1, z));
                 else voxel(c, c.at(x, 1, z), CablePart.arms(LV, DOWN, WEST, EAST));
@@ -211,7 +210,7 @@ public final class CableCases {
         cases.add(new Case("voxel cable inner corners", (c, six, z) -> {
             // floor, up onto a wall to the south, along it, back down to the floor
             for (int x = 2; x <= 5; x++) c.floor(c.at(x, 1, z + 1));
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             if (six) {
                 for (int x : new int[]{1, 2, 5, 6}) c.placeSix(LV_CABLE, c.at(x, 1, z));
                 for (int x = 2; x <= 5; x++) c.placeSix(LV_CABLE, c.at(x, 1, z), mods.eln.misc.Direction.ZP);
@@ -228,7 +227,7 @@ public final class CableCases {
         cases.add(new Case("voxel cable outer corners", (c, six, z) -> {
             // over a one-block bump at x = 3
             c.floor(c.at(3, 1, z));
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             if (six) {
                 for (int x : new int[]{1, 2, 4, 5}) c.placeSix(LV_CABLE, c.at(x, 1, z));
                 c.placeSix(LV_CABLE, c.at(2, 1, z), mods.eln.misc.Direction.XP);
@@ -247,7 +246,7 @@ public final class CableCases {
         }));
         cases.add(new Case("voxel cable tee", (c, six, z) -> {
             // a T at x = 3: on to a load at x = 5, and round by z + 2 to a second load
-            source(c, SOURCE, 0, z, 50);
+            c.source(SOURCE, c.at(0, 1, z), 50);
             if (six) {
                 for (int x = 1; x <= 4; x++) c.placeSix(LV_CABLE, c.at(x, 1, z));
                 c.placeSix(LV_CABLE, c.at(3, 1, z + 1));
@@ -281,7 +280,7 @@ public final class CableCases {
         }
 
         public void build(TestContext c) {
-            source(c, SOURCE, 0, 1, 60);
+            c.source(SOURCE, c.at(0, 1, 1), 60);
             for (int x = 1; x <= 6; x++) voxel(c, c.at(x, 1, 1), CablePart.arms(LV, DOWN, WEST, EAST));
             c.placeSix(GROUND, c.at(7, 1, 1));
         }
@@ -454,7 +453,7 @@ public final class CableCases {
         }
 
         public void build(TestContext c) {
-            source(c, SOURCE, 0, 1, 50);
+            c.source(SOURCE, c.at(0, 1, 1), 50);
             r = end(c, 7, 1);
             c.floor(c.at(4, 1, 1));
             c.floor(c.at(4, 2, 1));
@@ -525,7 +524,7 @@ public final class CableCases {
         }
 
         public void build(TestContext c) {
-            source(c, SOURCE, 0, 1, 50);
+            c.source(SOURCE, c.at(0, 1, 1), 50);
             r = end(c, 7, 1);
             var hitS = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(0, 1, 1)).add(1.0, 0.05, 0.5);
             var hitR = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(7, 1, 1)).add(0.0, 0.05, 0.2);   // (off-centre)
@@ -546,7 +545,7 @@ public final class CableCases {
             c.floor(c.at(1, 0, 6));
             mods.eln.node.voxel.CableConverter.convertOnLoad = true;
             try {
-                source(c, SOURCE, 0, 6, 50);
+                c.source(SOURCE, c.at(0, 1, 6), 50);
             } finally {
                 mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
             }
@@ -667,11 +666,15 @@ public final class CableCases {
 
     /**
      * A burnt cable is mended by right-clicking it with a matching kit (Baughn 2026-11-11, like a machine's repair part):
-     * the whole burnt run joined to the clicked piece, for the kit length it holds; a kit of another kind refuses.
+     * the whole burnt run joined to the clicked piece, for the kit length it holds; a kit of another kind refuses. A
+     * signal cable shares the burnt blocks (a second conductor there: mending one rebuilt the list it was found in, and
+     * the click threw, Incognito 2026-11-27).
      */
     static final class BurntRepairCase implements TestCase {
         String err;
-        int burntBefore, burntAfterWrong, burntAfter, kitBefore, kitAfter, laidLen;
+        int burntBefore, burntAfterWrong, burntAfter, kitBefore, kitAfter, laidLen, shared;
+        String err2;
+        Exception thrown;
         boolean handledWrong, handled;
 
         public String name() {
@@ -715,12 +718,22 @@ public final class CableCases {
             var a = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(1, 0, 1), net.minecraft.core.Direction.UP, hitA, true, j);
             var b = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(6, 0, 1), net.minecraft.core.Direction.UP, hitB, false, j);
             err = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), LV, a, b);
+            // (a signal cable beside it, through the same blocks)
+            var hitA2 = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(1, 0, 1)).add(0.5, 1.0, 0.8);
+            var hitB2 = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(6, 0, 1)).add(0.5, 1.0, 0.8);
+            long[][] j2 = new long[1][];
+            var a2 = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(1, 0, 1), net.minecraft.core.Direction.UP, hitA2, true, j2);
+            var b2 = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(6, 0, 1), net.minecraft.core.Direction.UP, hitB2, false, j2);
+            err2 = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), CablePart.tierOf("Signal Cable"), a2, b2);
             // burn it in blocks 2..4 (each block's conductor burns on its own, as overheating does)
             for (var v : nodes(c)) {
                 int x = v.coordonate.x - c.at(0, 0, 0).getX();
                 if (x < 2 || x > 4) continue;
+                int tiers = 0;
+                for (var p : v.parts) if (p instanceof CablePart cp && cp.tier == CablePart.tierOf("Signal Cable")) tiers++;
+                if (tiers > 0) shared++;
                 for (var p : v.parts)
-                    if (p instanceof CablePart cp) {
+                    if (p instanceof CablePart cp && cp.tier == LV) {
                         var bu = v.burnableOf(cp);
                         if (bu != null) bu.burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
                         laidLen += cp.length();
@@ -732,23 +745,26 @@ public final class CableCases {
             net.minecraft.core.BlockPos at = c.at(3, 1, 1);
             var v = (mods.eln.node.voxel.VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(at, c.level()));
             int[] bx = null;
-            for (var p : v.parts) if (p instanceof CablePart cp) bx = cp.boxes().get(0);
+            for (var p : v.parts) if (p instanceof CablePart cp && cp.tier == LV) bx = cp.boxes().get(0);
             var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add((bx[0] + bx[3]) / 32.0, bx[4] / 16.0, (bx[2] + bx[5]) / 32.0);
             var wrong = mods.eln.node.voxel.CableKitItem.kit(CablePart.tierOf("Signal Cable"), 16 * 20);
-            double px = player.getX(), py = player.getY(), pz = player.getZ();
-            player.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);   // (over the cable: a click must be within reach)
-            handledWrong = mods.eln.node.voxel.CablePlacer.use(player, c.level(), at, net.minecraft.core.Direction.UP, wrong, hit);
+            handledWrong = c.kitClick(player, wrong, at, net.minecraft.core.Direction.UP, hit);
             burntAfterWrong = burnt(c);
             var kit = mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 20);
             kitBefore = mods.eln.node.voxel.KitItem.lengthForTests(kit);
-            handled = mods.eln.node.voxel.CablePlacer.use(player, c.level(), at, net.minecraft.core.Direction.UP, kit, hit);
+            try {
+                handled = c.kitClick(player, kit, at, net.minecraft.core.Direction.UP, hit);
+            } catch (RuntimeException ex) {
+                thrown = ex;
+            }
             kitAfter = mods.eln.node.voxel.KitItem.lengthForTests(kit);
-            player.snapTo(px, py, pz, 0, 0);
             burntAfter = burnt(c);
         }
 
         public void measure(TestContext c) {
             c.check("burnt repair: laid", err == null, String.valueOf(err));
+            c.check("burnt repair: a signal cable shares the burnt blocks", err2 == null && shared == 3, err2 + ", in " + shared + " of 3 blocks");
+            c.check("burnt repair: the click doesn't throw", thrown == null, String.valueOf(thrown));
             c.check("burnt repair: three blocks burnt", burntBefore >= 3, burntBefore + " burnt pieces");
             c.check("burnt repair: a kit of another kind refuses", handledWrong && burntAfterWrong == burntBefore, handledWrong + ", " + burntAfterWrong);
             c.check("burnt repair: the matching kit mends the whole burnt run", handled && burntAfter == 0, burntAfter + " still burnt");
@@ -788,7 +804,7 @@ public final class CableCases {
         }
 
         public void build(TestContext c) {
-            source(c, SOURCE, 0, 1, 50);
+            c.source(SOURCE, c.at(0, 1, 1), 50);
             r = end(c, 7, 1);
             var level = c.level();
             var hitS = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(0, 1, 1)).add(1.0, 0.05, 0.5);
@@ -880,7 +896,8 @@ public final class CableCases {
             return "cable kits";
         }
 
-        /** Real crafts in a crafting table: {tier, plates in one slot} (AdventurAgent: 4 alloy plates left 2, not 1). */
+        /** Real crafts in a crafting table: {tier, plates in one slot}: a craft takes one plate a slot (Lashtear
+         *  2026-11-28: whole stacks went by a crafted event that AE2's terminal didn't raise the same way). */
         static final int[][] TABLE = {{1, 4}, {1, 7}, {0, 5}};
         net.minecraft.world.inventory.CraftingMenu[] menus = new net.minecraft.world.inventory.CraftingMenu[TABLE.length];
         net.minecraft.world.item.ItemStack[] results = new net.minecraft.world.item.ItemStack[TABLE.length];
@@ -918,31 +935,32 @@ public final class CableCases {
             var mv = rm.byKey(mvKey).map(h -> h.value()).orElse(null);
             var adv = c.level().getServer().getAdvancements().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "recipes/misc/cable_kit_from_coils"));
             // (the power tiers' cable items are retired, Baughn 2026-11-07: old ones still become kits, kits no longer become them)
+            // (every tier with a coil item into kits, the non-power ones back too; the 1 kV tier has no coil, kits only)
+            int nonPower = 0, coilTiers = 0;
+            for (int t = 0; t < CablePart.TIERS.length; t++) {
+                if (!mods.eln.node.voxel.CableSpec.power(t)) nonPower++;
+                if (t != CablePart.KV) coilTiers++;
+            }
             c.check("cable kit: in the recipe book, one recipe per tier each way (the power tiers into kits only), unlocked by cable",
-                learnable == 2 * CablePart.TIERS.length - 4 && adv != null, learnable + " learnable, advancement " + (adv != null));
+                learnable == coilTiers + nonPower && adv != null, learnable + " learnable, advancement " + (adv != null));
             var mvIngs = mv == null ? List.<net.minecraft.world.item.crafting.Ingredient>of() : mv.placementInfo().ingredients();
             var mvIn = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(mods.eln.node.voxel.CableKitRecipes.coil(LV + 1)));
             c.check("cable kit: the MV recipe places MV cable only and takes no LV", mv instanceof mods.eln.node.voxel.CableKitRecipes.FromCoils
                 && mvIngs.size() == 1 && mvIngs.get(0).test(mods.eln.node.voxel.CableKitRecipes.coil(LV + 1)) && !mvIngs.get(0).test(coil)
                 && !((mods.eln.node.voxel.CableKitRecipes.FromCoils) mv).matches(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(coil.copy())), c.level())
                 && ((mods.eln.node.voxel.CableKitRecipes.FromCoils) mv).matches(mvIn, c.level()) && mv.display().size() == 1, String.valueOf(mv));
-            c.check("cable kit: JEI examples per tier still made", mods.eln.node.voxel.CableKitRecipes.examples().size() == 2 * (CablePart.TIERS.length - 4),
+            c.check("cable kit: JEI examples per tier still made", mods.eln.node.voxel.CableKitRecipes.examples().size() == 2 * nonPower,
                 mods.eln.node.voxel.CableKitRecipes.examples().size() + " examples");
-            // whole stacks (Baughn: a grid of cable stacks gave one cable's worth per slot, and shift-click a heap of kits)
+            // one cable a slot, whatever the stacks hold: what any crafting container takes (Lashtear 2026-11-28)
             var four = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (int q = 0; q < 4; q++) four.add(coil.copyWithCount(10));
-            var k40 = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, four));
+            var k4 = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, four));
             int[] use4 = mods.eln.node.voxel.CableKitRecipes.FromCoils.useForTests(four);
-            c.check("cable kit: 2x2 stacks of 10 make one 40-cable kit and use them all", mods.eln.node.voxel.KitItem.length(k40) == 640
-                && use4 != null && use4[0] + use4[1] + use4[2] + use4[3] == 40, mods.eln.node.voxel.KitItem.length(k40) + " " + java.util.Arrays.toString(use4));
-            var nine = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
-            for (int q = 0; q < 9; q++) nine.add(coil.copyWithCount(64));
-            var kFull = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, nine));
-            int[] use9 = mods.eln.node.voxel.CableKitRecipes.FromCoils.useForTests(nine);
-            int sum9 = 0, min9 = 99;
-            for (int q = 0; use9 != null && q < 9; q++) { sum9 += use9[q]; min9 = Math.min(min9, use9[q]); }
-            c.check("cable kit: 3x3 stacks of 64 make a full kit, at least one from each slot, the rest left", mods.eln.node.voxel.KitItem.length(kFull) == 1024
-                && sum9 == 64 && min9 >= 1, mods.eln.node.voxel.KitItem.length(kFull) + " " + java.util.Arrays.toString(use9));
+            c.check("cable kit: 2x2 stacks of 10 make a 4-cable kit, one cable from each slot", mods.eln.node.voxel.KitItem.length(k4) == 64
+                && use4 != null && use4[0] == 1 && use4[1] == 1 && use4[2] == 1 && use4[3] == 1, mods.eln.node.voxel.KitItem.length(k4) + " " + java.util.Arrays.toString(use4));
+            var topUp = new java.util.ArrayList<net.minecraft.world.item.ItemStack>(four);
+            topUp.set(0, mods.eln.node.voxel.CableKitItem.kit(LV, 1000));
+            c.check("cable kit: a kit with room for one cable takes no three", mods.eln.node.voxel.CableKitRecipes.FromCoils.useForTests(topUp) == null, "");
             var in2 = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(kit.copy()));
             var back = mods.eln.node.voxel.CableKitRecipes.ToCoil.INSTANCE.assemble(in2);
             var rest = mods.eln.node.voxel.CableKitRecipes.ToCoil.INSTANCE.getRemainingItems(in2);
@@ -953,15 +971,17 @@ public final class CableCases {
             var m = mods.eln.node.voxel.PipeKitRecipes.Merge.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 1,
                 List.of(mods.eln.node.voxel.CableKitItem.kit(LV, 100), mods.eln.node.voxel.CableKitItem.kit(LV, 28))));
             c.check("cable kit: two kits merge", mods.eln.node.voxel.KitItem.length(m) == 128 && m.getItem() instanceof mods.eln.node.voxel.CableKitItem, m.toString());
-            // pipe kits as cable kits (Baughn: they didn't stack up or craft many at a time): whole stacks of plates
+            // pipe kits as cable kits (Baughn: they didn't stack up or craft many at a time)
             var plate = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
                 net.minecraft.resources.Identifier.parse("eln:iron_plate")));
             var plates = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (int q = 0; q < 4; q++) plates.add(plate.copyWithCount(10));
             var pk = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, plates));
             int[] pu = mods.eln.node.voxel.PipeKitRecipes.FromPlates.use(plates);
-            c.check("pipe kit: 2x2 stacks of 10 iron plates make one 20-block kit and use them all", mods.eln.node.voxel.PipeKitItem.length(pk) == 320
-                && pu != null && pu[0] + pu[1] + pu[2] + pu[3] == 40, mods.eln.node.voxel.PipeKitItem.length(pk) + " " + java.util.Arrays.toString(pu));
+            c.check("pipe kit: 2x2 stacks of 10 iron plates make a 2-block kit, one plate from each slot", mods.eln.node.voxel.PipeKitItem.length(pk) == 32
+                && pu != null && pu[0] + pu[1] + pu[2] + pu[3] == 4, mods.eln.node.voxel.PipeKitItem.length(pk) + " " + java.util.Arrays.toString(pu));
+            var odd = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 1, plates.subList(0, 3)));
+            c.check("pipe kit: three slots of iron plates make nothing (two to a block, none left over)", odd.isEmpty(), odd.toString());
             var one = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(plate.copy())));
             c.check("pipe kit: a single plate makes nothing (two to a block)", one.isEmpty(), one.toString());
             // EA's casing (8 iron plates in a ring) still crafts: the kit recipe steps aside for another recipe
@@ -975,11 +995,39 @@ public final class CableCases {
             // the table crafts from build()
             for (int q = 0; q < TABLE.length; q++) {
                 int[] t = TABLE[q];
-                int per = t[0] == 0 ? 2 : 1, blocks = t[1] / per, left = menus[q].getSlot(1).getItem().getCount();
-                c.check("pipe kit: a table craft of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks * per),
-                    mods.eln.node.voxel.PipeKitItem.length(results[q]) == 16 * blocks && left == t[1] - blocks * per,
+                int blocks = t[0] == 0 ? 0 : 1, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
+                c.check("pipe kit: a table craft of a slot of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks),
+                    mods.eln.node.voxel.PipeKitItem.length(results[q]) == 16 * blocks && left == t[1] - blocks,
                     "result " + mods.eln.node.voxel.PipeKitItem.length(results[q]) / 16 + " blocks, " + left + " left");
             }
+            // kits merge wherever they meet (Baughn 2026-11-28): in an inventory (the held one takes the others), and a
+            // shift-clicked kit pours into the kits among its target slots, all of it or none
+            var bag = new net.minecraft.world.SimpleContainer(5);
+            bag.setItem(0, mods.eln.node.voxel.CableKitItem.kit(LV, 100));
+            bag.setItem(1, mods.eln.node.voxel.CableKitItem.kit(LV + 1, 50));
+            bag.setItem(3, mods.eln.node.voxel.CableKitItem.kit(LV, 1000));
+            bag.setItem(4, mods.eln.node.voxel.CableKitItem.kit(LV, 30));
+            mods.eln.node.voxel.KitItem.tidy(bag, 5, 3);
+            c.check("kits merge: the held kit fills first, the rest gather in the first slot, other tiers stay",
+                mods.eln.node.voxel.KitItem.length(bag.getItem(3)) == 1024 && mods.eln.node.voxel.KitItem.length(bag.getItem(0)) == 106
+                    && bag.getItem(4).isEmpty() && mods.eln.node.voxel.KitItem.length(bag.getItem(1)) == 50,
+                mods.eln.node.voxel.KitItem.length(bag.getItem(3)) + " " + mods.eln.node.voxel.KitItem.length(bag.getItem(0)) + " " + bag.getItem(4) + " " + mods.eln.node.voxel.KitItem.length(bag.getItem(1)));
+            var chest = new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, 8, c.player().getInventory(),
+                new net.minecraft.world.SimpleContainer(9), 1);
+            chest.getSlot(2).set(mods.eln.node.voxel.CableKitItem.kit(LV, 1000));
+            net.minecraft.world.item.ItemStack small = mods.eln.node.voxel.CableKitItem.kit(LV, 20), big = mods.eln.node.voxel.CableKitItem.kit(LV, 40);
+            boolean all = mods.eln.node.voxel.KitItem.pourIntoSlotsOf(chest, small, 0, 9, false);
+            boolean none = mods.eln.node.voxel.KitItem.pourIntoSlotsOf(chest, big, 0, 9, false);
+            c.check("kits merge: a shift-clicked kit that fits pours into the kit there; one that doesn't fit whole is left to the empty slots",
+                all && small.isEmpty() && !none && mods.eln.node.voxel.KitItem.length(big) == 40 && mods.eln.node.voxel.KitItem.length(chest.getSlot(2).getItem()) == 1020,
+                all + " " + small + " " + none + " " + mods.eln.node.voxel.KitItem.length(chest.getSlot(2).getItem()));
+            chest.getSlot(9).set(mods.eln.node.voxel.CableKitItem.kit(LV, 4));
+            chest.quickMoveStack(c.player(), 9);
+            boolean poured = chest.getSlot(0).getItem().isEmpty() && chest.getSlot(9).getItem().isEmpty()
+                && mods.eln.node.voxel.KitItem.length(chest.getSlot(2).getItem()) == 1024;
+            chest.getSlot(9).set(net.minecraft.world.item.ItemStack.EMPTY);
+            c.check("kits merge: a real shift-click into a chest pours into the kit there (the menu hook is in)", poured,
+                chest.getSlot(0).getItem() + " " + mods.eln.node.voxel.KitItem.length(chest.getSlot(2).getItem()));
             var pkit = mods.eln.node.voxel.PipeKitItem.kit(0, 16);
             var pbox = new net.minecraft.world.SimpleContainer(1);
             var pslot = new net.minecraft.world.inventory.Slot(pbox, 0, 0, 0);
@@ -1285,8 +1333,8 @@ public final class CableCases {
                 & v.createSubBlockAt(mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.AND).newItemStack(), 7, yn, 4, 0, -4, player)
                 & v.createSubBlockAt(mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.SIGNAL_TRIMMER).newItemStack(), 9, yn, -4, 0, 4, player);
             // the model of slot 6 is round (4, 4) voxels, slot 7's round (12, 4), slot 9's round (4, 12)
-            int a = v.elementAt(4 / 16.0, 1 / 16.0, 4 / 16.0, 0), b = v.elementAt(12 / 16.0, 1 / 16.0, 4 / 16.0, 0),
-                t = v.elementAt(4 / 16.0, 1 / 16.0, 12 / 16.0, 0), none = v.elementAt(12 / 16.0, 1 / 16.0, 12 / 16.0, 0);
+            int a = v.holdingForTests(4 / 16.0, 1 / 16.0, 4 / 16.0).element(), b = v.holdingForTests(12 / 16.0, 1 / 16.0, 4 / 16.0).element(),
+                t = v.holdingForTests(4 / 16.0, 1 / 16.0, 12 / 16.0).element(), none = v.holdingForTests(12 / 16.0, 1 / 16.0, 12 / 16.0).element();
             found = "made " + made + "; at (4,4) " + a + ", (12,4) " + b + ", (4,12) " + t + ", (12,12) " + none + "; face slot " + v.getElement(yn);
             foundOk = made && a == 6 && b == 7 && t == 9 && none < 0 && v.getElement(yn) == null && v.getElement(9).side == yn;
             // saved and loaded: the same devices in the same slots and places
@@ -1346,10 +1394,10 @@ public final class CableCases {
             var v = (mods.eln.node.voxel.VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(tp, c.level()));
             int yn = mods.eln.misc.Direction.YN.getInt();
             int[] fp = mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.SIGNAL_TRIMMER).footprint();
-            floor = "footprint " + fp[0] + "," + fp[1] + "; on the model " + v.elementAt(0.6, 0.08, 0.6, 0) + ", beside it " + v.elementAt(0.8, 0.08, 0.5, 0)
-                + ", above it " + v.elementAt(0.5, 0.3, 0.5, 0);
-            floorOk = fp[0] == 3 && fp[1] >= 2 && fp[1] <= 3 && v.elementAt(0.6, 0.08, 0.6, 0) == yn && v.elementAt(0.8, 0.08, 0.5, 0) < 0
-                && v.elementAt(0.5, 0.3, 0.5, 0) < 0;
+            floor = "footprint " + fp[0] + "," + fp[1] + "; on the model " + v.holdingForTests(0.6, 0.08, 0.6).element() + ", beside it " + v.holdingForTests(0.8, 0.08, 0.5).element()
+                + ", above it " + v.holdingForTests(0.5, 0.3, 0.5).element();
+            floorOk = fp[0] == 3 && fp[1] >= 2 && fp[1] <= 3 && v.holdingForTests(0.6, 0.08, 0.6).element() == yn && v.holdingForTests(0.8, 0.08, 0.5).element() < 0
+                && v.holdingForTests(0.5, 0.3, 0.5).element() < 0;
             if (c.level().getBlockEntity(tp) instanceof mods.eln.node.voxel.VoxelNodeEntity e) {
                 var b = e.shapes().outline().bounds();
                 outline = String.format("%.3f..%.3f, %.3f..%.3f, %.3f..%.3f", b.minX, b.maxX, b.minY, b.maxY, b.minZ, b.maxZ);
@@ -1362,8 +1410,8 @@ public final class CableCases {
             host(c, Wp9cCases.SIGNAL_TRIMMER, wp, mods.eln.misc.Direction.XN);
             var w = (mods.eln.node.voxel.VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(wp, c.level()));
             int xn = mods.eln.misc.Direction.XN.getInt();
-            wall = "on the model " + w.elementAt(0.08, 0.6, 0.4, 0) + ", beside it " + w.elementAt(0.08, 0.5, 0.8, 0) + " / " + w.elementAt(0.08, 0.2, 0.5, 0);
-            wallOk = w.elementAt(0.08, 0.6, 0.4, 0) == xn && w.elementAt(0.08, 0.5, 0.8, 0) < 0 && w.elementAt(0.08, 0.2, 0.5, 0) < 0;
+            wall = "on the model " + w.holdingForTests(0.08, 0.6, 0.4).element() + ", beside it " + w.holdingForTests(0.08, 0.5, 0.8).element() + " / " + w.holdingForTests(0.08, 0.2, 0.5).element();
+            wallOk = w.holdingForTests(0.08, 0.6, 0.4).element() == xn && w.holdingForTests(0.08, 0.5, 0.8).element() < 0 && w.holdingForTests(0.08, 0.2, 0.5).element() < 0;
             StringBuilder all = new StringBuilder("footprints (half width, height; voxels):");
             for (var d : new java.util.TreeMap<>(mods.eln.Eln.sixNodeItem.all()).values()) {
                 int[] f = d.footprint();
@@ -1441,7 +1489,7 @@ public final class CableCases {
 
         public void build(TestContext c) {
             for (int z : new int[]{1, 6}) {
-                source(c, SOURCE, 0, z, 50);
+                c.source(SOURCE, c.at(0, 1, z), 50);
                 for (int x = 1; x <= 3; x++) c.placeSix(LV_CABLE, c.at(x, 1, z));
             }
             six = resistor(c, POWER_RESISTOR, 4, 1, CORE);
@@ -1513,7 +1561,7 @@ public final class CableCases {
         boolean resistorOk;
 
         /** A Power Resistor's model box (16 x 16, 7 high) reaches over a cable down the north wall: a point on the
-         *  cable is the cable's, not the resistor's (elementAt yields to a part's own box). */
+         *  cable is the cable's, not the resistor's (VoxelPick: a part's own box before a device's). */
         void cableOverResistor(TestContext c) {
             BlockPos p = c.at(5, 1, 1);
             c.floor(p.north());
@@ -1522,9 +1570,9 @@ public final class CableCases {
             var vn = (mods.eln.node.voxel.VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
             int yn = mods.eln.misc.Direction.YN.getInt();
             double cy = 3 / 16.0, cz = 0.5 / 16;
-            resistor = "on the cable: element " + vn.elementAt(0.5, cy, cz, 0) + " part " + vn.partAt(0.5, cy, cz)
-                + "; beside it: element " + vn.elementAt(0.5, cy, 0.5, 0);
-            resistorOk = vn.elementAt(0.5, cy, cz, 0) < 0 && vn.partAt(0.5, cy, cz) >= 0 && vn.elementAt(0.5, cy, 0.5, 0) == yn;
+            resistor = "on the cable: element " + vn.holdingForTests(0.5, cy, cz).element() + " part " + vn.partAt(0.5, cy, cz)
+                + "; beside it: element " + vn.holdingForTests(0.5, cy, 0.5).element();
+            resistorOk = vn.holdingForTests(0.5, cy, cz).element() < 0 && vn.partAt(0.5, cy, cz) >= 0 && vn.holdingForTests(0.5, cy, 0.5).element() == yn;
         }
     }
 
@@ -1678,7 +1726,7 @@ public final class CableCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            source(c, SOURCE, 0, 1, 50);
+            c.source(SOURCE, c.at(0, 1, 1), 50);
             r = end(c, 7, 1);
             for (int x = 2; x <= 5; x++) {
                 c.floor(c.at(x, 1, 0));

@@ -21,6 +21,20 @@ architecture.md.
   1.12's `drawEnergyBare`) or `descriptor.itemBar(stack)` when that is >= 0.
 - `src/main/java/mods/eln/generic/ItemNbt.java`: 1.12 item NBT lives in `DataComponents.CUSTOM_DATA`, content unchanged
   (e.g. `"energy"` in `item/electricalitem/BatteryItem.kt` and `ElectricalLampItem.kt`).
+- Item components (`ElnRegistry.DATA_COMPONENTS`): `eln:tank_contents`, a broken tank's contents (`oil/TankContents`;
+  Baughn 2026-11-25): an Iron or Alloy Tank broken drops with what it held, its tooltip is only its contents and
+  pressure, worded as Jade's (Baughn 2026-11-25: no temperature, none of the tank's usual lines, which an empty tank
+  keeps), and it places back with it; filled ones stack to 1, empty ones are plain (persistence.md).
+  Recipes name a tank through NeoForge's component ingredient with `"components": {"!eln:tank_contents": {}}` (must not
+  have it; `ElnRecipesBase.itemIngredient`): a filled tank is no ingredient, so crafting can't delete its contents.
+- Tank Minecarts (`ElnRegistry.IRON_TANK_MINECART`, `ALLOY_TANK_MINECART`, entity `oil/TankCart`; Baughn 2026-11-25,
+  todo #611): a minecart and an empty tank (shapeless); broken, a minecart and the tank with its contents. The Tank
+  Loading Station (`TANK_STATION`, `oil/TankStationBlock`; iron, a hopper over a powered rail): a rail (block tags
+  `minecraft:rails`, item tag too, `mineable/pickaxe`; loot table in `src/main/resources`) with a flange on each side
+  across the track; a cart standing on it is a vessel on those flanges until it leaves; unpowered it holds the cart,
+  powered it lets it go; a comparator reads 0 no cart, 1 no liquid, 2..14 by liquid, 15 at 90 %. The hidden
+  `tank_cart_load` block is the cart's display block (its tank). Icons `tools/icons/vanilla/families/tank_carts.py`.
+  Details: porting-notes.md.
 - `src/main/java/mods/eln/client/ItemTooltips.java` (client): the descriptor's 1.12 `addInformation` lines on
   `ItemTooltipEvent`. A descriptor that throws is logged once, then skipped. Test: `gametest/cases/TooltipCases`.
 - Packages: `item/` (lamps, fuses, cores, upgrades, scanners...), `item/electricalitem/` (batteries, tools, E-Coal
@@ -118,10 +132,10 @@ is enough; its ghost cells `oil/GhostCells`, as the Large Boiler's), its
 vapour off the top of its rear left block to a condenser and receivers that breathe (the breather valve). Constants from
 the step-0 sketch (`sim/fluid/StillSketchTest`, gated: `-Psketch=still`): wall 60 W/K, shell 2800 J/K losing 2.5 W/K,
 shell limit 850 K (its watchdog trips from 840 K on a 20 K s budget, so a pot boiled down to residue under a big burner
-stops by 850 K). Front: the liquid's temperature as a signal on the origin (1 V a 100 °C), the bottoms drain low right,
+stops by 850 K). Front: a sight glass showing its liquid's level and layers live (`oil/SightGlass`), the liquid's temperature as a signal on the origin (1 V a 100 °C), the bottoms drain low right,
 at a tank's low flange height with the pot's floor at its bottom edge (the vessel stands 3 px up, on its skid), so
 it drains out completely; a hot drain into a closed receiver pushes back with the receiver's own air, so the
-receiver needs a breather; the fill low on its left flank and the steam inlet low on its right flank (into the pot at their flanges'
+receiver needs a breather (the breather valve clicked on the receiver tank's top stands on a stub over its top port); the fill low on its left flank and the steam inlet low on its right flank (into the pot at their flanges'
 height, through check valves). Boiled too hard it boils over: before each step, outside the core's solve, E = 2 (F / 0.10 - 1) kg of
 its liquid (to 5) per kg of vapour moves into the vapour line (the node its vapour port couples to; a pipe run up to 30 % of it
 liquid, a vessel up to its free volume), every species by its share with its enthalpy
@@ -157,6 +171,20 @@ breather's `pipe_breather_valve_*`. No vacuum-trap test: the receivers' breather
 pot can't pull its receivers into a vacuum (the pot's Jade warns if one is left unvented). Cost: the sensible batch's network has 12 active nodes (pot, coil, the two receivers and eight pipe runs)
 and takes ~3.2 ms a step (4.8 iterations, 9.6 solves), flash-bound at ~0.3 ms a node.
 
+The 230V Pipe Heater (`oil/PipeHeaterElement`, Baughn 2026-11-26, model `cadmodels/PipeHeater`): an Electric Heater whose
+coils heat a pipe line, for oil too viscous to flow cold. Laid out as the Inline Pump: the line through its flanks at the
+pump's height (4 px), placed along the player's view, power on its front; 4 kW. One node of ~2 B (two alloy pipe blocks'
+worth, 2 to 6 px up) between the pipes on its flanks, not lumped into them: a lumped run hands its wall heat back to its
+pieces by wall conductance alone, so the pipes' iron would pay part of the coils' heat. Its coils (1 kJ/K, ~2 W/K to the
+air) heat it through the core's wall link at 50 W/K. The regulator slot and screen are the Electric Heater's, but the
+regulator holds the contents' temperature (the screen shows that, `heldTc`); with none it heats at full power. Dry or
+stagnant its coils pass 800 (Tc; 820 °C) and it burns out (repair: 230V Copper Heating Corp). Jade: power, contents and
+their temperature, coils, viscosity. Sub-id 24 of the blower's group (transparent_node@5400, 230v_pipe_heater). It thins
+what flows on from it: an edge's viscosity is its ends' by their shares of its resistance (porting-notes, option A').
+GameTests `pipe_heater_thins_heavy_oil` (two lines of heavy oil from tanks at 8 bar: the heated one moves ~1.6x as
+much by 500 ticks), `pipe_heater_holds_its_set_point` (the oil just over its 60 °C), `pipe_heater_burns_dry` (coils preset
+past the limit with nothing to heat).
+
 ### Fluid species (`src/main/java/mods/eln/fluid/SpeciesLoader.java`)
 - Datapack JSON `data/<ns>/eln/fluid_species/<name>.json` defines species `<ns>:<name>` for the fluid core (fields in
   the loader's javadoc: kind curve/none/gas, group, density, heat capacities, molar mass, boiling point, latent heat,
@@ -181,7 +209,7 @@ The wire-drawing machines (`transparentnode/wiredrawing`, `eln:transparent_node@
 `@5636` `wire_drawing_machine_230v`; Baughn 2026-11-06, Wires stage 4) draw copper (ingots or dust) and rubber into
 cable kits of any `CableSpec` and into Windings (`eln:winding`, `node/voxel/WindingItem`: turns, tier, mm2, col in
 custom data). The 48 V machine makes up to 6 mm² and 230 V insulation, the 230 V machine everything. Costs per block of
-wire (a turn is 1/8 block): copper 1/3 ingot x mm²/2.5, rubber 2/3 x insulation layers (1, 1.5, 2, 4) x
+wire (a turn is 1/8 block): copper 1/3 ingot x mm²/2.5, rubber 2/3 x insulation layers (48 V 1, 230 V 1.5, 400 V 2, 1 kV 3, 11 kV 4) x
 sqrt(mm²/2.5), energy 1 kJ x sqrt(mm²/2.5). Whole items go into buffers (saved `copper`, `rubber`) that keep the
 fractions; progress is `done` (blocks). A DC-DC converter slot takes cables (one a turn) or one Winding. Every converter
 must fit its core's window (turns x mm² over both sides, a cable counting its tier's preset cross-section: 150 cheap,
@@ -190,14 +218,17 @@ Both machines also draw Overhead Cable (`eln:overhead_cable`, `gridnode/Overhead
 data, up to 500 blocks; Baughn 2026-11-09): bare copper at a kit's copper cost, no rubber, the only thing utility poles,
 downlinks and grid transformers are strung with (they refuse cable kits). A span's Rs is its cross-section's cable
 resistance x its length; the poles' line is 11 kV, set by their insulators. Spans strung with kits before then load and
-keep their kits' tier. Pieces of one cross-section combine by clicking one onto the other.
+keep their kits' tier. Pieces of one cross-section merge wherever they meet, as kits do.
 
 The servo layer (`robotics`, Baughn 2026-11-02: the servo layer first, 200 V only): the Linear Servo Drive (transparent
 node `eln:transparent_node@5504`, `linear_servo_drive`), `eln:servo_rail` and `eln:station_marker` (plain blocks with
 checked models, `ServoParts`), and the elevator car entity `eln:elevator_car` (not saved, not summonable). Recipes: the
 drive is an Electrical Motor in a Machine Block with a Medium Voltage Cable, two Signal Cables and four iron plates; 8
-rails from 6 iron ingots and 3 iron plates; a marker from an iron plate, a stone button and a Signal Cable. Behaviour:
+rails from 6 iron ingots and 3 iron plates (standing up the drive's top for an elevator, or lying along a flank for a level run); a marker from an iron plate, a stone button and a Signal Cable. Behaviour:
 porting-notes.md ("New in 26.x: the servo layer").
+The Track Kit (`eln:track_kit`, `node/voxel/TrackKitItem`, track B 2026-11-27): a length of servo track, 1 block per
+Servo Rail (a shapeless recipe makes a 1-block kit from one rail; more rails click into it like plates into a pipe kit).
+Laid on the shared placer (`TrackPlacer`) from a Linear Servo Drive with no rail on its top; saved on the drive.
 
 `entity/ReplicatorEntity` (`ElnRegistry.REPLICATOR`, spawn egg `REPLICATOR_SPAWN_EGG`), plus its AI classes in
 `entity/`. `entity/ReplicatorPopProcess`: during thunderstorms it spawns replicators near players in the overworld
@@ -228,7 +259,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
   game's recipes: the machine lists, resin, annealing and wire-drawing pages, information pages (ores, tar sand, oil
   and its cuts, the blown fuse, the data logger print, creative-only items; text `jei.eln.info.*`) and the items kept
   out of the list (dead ends: ferrite ingot, the cinnabar chain, the old six-node power cables;
-  other-tier fuses; pipe sensor devices). JEI lists what the creative tabs list, so the fuel buckets are in the tab (`ElnRegistry.TAB_EXTRAS`).
+  other-tier fuses; the retired pipe sensor devices). JEI lists what the creative tabs list, so the fuel buckets are in the tab (`ElnRegistry.TAB_EXTRAS`).
   `gametest/cases/JeiAuditCases` (`jei_every_item_reachable`) grows the obtainable set from vanilla over all of it
   and names any listed item left out. A new item needs a recipe, a page, or a place in `hidden()`.
 

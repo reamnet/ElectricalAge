@@ -58,7 +58,7 @@ public class WireDrawingDescriptor extends TransparentNodeDescriptor {
     }
 
     public boolean allows(int mm2, int tier) {
-        return mm2 >= 0 && mm2 <= maxMm2 && tier >= 1 && tier <= maxTier;
+        return mm2 >= 0 && mm2 <= maxMm2 && CableSpec.power(tier) && CableSpec.rank(tier) <= CableSpec.rank(maxTier);   // (voltage order)
     }
 
     // ---- costs (per block of wire; a winding's turn is WindingItem.BLOCKS_PER_TURN of a block)
@@ -78,6 +78,7 @@ public class WireDrawingDescriptor extends TransparentNodeDescriptor {
             case 1 -> 1;
             case 2 -> 1.5;
             case 3 -> 2;
+            case mods.eln.node.voxel.CablePart.KV -> 3;   // (1 kV: between 400 V's and 11 kV's)
             default -> 4;
         };
         return 2.0 / 3 * layers * girth(mm2);
@@ -153,7 +154,8 @@ public class WireDrawingDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         String volts = CableSpec.voltsLabel(maxTier);
-        Collections.addAll(list, tr("Draws copper and rubber into cable kits\nand transformer windings to any spec:\nup to %1$ mm², %2$ insulation;\nand bare Copper Cable.\nNominal power: %3$",
-            CableSpec.mm2Number(CableSpec.MM2[maxMm2]), volts, mods.eln.api.Meters.watts(nominalP)).split("\n"));
+        list.add(tr("Draws cable kits, windings and bare Copper Cable (up to %1$ mm², %2$).",
+            CableSpec.mm2Number(CableSpec.MM2[maxMm2]), volts));
+        list.add(tr("Nominal power: %1$", mods.eln.api.Meters.watts(nominalP)));
     }
 }

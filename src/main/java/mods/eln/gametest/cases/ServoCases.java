@@ -9,6 +9,7 @@ import mods.eln.misc.LRDU;
 import mods.eln.node.six.SixNodeElement;
 import mods.eln.robotics.Robotics;
 import mods.eln.robotics.servo.ElevatorCar;
+import mods.eln.robotics.servo.ServoRailBlock;
 import mods.eln.robotics.servo.LinearServoDriveDescriptor;
 import mods.eln.robotics.servo.LinearServoDriveElement;
 import mods.eln.sim.IProcess;
@@ -49,9 +50,28 @@ public final class ServoCases {
         cases.add(new PanelId());
         cases.add(new Starved());
         cases.add(new EnergyBooks());
+        cases.add(new LevelRun());
+        cases.add(new LevelRunObstruction());
+        cases.add(new LevelRunReload(false));
+        cases.add(new LevelRunReload(true));
+        cases.add(new LevelRunTurned());
+        cases.add(new RailPlacement());
+        cases.add(new TrackKitLays());
+        cases.add(new TrackRuns());
+        cases.add(new TrackRoundCabin());
+        cases.add(new TrackCornerSpeed());
     }
 
     static final int TRAVEL = 6;
+
+    /**
+     * Lab: a level-run rig on a live world (/elnlab servorig): a drive at p facing south, its rail lying east for travel
+     * blocks, 230 V behind it. Returns the drive's position, for /elnlab servogo.
+     */
+    public static BlockPos labRig(net.minecraft.server.level.ServerLevel level, BlockPos p, int travel) {
+        var ctx = new mods.eln.gametest.WorldTestContext(level, p);
+        return new Shaft(ctx, p, 0, net.minecraft.core.Direction.EAST, travel).head;
+    }
 
     /** A drive at p with its mast, MVU through a Power Resistor of `coal` core items (0: none). */
     static final class Shaft {
@@ -59,12 +79,28 @@ public final class ServoCases {
         BlockPos head;
         Direction front;
 
+        /** The level run's direction (east), or null: an elevator's mast. */
+        net.minecraft.core.@org.jspecify.annotations.Nullable Direction run;
+
         Shaft(TestContext ctx, BlockPos p, int coal) {
+            this(ctx, p, coal, null, TRAVEL);
+        }
+
+        /**
+         * A drive at p, its rail standing up its top (run null, travel blocks) or, run along a flank, lying on its top and
+         * on travel blocks that way beside the car (a level run).
+         */
+        Shaft(TestContext ctx, BlockPos p, int coal, net.minecraft.core.@org.jspecify.annotations.Nullable Direction run, int travel) {
             d = (LinearServoDriveElement) ShaftArtCases.placeLooking(ctx, Robotics.DRIVE_ID, p, ShaftArtCases.SOUTH);
             if (d == null) throw new IllegalStateException("no drive at " + p);
             head = d.node.coordonate.pos();
             front = d.front;
-            for (int i = 1; i <= TRAVEL; i++) ctx.level().setBlockAndUpdate(head.above(i), Robotics.SERVO_RAIL.get().defaultBlockState());
+            this.run = run;
+            if (run == null)
+                for (int i = 1; i <= travel; i++) ctx.level().setBlockAndUpdate(head.above(i), Robotics.SERVO_RAIL.get().defaultBlockState());
+            else
+                for (int i = 0; i <= travel; i++)
+                    ctx.level().setBlockAndUpdate(head.above().relative(run, i), Robotics.SERVO_RAIL.get().defaultBlockState().setValue(ServoRailBlock.FACING, run));
             var back = front.back().toEnumFacing();
             BlockPos at = head.relative(back);
             ctx.placeSix(Ids.six("Medium Voltage Cable"), at);
@@ -121,7 +157,16 @@ public final class ServoCases {
         }
 
         List<ElevatorCar> cars(TestContext ctx) {
-            return ctx.level().getEntitiesOfClass(ElevatorCar.class, new AABB(head).inflate(2, TRAVEL + 3, 2));
+            // (its own car only: two shafts side by side each see theirs)
+            AABB box = run == null ? new AABB(head).inflate(2, TRAVEL + 3, 2)
+                : new AABB(head).inflate(2, 3, 2).expandTowards(run.getStepX() * (TRAVEL + 3), 0, run.getStepZ() * (TRAVEL + 3));
+            return ctx.level().getEntitiesOfClass(ElevatorCar.class, box);
+        }
+
+        /** How far along its path the car's plate is from where it starts (m). */
+        double carAlong(TestContext ctx) {
+            ElevatorCar c = car(ctx);
+            return c == null ? Double.NaN : drive(ctx).path().along(c.position(), 0);
         }
 
         /** The car's floor (its top) above the drive's foot (m). */
@@ -311,7 +356,7 @@ public final class ServoCases {
             ctx.check("servo panel: the car shows the slots and lamps", carShows, "");
             ctx.check("servo panel: sneaking with an empty hand takes the light back", gaveBack, "");
             var w = s.drive(ctx).getWaila();
-            ctx.check("servo panel: Jade on the drive sums the panel up", "1 button, 0 lights, addresses 50 to 61".equals(w.get("Car panel")), w.toString());
+            ctx.check("servo panel: Jade on the drive sums the panel up", "1 button, 0 lights, addresses 50–61".equals(w.get("Car panel")), w.toString());
         }
     }
 
@@ -946,6 +991,629 @@ public final class ServoCases {
             ctx.check("servo books: delivered = taken + idle + what's left in the buffer (+-3% of the work)",
                 Math.abs(delivered - taken - lost - (buf1 - buf0)) < 1e-6 * delivered + 1e-9 && Math.abs(lost - idle) < 0.03 * work,
                 delivered + " = " + taken + " + " + lost + " + " + (buf1 - buf0) + "; idle " + idle);
+        }
+    }
+
+    /** A level run east from a drive at x 2 (the room's west side), 5 blocks, power behind it. */
+    abstract static class LevelRoom extends Room {
+        Shaft s;
+
+        Shaft level(TestContext ctx) {
+            return s = new Shaft(ctx, ctx.at(2, 1, 3), 0, net.minecraft.core.Direction.EAST, 5);
+        }
+
+        /** The car's plate centre's block at s along the run. */
+        BlockPos plateAt(double along) {
+            return s.head.relative(s.front.toEnumFacing(), 2).relative(net.minecraft.core.Direction.EAST, (int) Math.round(along));
+        }
+    }
+
+    /**
+     * Straight paths in any direction (Baughn 2026-11-26): a rail lying on the drive's top and on east beside the car
+     * (a level run). The drive takes the run's direction; called to 4 m the car goes 4 m east, a pig on it riding along,
+     * in position on a whole block with a floor ghost under it, the in-position wire high; level, its load costs no
+     * force; called back to 0 it returns.
+     */
+    static final class LevelRun extends LevelRoom {
+        double along4 = Double.NaN, force4 = Double.NaN, pigMoved = Double.NaN, x0;
+        boolean ghost4, there4;
+        String axis4 = "";
+        Pig pig;
+
+        public String id() {
+            return "servo_level_run_moves";
+        }
+
+        public int ticks() {
+            return 240;
+        }
+
+        public void build(TestContext ctx) {
+            level(ctx);
+            watch(dt -> {
+                tick++;
+                if (tick == 5) {
+                    pig = net.minecraft.world.entity.EntityTypes.PIG.create(ctx.level(), EntitySpawnReason.TRIGGERED);
+                    BlockPos c = plateAt(0);
+                    pig.setNoAi(true);
+                    pig.snapTo(c.getX() + 0.5, c.getY() + ElevatorCar.THICK, c.getZ() + 0.5, 0, 0);
+                    ctx.level().addFreshEntity(pig);
+                    x0 = pig.getX();
+                }
+                if (tick == 10) s.call(ctx, 4);
+                if (tick == 120) {
+                    var d = s.drive(ctx);
+                    along4 = s.carAlong(ctx);
+                    force4 = d.forceN;
+                    ghost4 = d.ghostAt(4);
+                    there4 = s.inPositionVolts(ctx) > 0.5 * mods.eln.Eln.SVU;
+                    axis4 = String.valueOf(d.axis);
+                    pigMoved = pig.getX() - x0;
+                    pig.discard();
+                }
+                if (tick == 130) s.call(ctx, 0);
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.line("servo level run: at 4: along " + along4 + ", force " + force4 + " N, ghost " + ghost4 + ", axis " + axis4
+                + ", pig moved " + pigMoved + "; back: " + s.carAlong(ctx));
+            ctx.check("servo level run: the drive runs along the rail lying on its top", "east".equals(axis4), axis4);
+            ctx.check("servo level run: called to 4 m the car goes 4 m east", Math.abs(along4 - 4) < 1e-6, "" + along4);
+            ctx.check("servo level run: a pig on the car rides it there", Math.abs(pigMoved - 4) < 0.05, "" + pigMoved);
+            ctx.check("servo level run: in position there, a floor ghost under it", there4 && ghost4, there4 + " " + ghost4);
+            ctx.check("servo level run: level, it holds no weight (an elevator holds -G x counterweight empty)", Math.abs(force4) < 1e-9, force4 + " N");
+            ctx.check("servo level run: called back, it returns", Math.abs(s.carAlong(ctx)) < 1e-6, "" + s.carAlong(ctx));
+        }
+    }
+
+    /**
+     * A stone block in a level run's way, a block above the floor 4 blocks east of the car's start: the cabin (1.5 m
+     * either side of its centre) meets its face when its centre is 2 m along, and stops there, obstructed.
+     */
+    static final class LevelRunObstruction extends LevelRoom {
+        public String id() {
+            return "servo_level_run_obstruction";
+        }
+
+        public int ticks() {
+            return 160;
+        }
+
+        public void build(TestContext ctx) {
+            level(ctx);
+            ctx.level().setBlockAndUpdate(plateAt(4).above(), Blocks.STONE.defaultBlockState());
+            watch(dt -> {
+                if (++tick == 10) s.call(ctx, 5);
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            var d = s.drive(ctx);
+            double a = s.carAlong(ctx);
+            ctx.line("servo level run obstruction: car " + a + ", fault " + d.fault);
+            ctx.check("servo level run: a block in the way stops it short of the block, obstructed",
+                d.fault == LinearServoDriveElement.OBSTRUCTED && a > 1.5 && a <= 2 + 1e-6, "along " + a + ", fault " + d.fault);
+        }
+    }
+
+    /**
+     * Saved and loaded mid level run, the drive keeps its direction (NBT axis) and motion and the car arrives; with the
+     * rail on its top broken first (the car stops: no rail), the reload keeps it on its run, not floating up an elevator
+     * path, and with the rail back it goes on.
+     */
+    static final class LevelRunReload extends LevelRoom {
+        final boolean railGone;
+        double before = Double.NaN, after = Double.NaN, carY = Double.NaN;
+        String axisAfter = "", err = "";
+
+        LevelRunReload(boolean railGone) {
+            this.railGone = railGone;
+        }
+
+        public String id() {
+            return railGone ? "servo_level_run_reloads_without_its_top_rail" : "servo_level_run_reloads_mid_move";
+        }
+
+        public int ticks() {
+            return 260;
+        }
+
+        public void build(TestContext ctx) {
+            level(ctx);
+            watch(dt -> {
+                tick++;
+                if (tick == 10) s.call(ctx, 5);
+                if (railGone && tick == 50) ctx.level().removeBlock(s.head.above(), false);
+                if (tick == 80) {
+                    var d = s.drive(ctx);
+                    before = d.seg.position(d.clock - d.seg.startTick());
+                    try {
+                        Reload.node(ctx.level(), s.head);
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        err = e.toString();
+                    }
+                    var f = s.drive(ctx);
+                    after = f.seg.position(f.clock - f.seg.startTick());
+                    axisAfter = String.valueOf(f.axis);
+                }
+                if (tick == 120) {
+                    ElevatorCar c = s.car(ctx);
+                    carY = c == null ? Double.NaN : c.getY() - s.head.getY();
+                    if (railGone) ctx.level().setBlockAndUpdate(s.head.above(),
+                        Robotics.SERVO_RAIL.get().defaultBlockState().setValue(ServoRailBlock.FACING, net.minecraft.core.Direction.EAST));
+                }
+                if (railGone && tick == 150) s.call(ctx, 5);   // (the rail back: called again it goes on)
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.line("servo level run reload" + (railGone ? " (top rail gone)" : "") + ": " + before + " -> " + after + ", axis " + axisAfter
+                + ", car y " + carY + ", now " + s.carAlong(ctx) + " " + err);
+            ctx.check("servo level run: reloaded, it keeps its direction and motion", "east".equals(axisAfter) && before > 0.2
+                && Math.abs(after - before) < 1e-9, axisAfter + " " + before + " -> " + after + " " + err);
+            ctx.check("servo level run: ... its car stays on the run (not up a mast)", Math.abs(carY) < 1e-6, "" + carY);
+            ctx.check("servo level run: ... and gets to the end", s.cars(ctx).size() == 1 && Math.abs(s.carAlong(ctx) - 5) < 1e-6,
+                s.cars(ctx).size() + " cars, " + s.carAlong(ctx));
+        }
+    }
+
+    /**
+     * The rail on a level run's drive turned to stand up (an elevator's mast): the drive takes the new direction, the car
+     * is put back at the start of it, and the floor ghost it left out on the run goes.
+     */
+    static final class LevelRunTurned extends LevelRoom {
+        boolean ghostBefore, ghostAfter;
+        String axisAfter = "";
+
+        public String id() {
+            return "servo_level_run_turned_to_an_elevator";
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        public void build(TestContext ctx) {
+            level(ctx);
+            watch(dt -> {
+                tick++;
+                if (tick == 10) s.call(ctx, 4);
+                if (tick == 120) {
+                    ghostBefore = mods.eln.Eln.ghostManager.getGhost(new mods.eln.misc.Coordonate(plateAt(4), ctx.level())) != null;
+                    for (int i = 1; i <= 3; i++) ctx.level().setBlockAndUpdate(s.head.above(i), Robotics.SERVO_RAIL.get().defaultBlockState());
+                }
+                if (tick == 160) {
+                    ghostAfter = mods.eln.Eln.ghostManager.getGhost(new mods.eln.misc.Coordonate(plateAt(4), ctx.level())) != null;
+                    axisAfter = String.valueOf(s.drive(ctx).axis);
+                }
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.line("servo level run turned: axis " + axisAfter + ", car " + s.carAlong(ctx) + ", ghost out there " + ghostBefore + " -> " + ghostAfter);
+            ctx.check("servo level run turned: the drive takes the mast", "up".equals(axisAfter), axisAfter);
+            ElevatorCar c = s.car(ctx);
+            double off = c == null ? Double.NaN : c.position().distanceTo(s.drive(ctx).path().at(0));   // (along() alone can't see a car left out east)
+            ctx.check("servo level run turned: the car is back at its start", off < 1e-6, "" + off);
+            ctx.check("servo level run turned: its floor ghost out on the run is gone", ghostBefore && !ghostAfter, ghostBefore + " -> " + ghostAfter);
+        }
+    }
+
+    /**
+     * Placing a Servo Rail on a drive's top (Baughn 2026-11-26): looking along a flank it lies that way (a level run);
+     * looking along the front, or steeply down, it stands up; placed against a lying rail it continues it.
+     */
+    static final class RailPlacement extends Room {
+        String got = "";
+        boolean ok;
+
+        public String id() {
+            return "servo_rail_placement";
+        }
+
+        public int ticks() {
+            return 5;
+        }
+
+        public void build(TestContext ctx) {
+            Shaft s = new Shaft(ctx, ctx.at(2, 1, 3), 0, null, 0);
+            var d = s.drive(ctx);
+            net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST, front = d.front.toEnumFacing();
+            var lying = place(ctx, s.head, east, 20);
+            var steep = place(ctx, s.head, east, 75);
+            var along = place(ctx, s.head, front, 20);
+            BlockPos lyingAt = s.head.above();
+            ctx.level().setBlockAndUpdate(lyingAt, Robotics.SERVO_RAIL.get().defaultBlockState().setValue(ServoRailBlock.FACING, east));
+            var cont = placeAgainst(ctx, lyingAt, east, front, 20);
+            got = "flank " + lying + ", steep " + steep + ", front " + along + ", continued " + cont;
+            ok = lying == east && steep == net.minecraft.core.Direction.UP && along == net.minecraft.core.Direction.UP && cont == east;
+        }
+
+        /** The rail's facing placed on top of the block at on by a player looking look-ward at pitch (degrees down). */
+        static net.minecraft.core.Direction place(TestContext ctx, BlockPos on, net.minecraft.core.Direction look, float pitch) {
+            return placeAgainst(ctx, on, net.minecraft.core.Direction.UP, look, pitch);
+        }
+
+        static net.minecraft.core.Direction placeAgainst(TestContext ctx, BlockPos on, net.minecraft.core.Direction face, net.minecraft.core.Direction look, float pitch) {
+            var p = ctx.player();
+            p.setYRot(look.toYRot());
+            p.setXRot(pitch);
+            var stack = new net.minecraft.world.item.ItemStack(Robotics.SERVO_RAIL.get());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(on).relative(face, 0.5), face, on, false);
+            var bpc = new net.minecraft.world.item.context.BlockPlaceContext(p, net.minecraft.world.InteractionHand.MAIN_HAND, stack, hit);
+            var st = Robotics.SERVO_RAIL.get().getStateForPlacement(bpc);
+            return st == null ? null : st.getValue(ServoRailBlock.FACING);
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.line("servo rail placement: " + got);
+            ctx.check("servo rail placement: on a drive it lies along the flank looked along, else stands; it continues a lying rail", ok, got);
+        }
+    }
+
+    /**
+     * The Track Kit (track B, Baughn 2026-11-27): from a drive with no rail, a corner 12 blocks out, a stop 6 blocks along
+     * the next leg (sneak-click), the end 6 further, clicked again to finish. The drive keeps the track (points, the stop,
+     * the corner's radius as wide as fits: 4.5), the kit gives its length, and it survives a save; a drive with a rail on
+     * its top refuses a track.
+     */
+    static final class TrackKitLays extends Room {
+        public String id() {
+            return "servo_track_kit_lays";
+        }
+
+        @Override
+        public int width() {
+            return 24;   // (floor_24x8x24)
+        }
+
+        @Override
+        public int height() {
+            return 8;
+        }
+
+        @Override
+        public int depth() {
+            return 24;
+        }
+
+        @Override
+        public int floorDepth() {
+            return 24;
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        Shaft s, railed;
+        String refusal;
+        int kitBefore, kitAfter;
+        mods.eln.node.voxel.TrackPlacer.Track laid, reloaded;
+
+        /** From the drive: out 12 to a corner, right 6 to a stop (sneak-click), 6 more to the end, clicked again. */
+        static void layDemo(TestContext ctx, net.minecraft.server.level.ServerPlayer p, Shaft s, mods.eln.node.voxel.KitSupply supply) {
+            BlockPos o = BlockPos.containing(s.drive(ctx).trackStart().add(0, 0.01, 0)).below();   // (the floor block under the car)
+            var north = s.front.toEnumFacing();
+            BlockPos corner = o.relative(north, 12), stop = corner.relative(north.getClockWise(), 6), end = stop.relative(north.getClockWise(), 6);
+            ctx.kitClick(p, supply, s.head, false);
+            ctx.kitClick(p, supply, corner, false);
+            ctx.kitClick(p, supply, stop, true);
+            ctx.kitClick(p, supply, end, false);
+            ctx.kitClick(p, supply, end, false);
+        }
+
+        public void build(TestContext ctx) {
+            s = new Shaft(ctx, ctx.at(2, 1, 21), 0, null, 0);   // (no rail: a track can start here)
+            railed = new Shaft(ctx, ctx.at(12, 1, 21), 0, null, 2);
+            var p = ctx.player();
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            net.minecraft.world.item.ItemStack kit = mods.eln.node.voxel.TrackKitItem.kit(64 * 16);
+            var supply = mods.eln.node.voxel.KitSupply.of(kit);
+            kitBefore = supply.length();
+            layDemo(ctx, p, s, supply);
+            kitAfter = supply.length();
+            laid = s.drive(ctx).track();
+            if (laid != null) {
+                var nbt = new net.minecraft.nbt.CompoundTag();
+                s.drive(ctx).writeToNBT(nbt);
+                s.drive(ctx).readFromNBT(nbt);
+                reloaded = s.drive(ctx).track();
+            }
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            var rk = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.TrackKitItem.kit(64 * 16));
+            ctx.kitClick(p, rk, railed.head, false);
+            refusal = mods.eln.node.voxel.RoutePlacer.active(p.getUUID()) ? "started" : "refused";
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("track kit: the drive keeps the track laid", laid != null, "none");
+            if (laid == null) return;
+            ctx.line("track kit: points " + laid.points() + ", stops " + java.util.Arrays.toString(laid.stops()) + ", length " + laid.path().length());
+            ctx.check("track kit: start, corner, stop, end", laid.points().size() == 4
+                && java.util.Arrays.equals(laid.stops(), new boolean[]{true, false, true, true}), java.util.Arrays.toString(laid.stops()));
+            ctx.check("track kit: the corner as wide as the legs allow (6 m to the stop, less 1.5 kept there)", Math.abs(laid.path().radius(0) - 4.5) < 1e-9,
+                "" + laid.path().radius(0));
+            ctx.check("track kit: the kit gives the track's length", kitBefore - kitAfter == (int) Math.round(laid.path().length() * 16),
+                kitBefore + " -> " + kitAfter + " for " + laid.path().length() + " m");
+            ctx.check("track kit: saved and loaded, the same track", reloaded != null && reloaded.points().equals(laid.points())
+                && java.util.Arrays.equals(reloaded.stops(), laid.stops()), "" + (reloaded == null ? null : reloaded.points()));
+            ctx.check("track kit: a drive with a rail on its top refuses a track", "refused".equals(refusal), refusal);
+        }
+    }
+
+    /**
+     * Track B: a car on a laid track (TrackKitLays' layout). Called to the stop it goes round the corner, no faster there
+     * than the corner allows (radius 4.5: 2.1 m/s, so full speed), and stands on the stop where it was clicked with a
+     * floor ghost under it; called on, it reaches the end; register 0 asks for a stop in metres along the track.
+     */
+    static final class TrackRuns extends Room {
+        public String id() {
+            return "servo_track_runs";
+        }
+
+        @Override
+        public int width() {
+            return 24;
+        }
+
+        @Override
+        public int height() {
+            return 8;
+        }
+
+        @Override
+        public int depth() {
+            return 24;
+        }
+
+        @Override
+        public int floorDepth() {
+            return 24;
+        }
+
+        public int ticks() {
+            return 720;
+        }
+
+        Shaft s;
+        double[] stops;
+        double offStop = Double.NaN, offEnd = Double.NaN, offPast = Double.NaN, maxV;
+        boolean ghostStop, ghostEnd;
+
+        public void build(TestContext ctx) {
+            s = new Shaft(ctx, ctx.at(2, 1, 21), 0, null, 0);
+            var p = ctx.player();
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            TrackKitLays.layDemo(ctx, p, s, mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.TrackKitItem.kit(64 * 16)));
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            var t = s.drive(ctx).track();
+            if (t == null) return;
+            stops = t.path().stops();
+            watch(dt -> {
+                tick++;
+                var d = s.drive(ctx);
+                maxV = Math.max(maxV, Math.abs(d.speed));
+                if (tick == 5) d.command(stops[1] + 0.3);   // (a little off: the nearest stop)
+                if (tick == 300) {
+                    var c = d.carId == null ? null : (ElevatorCar) ctx.level().getEntity(d.carId);
+                    if (c != null) offStop = c.position().distanceTo(t.path().at(stops[1]));
+                    ghostStop = d.ghostAt(stops[1]);
+                    d.command(t.path().length());
+                }
+                if (tick == 600) {
+                    var c = d.carId == null ? null : (ElevatorCar) ctx.level().getEntity(d.carId);
+                    if (c != null) offEnd = c.position().distanceTo(t.path().at(t.path().length()));
+                    ghostEnd = d.ghostAt(t.path().length());
+                }
+                if (tick == 610) d.command(t.path().length() + 0.8);   // (past the end: AdventurAgent saw it park short)
+                if (tick == 680) {
+                    var c = d.carId == null ? null : (ElevatorCar) ctx.level().getEntity(d.carId);
+                    if (c != null) offPast = c.position().distanceTo(t.path().at(t.path().length()));
+                }
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.check("track runs: laid", stops != null && stops.length == 3, "" + java.util.Arrays.toString(stops));
+            if (stops == null) return;
+            ctx.line("track runs: off the stop " + offStop + " (ghost " + ghostStop + "), off the end " + offEnd + " (ghost " + ghostEnd + "), top speed " + maxV + " m/s");
+            ctx.check("track runs: round the corner to the stop, where it was clicked", offStop < 1e-6, "" + offStop);
+            ctx.check("track runs: a floor ghost under it at the stop", ghostStop, "");
+            ctx.check("track runs: on to the end", offEnd < 1e-6, "" + offEnd);
+            ctx.check("track runs: a floor ghost at the end", ghostEnd, "");
+            ctx.check("track runs: called past the end, it stays at the end", offPast < 1e-6, "" + offPast);
+            ctx.check("track runs: never over its top speed", maxV <= 2.0 + 1e-6, "" + maxV);
+        }
+    }
+
+    /**
+     * Track B: on a curved track the cabin is round (Baughn): its rim posts are solid while it moves, the door's (away
+     * from the rail) open at a stop, the walled cabin's sides gone; a pig pushed out past the inside radius while it
+     * moves is put back inside (the radial limit, which the server keeps for creatures).
+     */
+    static final class TrackRoundCabin extends Room {
+        public String id() {
+            return "servo_track_round_cabin";
+        }
+
+        @Override
+        public int width() {
+            return 24;
+        }
+
+        @Override
+        public int height() {
+            return 8;
+        }
+
+        @Override
+        public int depth() {
+            return 24;
+        }
+
+        @Override
+        public int floorDepth() {
+            return 24;
+        }
+
+        public int ticks() {
+            return 120;
+        }
+
+        Shaft s;
+        boolean round;
+        int postsStopped = -1, postsMoving = -1, walls = -1;
+        double pigR = Double.NaN;
+        Pig pig;
+
+        static int solidPosts(ElevatorCar c) {
+            int n = 0;
+            for (var w : c.walls) if (w.postForTest() && w.solidForTest()) n++;
+            return n;
+        }
+
+        public void build(TestContext ctx) {
+            s = new Shaft(ctx, ctx.at(2, 1, 21), 0, null, 0);
+            var p = ctx.player();
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            TrackKitLays.layDemo(ctx, p, s, mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.TrackKitItem.kit(64 * 16)));
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            watch(dt -> {
+                tick++;
+                var d = s.drive(ctx);
+                var c = d.carId == null ? null : (ElevatorCar) ctx.level().getEntity(d.carId);
+                if (c == null) return;
+                if (tick == 10) {
+                    round = c.round();
+                    postsStopped = solidPosts(c);
+                    int w = 0;
+                    for (var x : c.walls) if (!x.postForTest() && x.solidForTest()) w++;
+                    walls = w;   // (the roof only)
+                    var t = d.track();
+                    if (t != null) d.command(t.path().stops()[1]);
+                }
+                if (tick == 30) {
+                    postsMoving = solidPosts(c);
+                    pig = net.minecraft.world.entity.EntityTypes.PIG.create(ctx.level(), EntitySpawnReason.TRIGGERED);
+                    pig.setNoAi(true);
+                    Vec3 side = c.towardRail(c.posNow()).scale(-1.3);   // (out towards the door, past the inside radius)
+                    pig.snapTo(c.getX() + side.x, c.getY() + ElevatorCar.THICK, c.getZ() + side.z, 0, 0);
+                    ctx.level().addFreshEntity(pig);
+                }
+                if (tick == 40 && pig != null) {
+                    pigR = Math.hypot(pig.getX() - c.getX(), pig.getZ() - c.getZ());
+                    pig.discard();
+                }
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.line("round cabin: round " + round + ", posts stopped " + postsStopped + ", moving " + postsMoving + ", other walls " + walls + ", pig at r " + pigR);
+            ctx.check("round cabin: on a curved track the cabin is round", round, "");
+            ctx.check("round cabin: the walled sides gone, the roof kept", walls == 1, "" + walls);
+            ctx.check("round cabin: all posts solid while it moves", postsMoving == ElevatorCar.POSTS, "" + postsMoving);
+            ctx.check("round cabin: the door's posts open at a stop", postsStopped > 0 && postsStopped < ElevatorCar.POSTS - 2, "" + postsStopped);
+            ctx.check("round cabin: a pig past the inside radius is put back", pigR <= ElevatorCar.ROUND_IN - 0.3 + 1e-6, "" + pigR);
+        }
+    }
+
+    /**
+     * Track B: round a tight corner the car goes no faster than sqrt(LATERAL_ACCEL r): 5 blocks out, 5 across, so the
+     * corner's radius is 3.5 (each leg keeps 1.5 at its end) and the limit 1.87 m/s, under the motor's 2. And a stop
+     * clicked again ends the track there (review: it ran a block past it).
+     */
+    static final class TrackCornerSpeed extends Room {
+        public String id() {
+            return "servo_track_corner_speed";
+        }
+
+        @Override
+        public int width() {
+            return 24;
+        }
+
+        @Override
+        public int height() {
+            return 8;
+        }
+
+        @Override
+        public int depth() {
+            return 24;
+        }
+
+        @Override
+        public int floorDepth() {
+            return 24;
+        }
+
+        public int ticks() {
+            return 300;
+        }
+
+        Shaft s, s2;
+        double radius = Double.NaN, maxV, along = Double.NaN;
+        int endPoints = -1;
+        Vec3 endAt, stopAt;
+
+        public void build(TestContext ctx) {
+            s = new Shaft(ctx, ctx.at(2, 1, 21), 0, null, 0);
+            s2 = new Shaft(ctx, ctx.at(18, 1, 21), 0, null, 0);
+            var p = ctx.player();
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.TrackKitItem.kit(64 * 16));
+            BlockPos o = BlockPos.containing(s.drive(ctx).trackStart().add(0, 0.01, 0)).below();
+            var north = s.front.toEnumFacing();
+            BlockPos corner = o.relative(north, 5), end = corner.relative(north.getClockWise(), 5);
+            ctx.kitClick(p, kit, s.head, false);
+            ctx.kitClick(p, kit, corner, false);
+            ctx.kitClick(p, kit, end, false);
+            ctx.kitClick(p, kit, end, false);
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            // the second drive: out 8, a stop 6 across, the stop clicked again: the track ends at the stop
+            BlockPos o2 = BlockPos.containing(s2.drive(ctx).trackStart().add(0, 0.01, 0)).below();
+            BlockPos c2 = o2.relative(north, 8), st2 = c2.relative(north.getCounterClockWise(), 6);
+            ctx.kitClick(p, kit, s2.head, false);
+            ctx.kitClick(p, kit, c2, false);
+            ctx.kitClick(p, kit, st2, true);
+            ctx.kitClick(p, kit, st2, false);
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            var t2 = s2.drive(ctx).track();
+            if (t2 != null) {
+                endPoints = t2.points().size();
+                endAt = t2.points().get(t2.points().size() - 1);
+                stopAt = Vec3.atBottomCenterOf(st2.above());
+            }
+            var t = s.drive(ctx).track();
+            if (t == null) return;
+            radius = t.path().radius(0);
+            watch(dt -> {
+                tick++;
+                var d = s.drive(ctx);
+                maxV = Math.max(maxV, Math.abs(d.speed));
+                if (tick == 5) d.command(t.path().length());
+                if (tick == 250) along = d.target;
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.line("corner speed: radius " + radius + ", top speed " + maxV + " m/s; stop-again track: " + endPoints + " points, end " + endAt + " vs stop " + stopAt);
+            ctx.check("corner speed: the corner is 3.5 m", Math.abs(radius - 3.5) < 1e-9, "" + radius);
+            ctx.check("corner speed: no faster than sqrt(a r) round it", maxV <= Math.sqrt(LinearServoDriveDescriptor.LATERAL_ACCEL * 3.5) + 1e-6, "" + maxV);
+            ctx.check("corner speed: but near that (the limit, not a stall)", maxV > 1.8, "" + maxV);
+            ctx.check("track kit: a stop clicked again ends the track there", endPoints == 3 && endAt != null && endAt.distanceTo(stopAt) < 1e-9,
+                endPoints + " " + endAt + " vs " + stopAt);
         }
     }
 }

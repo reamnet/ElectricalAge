@@ -26,7 +26,10 @@ public final class CableAirCases {
         cases.add(new BridgeCase());
         cases.add(new DeviceInAirCase());
         cases.add(new AfterLayingCase());
+        for (boolean device : new boolean[]{false, true}) cases.add(new QuietAfterLayCase(device));
         cases.add(new ToPinOnPillarCase());
+        cases.add(new ReachToPinCase());
+        for (int g = 1; g <= 3; g++) cases.add(new BridgeToPinCase(g));
     }
 
     static VoxelNode voxel(TestContext c, BlockPos p) {
@@ -83,7 +86,7 @@ public final class CableAirCases {
                 var e = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(4, 3, 1), net.minecraft.core.Direction.UP,
                     Vec3.atLowerCornerOf(c.at(4, 3, 1)).add(0.5, 0.05, 0.5), true, jb);
                 branch = e == null ? "refused" : jb[0] == null ? "not a join" : "join";
-                place = String.valueOf(gap.placeFace(net.minecraft.core.Direction.NORTH, 0.5, 0.05, 0.5));
+                place = String.valueOf(gap.placeFaceForTests(net.minecraft.core.Direction.NORTH, 0.5, 0.05, 0.5));
             }
             for (int y = 0; y < 2; y++)
                 for (int z = 0; z < 3; z++) if (voxel(c, c.at(4, y, z)) instanceof VoxelNode v) lowPieces += v.parts.size();
@@ -206,6 +209,88 @@ public final class CableAirCases {
     }
 
     /**
+     * A route laid with a kit (the click itself, RoutePlacer.use) and the preview still aimed where it finished says no
+     * refusal over the lay's "Laid" line (todo #665: after a lay at a fitting's pin it said "Not a place for a cable";
+     * FittingPinCases.KitToPin checks the pins): finished on the floor, or on a 48 V heater's flank (a device's
+     * connector). Aimed at another block, a refusal is still said: a second heater's thermal back, no LV connector.
+     */
+    static final class QuietAfterLayCase implements TestCase {
+        final boolean device;
+        boolean started, laid;
+        String before, after, elsewhere;
+
+        QuietAfterLayCase(boolean device) {
+            this.device = device;
+        }
+
+        public String name() {
+            return "kit_lay_quiet_after_" + (device ? "device" : "floor");
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public void build(TestContext c) {
+            var player = c.player();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 20));
+            var up = net.minecraft.core.Direction.UP;
+            BlockPos a = c.at(1, 0, 4);
+            BlockPos end;
+            net.minecraft.core.Direction face;
+            Vec3 hit;
+            if (device) {
+                // (a heater facing west, laid to its left flank, its LV connector, from the floor two blocks out)
+                var heater = (mods.eln.node.transparent.TransparentNodeElement) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(4, 1, 2), Direction.XN);
+                var other = (mods.eln.node.transparent.TransparentNodeElement) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(7, 1, 2), Direction.XN);
+                end = heater.node.coordonate.pos();
+                face = heater.front.left().toEnumFacing();
+                a = end.below().relative(face, 2);   // (the floor two blocks out from that flank)
+                hit = Vec3.atCenterOf(end).add(face.getStepX() * 0.5, -0.4, face.getStepZ() * 0.5);
+                BlockPos op = other.node.coordonate.pos();
+                var back = other.front.back().toEnumFacing();
+                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                before = previewAt(player, kit, end, face, hit);
+                laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
+                after = previewAt(player, kit, end, face, hit);
+                elsewhere = previewAt(player, kit, op, back, Vec3.atCenterOf(op).add(back.getStepX() * 0.5, -0.4, back.getStepZ() * 0.5));
+            } else {
+                end = c.at(5, 0, 4);
+                face = up;
+                hit = Vec3.atLowerCornerOf(end).add(0.5, 1, 0.5);
+                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                c.kitClick(player, kit, end, face, hit, false);   // (a waypoint, then again there: the route ends)
+                laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
+                after = previewAt(player, kit, end, face, hit);
+                elsewhere = "";
+            }
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+        }
+
+        /** The preview's line aimed at hit, the player standing over it (as kitClick stands it). */
+        static String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on, net.minecraft.core.Direction face, Vec3 hit) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            p.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
+            try {
+                return mods.eln.node.voxel.KitPreview.previewForTests(p, kit, on, face, hit);
+            } finally {
+                p.snapTo(x, y, z, 0, 0);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.line(name() + ": preview before the last click \"" + before + "\", after the lay \"" + after + "\", at another block \"" + elsewhere + "\"");
+            c.check(name() + ": started and laid", started && laid, started + " " + laid);
+            c.check(name() + ": aimed where it finished, the preview says no refusal", after == null, String.valueOf(after));
+            if (device) c.check(name() + ": aimed at another block, a refusal is still said", elsewhere != null && !elsewhere.isEmpty(), String.valueOf(elsewhere));
+        }
+    }
+
+    /**
      * A route to a device's pin at the edge of a block that stands alone (Baughn 2026-11-18, #514): a three-channel data
      * logger on top of a one-block pillar, its inputs on its west edge, and a Signal Source on the floor west of it. A route
      * from the source to the logger's middle input climbs the pillar's side and comes over its edge onto the pin (routes
@@ -288,5 +373,176 @@ public final class CableAirCases {
             c.check("pin on a pillar: a route to the edge of a device centred on its face lays", centred == null, String.valueOf(centred));
         }
     }
-}
+    /**
+     * How far a cable reaches a pin in mid-air (plan #653; since 2026-11-30 a pin is an ordinary end, the air limit 2
+     * blocks for every stretch: Baughn; before, a pin counted as a support and doubled a 20-voxel limit). Routes are swept
+     * over the pin's distance from its support, 2 voxels at a time: from the floor straight up to a pin pointing down (the
+     * floor end beside the pin's column, and right under it), from that pin down to the floor, and sideways from a wall
+     * to a pin pointing at it and back. The vertical ones reach the air limit (32 voxels) exactly; the sideways ones at
+     * least that (the floor below lets a route come round). Then a route from the floor to where a control valve's pin
+     * is, head down, on an iron pipe in the block above the floor-level block (18 voxels up) is laid, and one to the
+     * block above that (34, past the limit) is not; how the air spans hang (CableHang) is logged.
+     */
+    static final class ReachToPinCase implements TestCase {
+        static final int SIGNAL = CablePart.tierOf("Signal Cable");
+        final java.util.Map<String, Integer> reach = new java.util.LinkedHashMap<>();
+        static final List<String> why = new java.util.ArrayList<>();
+        final List<String> laid = new java.util.ArrayList<>();
 
+        public String id() {
+            return "cable_air_reach_to_pin";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public int floorDepth() {
+            return 7;
+        }
+
+        public int ticks() {
+            return 5;
+        }
+
+        /** The farthest n (2..48, even) for which ends(n) routes, every nearer one routing too; 0 if n = 2 fails. */
+        static int sweep(TestContext c, java.util.function.IntFunction<mods.eln.node.voxel.CableRouter.End[]> ends) {
+            int best = 0;
+            for (int n = 2; n <= 48; n += 2) {
+                var e = ends.apply(n);
+                var r = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), SIGNAL, e[0], e[1]);
+                if (r.error != null) {
+                    why.add(n + ": " + r.error);
+                    break;
+                }
+                best = n;
+            }
+            return best;
+        }
+
+        public void build(TestContext c) {
+            long floorY = c.at(0, 1, 0).getY() * 16L;
+            // under a pin pointing down: the column at block (6, *, 2)
+            long tx = c.at(6, 0, 0).getX() * 16L + 8, tz = c.at(0, 0, 2).getZ() * 16L + 8;
+            reach.put("floor beside, up to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
+                new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1, true)}));
+            reach.put("floor right under, up to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
+                new mods.eln.node.voxel.CableRouter.End(tx, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1, true)}));
+            reach.put("pin down to the floor beside", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
+                new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, 2, 0, true), new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1)}));
+            // a wall (a stone column at block (1, 1..5, 5)), a pin pointing west at it
+            for (int y = 1; y <= 5; y++) c.floor(c.at(1, y, 5));
+            long wx = c.at(2, 0, 0).getX() * 16L, wy = c.at(0, 2, 0).getY() * 16L + 8, wz = c.at(0, 0, 5).getZ() * 16L + 8;
+            reach.put("wall, sideways to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
+                new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1), new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, -1, 5, true)}));
+            reach.put("pin sideways to the wall", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
+                new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, 2, 4, true), new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1)}));
+            // laid: an iron pipe in the block above the floor-level block (and in the one above that), a control valve on
+            // it, a route from the floor to 2 voxels into that block under the valve (where its pin's tip is, head down)
+            for (int up = 1; up <= 2; up++) {
+                BlockPos pipe = c.at(3, 1 + up, 2 * up - 1);
+                PipeCases.lay(c, pipe, 0, 0, 8, 8, 16, 8, 8);
+                c.voxelByEntity(pipe).addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
+                long px = pipe.getX() * 16L + 8, pz = pipe.getZ() * 16L + 8, tip = pipe.getY() * 16L + 2;
+                String r = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new mods.eln.node.voxel.CableRouter.End(px - 8, floorY, pz, 0, -1),
+                    new mods.eln.node.voxel.CableRouter.End(px, tip, pz, -1, 1, true));
+                StringBuilder h = new StringBuilder();
+                for (int y = 1; y <= 1 + up; y++)
+                    if (voxel(c, pipe.atY(c.at(0, y, 0).getY())) instanceof VoxelNode v)
+                        for (var part : v.parts)
+                            if (part instanceof CablePart cp && !mods.eln.node.voxel.CablePlacer.supported(c.level(), v.coordonate.pos(), cp)) {
+                                double off = 0, top = -1;
+                                for (var d : cp.drawn())
+                                    for (double[] q : d.pts()) {
+                                        off = Math.max(off, Math.max(Math.abs(q[0] - 8), Math.abs(q[2] - 8)));
+                                        top = Math.max(top, q[1]);
+                                    }
+                                h.append(String.format("y%d %s %s, %.1f voxels off the line, drawn to y %.1f; ", y, java.util.Arrays.toString(cp.points),
+                                    cp.hang2 == null ? "straight" : "hangs", off, top));
+                            }
+                laid.add((16 * up + 2) + " voxels up: " + (r == null ? "laid" : r) + "; " + h);
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (var e : reach.entrySet()) c.line("reach to a pin: " + e.getKey() + ": " + e.getValue() + " voxels");
+            c.line("reach to a pin: first refusals: " + why);
+            for (String l : laid) c.line("reach to a pin: laid to a valve's pin " + l);
+            int limit = mods.eln.node.voxel.RouteKind.cable("cable", 2, 1).airLimit();
+            for (var e : reach.entrySet()) {
+                boolean vertical = !e.getKey().contains("sideways");
+                c.check("reach to a pin: " + e.getKey() + " reaches " + (vertical ? "" : "at least ") + limit + " voxels",
+                    vertical ? e.getValue() == limit : e.getValue() >= limit, e.getValue() + " voxels");
+            }
+            c.check("reach to a pin: a route to a pin 18 voxels up lays", laid.get(0).contains(": laid;"), laid.get(0));
+            c.check("reach to a pin: a route to a pin 34 voxels up (past the limit) doesn't", !laid.get(1).contains(": laid;"), laid.get(1));
+        }
+    }
+
+    /**
+     * A pin doubles no allowance (since 2026-11-30, Baughn: 2 blocks for every air stretch): a strip of stone in mid-air
+     * (nothing under it) with a gap in it. Three routes: from the near part's top to an off-centre device's pin 2 voxels
+     * onto the far part; from a pin at the near part's edge pointing out over the gap to the far part's top; and that the
+     * other way round. Over a one-block and a two-block gap (16, 32 voxels) all three route; over three (48) none does.
+     */
+    static final class BridgeToPinCase implements TestCase {
+        final int gap;
+        final String[] err = new String[3];
+
+        BridgeToPinCase(int gap) {
+            this.gap = gap;
+        }
+
+        public String id() {
+            return "cable_air_double_reach_only_to_a_pin_gap_" + gap;
+        }
+
+        /** (A big box: its walls and ceiling are solid, a support a cable could climb round the gap by.) */
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        /** (No floor under the strip: the floor's one row is twelve blocks off.) */
+        public int floorDepth() {
+            return 1;
+        }
+
+        public int ticks() {
+            return 2;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 8; x < 16; x++) if (x < 11 || x >= 11 + gap) c.floor(c.at(x, 4, 12));
+            long top = c.at(0, 5, 0).getY() * 16L, wz = c.at(0, 0, 12).getZ() * 16L + 8;
+            long near = c.at(9, 0, 0).getX() * 16L + 8, edge = c.at(11, 0, 0).getX() * 16L, far = c.at(11 + gap, 0, 0).getX() * 16L;
+            var cr = new mods.eln.node.voxel.CableRouter.End[][]{
+                {new mods.eln.node.voxel.CableRouter.End(near, top, wz, 0, -1), new mods.eln.node.voxel.CableRouter.End(far + 2, top, wz, 0, 5, true)},
+                {new mods.eln.node.voxel.CableRouter.End(edge, top, wz, 0, 5, true), new mods.eln.node.voxel.CableRouter.End(far + 8, top, wz, 0, -1)},
+                {new mods.eln.node.voxel.CableRouter.End(far + 8, top, wz, 0, -1), new mods.eln.node.voxel.CableRouter.End(edge, top, wz, 0, 4, true)}};
+            for (int k = 0; k < 3; k++) err[k] = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), ReachToPinCase.SIGNAL, cr[k][0], cr[k][1]).error;
+        }
+
+        public void measure(TestContext c) {
+            String[] what = {"to a pin past the gap", "from a pin at the edge", "to a pin at the edge"};
+            for (int k = 0; k < 3; k++)
+                if (gap <= 2) c.check(id() + ": over a " + gap + "-block gap, " + what[k] + ", it routes", err[k] == null, String.valueOf(err[k]));
+                else c.check(id() + ": over a three-block gap, " + what[k] + ", it doesn't", err[k] != null, String.valueOf(err[k]));
+        }
+    }
+}

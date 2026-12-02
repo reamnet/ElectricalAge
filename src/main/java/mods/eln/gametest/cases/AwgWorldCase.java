@@ -47,7 +47,7 @@ final class AwgWorldCase implements TestCase {
         wire.setRemainingLengthMeters(spool, route ? 4.125 : 3.125);
         first = ctx.at(1, 1, 1);
         second = ctx.at(2, 1, 1);
-        Wp9aCases.source(ctx, Wp9aCases.SOURCE, 0, 1, 12);
+        ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 1), 12);
         resistor = CableCases.end(ctx, route ? 4 : 3, 1);
         if (route) {
             placeRoute(ctx, ctx.at(3, 1, 1));

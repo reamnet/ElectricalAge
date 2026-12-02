@@ -49,15 +49,17 @@ public final class Robotics implements ElnContent {
         p -> p.mapColor(MapColor.METAL).strength(1.0f, 2.0f).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<BlockItem> SERVO_RAIL_ITEM = ITEMS.registerSimpleBlockItem(SERVO_RAIL);
     public static final DeferredItem<BlockItem> STATION_MARKER_ITEM = ITEMS.registerSimpleBlockItem(STATION_MARKER);
+    /** A Track Kit (track B, Baughn 2026-11-27): servo track laid from a drive by clicking its corners; filled with Servo Rails. */
+    public static final DeferredItem<mods.eln.node.voxel.TrackKitItem> TRACK_KIT = ITEMS.registerItem("track_kit", mods.eln.node.voxel.TrackKitItem::new);
     /** The computer's chips and floppies. */
     public static final DeferredItem<ChipItem> RAM_CHIP = ITEMS.registerItem("ram_chip", p -> new ChipItem(ChipItem.Kind.RAM, p));
     public static final DeferredItem<ChipItem> JANET_ROM = ITEMS.registerItem("janet_rom_chip", p -> new ChipItem(ChipItem.Kind.JANET, p));
     public static final DeferredItem<ChipItem> BOOT_ROM = ITEMS.registerItem("boot_rom_chip", p -> new ChipItem(ChipItem.Kind.BOOT, p));
     public static final DeferredItem<FloppyItem> FLOPPY_DISK = ITEMS.registerItem("floppy_disk", FloppyItem::new);
     public static final DeferredItem<ProgramDiskItem> ELEVATOR_DISK = ITEMS.registerItem("elevator_disk",
-        p -> new ProgramDiskItem("elevator", "An elevator controller for a Linear Servo Drive: edit a:/main.janet for your shaft", p));
+        p -> new ProgramDiskItem("elevator", "Elevator controller for a Linear Servo Drive (edit a:/main.janet).", p));
     public static final DeferredItem<ProgramDiskItem> APPLICATIONS_DISK = ITEMS.registerItem("applications_disk",
-        p -> new ProgramDiskItem("applications", "A calculator, a BBS, Snake and Gorillas, with a menu", p));
+        p -> new ProgramDiskItem("applications", "Includes Calculator, BBS, Snake, and Gorillas.", p));
 
     /** The car: a 3 x 3 x 1/16 plate (its cabin's walls are parts); no vanilla position sync (no update interval, no deltas), not saved, not summoned. */
     public static final DeferredHolder<EntityType<?>, EntityType<ElevatorCar>> ELEVATOR_CAR = ENTITY_TYPES.register("elevator_car",
@@ -87,6 +89,7 @@ public final class Robotics implements ElnContent {
         ENTITY_TYPES.register(modBus);
         ElnRegistry.ALL_ITEMS.add(SERVO_RAIL_ITEM);
         ElnRegistry.ALL_ITEMS.add(STATION_MARKER_ITEM);
+        ElnRegistry.ALL_ITEMS.add(TRACK_KIT);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
         ElnRegistry.ALL_ITEMS.add(BOOT_ROM);

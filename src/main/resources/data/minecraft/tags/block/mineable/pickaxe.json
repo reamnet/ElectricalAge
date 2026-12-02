@@ -8,6 +8,7 @@
     "eln:arc_clay_block",
     "eln:arc_metal_block",
     "eln:nuclear_ore",
-    "eln:deepslate_nuclear_ore"
+    "eln:deepslate_nuclear_ore",
+    "eln:tank_loading_station"
   ]
 }

@@ -97,7 +97,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   full old vessel was over FLOOD at once and burnt its turbine). The Plant Steam Condenser keeps its 60 L
   (~889 000 mB, 74 buckets). `oil_condenser_old_save_trimmed`.
 - Steam condenser makeup signal (Baughn 2026-11-03: no interlock to the boiler, which the condenser can't know; the
-  boiler's analog fill, through a comparator, can say when the plant wants water): a 0-50 V input on its left flank
+  boiler's analog fill, through a comparator, can say when the plant wants water): a 0-5 V input on its left flank
   scales what its float valve lets in, 0 V shut; unconnected, the float valve alone as before. That flank takes no
   thermal cable now. Jade's Makeup valve says whether its signal holds it. `oil_condenser_makeup_signal`.
 - Steam condenser makeup float valve: its opening goes with the cube of the level's distance under its shut mark, as
@@ -112,10 +112,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   rated at rated speed (an unloaded turbine can't run away on the valve's leak); the 50V/200V turbines' controls and
   screen (`SteamValveControl`); casing bursts over 60 bar; water strips its blades, repaired with a cheap Turbine
   Blade Set. No fluid capability; an old turbine's tank is dropped on load. New: an 8 kW Generator (the 4 kW one is
-  drawn thinner) and a 200V Shaft Motor (spins a shaft to a signal's speed, 0-50 V: 0-800 rad/s, 2 kW, 85 %).
+  drawn thinner) and a 200V Shaft Motor (spins a shaft to a signal's speed, 0-5 V: 0-800 rad/s, 2 kW, 85 %).
   `shaft_steam_turbine_*`, `shaft_motor_spins_up_generator`.
 - Shaft redo, part 2: plumbing (Baughn 2026-10-29). Pipe Pressure Valve (a ValvePart mode, one way along its arrow;
-  relief holds the pressure before it, reducing the pressure after it; set point on its screen or a 0-50 V signal for
+  relief holds the pressure before it, reducing the pressure after it; set point on its screen or a 0-5 V signal for
   0-150 bar; done as a negative boost on its link, which the network solves within the step: no overshoot). Pipe Steam
   Quality Sensor (PipeSensorPart QUALITY: % of the run's water that is liquid). Iron / Alloy Tank (3 L, 10/40 and
   100/300 bar; vapour ports on top and high on three sides, liquid underneath and low; sight glass). 200V Inline Pump
@@ -141,6 +141,51 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   how many are piped. Each flange's nozzle runs in past the shell all round its bore and is closed at its end (it was
   cut at the shell's centre line, so the curving shell left gaps at its sides one could look into).
   `tank_flanges_where_piped`.
+- Tanks keep their contents when broken (Baughn 2026-11-25; also todo #592, the portable tank for mixed fluids: one
+  item, not two): a broken tank drops as its item carrying what it held (any mix, a partial fill, a gas; component
+  `eln:tank_contents`, `oil/TankContents`; its tooltip only the contents and pressure, Baughn 2026-11-25), frozen while carried, and places back with it exactly (so the same
+  temperature and pressure); placed against a box of its tier it joins it, the contents summed. A block of a box drops
+  its share by layer (`TankGroup.share`) and the rest keeps the rest. Filled tanks don't stack; one holding nothing but
+  air and water vapour (Baughn) drops plain and stacks, its air and vapour gone. Our thresholds for that: no liquid and
+  no species but water and air, each under half a mB, and not over 1.1 atm (a hot pressurised gas stays, as Baughn
+  asked). A tank over its burst pressure as it breaks (the neighbours a box's burst blasts apart) vents and drops plain.
+  Placing refuses past the build height, outside the world border and where the player may not build, before the node
+  exists (it used to make a node with no block there and use up the item). A filled tank is no recipe ingredient (a component
+  ingredient without `eln:tank_contents` in the Alloy Tank, steam cracker, heat exchanger and plant condenser recipes;
+  the recipes are otherwise unchanged); the recipe book or JEI's "+" may still move a filled tank into the grid, which
+  then gives no result (nothing is lost). Every way the block goes drops it (a player, an explosion, other mods'
+  breakers: the node drops it as the block goes, the device blocks have no loot table data, so a breaker that collects
+  `getDrops` finds it on the ground), but not a burst; pistons can't move it. Middle-click gives a plain tank. Tanks in worlds are unchanged
+  until broken. `tank_item_*`.
+- Tank Minecarts and the Tank Loading Station (Baughn 2026-11-25, todo #611): an Iron or Alloy Tank Minecart
+  (`oil/TankCart`, one entity class, a type per tier) carries its tier's tank, same volume and burst rating. Crafted
+  shapeless from a minecart and an empty tank (the component ingredient: a filled tank is no ingredient); broken, it
+  drops a minecart and the tank item with its contents by the tank's rule (`TankDescriptor.dropStack`: plain if it
+  holds what a fresh tank does or is over its burst pressure). Its contents are one fluid node the cart holds for its
+  whole life, saved as the tank item saves them (persistence.md). It trades heat with the ambient where it stands
+  (Ambient, read again when it moves to another block) through the tank's 1 W/K, docked or not (a placed tank loses
+  its heat in the fluid core towards a fixed 20 C instead). Over its burst pressure it bursts through the tank's
+  failure (`Failure.pressureVessel`; checked in its tick and, docked, after each fluid step): the explosion, the cart
+  destroyed, only the minecart dropped (explosions off: it burns out). Removed for good any other way (broken, killed by
+  a command, discarded) it drops its tank, as a chest minecart drops its contents. Jade shows its
+  tank's lines; the item's tooltip is the tank item's (with contents, which only a command gives a cart item: only
+  those and the pressure; else the tank's rating). The Tank Loading Station (`oil/TankStationBlock`, a rail, and
+  `TankStationEntity`) has a flange on each side across the track, 4 px up and centred (a tank's low side port), drawing
+  at the cart tank's bottom. A cart that has stood on it 5 ticks (under 0.05 blocks a tick) docks, and stays docked until it is off the station
+  (no flicker while it is jostled: each dock and undock rebuilds the fluid world); one cart per station: the station puts its flanges on the
+  cart's own node and joins the fluid world; nothing is copied, so leaving (rolling off, broken, unloaded with its
+  chunk, the station broken or unloaded) can neither make nor lose fluid. A docked cart in an unloaded chunk is
+  frozen with it (an entity; the station's ports go with it). The station is no node, so Stasis doesn't freeze a docked
+  cart (accepted). Our choices: the station is a powered rail (vanilla's
+  convention, not the brief's "when on, hold"): unpowered it brakes and holds the cart, so a bare station holds, and
+  redstone releases it, pushing a stopped cart off the way it came in, or one placed there towards a rail beyond the
+  station (vanilla would only launch it off a solid block);
+  it powers along with powered rails beside it, and brakes any cart. Its output is a comparator's: 0 no cart, 1 a cart
+  with no liquid, 2..14 by its liquid share, 15 at 90 % liquid or more (gas alone reads 1); no EA signal pins (it is a
+  vanilla block; the Machine API's low level could add them). It is a vanilla block, not a node (a rail must be a
+  `BaseRailBlock`): `FluidPlacement.portsAt` asks a block entity that is a `FluidPlacement.PortBlockEntity` for its
+  flanges, so the pipe kit ends at them with or without a cart. Models: `TankCartParts` (the cart's tank is its
+  display block, drawn by vanilla's minecart renderer as a chest minecart's chest). `tank_cart_*`.
 - Crude is a mixture (Baughn 2026-11-10): `eln:crude_oil` stays a fluid (buckets, the pump's tank, other mods), but in a
   node it is heavy oil 35 / diesel 25 / gasoline 20 / residue 15 / natural gas 5 % by mass (the species JSON's "mixture";
   sulphur counts in the residue). Live, with its gas, only from the oil pump's sealed line; from a bucket or any
@@ -371,6 +416,19 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   pipe or a tank stub: on a side it draws half way up, and liquid there shuts it. Saves: the part's `"breather"` flag
   (absent on safety and purge valves, which save as before). `pipe_breather_valve_fills`, `_keeps_liquid`,
   `_pulls_air`, `_saves`.
+- A valve clicked on a tank's top builds its stub (Baughn 2026-11-28, "C4: A"; Lashtear 2026-11-28: "Breathers don't
+  fit on tanks, only pipes", and the stub to hold one "is very hard to place": it took scaffolding, a pipe route having
+  no face to end on over a tank). A safety, purge or breather valve clicked on the top of a tank stands half a block of
+  pipe on its free top port, in the block above, with the valve on the pipe's end, outlet up (a click on a tank's side
+  only says to click its top). The pipe is the tank's kind, iron for the Iron Tank and alloy for the Alloy Tank (an
+  iron stub would burst at an Alloy Tank's pressure), taken from a pipe kit of it in the inventory or in a Toolbag
+  there (not free: without one it says "needs half a block of alloy pipe from a pipe kit in your inventory"), and drops
+  as a kit when the stub is broken. A safety valve there starts at the tank's rating if that is under the pipe's
+  default; a tank already over the pipe's working pressure is refused. The same valves now also fit on the upper end
+  of any pipe that ends inside its block pointing up (clicked at its end); before, an end said "the pipe turns
+  there". On an end the valve draws at the top of the run, as a top outlet does. No tank-native breather and no new
+  part: it is the safety valve's part with an `"end"` flag (a new saved key, absent on every older valve, which load
+  as before). `valve_on_tank_*`, `pipe_breather_valve_on_tank_*`, `pipe_purge_valve_on_tank_*`.
 - Tanks need no floor (Baughn 2026-11-10): a tank, lone or a box, stays when the block under it goes, so a pipe can
   run to its underside port (it used to break). `tank_stands_without_a_floor`.
 - Tank sight glass (Baughn 2026-11-03: "a viewglass"): a 3 px window in brass on the tank's front (was a 1.5 px slit
@@ -447,16 +505,24 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   open 10% over its setting (was the instant pressure and 5%: a boiler's tick-to-tick jitter made it pulse shut/open).
   `fluid_safety_valve_*`.
 - Pipe Pressure Sensor and Pipe Temperature Sensor (new, Baughn 2026-10-27; `PipeSensorPart`): fitted on a straight pipe
-  like the safety valve, one per block; the run's absolute pressure or temperature as 0-50 V on every signal cable in the
-  block (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
+  like the safety valve, one per block; the run's absolute pressure or temperature as 0-5 V on every signal cable in the
+  block (since 2026-11-28 the nearest one; since the fitting pins, its pin's: below) (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
   `pipe_pressure_and_temperature_sensors`.
-- Pipe sensors as devices (Baughn 2026-11-02: fitted on a pipe the sensor ended up in mid-air, where signal cables
-  can't go): the three pipe sensor items now place a small device (`sixnode/pipetransmitter`, hidden six-node ids
+- Pipe sensors back on the pipe (plan #653 step 2; Baughn 2026-11-28/29): with real pins (a cable reaches a pin in
+  mid-air, up to 2.5 blocks from a floor or wall), the reason for the devices below is gone. The three pipe sensor items
+  fit a sensor on a pipe again, where the line of sight meets it, its pin turned toward a surface a cable can come
+  from; several to a block (Q6). The block-face devices are retired, option b: no longer placed, those placed keep
+  working, and a broken one drops the item, which now fits on a pipe. `pipe_sensor_fits_on_pipe_*`,
+  `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_*`. The devices' own items fit a sensor on a pipe
+  too. A mined pipe now takes its fittings (sensors, safety-type valves, a valve it is a half of), each dropping its item;
+  before, they were left floating (`pipe_mined_takes_its_fittings_*`).
+- Pipe sensors as devices (Baughn 2026-11-02, retired 2026-11-29 above: fitted on a pipe the sensor ended up in mid-air,
+  where signal cables can't go): the three pipe sensor items placed a small device (`sixnode/pipetransmitter`, hidden six-node ids
   `6402`-`6404` beside the probes) anywhere on a floor, wall or ceiling of a voxel block, its centre on the pipe
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit
   route starts or ends at the port when the device is clicked (`PipePlacer.devicePort`), and the pipe ends capped
   there. It reads the run of the pipe through or ending at its port, same modes, full scales, right-click stepping and
-  0-50 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
+  0-5 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
   sim is unchanged; breaking it drops the sensor item and leaves the pipe (the player's own, paid for from the kit).
   Chosen over a stub the device would lay and own: a free stub dropped a pipe kit when mined (free pipe each place and
   break), had to reach a block face with free space to start a route, and lost its identity once a route joined it.
@@ -493,8 +559,23 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   its built-in condenser over 150 C (3.5 kW, costs fuel), safety valve over 180 C (costs water); 3% makeup water.
   Dry it stops without failing. Shorted (at its current limit under 12 V: a Ground Cable on its line) its state says so,
   not "short of heat" (AdventurAgent's handbook replay, 2026-11-21). `compact_turbine_*`.
-- Pipe Control Valve (signal 0-50 V on its actuator's top) and Pipe Throttle Valve (slider screen), kinds of ValvePart
+- Pipe Control Valve (signal 0-5 V on its actuator's top) and Pipe Throttle Valve (slider screen), kinds of ValvePart
   (Baughn 2026-10-26). `pipe_throttle_and_control_valves`.
+- Signal pins on pipe fittings (plan #653, step 1; Baughn 2026-11-28/29): a control or pressure valve's input and a
+  fitted pipe sensor's output are a real pin on the fitting's head (the actuator, dome or dial), pointing out along it;
+  the head turns about the pipe and carries the pin (Q1: P2). It links as a device's pin does, to every signal cable
+  taking the voxel past its tip (Q4); a cable elsewhere in the block no longer drives it (it was the nearest signal
+  cable in the block, before that every one). A new valve points its head at a surface a cable can come from, down
+  first, then the sides, then up (Q2); the wrench turns it, and a handwheel valve's head (Q9). A cable reaches the pin
+  along its line only, so a pin counts as a support for a cable's air limit (Q3 (c)): an air stretch to or from a pin
+  may be 40 voxels, no point more than 20 from the floor, wall or pin (fittings' pins and off-centre devices' pins in
+  mid-air; never floor to floor, and not a machine's face connector; costs as before up to 20). Valves and sensors in
+  existing worlds stay pinless on the nearest-cable rule (plan option B) until a wrench turn or a laid signal route to
+  them gives them a pin (Q5), which the player is told. Behaviour change for those old fittings (2026-11-30): each keeps
+  the cable the old rule first gave it (noted, saved as `wire`) and no longer jumps to a nearer cable laid later; to
+  rewire one, lay a cable to its pin or turn it with the wrench. A cable to a new pin beside an old fitting had pulled it
+  off its own (two outputs on one cable). `fitting_pin_old_wiring_kept_*`. Saves: valve `head`, `pin`; sensor
+  `pin`. `fitting_pin_*`, `wrench_turn_fitting_*`, `cable_air_reach_to_pin`, `pipe_valve_refit_and_one_cable*`.
 - 50V/200V steam turbines take water damage: over 10% of the inlet liquid while the shaft turns above 20% speed burns them out (`FailureCause.WATER`, repairable; the repair drains the inlet). Baughn 2026-10-26; `oil_steam_turbine_floods`. A casing drain throws away 0.5% of the inlet volume a second in liquid water (Baughn 2026-10-29: condensate must get out, slugs stay fatal).
 - Cable slots removed: meters, electrical/voltage/thermal probes and lamp sockets have a built-in cable (LV, MV for the
   200V socket, copper thermal cable); Ground Cable has no GUI. Kept: transformer (turns), hub (side selection); the
@@ -553,6 +634,25 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
     meets only the middles; voxel cables meet each pin (Machine API 1.1: `CablePosition.FLOOR_LEFT`/`FLOOR_RIGHT`,
     `bus(face, position)`, `FacePins`, `VoxelNode.connectPeerPins`). GameTests `servo_elevator_driven_over_the_bus`,
     `servo_elevator_follows_its_setpoint_wire`.
+  - Each client steps its cars from its own set (`ElevatorCar.CLIENT`), kept by identity: Entity's equals is its id,
+    and a car left over from before a relog in the same client process (a disconnect removes no entities) hid the new
+    session's car with the same id, which then never moved on that client (AdventurAgent 2026-11-26, live since the
+    servo layer). Cars of a level gone are dropped as the client steps them.
+  - Level runs (Baughn 2026-11-26: one path system for servo cars, straight paths in any direction first, curved tracks
+    later): the car moves along a `motion/Path` (`StraightPath`: origin + axis x s). A rail placed on the drive's top
+    stands up, or lies along the flank the player looks along (not 60 degrees or more down); laid on that way, beside
+    the car at its height (a guide rail on the cabin's back wall, so the drive's faces stay free for its cables), it
+    makes a level run: the car goes as far as the rail beside it (2 to 32 rail blocks past the one on the drive; the
+    registers count blocks along the path). The drive takes its direction from the rail on its top (`scan`) and saves it
+    (NBT `axis`, absent: up), so a reload with the top rail gone keeps the car on its run; the rail turned another way
+    puts the car back at the start of the new path (riders other than players stay where they were) and removes its old
+    floor ghost. A level run is read only as far as its chunks are loaded (reading on would load them), and its clock
+    stops while the ground the car stands on or moves into next isn't loaded. The load's force is its weight times the
+    path's grade where the car is, so a level run costs only its idle draw. Floor ghosts, obstruction and riders as on
+    an elevator; a creature jumping clear of the plate on a level run isn't carried (the trailing wall can pass through
+    it). A Floor Sensor beside a level run reads a stopped car level with its floor, as it does an elevator's. GameTests
+    `servo_level_run_moves`, `servo_level_run_obstruction`, `servo_level_run_reloads_mid_move`,
+    `servo_level_run_reloads_without_its_top_rail`, `servo_level_run_turned_to_an_elevator`, `servo_rail_placement`.
   - Electrics: a Machine API consumer (`Machines.forElement`, the API's first new device): 200 V, rated ~3 kW (40 W
     idle plus lifting 120 kg net, two riders over the counterweight, at full speed; tsugumi-lab's choice),
     `Brownout.SLOW`. Each tick it asks for its step's work against the net weight over 80 % (a counterweight balances
@@ -587,6 +687,22 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
     (which runs after the spawn bundle); on the server, riders' sweep is clipped to the car's column (a rider's
     overhang meets the landing, it doesn't fault the car) and a player up to 1 m off the top (a round trip late) still counts as a rider.
   - Tests: `ServoCases`, `DriveTest`, `SegmentPropertyTest`, `StationsTest`, `RidersTest`, `SegmentPayloadTest`.
+  - Curved tracks (track B, Baughn 2026-11-27): a Track Kit (`TrackKitItem`) on the shared placer (`TrackPlacer`, a
+    `RoutePlacer.Spec`) lays a track from a drive with no rail: corners clicked at any heading (block centres), a
+    sneak-click a stop the track runs straight through (the next leg kept in line; the last point sneak-clicked undoes),
+    the last point clicked again finishes. Corners round into arcs as wide as their legs allow (each leg shared between
+    its corners, 1.5 m kept straight at stops and ends), at least 3 m; 2 to 64 m. The drive keeps it (NBT `track`) and
+    its car follows `motion/TrackPath` (s = arc length: Baughn, integer distances not needed on a curved track): its
+    stops are the ends and the straight-through points, register 0 and the setpoint go to the nearest, a disabled car
+    brakes to the next, floor ghosts at stops; corners at most sqrt(LATERAL_ACCEL r). Clients get it by `TrackPayload`.
+    On a track that isn't one straight axis run the cabin is round (`ElevatorCar.round`): riders kept within 1.44 m of
+    its centre (client for its player, server for creatures: `Riders.clampInside`), 24 thin world-aligned rim posts
+    (`CabinWall` POST) against outsiders and reach, a door of posts within 40 degrees of away-from-the-rail, open only
+    standing at a stop; drawn with a beam for the rail 2 m beside the car (no rail blocks). Walled cabins keep to
+    straight axis runs. GameTests `servo_track_kit_lays`, `servo_track_runs`, `servo_track_round_cabin`,
+    `servo_track_corner_speed`. Track Kits stay out of the Toolbag (Baughn: "hard to fit a railway in a bag that size"; its
+    sneak-click opens the radial, which a stop needs). Not yet: the car's panel stays at the
+    walled cabin's back wall.
 - Tools (Baughn 2026-11-03): a pickaxe breaks machines, devices and pipes as fast as stone, shears break cables as fast
   as wool; in a block holding both, the part under the crosshair decides. No part breaks in under two ticks, so with
   vanilla's pause after each block it is at best one part per 7 ticks (`node/BreakTool`, `BreakToolCases`).
@@ -640,8 +756,17 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   give the liquid's viscosity in words, with mPa s under 1 Pa s and the ratio to the game's water (whose 0.25 mPa s
   is what flow compares against): "thick heavy oil, 199 mPa s, 800x water; heat or dilute" (bands by Neon: thin
   under 15x, syrupy, thick from 200x, tarry from 5000x; the engines' lines without the fix, as engines ignore it). A
-  thick liquid's line is third, in the headline, so cold residue that won't flow says why without sneaking. None for water or gas (`EaUnits.viscosity`, `putViscosity`).
+  thick liquid's line is in the headline, so cold residue that won't flow says why without sneaking; else it is a detail
+  (one rule for every container, Baughn 2026-11-28). None for water or gas (`EaUnits.viscosity`, `putViscosity`).
   The pipe sensors gained the line, not a viscosity signal. `pipe_jade_viscosity`, `FuelQualityTest.viscosityForPlayers`.
+- An edge's liquid viscosity is its two ends' by their shares of its resistance (Baughn 2026-11-26, option A'): an edge
+  between two nodes is the two halves of a resistance in series (FluidWorld's couplings: `k = 1 / (rA + rB)`), and each
+  half now goes at its own end's temperature, the same liquid (`FluidEdge.shareA`, `CoreStep.mu`). It was all at the
+  upstream end's, so a cold tank's oil out through a heated pipe crawled at the tank's viscosity although the pipe holds
+  nearly all the resistance (a tank's large flange next to none): the Pipe Heater sped such a line up only 1.3x (now ~1.6x in `pipe_heater_thins_heavy_oil`).
+  A device link (a valve) is its own resistance between its two runs' halves: the halves go at their own ends', its own
+  at the upstream end's. A downstream end with no liquid gives none of its temperature. Water's viscosity
+  is a constant, so water is unchanged, bit for bit. `pipe_heater_thins_heavy_oil`.
 - A broken pipe's contents are deleted (Baughn 2026-11-25: the extreme pressures players see are most likely the pipe
   deletion behaviour squeezing a piece's fluid into its neighbours). Breaking a piece (mining it, the shears, an
   explosion, a junction going with its arms) deletes its share of its run, by volume, every species and its energy;
@@ -677,6 +802,38 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 
 ## Behaviour changes vs 1.12
 
+- Rheostats (the six-node Rheostat and the Large Rheostat) are at full resistance with nothing connected to their
+  control pin (Baughn 2026-11-27); 1.12 read the free pin as 0 V, nearly a short. A connected signal at 0 V still
+  gives the minimum. `NbtElectricalGateInput.normalizedOr(unconnected)` is the helper for such defaults. GameTests
+  "wp9a rheostat unconnected", "wp10b large rheostat unconnected".
+- Solar panels (Baughn 2026-11-25, option B+): a single-diode curve (`sim/PvCurve`, `PvSourceBipole`) instead of
+  1.12's constant-power source (full power anywhere from 2/3 Umax to Umax, none above). The old Umax is now the
+  open-circuit voltage of a 10 C panel in full sun (Baughn: strings built for 114 V must not burn their cables, "we've
+  got some plants in the cold"), and the old Pmax the best power on a hot noon (45 C panel): 2x3 520 W at ~88 V, small
+  65 W at ~11 V. The
+  panel has a slow thermal load (sunlight heats it, the power taken out and the air cool it; wind and rain cool it
+  faster; ~25 K over the air at full sun, tau 60 s): Voc -0.35 %/K, Isc +0.05 %/K. Below 0 V a bypass diode. Wired
+  straight to a battery it works as a current source below its peak; MPPT controllers get the rest. Jade shows the
+  delivered power and the curve's best point; the tooltip its best point and open-circuit voltage. Driven backwards (a
+  reversed battery through its bypass) it heats with what it takes in and its terminals' I^2 R, and burns at 150 C
+  (a small panel on a reversed 48 V battery does; a 2x3 panel's terminals limit the current below that).
+- A 1 kV cable tier (Baughn 2026-11-25, for solar strings): tier 7 (`CablePart.KV`), appended (tiers are stored by
+  index in places), between 400 V and 11 kV in voltage order (`CableSpec.POWER_TIERS`, `rank`, `stepTier`). Preset 1.5 mm²
+  (13 A, as the 400 V hand kit), trips at 1.3 kV, three insulation layers on the 230 V wire machine (not the 48 V one); by hand a fourth rubber
+  round the 400 V kit's recipe. Its jacket is a red and black twist (`textures/block/cable/cable1kv.png`, drawn in its own
+  colours: its spec's colour is fixed and a brush refuses it), and its splice sleeves are brass, so a joint is told from a cable merely lying past (Baughn:
+  a try-out for cables lying on each other). Its voxel tier finds its mask and render through a hidden six-node "1kV
+  Cable" descriptor (six_node@2068), as the other power tiers do.
+- MPPT charge controllers (new, Baughn 2026-11-25, board #79): a wall-mounted six-node buck converter between panels
+  and a battery, four terminals (panel + top, panel - left, battery + bottom, battery - right of its front), as EA's
+  panels and batteries float. `BuckConverterProcess` couples the two ports each pre-step iteration (output = ratio x
+  input voltage, output power = efficiency x input power, no backward flow), `MpptTracker` sets the ratio each step;
+  the battery's charge voltage (screen slider, 57.6 V to start) is its output limit. MPPT Charge Controller: perturb and
+  observe, 350 V, 2 kW, 94 %; Advanced: incremental conductance, 700 V, 8 kW, 97 %. The input ratings are open-circuit
+  volts (two and five 2x3 panels in series at -20 C, with margin), watched with the usual budget (`DifferentialVoltageWatchDog`).
+  Over its rated power the converter puts the panels up their curve within its own solve (as the output limit). A charging
+  current limit (screen field, 5 A to start: a small bank takes far less than panels give) works the same way. It says
+  why nothing flows (battery above the charge voltage, panels below the battery, no battery). No heat (its losses are not simulated).
 - Meters, probes and power sockets no longer burn at their (former slot) cable's voltage: those watchdogs are off.
 - Fires lag their setting (oil ~20 s; an oil flame goes out below 15%), take time to relight (`sim/Fire.java`, `FireTest`). A coal fire
   (the stone heat furnace, Baughn 1573753560456499223) has an air valve, 5 s, and a hot bed that spreads towards it over
@@ -904,6 +1061,37 @@ In the port:
   no way, though routes started at that pin came down the pillar's side: the router's end only took a cable arriving
   flat along the face, not one coming over the edge onto the pin. It now does, as a start may leave that way
   (Baughn 2026-11-18, #514; `CableAirCases.ToPinOnPillarCase`).
+- The Still Pot's sight glass showed a liquid level in an empty pot (player report, Lashtear 2026-11-28): the level
+  was painted into the glass's texture (the palette's `sightglass`), about four fifths full whatever the pot held, and
+  the column base's level gauge had the same glass. Baughn 2026-11-28: do it properly. The glass is empty glass now and
+  its liquid a part of its own (`level`), drawn to the real level: the pot publishes its liquid layers (each one's top
+  as a share of its 32 B, as Jade's percent, and its main species' colour; water under oil shows as two) when one moves
+  2 % (`oil/SightGlass`, `SightGlassRender`), the column base its residue under its crude, of its 12 B. Network only,
+  nothing saved. `anim.Fill.draw` scaled a part about the block's middle instead of its origin (it read the origin
+  from the .txt floats, where it never is), right only at scale 1: fixed with it, which also puts the Boiler's and
+  Large Boiler's gauge columns on their feet at every level. GameTests `still_pot_sight_glass_*`.
+- **In a block of several cables or pipes, Jade, the outline and breaking are on the one the crosshair is drawn over**
+  (Lashtear, Baughn 2026-11-28: "Jade readings on multiple cables in one block sometimes seem to pick the wrong cable.
+  Or pipe."). The pick was a test of the point where the crosshair's ray stopped, which is on the block's outline, 2
+  voxels proud of every part: where two outlines overlapped the part laid last won, and seen at an angle the point
+  was on the near cable's outline while the crosshair was over the far one. There were four copies of it (Jade and
+  clicks, the outline, breaking, the breaking tool) that disagreed, and Jade's lines came for the part aimed at when
+  the server was last asked. Now one pick by the line of sight (`VoxelPick`, docs/voxel-cables.md) for all of them;
+  the server sends Jade every part's and device's lines and the client chooses (Baughn: option c, the network load
+  is minimal), so the tooltip changes with the crosshair and matches the outline. Also fixed: a junction gave the
+  arm nearest the block's corner, not the one looked at (`armNear` compared voxels with blocks). The point form used
+  by code with no viewer (`partAt`) gives the nearest part, not the newest. Kits, the Toolbag's shears, valves and
+  device placing pick what is clicked the same way (Jade shows while they are held), keeping the hit point for where
+  on it; the client picks from the eye at the frame's partial tick. GameTests `voxel_pick_*`.
+- A device in hand clicked on another device that doesn't use the click is placed beside it, as against any block
+  (Lashtear 2026-11-28, todo #662: "Clicking a tank's top with an Iron Tank in hand doesn't stack it; I had to place
+  against a helper block"). A device's block took every right-click, used or not, so the item never got its turn;
+  sneaking skipped the block and worked. Now `TransparentNodeBlock.useItemOn` passes a transparent-node item on to its
+  own placing when the node didn't use the click (`NodeBlockEntity.used`): on a tank's top or side the new tank stands
+  there and joins its box. What the device uses comes first, as before: a wrench turn, a meter, a repair, a bucket, its
+  screen; a click with the wrench key held never places (a device that can't turn says nothing); pipe tools (kits,
+  valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
+  still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
 
 ## Deferred
 
@@ -912,7 +1100,7 @@ In the port:
 - Other languages: only the generated `en_us`; 1.12's 40+ `.lang` files to convert.
 - Config: the rest of the 1.12 balancing values.
 - In-game wiki guide (`wiki/Data.java` only collects descriptor groups), ore regeneration.
-- Servo layer: horizontal rails (the car and its payload carry an axis; the drive only scans up), larger platforms, bus
+- Servo layer: curved tracks with round cabins (Baughn 2026-11-26, after the straight paths), larger platforms, bus
   I/O on the drive, the drive's own screen. Other players and mobs riding a car are drawn by vanilla's interpolation,
   so they may trail the car by a tick or two; only the local player is carried in step with it.
 
@@ -1237,3 +1425,30 @@ length mismatch, alongside a valid paid part, through repeated load/save cycles.
   gas until the liquid reaches it. Existing builds: a tank's high flange now gives liquid once the tank is 75 % full (was
   81 %), and liquid piped into it runs in down to its centre. The low flange keeps its bottom edge.
   `tank_high_flange_takes_liquid`.
+- **Valves and their pipes, valves and their cables (Lashtear 2026-11-28).** Taking a valve out joins the two pipes it
+  stood between into one again (`VoxelNode.mergePipesAt`; fitting a valve on a cut an older world still has mends it
+  first). A control valve or fitted sensor links to one signal cable, the nearest to the line from it to the floor
+  (`VoxelNode.fittingCable`), not to every signal cable in the block, which shorted cables passing through together.
+  GameTest `pipe_valve_refit_and_one_cable`.
+- **Kits are crafted one unit a slot, and merge wherever they meet (Lashtear, Baughn 2026-11-28).** The kit recipes
+  (`KitRecipes.use`) counted whole stacks and took all but the grid's one-per-slot in an `ItemCraftedEvent` listener that
+  only ran for a vanilla `CraftingContainer`: AE2's crafting terminal (and anything else that crafts) made the full kit
+  from one unit a slot. Now a craft takes one unit from every slot and makes that much (iron pipe: two slots a block;
+  nothing if the slots don't make whole blocks or the kit has no room), in every container; the listener is gone.
+  Whole stacks go in by clicking them onto a kit. Kits of a kind merge through `KitItem.pour`: in a player's inventory
+  once a second (the held kit takes the others), in the Toolbag as it changes, on shift-click toward slots holding a
+  kit (`KitMoveMixin` on `AbstractContainerMenu.moveItemStackTo`, all or nothing), in other containers' slots as they
+  close (plain containers, and Sophisticated storage slots by class name), kit clicked on kit, and on pickup. To split a kit for someone, throw the crafted one. GameTests `cable_kits`, `pipe_kit_crafting`.
+  A kit lying in a crafting grid is never filled in place (by a stack or kit clicked on it, or a shift-click toward
+  it): until 2026-11-28 a kit one block short beside a stack of cable, topped up in the grid by a click, left the old
+  result standing, and taking it doubled the stack (`ResultSlot.onTake` falls back to the live grid stacks when no
+  recipe matches). `KitItem.owned`; GameTest `pipe_kit_crafting`.
+  Overhead cable merges the same way (Baughn 2026-11-28): `OverheadCableItem` is a `Pourable`, as kits are, and its
+  own pickup and click merges are gone. GameTest `overhead_cable_merges_on_pickup`.
+- **A model part's origin reads as its .txt says** (2026-11-28, Baughn: fix it for all). `Obj3DPart.getFloat("originX/Y/Z")`
+  gave 0 for every part (the parser kept the origins apart from the other floats). What placed itself by a non-zero
+  origin was off and is right now: the boilers' gauge columns (right only at half; the Large Boiler's stood above
+  its glass when full), the oil separator's basin level (a near-empty basin's film floated over its floor), and the
+  macerator's sinking piece (it sank through the rolls; it now starts higher on the 48V, whose rolls stand higher,
+  and ends just over the axis on both). The plate machine's rolls and the shaft rotors have their origins at 0 and
+  are unchanged.

@@ -84,12 +84,16 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             }
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
+        // the retired pipe sensor devices' own items (in old inventories): they fit a sensor on a pipe, as the pipe
+        // sensor items do (plan #653 step 2, Baughn 2026-11-29, option b: no new devices on a face)
+        if (descriptor instanceof mods.eln.sixnode.pipetransmitter.PipeTransmitterDescriptor t)
+            return mods.eln.node.voxel.PipeSensorItem.fitByClick(ctx, mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()), t.sensing);
         // the block in front of the clicked face, and the element faces back toward the clicked block
         // once cables are voxel cables (ElnConfig [cables] convertOnLoad), the old cable items are coils: ingredients and
         // device parts, not placed (Baughn 2026-10-18); a cable kit lays cable
         if (mods.eln.node.voxel.CableConverter.convertOnLoad && (descriptor instanceof mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
             || descriptor instanceof mods.eln.sixnode.thermalcable.ThermalCableDescriptor) && mods.eln.node.voxel.CablePart.tierOf(descriptor.name) >= 0) {
-            if (ctx.getPlayer() != null) ctx.getPlayer().sendOverlayMessage(net.minecraft.network.chat.Component.literal("Cables are laid with a cable kit (craft one from these)"));
+            if (ctx.getPlayer() != null) ctx.getPlayer().sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Craft into a Cable Kit to lay")));
             return InteractionResult.FAIL;
         }
         // holding the use key repeats the click every few ticks: a repeat on the block just placed in places nothing and
@@ -110,7 +114,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         if (world.getBlockState(ctx.getClickedPos()).getBlock() instanceof mods.eln.node.voxel.VoxelNodeBlock) {
             pos = ctx.getClickedPos();
             if (world.getBlockEntity(pos) instanceof mods.eln.node.voxel.VoxelNodeEntity ve && ve.getNode() instanceof mods.eln.node.voxel.VoxelNode v)
-                direction = v.placeFace(ctx.getClickedFace(), h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
+                direction = v.placeFace(ctx.getClickedFace(), v.aimed(mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()), h));
         }
         var utility = descriptor instanceof mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire ? wire : null;
         if (utility!=null && (ctx.getItemInHand().getCount()!=1 || utility.getRemainingLengthMeters(ctx.getItemInHand())<1.0)) return InteractionResult.FAIL;
@@ -186,7 +190,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             }
             if (v.isSideKept(direction.getInt())) return v.createSubBlock(stack, direction, player);   // (refuses, and says why)
             if (!v.canPlaceElement(direction.getInt())) {
-                if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("No room for it on that face"));
+                if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("No room on that face")));
                 return false;
             }
             if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
@@ -202,23 +206,23 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             if (sixNode == null) {
                 // a block whose node this version could not load (kept as saved data): leave it, as for a kept face
                 if (NodeManager.instance.hasOrphanAt(new Coordonate(pos, world))) {
-                    if (player != null) Utils.sendMessage(player, "This block holds devices this version of Electrical Age cannot load; their data is kept. Break the block to discard them.");
+                    if (player != null) Utils.sendMessage(player, mods.eln.i18n.I18N.tr("This block holds devices this version of Electrical Age cannot load; their data is kept. Break the block to discard them."));
                     return false;
                 }
                 world.removeBlock(pos, false);
-                return refuse(player, "That block had nothing in it and is gone: try again");
+                return refuse(player, mods.eln.i18n.I18N.tr("Cleared empty block; try again"));
             }
             if (!sixNode.getSideEnable(direction) && block.getIfOtherBlockIsSolid(world, pos, direction)) {
                 sixNode.createSubBlock(stack, direction, player);
                 return true;
             }
             if (sixNode.isSideKept(direction.getInt())) return sixNode.createSubBlock(stack, direction, player);   // (refuses, and says why)
-            return refuse(player, sixNode.getSideEnable(direction) ? "That face already holds a device" : NO_SUPPORT);
+            return refuse(player, sixNode.getSideEnable(direction) ? mods.eln.i18n.I18N.tr("Face already occupied") : NO_SUPPORT);
         }
-        return refuse(player, "Something is in the way there");
+        return refuse(player, mods.eln.i18n.I18N.tr("Something is in the way"));
     }
 
-    static final String NO_SUPPORT = "Nothing solid behind that face to put it on";
+    static final String NO_SUPPORT = mods.eln.i18n.I18N.tr("Needs a solid block behind that face");
 
     /** Every refusal says why, on the action bar (AdventurAgent: a click that did nothing and said nothing). */
     static boolean refuse(Player player, String why) {

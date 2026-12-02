@@ -99,6 +99,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         run("recipeDust", ElnRecipes::recipeDust);
         run("recipeElectricalMotor", ElnRecipes::recipeElectricalMotor);
         run("recipeSolarTracker", ElnRecipes::recipeSolarTracker);
+        run("recipeMpptController", ElnRecipes::recipeMpptController);
         run("recipeDynamo", ElnRecipes::recipeDynamo);
         run("recipeWindRotor", ElnRecipes::recipeWindRotor);
         run("recipeMeter", ElnRecipes::recipeMeter);
@@ -195,6 +196,14 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(kit(3, 1),
             " R ",
             "RCR",
+            'C', findItemStack("Copper Cable"),
+            'R', "itemRubber");
+
+        // the 1 kV kit (Baughn 2026-11-25, solar strings): a fourth layer round the 400 V kit's three
+        addRecipe(kit(mods.eln.node.voxel.CablePart.KV, 1),
+            " R ",
+            "RCR",
+            " R ",
             'C', findItemStack("Copper Cable"),
             'R', "itemRubber");
 
@@ -970,6 +979,31 @@ public final class ElnRecipes extends ElnRecipesBase {
             findItemStack("DC-DC Converter"), dictAdvancedChip, findItemStack("Signal Cable"));
     }
 
+    /**
+     * MPPT charge controllers (board #79): a converter's coils on an average core, an electrical probe to watch the
+     * panels, a cheap chip to track, in an iron case; the advanced one on an optimal core with an advanced chip.
+     */
+    public static void recipeMpptController() {
+        addRecipe(findItemStack("MPPT Charge Controller"),
+            "IpI",
+            "CFC",
+            "IsI",
+            'I', findItemStack("Iron Plate"),
+            'p', findItemStack("Electrical Probe Chip"),
+            'C', findItemStack("Copper Coil"),
+            'F', findItemStack("Average Ferromagnetic Core"),
+            's', dictCheapChip);
+        addRecipe(findItemStack("Advanced MPPT Charge Controller"),
+            "IpI",
+            "COC",
+            "IaI",
+            'I', findItemStack("Iron Plate"),
+            'p', findItemStack("Electrical Probe Chip"),
+            'C', findItemStack("Copper Coil"),
+            'O', findItemStack("Optimal Ferromagnetic Core"),
+            'a', dictAdvancedChip);
+    }
+
     public static void recipeHeatFurnace() {
         addRecipe(findItemStack("Stone Heat Furnace"),
             "BBB",
@@ -1078,6 +1112,17 @@ public final class ElnRecipes extends ElnRecipesBase {
             'i', stack(Items.IRON_INGOT),
             'P', stack(Items.GLASS_PANE)
         );
+        // the Tank Minecarts (Baughn 2026-11-25, todo #611): a minecart and an empty tank (a filled one is no ingredient,
+        // itemIngredient), and the Tank Loading Station that fills and empties them: a powered rail under a hopper
+        addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.IRON_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Iron Tank"));
+        addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.ALLOY_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Alloy Tank"));
+        addRecipe(stack(mods.eln.registry.ElnRegistry.TANK_STATION_ITEM.get()),
+            "iHi",
+            " R ",
+            'i', stack(Items.IRON_INGOT),
+            'H', stack(Items.HOPPER),
+            'R', stack(Items.POWERED_RAIL)
+        );
         addRecipe(findItemStack("Alloy Tank"),
             "aPa",
             "aTa",
@@ -1104,6 +1149,16 @@ public final class ElnRecipes extends ElnRecipesBase {
             'M', findItemStack("Machine Block"),
             'A', "itemRubber",
             'B', stack(Items.BUCKET),
+            'E', findItemStack("Copper Cable")
+        );
+        // the Pipe Heater (todo #623): a heating corp wound round a line through a machine block
+        addRecipe(findItemStack("230V Pipe Heater"),
+            " H ",
+            "IMI",
+            " E ",
+            'H', findItemStack("230V Copper Heating Corp"),
+            'I', stack(Items.IRON_INGOT),
+            'M', findItemStack("Machine Block"),
             'E', findItemStack("Copper Cable")
         );
         // PLACEHOLDER (todo #471, prototype): the Inline Pump's with iron bars (an intake grille) for its bucket
@@ -2905,6 +2960,12 @@ public final class ElnRecipes extends ElnRecipesBase {
             "IpI",
             'I', stack(Items.IRON_INGOT),
             'p', "plateIron");
+        // a Track Kit (track B, Baughn 2026-11-27): one block of track per Servo Rail; more rails go in by clicking them onto it
+        {
+            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+            t.putInt(mods.eln.node.voxel.KitItem.LEN_KEY, 16);
+            addShapelessRecipe(new RStack(mods.eln.robotics.Robotics.TRACK_KIT.get(), 1, t), stack(mods.eln.robotics.Robotics.SERVO_RAIL_ITEM.get()));
+        }
         // the terrain bike (Baughn 2026-10-29: much dearer): an electric bike rebuilt round a 200 V motor in an advanced
         // machine block, alloy plates for its frame, more rubber for its tyres
         addRecipe(stack(mods.eln.registry.ElnRegistry.TERRAIN_BIKE.get()),

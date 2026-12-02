@@ -64,6 +64,12 @@ public final class ElnRegistry {
             var entity=inv.player.level().getEntity(buf.readVarInt());
             return new mods.eln.vehicle.VehicleMenu(id,inv,entity instanceof mods.eln.vehicle.RoadVehicleEntity car?car:null);
         }));
+    public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
+        DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Eln.MODID);
+    /** A broken tank's contents (oil/TankContents; Baughn 2026-11-25): saved with the stack and synced to clients. */
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.core.component.DataComponentType<?>, net.minecraft.core.component.DataComponentType<mods.eln.oil.TankContents>> TANK_CONTENTS =
+        DATA_COMPONENTS.register("tank_contents", () -> net.minecraft.core.component.DataComponentType.<mods.eln.oil.TankContents>builder()
+            .persistent(mods.eln.oil.TankContents.CODEC).networkSynchronized(mods.eln.oil.TankContents.STREAM_CODEC).build());
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Eln.MODID);
 
     /** Every EA item, in 1.12 id order (creative tab, tests). */
@@ -150,7 +156,8 @@ public final class ElnRegistry {
         ITEMS.registerItem("cable_kit_hv", p -> new mods.eln.node.voxel.CableKitItem(3, p)),
         ITEMS.registerItem("cable_kit_vhv", p -> new mods.eln.node.voxel.CableKitItem(4, p)),
         ITEMS.registerItem("cable_kit_thermal", p -> new mods.eln.node.voxel.CableKitItem(5, p)),
-        ITEMS.registerItem("cable_kit_bus", p -> new mods.eln.node.voxel.CableKitItem(6, p)));
+        ITEMS.registerItem("cable_kit_bus", p -> new mods.eln.node.voxel.CableKitItem(6, p)),
+        ITEMS.registerItem("cable_kit_1kv", p -> new mods.eln.node.voxel.CableKitItem(mods.eln.node.voxel.CablePart.KV, p)));   // (the 1 kV tier, index 7: list order is the tier)
     /** A transformer winding (Wires stage 4, Baughn 2026-11-06): N turns of a wire, made by a wire-drawing machine. */
     public static final DeferredItem<mods.eln.node.voxel.WindingItem> WINDING = ITEMS.registerItem("winding", mods.eln.node.voxel.WindingItem::new);
     /** Overhead cable (Baughn 2026-11-09): bare copper for utility pole spans, no rubber, from a wire-drawing machine. */
@@ -303,6 +310,36 @@ public final class ElnRegistry {
         mods.eln.vehicle.RoadVehicles.INSTANCE.setMenu(ROAD_VEHICLE_MENU);
         mods.eln.transparentnode.industrial.ForkliftEntity.TYPE=ELECTRIC_FORKLIFT;
         mods.eln.transparentnode.industrial.PalletEntity.TYPE=EQUIPMENT_PALLET;
+    }
+
+    /**
+     * The Tank Minecarts (Baughn 2026-11-25, todo #611): one entity class (TankCart), a type per tank tier, a minecart's
+     * size; their items are placed on rails as minecarts are.
+     */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.oil.TankCart>> IRON_TANK_MINECART_ENTITY =
+        tankCartType("iron_tank_minecart");
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.oil.TankCart>> ALLOY_TANK_MINECART_ENTITY =
+        tankCartType("alloy_tank_minecart");
+    public static final DeferredItem<mods.eln.oil.TankCartItem> IRON_TANK_MINECART =
+        registerListed("iron_tank_minecart", p -> new mods.eln.oil.TankCartItem(IRON_TANK_MINECART_ENTITY.get(), false, p), p -> p.stacksTo(1));
+    public static final DeferredItem<mods.eln.oil.TankCartItem> ALLOY_TANK_MINECART =
+        registerListed("alloy_tank_minecart", p -> new mods.eln.oil.TankCartItem(ALLOY_TANK_MINECART_ENTITY.get(), true, p), p -> p.stacksTo(1));
+    /** What a Tank Minecart carries, as its display block (TankCartLoadBlock): no item, never placed. */
+    public static final DeferredBlock<mods.eln.oil.TankCartLoadBlock> TANK_CART_LOAD = BLOCKS.registerBlock("tank_cart_load",
+        mods.eln.oil.TankCartLoadBlock::new, p -> p.mapColor(MapColor.METAL).noOcclusion().noLootTable());
+    /** The Tank Loading Station (TankStationBlock): a rail; its block entity couples a docked cart to its flanges. */
+    public static final DeferredBlock<mods.eln.oil.TankStationBlock> TANK_STATION = BLOCKS.registerBlock("tank_loading_station",
+        mods.eln.oil.TankStationBlock::new, p -> p.mapColor(MapColor.METAL).noCollision().strength(0.7f).sound(SoundType.METAL));
+    public static final DeferredItem<mods.eln.oil.TankStationItem> TANK_STATION_ITEM = registerListed("tank_loading_station",
+        p -> new mods.eln.oil.TankStationItem(TANK_STATION.get(), p), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<mods.eln.oil.TankStationEntity>> TANK_STATION_ENTITY =
+        BLOCK_ENTITIES.register("tank_loading_station", () -> new BlockEntityType<>(mods.eln.oil.TankStationEntity::new, TANK_STATION.get()));
+
+    private static DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.oil.TankCart>> tankCartType(String name) {
+        return ENTITY_TYPES.register(name, () -> net.minecraft.world.entity.EntityType.Builder
+            .<mods.eln.oil.TankCart>of(mods.eln.oil.TankCart::new, net.minecraft.world.entity.MobCategory.MISC)
+            .noLootTable().sized(0.98f, 0.7f).passengerAttachments(0.1875f).clientTrackingRange(8)
+            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, name))));
     }
 
     /** 1.12 dropped a vanilla spawn egg tagged eln:replicator; 26.x eggs are per entity type. */
@@ -460,7 +497,7 @@ public final class ElnRegistry {
         ALL_ITEMS.add(CARBON_BLACK);
         ALL_ITEMS.add(CARBON_BLACK_COMPOUND);
         TABS.register("eln", () -> CreativeModeTab.builder()
-            .title(Component.literal("Electrical Age"))
+            .title(Component.translatable("itemGroup.eln"))
             .icon(() -> new ItemStack(tabIcon.get()))
             .displayItems((params, out) -> {
                 ALL_ITEMS.forEach(i -> {
@@ -474,6 +511,7 @@ public final class ElnRegistry {
                 mods.eln.nuclear.NuclearContent.addCreativeItems(out);
             })
             .build());
+        DATA_COMPONENTS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);

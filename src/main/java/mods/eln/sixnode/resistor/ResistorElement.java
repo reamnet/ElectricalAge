@@ -97,6 +97,11 @@ public class ResistorElement extends SixNodeElement {
         }
     }
 
+    /** The control signal (0..1); full resistance with nothing on the control pin (Baughn 2026-11-27). */
+    public double controlNormalized() {
+        return control.normalizedOr(1);
+    }
+
     final mods.eln.misc.Incandescence.Light glow = new mods.eln.misc.Incandescence.Light();
     int glowStep;
 
@@ -115,7 +120,7 @@ public class ResistorElement extends SixNodeElement {
         super.networkSerialize(stream);
         try {
             if (descriptor.isRheostat)
-                stream.writeFloat((float) control.getNormalized());
+                stream.writeFloat((float) controlNormalized());
             stream.writeFloat((float) glowCelsius());
         } catch (IOException e) {
             e.printStackTrace();
@@ -147,20 +152,16 @@ public class ResistorElement extends SixNodeElement {
         double u = -Math.abs(aLoad.getU() - bLoad.getU());
         double i = Math.abs(r.getI());
         return Utils.plotOhm(Utils.plotUIP(u, i), r.getR()) +
-            (control != null ? Utils.plotPercent("C", control.getNormalized()) : "");
+            (control != null ? Utils.plotPercent("C", controlNormalized()) : "");
     }
 
     @Nullable
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new HashMap<String, String>();
-        info.put(I18N.tr("Resistance"), Utils.plotValue(r.getR(), "\u2126"));
-        info.put(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(r.getU())));
-        if (Eln.wailaEasyMode) {
-            info.put(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(r.getI())));
-
-        }
-        return info;
+        return mods.eln.compat.jade.ProbeLines.of()
+            .headline(I18N.tr("Resistance"), Utils.plotValue(r.getR(), "\u2126"))
+            .headline(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(r.getU())))
+            .detail(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(r.getI())));
     }
 
     @Override

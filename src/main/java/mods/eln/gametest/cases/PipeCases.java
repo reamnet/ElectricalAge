@@ -44,6 +44,8 @@ public final class PipeCases {
         cases.add(new KitCrafting());
         cases.add(new ThrottleAndControlValves());
         cases.add(new Burst());
+        cases.add(new ValveRefitAndOneCable(false));
+        cases.add(new ValveRefitAndOneCable(true));
         cases.add(new Valve());
         cases.add(new Adapter());
         cases.add(new AdapterOil());
@@ -464,8 +466,10 @@ public final class PipeCases {
             var w1 = cn.getWaila(false, 1);
             ctx.line("jade aimed cable: part 0 " + w0 + "; part 1 " + w1 + "; none " + cn.getWaila(false, -1));
             ctx.check("the multimeter on each cable reads that cable", !cn.multiMeterString(0).equals(cn.multiMeterString(1)), cn.multiMeterString(0) + " / " + cn.multiMeterString(1));
-            ctx.check("Jade on each of two cables in a block shows only that cable", w0.size() == 1 && w1.size() == 1
-                && !String.valueOf(w0.get("Cable")).equals(String.valueOf(w1.get("Cable"))) && cn.getWaila(false, -1).size() == 2, w0 + " / " + w1);
+            ctx.check("Jade on each of two cables in a block shows only that cable", w0.size() == 2 && w1.size() == 2
+                && w0.containsKey("Voltage") && w0.containsKey("Current") && !w0.containsKey("Cable")
+                && w1.containsKey("Voltage") && w1.containsKey("Current") && !w1.containsKey("Cable")
+                && cn.getWaila(false, -1).size() == 2, w0 + " / " + w1);
         }
     }
 
@@ -548,7 +552,7 @@ public final class PipeCases {
         }
 
         static mods.eln.node.voxel.PipeSensorPart sensor(TestContext ctx, BlockPos p, int sensing) {
-            for (VoxelPart q : ctx.voxelByEntity(p).parts) if (q instanceof mods.eln.node.voxel.PipeSensorPart s && s.sensing == sensing) return s;
+            for (VoxelPart q : ctx.voxelByEntity(p).parts) if (q instanceof mods.eln.node.voxel.PipeSensorPart s && s.sensing == sensing) return s;   // (the first of its kind)
             return null;
         }
 
@@ -557,9 +561,11 @@ public final class PipeCases {
             b = ctx.at(2, 1, 1);
             c = ctx.at(3, 1, 1);
             for (BlockPos p : new BlockPos[]{a, b, c}) lay(ctx, p, 0, 0, 8, 8, 16, 8, 8);
-            errP = ctx.voxelByEntity(a).addSensorNear(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
-            errT = ctx.voxelByEntity(c).addSensorNear(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
-            second = ctx.voxelByEntity(a).addSensorNear(0.25, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
+            errP = ctx.voxelByEntity(a).addSensorNearForTests(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
+            errT = ctx.voxelByEntity(c).addSensorNearForTests(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
+            // (a second sensor in the block, as the item fits one now: with its pin, off the old floor cable)
+            second = ctx.voxelByEntity(a).addSensorAimed(null, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.25, 0.5, 0.5),
+                mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
             // a signal cable along the floor of each block: the sensor's output joins it
             for (BlockPos p : new BlockPos[]{a, c}) {
                 String ce = PipeKitItem.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
@@ -571,7 +577,7 @@ public final class PipeCases {
         public void measure(TestContext ctx) {
             ctx.check("pipe sensors fit on a straight pipe", errP == null && errT == null, errP + " / " + errT);
             if (errP != null || errT != null) return;
-            ctx.check("a second sensor in a block is refused", second != null, "" + second);
+            ctx.check("a second sensor in a block fits (several to a block since plan #653 step 2)", second == null, "" + second);
             var ps = sensor(ctx, a, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
             var ts = sensor(ctx, c, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
             var n = mods.eln.fluid.FluidWorld.nodeFor(((PipePart) ctx.voxelByEntity(b).parts.get(0)).fluid);
@@ -581,13 +587,19 @@ public final class PipeCases {
             ctx.check("pressure sensor: its signal is the reading over 25 bar", Math.abs(ps.out.getU() - ps.reading / 25 * mods.eln.Eln.SVU) < 0.01 * mods.eln.Eln.SVU, String.format("%.2f V", ps.out.getU()));
             ctx.check("temperature sensor reads the run", Math.abs(ts.reading - (n.T() - 273.15)) < 1 && ts.reading > 50, String.format("%.0f", ts.reading));
             ctx.check("temperature sensor: its signal is the reading over 200 C (SVU over it)", Math.abs(ts.out.getU() - Math.min(1, ts.reading / 200) * mods.eln.Eln.SVU) < 0.01 * mods.eln.Eln.SVU, String.format("%.2f V", ts.out.getU()));
-            // a cable kit clicked on the sensor lays to the floor under it (AdventurAgent: "not a place for a cable")
+            // a cable kit clicked on the sensor (fitted before the pins: pinless) ends where its pin will be, its head
+            // turned down to the floor (plan #653: the click gives it its pin); a kit that isn't a signal kit, on the floor
+            // under it as before (AdventurAgent: "not a place for a cable")
             int[] db = ps.boxes().get(0);
-            var end = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP,
-                new net.minecraft.world.phys.Vec3(a.getX() + (db[0] + db[3]) / 32.0, a.getY() + (db[1] + db[4]) / 32.0, a.getZ() + (db[2] + db[5]) / 32.0), true, new long[1][]);
-            ctx.check("a cable ends on the floor under a pipe sensor", end != null && end.y() == a.getY() * 16L && end.attach() == 0, "" + end);
+            var dial = new net.minecraft.world.phys.Vec3(a.getX() + (db[0] + db[3]) / 32.0, a.getY() + (db[1] + db[4]) / 32.0, a.getZ() + (db[2] + db[5]) / 32.0);
+            var end = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP, dial, true, new long[1][]);
+            ctx.check("a signal kit aimed at an old pipe sensor ends where its pin will be (down)", !ps.pin && end != null && end.y() == a.getY() * 16L + 2 && end.dir() == 0, "" + end);
+            var lvEnd = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP, dial, true, new long[1][],
+                mods.eln.node.voxel.CablePart.tierOf("Low Voltage Cable"));
+            ctx.check("another kit aimed at an old pipe sensor ends on the floor under it", lvEnd != null && lvEnd.y() == a.getY() * 16L && lvEnd.attach() == 0, "" + lvEnd);
             double before = ps.scale;
             var player = ctx.player();
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);   // (the shared fake player: an empty hand steps it)
             int idx = ctx.voxelByEntity(a).parts.indexOf(ps);
             int[] bx = ps.boxes().get(0);
             ctx.voxelByEntity(a).onBlockActivated(player, mods.eln.misc.Direction.YP, (bx[0] + bx[3]) / 32f, (bx[1] + bx[4]) / 32f, (bx[2] + bx[5]) / 32f);
@@ -967,19 +979,6 @@ public final class PipeCases {
         }
     }
 
-    /** A click with a pipe kit, as a player (the cable kit's UX for pipes, routing phase 1), standing over the point
-     *  clicked (a click must be within reach: CablePlacer.reachable); the FakePlayer is put back after. */
-    static boolean kitClick(TestContext ctx, net.minecraft.server.level.ServerPlayer p, ItemStack kit, int tier, BlockPos pos,
-                            net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {
-        double x = p.getX(), y = p.getY(), z = p.getZ();
-        p.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
-        try {
-            return mods.eln.node.voxel.PipePlacer.use(p, ctx.level(), pos, face, kit, hit);
-        } finally {
-            p.snapTo(x, y, z, 0, 0);
-        }
-    }
-
     /** The pipe kit as the cable kit (Baughn 2026-11-11): a route starts on a plain floor; the start spot clicked again
      *  is refused as a waypoint (the cable kit's rule); a waypoint further along, the same spot clicked again ends it
      *  capped there; it lies low along the floor, and the kit pays its length. */
@@ -1010,14 +1009,14 @@ public final class PipeCases {
             kitBefore = PipeKitItem.length(kit);
             BlockPos a = ctx.at(1, 0, 1), b = ctx.at(5, 0, 1);
             var up = net.minecraft.core.Direction.UP;
-            started = kitClick(ctx, p, kit, 0, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
-            boolean handled = kitClick(ctx, p, kit, 0, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
+            started = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
+            boolean handled = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
             int wps = mods.eln.node.voxel.RoutePlacer.waypoints(p.getUUID());
             boolean on = mods.eln.node.voxel.PipePlacer.active(p.getUUID());
             startRefused = handled && wps == 0 && on;
             startSpot = "handled " + handled + ", waypoints " + wps + ", route on " + on;
-            waypoint = kitClick(ctx, p, kit, 0, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
-            finished = kitClick(ctx, p, kit, 0, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
+            waypoint = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
+            finished = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
             kitAfter = PipeKitItem.length(kit);
             for (int x = 0; x < width(); x++) {
                 VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, 1));
@@ -1082,8 +1081,8 @@ public final class PipeCases {
             ItemStack kit = PipeKitItem.kit(0, 16 * 16);
             BlockPos a = ctx.at(3, 1, 0), b = ctx.at(3, 1, 2);
             var up = net.minecraft.core.Direction.UP;
-            started = kitClick(ctx, p, kit, 0, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 9.0 / 16, 0.5));
-            finished = kitClick(ctx, p, kit, 0, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 9.0 / 16, 0.5));
+            started = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 9.0 / 16, 0.5));
+            finished = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 9.0 / 16, 0.5));
             VoxelNode na = ctx.voxelByEntity(a), nb = ctx.voxelByEntity(b);
             partsA = na == null ? 0 : (int) na.parts.stream().filter(q -> q instanceof mods.eln.node.voxel.PipePart).count();
             partsB = nb == null ? 0 : (int) nb.parts.stream().filter(q -> q instanceof mods.eln.node.voxel.PipePart).count();
@@ -1240,7 +1239,7 @@ public final class PipeCases {
 
         public void measure(TestContext ctx) {
             ctx.check("pipe kit: a free tank port takes a route", laid, first);
-            ctx.check("pipe kit: the preview at the piped port says it's taken", preview != null && preview.startsWith("Its port already has a pipe"), "" + preview);
+            ctx.check("pipe kit: the preview at the piped port says it's taken", preview != null && preview.startsWith("Port already connected"), "" + preview);
             ctx.check("pipe kit: a second route to the piped port is refused", refused, second);
         }
     }
@@ -1312,9 +1311,7 @@ public final class PipeCases {
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             var stack = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_VALVE.get());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
-            var hit = new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.62),
-                net.minecraft.core.Direction.SOUTH, at, false);
-            var r = p.gameMode.useItemOn(p, ctx.level(), stack, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            var r = ctx.rightClick(p, at, net.minecraft.core.Direction.SOUTH, new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.62));
             result = r.toString();
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         }
@@ -1645,11 +1642,140 @@ public final class PipeCases {
             ctx.check("pipe: a throttle valve set to 100% by its screen passes", valve(ctx, runs[1][1]).setting == 1 && Math.abs(b[0] - b[1]) < 0.3e5, "");
             ctx.check("pipe: a control valve on SVU is open and passes", control.opening() > 0.95 && Math.abs(c[0] - c[1]) < 0.3e5, "");
             ctx.check("pipe: a control valve without a signal holds", d[0] > 3e5 && d[1] < 1.5e5, "");
-            // a cable kit clicked on a control valve lays to the floor under it (AdventurAgent: "not a place for a cable")
+            // a cable kit clicked on a control valve ends at its pin (AdventurAgent: "not a place for a cable"; plan #653:
+            // the pin's tip, its head turned down to the floor, Baughn 2026-11-29 Q2)
             var pos = runs[3][1];
+            var cv = valve(ctx, pos);
+            int[] act = cv.boxes().get(2), tip = cv.pin()[0];
             var e = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), pos, net.minecraft.core.Direction.UP,
-                new net.minecraft.world.phys.Vec3(pos.getX() + 0.5, pos.getY() + 14.5 / 16, pos.getZ() + 0.5), true, new long[1][]);
-            ctx.check("pipe: a cable ends on the floor under a control valve", e != null && e.y() == pos.getY() * 16L && e.attach() == 0, "" + e);
+                new net.minecraft.world.phys.Vec3(pos.getX() + (act[0] + act[3]) / 32.0, pos.getY() + (act[1] + act[4]) / 32.0, pos.getZ() + (act[2] + act[5]) / 32.0),
+                true, new long[1][]);
+            ctx.check("pipe: a cable starts at a control valve's pin, left straight down", cv.head == 0 && e != null && e.x() == pos.getX() * 16L + tip[0]
+                && e.y() == pos.getY() * 16L + tip[1] && e.z() == pos.getZ() * 16L + tip[2] && e.dir() == 0, cv.head + " " + e);
+        }
+    }
+
+    /**
+     * Lashtear's two valve reports (2026-11-28). A valve taken out leaves one pipe holding what the halves held, and a
+     * valve fits there again. A control valve reads one signal cable, not every signal cable in its block: since the pins
+     * (plan #653) the cable at its pin; of a floor cable and that one, the floor cable at 5 V leaves the valve and the pin's
+     * cable shut and at 0 V, and the pin's cable at 5 V opens it. Old (a valve saved before the pins, loaded pinless: the
+     * nearest-cable rule): of two cables through the block, the far one at 5 V leaves the valve shut and the near one at
+     * 0 V, and the one under it drives it.
+     */
+    static final class ValveRefitAndOneCable implements TestCase {
+        final boolean old;
+
+        ValveRefitAndOneCable(boolean old) {
+            this.old = old;
+        }
+
+        BlockPos a, b;
+        String err = "", onValve;
+        double before, after;
+        int pipesAfter;
+        int[] pointsAfter;
+        /** Per signal block (0: the far cable driven, 1: the one under the valve): source, the cable under, the valve. */
+        mods.eln.sim.mna.component.VoltageSource[] source = new mods.eln.sim.mna.component.VoltageSource[2];
+        mods.eln.sim.ElectricalLoad[] near = new mods.eln.sim.ElectricalLoad[2];
+        mods.eln.node.voxel.ValvePart[] control = new mods.eln.node.voxel.ValvePart[2];
+
+        public String id() {
+            return "pipe_valve_refit_and_one_cable" + (old ? "_old_save" : "");
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        static double mass(VoxelNode n) {
+            double m = 0;
+            for (VoxelPart q : n.parts) if (q instanceof PipePart pipe) m += pipe.fluid.mass();
+            return m;
+        }
+
+        public void build(TestContext ctx) {
+            a = ctx.at(1, 1, 1);
+            lay(ctx, a, 0, 0, 8, 8, 16, 8, 8);
+            VoxelNode n = ctx.voxelByEntity(a);
+            ((PipePart) n.parts.get(0)).fluid.fill(0, 5e5, 293.15);
+            String e = n.addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.ON_OFF);
+            if (e != null) err += "first fit: " + e + "; ";
+            before = mass(n);
+            for (int i = 0; i < n.parts.size(); i++)
+                if (n.parts.get(i) instanceof mods.eln.node.voxel.ValvePart) {
+                    n.removePart(i, false);
+                    break;
+                }
+            after = mass(n);
+            for (VoxelPart q : n.parts)
+                if (q instanceof PipePart pipe) {
+                    pipesAfter++;
+                    pointsAfter = pipe.points;
+                }
+            e = n.addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.ON_OFF);
+            if (e != null) err += "refit: " + e + "; ";
+            // a fitting clicked onto the valve is told what is there (AdventurAgent: "must fit on a pipe")
+            onValve = n.addSafetyValveNear(0.5, 0.5, 0.5, mods.eln.node.voxel.SafetyValvePart.PURGE) + " / " + n.addValveNear(0.5, 0.5, 0.5, mods.eln.node.voxel.ValvePart.CONTROL)
+                + " / " + n.addSensorNearForTests(0.5, 0.5, 0.5, 0);
+
+            for (int r = 0; r < 2; r++) {
+                b = ctx.at(1, 1, 3 + 2 * r);
+                lay(ctx, b, 0, 0, 8, 8, 16, 8, 8);
+                VoxelNode m = ctx.voxelByEntity(b);
+                e = m.addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
+                if (e != null) err += "control: " + e + "; ";
+                // (old: the near cable under the valve, the far one older, a voxel of air between, both there when the old
+                // save loads (an old valve keeps the cable it first has); pins: a floor cable clear of the route up to the
+                // pin, and that route)
+                var under = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
+                var far = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, old ? 6 : 4, 16, 0, old ? 6 : 4});
+                for (var c : old ? List.of(far, under) : List.of(far)) {
+                    e = PipeKitItem.place(ctx.level(), b, c, null);
+                    if (e != null) err += "cable: " + e + "; ";
+                }
+                if (old) m = FittingPinCases.oldSave(ctx, b);
+                control[r] = ThrottleAndControlValves.valve(ctx, b);
+                if (!old) {
+                    e = FittingPinCases.layToPin(ctx, b, control[r], b.getY() * 16L);
+                    if (e != null) err += "route to the pin: " + e + "; ";
+                }
+                if (!err.isEmpty()) return;
+                near[r] = old ? (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, 8)[0] : FittingPinCases.atPin(m, control[r]);
+                var farLoad = (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, old ? 6 : 4)[0];
+                if (near[r] == null || farLoad == null || near[r] == farLoad) {
+                    err += "the two cables are not two conductors; ";
+                    return;
+                }
+                source[r] = new mods.eln.sim.mna.component.VoltageSource("test", r == 0 ? farLoad : near[r], null).setU(mods.eln.Eln.SVU);
+                mods.eln.Eln.simulator.addElectricalComponent(source[r]);
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            for (var src : source) if (src != null) mods.eln.Eln.simulator.removeElectricalComponent(src);
+            ctx.check("valve refit: valves and cables fit", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            ctx.line(String.format("valve refit: %d pipe after removal, points %s, mass %.6f -> %.6f kg; far cable at SVU: valve %.0f%% open, near cable %.2f V",
+                pipesAfter, java.util.Arrays.toString(pointsAfter), before, after, control[0].opening() * 100, near[0].getU()));
+            ctx.check("valve refit: a removed valve leaves one straight pipe", pipesAfter == 1 && java.util.Arrays.equals(pointsAfter, new int[]{0, 8, 8, 16, 8, 8}),
+                pipesAfter + " " + java.util.Arrays.toString(pointsAfter));
+            ctx.check("valve refit: a safety valve, a valve or a sensor clicked onto the valve is told a valve is there",
+                onValve.equals("a valve is already there / a valve is already there / a valve is already there"), onValve);
+            ctx.check("valve refit: the pipe holds what the halves held", before > 0 && Math.abs(after - before) < 1e-9 * before, before + " " + after);
+            String which = old ? "the cable under it" : "the cable at its pin";
+            ctx.check("valve signal: a cable elsewhere in the block doesn't drive the valve or " + which,
+                control[0].opening() < 0.05 && Math.abs(near[0].getU()) < 0.25, control[0].opening() + " " + near[0].getU());
+            ctx.check("valve signal: " + which + " drives it" + (old ? " (an old valve, pinless)" : ""), control[1].opening() > 0.95 && control[1].pin != old,
+                control[1].opening() + " pin " + control[1].pin);
         }
     }
 
@@ -1812,7 +1938,7 @@ public final class PipeCases {
             sensorAt = ctx.at(4, 1, 4);
             sensorRun = ctx.at(5, 1, 4);
             ctx.floor(sensorAt.north());
-            sensorErr = mods.eln.node.voxel.PipeSensorItem.place(ctx.level(), sensorAt.north(), net.minecraft.core.Direction.SOUTH,
+            sensorErr = mods.eln.node.voxel.PipeSensorItem.placeDeviceForTests(ctx.level(), sensorAt.north(), net.minecraft.core.Direction.SOUTH,
                 new net.minecraft.world.phys.Vec3(sensorAt.getX() + 0.5, sensorAt.getY() + 0.5, sensorAt.getZ()), mods.eln.node.voxel.PipeSensorPart.TEMPERATURE, ctx.player());
             if (sensorErr != null) return;
             int[] port = PipeTransmitterCases.device(ctx, sensorAt).port();
@@ -1837,8 +1963,8 @@ public final class PipeCases {
             var t = tank.getWaila();
             var tk = new java.util.ArrayList<>(t.keySet());
             String visc = mods.eln.i18n.I18N.tr("Viscosity");
-            ctx.check("tank viscosity: cold heavy oil is thick, third in its Jade, before its liquid line", tk.indexOf(visc) == 2
-                && tk.indexOf(mods.eln.i18n.I18N.tr("Liquid")) == 3 && t.get(visc).startsWith("thick heavy oil, "), "" + t);
+            ctx.check("tank viscosity: cold heavy oil is thick, fourth in its Jade headline after Liquid", tk.indexOf(mods.eln.i18n.I18N.tr("Liquid")) == 2
+                && tk.indexOf(visc) == 3 && t.get(visc).startsWith("thick heavy oil, "), "" + t);
             ctx.check("pipe sensor viscosity: placed, piped to a run", sensorErr == null, "" + sensorErr);
             if (sensorErr == null) {
                 var w = PipeTransmitterCases.device(ctx, sensorAt).getWaila();
@@ -1847,14 +1973,14 @@ public final class PipeCases {
                     && w.get(visc).startsWith("thin diesel, "), "" + w);
             }
             var o = ctx.voxelByEntity(oil).getWaila(false, 0);
-            var d = ctx.voxelByEntity(diesel).getWaila(false, 0);
+            var d = ctx.voxelByEntity(diesel).getWaila(true, 0);
             var s = ctx.voxelByEntity(steam).getWaila(false, 0);
             ctx.line("pipe viscosity: heavy oil " + o + "; diesel " + d + "; steam " + s);
             var ok = new java.util.ArrayList<>(o.keySet());
             var dk = new java.util.ArrayList<>(d.keySet());
             ctx.check("pipe viscosity: cold heavy oil is thick, third in Jade (its headline), with the fix", ok.indexOf(visc) == 2
                 && o.get(visc).startsWith("thick heavy oil, ") && o.get(visc).endsWith("heat or dilute"), "" + o);
-            ctx.check("pipe viscosity: diesel is thin, after the contents", dk.indexOf(visc) == dk.indexOf("Contents") + 1
+            ctx.check("pipe viscosity: diesel is thin, in details after the contents", dk.indexOf(visc) == dk.indexOf("Contents") + 1
                 && d.get(visc).startsWith("thin diesel, ") && d.get(visc).contains(" mPa s, "), "" + d);
             ctx.check("pipe viscosity: none for steam", !s.containsKey(visc), "" + s);
         }
@@ -1932,6 +2058,67 @@ public final class PipeCases {
             // shift-click in a crafting table: the full kit (the rest stays: its plates are another item, so the loop stops)
             var shift = shiftCraft(ctx, PipeKitItem.kit(0, 1008), PipeKitItem.kit(0, 32));
             ctx.check("pipe: shift-click 63 + 2 blocks: a full kit, the block left over stays in the grid", shift.equals("kits [1024] plates 0 grid [16]"), shift);
+            // plates to kits by shift-click, the path the dup took (Lashtear 2026-11-28): every craft takes a plate a slot
+            // and its kit pours into the one before, so 2 x 10 alloy plates are one 20-block kit and nothing more
+            ItemStack a10 = alloy.copyWithCount(10);
+            var bulk = shiftCraft(ctx, a10.copy(), a10.copy());
+            ctx.check("pipe: shift-click 2 slots of 10 alloy plates: one 20-block kit, no plate left", bulk.equals("kits [320] plates 0 grid []"), bulk);
+            var one = alloy.copyWithCount(1);
+            var single = shiftCraft(ctx, one.copy(), alloy.copyWithCount(64));
+            ctx.check("pipe: shift-click a plate and a stack of 64: 65 blocks, a full kit and one block more", single.equals("kits [16, 1024] plates 0 grid []"), single);
+            // kits in a chest merge as it closes; a result slot's kit is no storage and stays
+            var chest = new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, 9, ctx.player().getInventory(),
+                new net.minecraft.world.SimpleContainer(9), 1);
+            chest.getSlot(1).set(PipeKitItem.kit(0, 100));
+            chest.getSlot(5).set(PipeKitItem.kit(1, 60));
+            chest.getSlot(7).set(PipeKitItem.kit(0, 1000));
+            mods.eln.node.voxel.KitItem.closing(ctx.player(), chest.slots);
+            ctx.check("kits merge: a chest's kits of a kind are one as it closes (the rest stays; other tiers apart)",
+                PipeKitItem.length(chest.getSlot(1).getItem()) == 1024 && PipeKitItem.length(chest.getSlot(7).getItem()) == 76 && PipeKitItem.length(chest.getSlot(5).getItem()) == 60,
+                PipeKitItem.length(chest.getSlot(1).getItem()) + " " + PipeKitItem.length(chest.getSlot(7).getItem()));
+            var table = new net.minecraft.world.inventory.CraftingMenu(9, ctx.player().getInventory(),
+                net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
+            table.getSlot(1).set(PipeKitItem.kit(0, 16));
+            table.getSlot(2).set(PipeKitItem.kit(0, 16));
+            table.slotsChanged(table.getSlot(1).container);
+            mods.eln.node.voxel.KitItem.closing(ctx.player(), table.slots);
+            ctx.check("kits merge: a crafting table's result and grid are left alone",
+                PipeKitItem.length(table.getSlot(0).getItem()) == 32 && PipeKitItem.length(table.getSlot(1).getItem()) == 16 && PipeKitItem.length(table.getSlot(2).getItem()) == 16,
+                PipeKitItem.length(table.getSlot(0).getItem()) + " " + PipeKitItem.length(table.getSlot(1).getItem()) + " " + PipeKitItem.length(table.getSlot(2).getItem()));
+            // a kit in a crafting grid isn't topped up in place: by a stack clicked on it, a kit clicked on it, or a kit
+            // shift-clicked toward it. The result shown would stay, and taking it doubled the stacks beside it
+            var fp2 = net.neoforged.neoforge.common.util.FakePlayerFactory.get(ctx.level(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.fromString("e1a0c0de-0000-4000-8000-00000000c0df"), "eln_kit_grid"));
+            fp2.getInventory().clearContent();
+            var grid = new net.minecraft.world.inventory.CraftingMenu(10, fp2.getInventory(),
+                net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
+            grid.getSlot(1).set(PipeKitItem.kit(1, 1008));
+            grid.getSlot(2).set(alloy.copyWithCount(64));
+            grid.slotsChanged(grid.getSlot(1).container);
+            ItemStack inGrid = grid.getSlot(1).getItem(), loose = alloy.copyWithCount(5), other = PipeKitItem.kit(1, 16);
+            var noCarry = net.minecraft.world.entity.SlotAccess.of(() -> ItemStack.EMPTY, x -> { });
+            boolean c1 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, loose, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);
+            boolean c2 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, other, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);
+            boolean c3 = mods.eln.node.voxel.KitItem.pourIntoSlotsOf(grid, other, 1, 10, false);
+            grid.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, fp2);
+            ctx.check("kits merge: a kit in a crafting grid is not topped up in place, and taking the result leaves 63 plates",
+                !c1 && !c2 && !c3 && PipeKitItem.length(other) == 16 && loose.getCount() == 5 && PipeKitItem.length(grid.getCarried()) == 1024
+                    && grid.getSlot(2).getItem().getCount() == 63,
+                c1 + " " + c2 + " " + c3 + " carried " + PipeKitItem.length(grid.getCarried()) + " plates " + grid.getSlot(2).getItem().getCount());
+            grid.setCarried(ItemStack.EMPTY);
+            fp2.getInventory().clearContent();
+            // kit clicked on kit in a chest pours
+            ItemStack held = PipeKitItem.kit(0, 20);
+            boolean c4 = held.getItem().overrideStackedOnOther(held, chest.getSlot(7), net.minecraft.world.inventory.ClickAction.PRIMARY, ctx.player());
+            ctx.check("kits merge: a kit clicked onto a kit in a chest pours into it", c4 && held.isEmpty() && PipeKitItem.length(chest.getSlot(7).getItem()) == 96,
+                c4 + " " + held + " " + PipeKitItem.length(chest.getSlot(7).getItem()));
+            // the Toolbag holds one kit of a kind
+            ItemStack bag = new ItemStack(mods.eln.registry.ElnRegistry.TOOLBAG.get());
+            var bm = mods.eln.node.voxel.ToolbagMenu.forTests(ctx.player().getInventory(), bag, 0);
+            bm.getSlot(0).set(PipeKitItem.kit(0, 48));
+            bm.getSlot(3).set(PipeKitItem.kit(0, 32));
+            ctx.check("kits merge: two kits of a kind put in the Toolbag are one", PipeKitItem.length(bm.getSlot(0).getItem()) == 80 && bm.getSlot(3).getItem().isEmpty()
+                && PipeKitItem.length(mods.eln.node.voxel.ToolbagItem.contents(bag).get(0)) == 80, PipeKitItem.length(bm.getSlot(0).getItem()) + " " + bm.getSlot(3).getItem());
             var unroll = shiftCraft(ctx, PipeKitItem.kit(0, 40));
             ctx.check("pipe: shift-click a 2.5-block kit: 4 plates, half a block stays", unroll.equals("kits [] plates 4 grid [8]"), unroll);
         }

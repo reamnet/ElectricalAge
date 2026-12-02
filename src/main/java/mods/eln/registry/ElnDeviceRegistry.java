@@ -10,6 +10,7 @@ import mods.eln.transparentnode.battery.BatteryDescriptor;
 import mods.eln.transparentnode.solarpanel.SolarPanelDescriptor;
 import mods.eln.ghost.GhostGroup;
 import mods.eln.generic.GenericItemUsingDamageDescriptor;
+import mods.eln.generic.GenericItemUsingDamageDescriptorWithComment;
 import mods.eln.item.LampDescriptor;
 import mods.eln.misc.Direction;
 import mods.eln.sixnode.lampsocket.LampSocketDescriptor;
@@ -346,6 +347,20 @@ public final class ElnDeviceRegistry {
 
             sixNodeItem.addWithoutRegistry(subId + (id << 6), desc); // retired from the tab: recipes take Copper Cable, hands make kits (Baughn 2026-11-07)
 
+        }
+        {
+            // the 1 kV tier (Baughn 2026-11-25, for solar strings): never a six-node cable, only the voxel tier's
+            // descriptor (CablePart.TIERS[KV] finds its mask and render by this name)
+            subId = 20;
+            name = TR_NAME(Type.NONE, "1kV Cable");
+            desc = new ElectricalCableDescriptor(name, new CableRenderDescriptor("eln", "sprites/cable.png", 2.95f, 0.95f),
+                "miaou2", false);
+            desc.setPhysicalConstantLikeNormalCable(KVU, KVP(), 0.025 * 5 / 4 / 20 / 2,
+                KVU * 1.3, KVP() * 1.2,
+                40,
+                cableWarmLimit, -100,
+                cableHeatingTime, cableThermalConductionTao);
+            sixNodeItem.addWithoutRegistry(subId + (id << 6), desc);
         }
     }
 
@@ -1024,7 +1039,8 @@ public final class ElnDeviceRegistry {
         {
             subId = 0;
             completId = subId + (id << 6);
-            element = new GenericItemUsingDamageDescriptor(TR_NAME(Type.NONE, "MultiMeter"));
+            element = new GenericItemUsingDamageDescriptorWithComment(TR_NAME(Type.NONE, "MultiMeter"),
+                new String[]{"Reads electrical values on cables and devices."});
             sharedItem.addElement(completId, element);
             final GenericItemUsingDamageDescriptor multi = element;
             mods.eln.node.MeterItems.multiMeter = st -> Utils.getItemObject(st) == multi;
@@ -1032,7 +1048,8 @@ public final class ElnDeviceRegistry {
         {
             subId = 1;
             completId = subId + (id << 6);
-            element = new GenericItemUsingDamageDescriptor(TR_NAME(Type.NONE, "Thermometer"));
+            element = new GenericItemUsingDamageDescriptorWithComment(TR_NAME(Type.NONE, "Thermometer"),
+                new String[]{"Reads temperature and heat flow on thermal devices."});
             sharedItem.addElement(completId, element);
             final GenericItemUsingDamageDescriptor thermo = element;
             mods.eln.node.MeterItems.thermometer = st -> Utils.getItemObject(st) == thermo;
@@ -1040,7 +1057,8 @@ public final class ElnDeviceRegistry {
         {
             subId = 2;
             completId = subId + (id << 6);
-            element = new GenericItemUsingDamageDescriptor(TR_NAME(Type.NONE, "AllMeter"));
+            element = new GenericItemUsingDamageDescriptorWithComment(TR_NAME(Type.NONE, "AllMeter"),
+                new String[]{"Reads electrical and thermal values on cables and devices."});
             sharedItem.addElement(completId, element);
             final GenericItemUsingDamageDescriptor all = element;
             mods.eln.node.MeterItems.allMeter = st -> Utils.getItemObject(st) == all;

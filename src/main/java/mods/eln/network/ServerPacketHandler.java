@@ -26,7 +26,13 @@ public final class ServerPacketHandler {
     static final double MAX_DISTANCE_SQ = 16 * 16;
 
     public static void register() {
-        ElnNet.serverHandler = (bytes, player) -> player.level().getServer().execute(() -> handle(bytes, player));
+        // (on the server thread already, as payload handlers run: at once, in order with the game packets around it; a
+        // client's route must come before the click it goes with, RouteSync)
+        ElnNet.serverHandler = (bytes, player) -> {
+            var server = player.level().getServer();
+            if (server.isSameThread()) handle(bytes, player);
+            else server.execute(() -> handle(bytes, player));
+        };
     }
 
     public static void handle(byte[] bytes, ServerPlayer player) {
@@ -45,6 +51,10 @@ public final class ServerPacketHandler {
             if (type == Eln.packetAwgPlacementMode) {
                 if (stream.available() != 3) return;
                 mods.eln.node.voxel.AwgPlacementMode.apply(player, stream.readUnsignedShort(), stream.readUnsignedByte());
+                return;
+            }
+            if (type == Eln.packetRouteClick) {
+                mods.eln.node.voxel.RouteSync.receiveClick(player, stream);
                 return;
             }
             if (type == Eln.packetToolbagChoice) {

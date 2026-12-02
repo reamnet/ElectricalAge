@@ -54,12 +54,55 @@ public final class EaUnits {
         return b.length() == 0 ? "gas" : b.toString();
     }
 
+    /** A pressure and what it is of, as Jade and tooltips word it: "2.00 bar of steam" (absolute pressure, Pa). */
+    public static String pressureOf(double pa, String contents) {
+        return mods.eln.i18n.I18N.tr("%1$ bar of %2$", String.format("%.2f", pa / 1e5), contents);
+    }
+
+    /** A node's pressure and what it is of: "2.00 bar of steam" (the devices whose Jade shows temperature apart). */
+    public static String pressureOf(FluidNode n) {
+        return pressureOf(n.P(), contents(n));
+    }
+
+    /**
+     * A vessel's or pipe's pressure rating (Pa), the value only: "20 bar, bursts at 50 bar". A pipe's Jade puts it under
+     * the key "Rated"; tooltips say ratedLine.
+     */
+    public static String rating(double workPa, double burstPa) {
+        return mods.eln.i18n.I18N.tr("%1$ bar, bursts at %2$ bar", String.format("%.0f", workPa / 1e5), String.format("%.0f", burstPa / 1e5));
+    }
+
+    /** rating(work, burst) as a tooltip says it: "Rated 20 bar, bursts at 50 bar" (the tank's, the pipe kit's). */
+    public static String ratedLine(double workPa, double burstPa) {
+        return mods.eln.i18n.I18N.tr("Rated %1$", rating(workPa, burstPa));
+    }
+
+    /** A node's pressure, what it is of and its temperature, Jade's Pressure line: "2.00 bar of steam, 120°C". */
+    public static String pressureLine(FluidNode n) {
+        return pressureOf(n) + ", " + mods.eln.api.Meters.celsius(n.T() - Water.T0);
+    }
+
     /**
      * Everything that makes up more than 1% of a node's volume, by name and compact, liquids in mB and gases in
      * grams: "2.1 g steam, 2.0 B water" (Baughn 2026-11-04, mB his call: Jade named only the gas that made the pressure; one
      * line for every fluid container; buckets from 1000 mB and no "of", Baughn 2026-11-11). A gas's share is its partial pressure's share of the space above the liquid; "empty" if none counts.
      */
     public static String composition(FluidNode n) {
+        return composition(n, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * The least liquid (mB) a container with a Liquid line names in its Contents (composition(n, TRACE_MB)): tanks, the
+     * Still Pot, a tank's item. Under it the Liquid line still counts it (it shows to 0.001 mB).
+     */
+    public static final double TRACE_MB = 0.1;
+
+    /**
+     * As composition(n), and also every liquid of at least minLiquidMb (mB) however small its share: a tank's Contents
+     * then names what its Liquid line counts (Baughn 2026-11-28: a tank read "Liquid: 24 mB" over "Contents: 1.0 g air",
+     * 1% of a 12 B tank being 120 mB).
+     */
+    public static String composition(FluidNode n, double minLiquidMb) {
         SpeciesRegistry reg = SpeciesRegistry.get();
         Flash s = n.state;
         double pSum = 0, vGas = Math.max(0, n.volume - n.liquidVolume());   // (not the flash's floor: a full pipe holds no gas)
@@ -68,7 +111,8 @@ public final class EaUnits {
         for (int id = 0; id < n.speciesBound(); id++) {
             Species sp = reg.byId(id);
             double liq = s.liquid(id), vap = s.vapour(id);
-            if (liq > 0 && liq / sp.rhoL > 0.01 * n.volume) parts.put(sp.displayName(), volume(liq / sp.rhoL * Water.RHO_L / KG_PER_MB_WATER) + " " + sp.displayName());
+            double mb = liq / sp.rhoL * Water.RHO_L / KG_PER_MB_WATER;
+            if (liq > 0 && (liq / sp.rhoL > 0.01 * n.volume || mb >= minLiquidMb)) parts.put(sp.displayName(), volume(mb) + " " + sp.displayName());
             if (vap > 0 && pSum > 0 && vap * sp.r / pSum * vGas > 0.01 * n.volume) {
                 String name = id == SpeciesRegistry.WATER ? "steam" : sp.gas() || liq <= 0 ? sp.displayName() : sp.displayName() + " vapour";
                 parts.put(name, grams(vap * 1000) + " " + name);
@@ -182,26 +226,23 @@ public final class EaUnits {
     }
 
     /**
-     * Put a fluid container's Viscosity line (viscosity(n); none for water or gas only) into its Jade lines: last, or third
-     * if the liquid is thick, so cold residue that won't flow says why without sneaking (Jade shows three lines).
+     * Put a fluid container's Viscosity line (viscosity(n); none for water or gas only) into its Jade lines: a headline
+     * where it stands if a layer is thick, so cold residue that won't flow says why without sneaking; else a detail (the
+     * one rule for every container: tanks, the Still Pot, the Pipe Heater, pipes, pipe sensors).
      */
-    public static void putViscosity(java.util.Map<String, String> info, FluidNode n) {
+    public static void putViscosity(mods.eln.compat.jade.ProbeLines info, FluidNode n) {
+        putViscosity(info, n, true);
+    }
+
+    /** putViscosity(info, n), its detail left out without details (a pipe's Jade builds its details only on request). */
+    public static void putViscosity(mods.eln.compat.jade.ProbeLines info, FluidNode n, boolean details) {
         var layers = layerViscosities(n);
         String v = viscosityLine(layers);
         if (v == null) return;
-        String key = mods.eln.i18n.I18N.tr("Viscosity");
         boolean thick = false;
         for (double[] l : layers) thick |= thick(l[0]);
-        if (!thick || info.size() < 2) {
-            info.put(key, v);
-            return;
-        }
-        var rest = new java.util.LinkedHashMap<String, String>();
-        int i = 0;
-        for (var e : info.entrySet()) if (i++ >= 2) rest.put(e.getKey(), e.getValue());
-        for (String k : rest.keySet()) info.remove(k);
-        info.put(key, v);
-        info.putAll(rest);
+        if (thick) info.headline(mods.eln.i18n.I18N.tr("Viscosity"), v);
+        else if (details) info.detail(mods.eln.i18n.I18N.tr("Viscosity"), v);
     }
 
     /** Two significant figures or so: 0.012, 0.12, 1.2, 12, 120. */

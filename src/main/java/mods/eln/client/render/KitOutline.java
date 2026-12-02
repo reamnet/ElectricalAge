@@ -2,7 +2,6 @@ package mods.eln.client.render;
 
 import mods.eln.node.voxel.KitItem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
@@ -35,6 +34,10 @@ public final class KitOutline {
         for (int i = 0; i < n; i++) l.add(new int[]{in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt()});
         for (int[] b : l)
             if (b[0] > b[3] || b[1] > b[4] || b[2] > b[5]) throw new IOException("Invalid route preview bounds");
+        // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old;
+        // decided by the plan and kit now, not the preview's last tick: after a lay the server's outline is current)
+        var p = Minecraft.getInstance().player;
+        if (p != null && mods.eln.node.voxel.ClientRoutePreview.owns(p, mods.eln.client.RouteClient.plan())) return;
         state = k;
         boxes = l;
         // (the route debug kit: say when this outline is first drawn; RouteDebug)
@@ -42,6 +45,12 @@ public final class KitOutline {
     }
 
     private static volatile long debugArrived;
+
+    /** The client's own preview (RoutePreviewClient): state as read(), boxes in world voxels. */
+    public static void show(int k, List<int[]> bs) {
+        state = k;
+        boxes = List.copyOf(bs);
+    }
 
     public static void onExtract(ExtractBlockOutlineRenderStateEvent e) {
         var player = Minecraft.getInstance().player;

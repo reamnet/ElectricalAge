@@ -59,10 +59,16 @@ public final class DevicePreview {
         }
     }
 
+    /** Does this device item show where a click would put it: one that goes anywhere, but the retired pipe sensor
+     *  devices' items (they fit a sensor on a pipe now: SixNodeItem.useOn). */
+    static boolean previews(SixNodeItem item) {
+        return item.descriptor.placeAnywhere() && !(item.descriptor instanceof mods.eln.sixnode.pipetransmitter.PipeTransmitterDescriptor);
+    }
+
     /** The preview for the device in p's main hand, turned `turn` quarters clockwise from the player's facing. */
     static Shown compute(ServerPlayer p, int turn) {
         if (!(p.level() instanceof ServerLevel level)) return Shown.NONE;
-        if (p.getMainHandItem().getItem() instanceof SixNodeItem item && item.descriptor.placeAnywhere() && CableConverter.convertOnLoad
+        if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
             && p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var face = bh.getDirection();
             BlockPos pos = bh.getBlockPos().relative(face);
@@ -71,7 +77,7 @@ public final class DevicePreview {
             if (level.getBlockState(bh.getBlockPos()).getBlock() instanceof VoxelNodeBlock) {
                 pos = bh.getBlockPos();
                 if (level.getBlockEntity(pos) instanceof VoxelNodeEntity ve && ve.getNode() instanceof VoxelNode v)
-                    side = v.placeFace(face, h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
+                    side = v.placeFace(face, v.aimed(VoxelNode.eyeOf(p), h));
             }
             var front = turned(item.descriptor.getFrontFromPlace(side, p), turn);
             int[] o = VoxelNode.snap(item.descriptor, side, front, h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
@@ -160,14 +166,13 @@ public final class DevicePreview {
      * that turns it.
      */
     public static void wrenchPressed(Player pl) {
-        if (!(pl instanceof ServerPlayer p) || !(p.getMainHandItem().getItem() instanceof SixNodeItem item) || !item.descriptor.placeAnywhere()
+        if (!(pl instanceof ServerPlayer p) || !(p.getMainHandItem().getItem() instanceof SixNodeItem item) || !previews(item)
             || !CableConverter.convertOnLoad) return;
         if (p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = bh.getBlockPos();
             var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, p.level()));
             if (n instanceof VoxelNode v) {
-                var h = bh.getLocation();
-                if (v.elementAt(h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ(), 0) >= 0) return;
+                if (v.aimed(VoxelNode.eyeOf(p), bh.getLocation()).element() >= 0) return;   // (a device there: the click is on it)
             } else if (n != null) return;   // (a machine or six-node block: C + click turns it)
         }
         int was = turn(p, p.getMainHandItem());
@@ -184,7 +189,7 @@ public final class DevicePreview {
             }
             if (!found && now.ok()) {
                 to = was;   // (it stays as it fits, as a placed device does)
-                p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("No other way round fits here"));
+                p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("No other orientation fits")));
             }
         }
         TURN.put(p.getUUID(), new int[]{item.descriptor.parentItemDamage, Math.floorMod(to, 4)});

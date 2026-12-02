@@ -26,8 +26,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -49,7 +49,13 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
     /** Client: the ids of the cabin's walls (negative: the server's are positive). */
     static final java.util.concurrent.atomic.AtomicInteger CLIENT_PART_IDS = new java.util.concurrent.atomic.AtomicInteger();
     /** Client: the cars in the client's level (the carry ticks them). */
-    public static final Set<ElevatorCar> CLIENT = Collections.newSetFromMap(new WeakHashMap<>());
+    /**
+     * The cars a client has (CarCarry steps them). By identity: Entity's equals and hashCode are its id, and a car left
+     * here from before a relog (a disconnect removes no entities) had the same id as the car the new session spawned, so
+     * the new one was never added and froze on that client (AdventurAgent 2026-11-26). CarCarry drops cars of a level
+     * gone.
+     */
+    public static final Set<ElevatorCar> CLIENT = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Where position 0 is (the plate's bottom centre), the axis it moves along, the side its rail is on. */
     public Vec3 origin;
@@ -63,19 +69,35 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
     public @Nullable BlockPos head;
     int checkIn = 40;
     public final ElevatorPanel panel;
-    /** The cabin's back wall (on the rail side), its left and right walls, and its roof; the front is open. */
+    /** The cabin's back wall (on the rail side), its left and right walls, and its roof; the front is open. Then a ring
+     *  of thin posts on the plate's rim for a round cabin (round()): which are solid depends on the cabin. */
     public final CabinWall[] walls;
+
+    /**
+     * A round cabin's posts (track B, Baughn 2026-11-27: round cabins on curved tracks; posts and a radial limit tried on a
+     * client, AdventurAgent 2026-11-27): how many, on what radius (m, to their centres: the plate's rim), half their width; the door: posts within this angle of
+     * "out" (away from the rail) open while the car stands at a stop. Inside, riders meet the radial limit (ROUND_IN), not
+     * the posts (whose inner edge is there): the posts keep others out and stop reaching through the wall.
+     */
+    public static final int POSTS = 24;
+    public static final double POST_R = HALF - 0.03, POST_HALF = 0.03, DOOR_HALF_ANGLE = Math.toRadians(40);
+    /** A round cabin's inside radius (m) for the radial limit: the plate's half width less a wall. */
+    public static final double ROUND_IN = HALF - WALL;
 
     public ElevatorCar(EntityType<? extends ElevatorCar> type, Level level) {
         super(type, level);
         // (on the server the panel, an Entity, takes its own id from the level's entity counter, so no other entity
         // ever has it; a client learns it from the spawn packet: recreateFromPacket)
         panel = new ElevatorPanel(this);
-        walls = new CabinWall[]{
+        walls = new CabinWall[4 + POSTS];
+        CabinWall[] sides = {
             new CabinWall(this, -HALF, HALF, THICK, CABIN - WALL, -HALF, -HALF + WALL),
             new CabinWall(this, -HALF, -HALF + WALL, THICK, CABIN - WALL, -HALF + WALL, HALF),
             new CabinWall(this, HALF - WALL, HALF, THICK, CABIN - WALL, -HALF + WALL, HALF),
-            new CabinWall(this, -HALF, HALF, CABIN - WALL, CABIN, -HALF, HALF)};
+            new CabinWall(this, -HALF, HALF, CABIN - WALL, CABIN, -HALF, HALF),
+        };
+        System.arraycopy(sides, 0, walls, 0, 4);
+        for (int k = 0; k < POSTS; k++) walls[4 + k] = post(k);
         // (a client level gives no entity ids, and its part list compares parts by id: without one, the car leaving
         // the client threw and disconnected it, AdventurAgent 2026-11-05. Nothing is sent to a wall, so a client-only
         // id, below every id a server gives, will do.)
@@ -84,11 +106,98 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
         blocksBuilding = true;
     }
 
+    /** Ring post k, at world angle k/POSTS of a turn from +x (a cylinder looks the same at any heading: the posts never turn). */
+    private CabinWall post(int k) {
+        double th = 2 * Math.PI * k / POSTS, x = POST_R * Math.cos(th), z = POST_R * Math.sin(th);
+        return CabinWall.post(this, x, z, th);
+    }
+
+    /** A round cabin: on a laid track that isn't one straight run along a block axis (Baughn: walled cabins keep to those). */
+    public boolean round() {
+        return track != null && !track.axisAligned();
+    }
+
+    /** Where it is along its path now (by the drive's clock on the server, its own on a client); NaN without a segment. */
+    public double posNow() {
+        if (segment == null) return Double.NaN;
+        return segment.position(level().isClientSide() ? clientT : serverNow - segment.startTick());
+    }
+
+    /** The horizontal unit to the left of travel at s (railSide's side when the path runs straight up or down). */
+    Vec3 left(double s) {
+        var p = path();
+        Vec3 t = p == null ? Vec3.ZERO : p.tangent(s);
+        double h = Math.sqrt(t.x * t.x + t.z * t.z);
+        if (h < 1e-6) return new Vec3(railSide.getStepX(), 0, railSide.getStepZ());
+        return new Vec3(t.z / h, 0, -t.x / h);
+    }
+
+    /** +1 if the rail is to the left of travel, -1 if to the right: the side of the drive at the start. */
+    double railSign() {
+        Vec3 l = left(0);
+        return l.x * railSide.getStepX() + l.z * railSide.getStepZ() < -1e-6 ? -1 : 1;
+    }
+
+    /** The horizontal unit from the car's centre towards its rail at s. */
+    public Vec3 towardRail(double s) {
+        return left(s).scale(railSign());
+    }
+
+    /** Is the round cabin's door open: it stands still at one of its track's stops (not where a fault or a stall left it)? */
+    public boolean doorOpen() {
+        if (!stopped()) return false;
+        if (!(path() instanceof mods.eln.robotics.motion.TrackPath t)) return true;
+        double s = posNow();
+        return !Double.isNaN(s) && mods.eln.robotics.motion.Stations.atStop(s, t.stops());
+    }
+
+    /** Does it run on a laid track (whose rail it draws)? */
+    public boolean onTrack() {
+        return track != null;
+    }
+
     // ---- where it is
 
-    /** The plate's bottom centre at position s along the axis. */
+    /** Its drive's laid track (track B: TrackPayload on clients), or null: it runs on the rail's straight path. */
+    private mods.eln.robotics.motion.@Nullable TrackPath track;
+    private @Nullable List<Vec3> trackPoints;
+    private boolean @Nullable [] trackStops;
+    /** The lists it was last given (setTrack: unchanged, nothing to build). */
+    private @Nullable List<Vec3> trackSource;
+    private boolean @Nullable [] trackStopsSource;
+
+    /** Run on this track (points in blocks, stops), or on the rail again (null). */
+    public void setTrack(@Nullable List<Vec3> points, boolean @Nullable [] stops) {
+        if (points == trackSource && stops == trackStopsSource) return;   // (the drive hands it the same lists every tick)
+        trackSource = points;
+        trackStopsSource = stops;
+        trackPoints = points == null ? null : List.copyOf(points);
+        trackStops = stops == null ? null : stops.clone();
+        track = null;
+        if (points != null && stops != null) {
+            try {
+                track = mods.eln.node.voxel.TrackPlacer.build(points, stops).path();
+            } catch (IllegalArgumentException ex) {
+                trackPoints = null;
+                trackStops = null;
+            }
+        }
+    }
+
+    /** Its path (its track, else a straight one from origin along axis, as its payload gives), or null before it has one. */
+    public mods.eln.robotics.motion.@Nullable Path path() {
+        if (track != null) return track;
+        if (origin == null) return null;
+        if (path == null || !path.origin().equals(origin) || path.axis() != axis)
+            path = new mods.eln.robotics.motion.StraightPath(origin, axis, Double.POSITIVE_INFINITY);
+        return path;
+    }
+
+    private mods.eln.robotics.motion.StraightPath path;
+
+    /** The plate's bottom centre at position s along its path. */
     public Vec3 at(double s) {
-        return origin.add(axis.getStepX() * s, axis.getStepY() * s, axis.getStepZ() * s);
+        return path().at(s);
     }
 
     /** The plate's box at position s. */
@@ -141,6 +250,11 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
         return segment == null || origin == null ? null : SegmentPayload.of(getId(), origin, axis, railSide, segment, serverNow);
     }
 
+    /** Server: send its track to everyone who sees it (it changed). */
+    void broadcastTrack() {
+        if (level() instanceof ServerLevel) PacketDistributor.sendToPlayersTrackingEntity(this, TrackPayload.of(getId(), trackPoints, trackStops));
+    }
+
     /** Server: send its motion to everyone who sees it. */
     void broadcast() {
         SegmentPayload p = payload();
@@ -150,6 +264,7 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
     @Override
     public void sendPairingData(ServerPlayer player, Consumer<CustomPacketPayload> bundle) {
         super.sendPairingData(player, bundle);
+        if (trackPoints != null) bundle.accept(TrackPayload.of(getId(), trackPoints, trackStops));   // (the track before the motion on it)
         SegmentPayload p = payload();
         if (p != null) bundle.accept(p);   // (after the spawn packet, in the same bundle: joiners see the move)
     }
@@ -166,6 +281,7 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
     @Override
     public void tick() {
         // no physics, no vanilla motion: the drive places it (server), the client's carry does (client)
+        for (CabinWall w : walls) w.follow();   // (a round cabin's door posts open and close as it stops and starts)
         if (!level().isClientSide() && --checkIn <= 0) {
             checkIn = 40;
             if (owner() == null) discard();   // (its drive is gone, or has another car)
@@ -198,6 +314,7 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
         SynchedEntityData.defineId(ElevatorCar.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
     static final net.minecraft.network.syncher.EntityDataAccessor<Integer> PANEL_LIT =
         SynchedEntityData.defineId(ElevatorCar.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+
     public static final int PANEL_NONE = 0, PANEL_BUTTON = 1, PANEL_LIGHT = 2;
 
     /** Server: show the panel's slots (kinds) and lamps (a lit bit each). */
@@ -271,7 +388,10 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
 
     @Override
     public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
-        return new net.neoforged.neoforge.entity.PartEntity<?>[]{panel, walls[0], walls[1], walls[2], walls[3]};
+        var parts = new net.neoforged.neoforge.entity.PartEntity<?>[walls.length + 1];
+        parts[0] = panel;
+        System.arraycopy(walls, 0, parts, 1, walls.length);
+        return parts;
     }
 
     /**
@@ -333,9 +453,8 @@ public class ElevatorCar extends Entity implements mods.eln.introspect.Describab
         motion(r, clientT);
         if (segment != null && origin != null) {
             // where the entity really stands against where its segment says (the carry and interpolation must not drift)
-            Vec3 d = position().subtract(origin);
-            double along = d.x * axis.getStepX() + d.y * axis.getStepY() + d.z * axis.getStepZ();
-            r.client().num("entity_offset", along - segment.position(clientT), mods.eln.introspect.Unit.M);
+            double s0 = segment.position(clientT);
+            r.client().num("entity_offset", path().along(position(), s0) - s0, mods.eln.introspect.Unit.M);
         }
     }
 

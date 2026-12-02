@@ -40,6 +40,13 @@ public final class VoxelGeometry {
         Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy"), Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy")};
     static final int SIDES = 12;
 
+    /**
+     * A plain light sprite (near white, a little grain) for the parts that must read in their own colour: every other
+     * part is tinted onto the pipe's metal (about 45 % grey), where the gauge's white dial read mid grey in play
+     * (Baughn 2026-11-29: a white texture). The dial, the needle, the fittings' pins and the sensors' reading bands.
+     */
+    public static final Identifier PLAIN = Identifier.fromNamespaceAndPath("eln", "block/fitting_plain");
+
     /** A burnt cable's texture: charred insulation with ember cracks, untinted (Baughn 2026-11-11: a failed cable must
      *  look obviously failed; the old scorched-brown tint matched the 48 V cable's brown). */
     public static final Identifier BURNT = Identifier.fromNamespaceAndPath("eln", "block/cable/burnt");
@@ -47,6 +54,8 @@ public final class VoxelGeometry {
     /** The cable texture of a tier (the six-node cable's, copied onto the block atlas: textures/block/cable/). */
     public static Identifier cableSprite(int tier) {
         if (CablePart.TIERS[tier].thermal()) return Identifier.fromNamespaceAndPath("eln", "block/cable/thermal");
+        // the 1 kV tier: a red and black twist, in its own colours (Baughn 2026-11-25)
+        if (CableSpec.twisted(tier)) return Identifier.fromNamespaceAndPath("eln", "block/cable/cable1kv");
         return Identifier.fromNamespaceAndPath("eln", CablePart.TIERS[tier].height() > 1 && CablePart.TIERS[tier].name().startsWith("Very")
             ? "block/cable/cablevhv" : "block/cable/cable");
     }
@@ -133,7 +142,7 @@ public final class VoxelGeometry {
     /**
      * A splice round cable b at point e of its centre line: a slim band half a voxel proud of the cable, 3 voxels long,
      * in the cable's own colour (Baughn 2026-11-12: the brass sleeves, a voxel over the cable and overlapping where
-     * branches met, looked ugly). One per point.
+     * branches met, looked ugly); on the 1 kV cable's twist, brass (its own pattern hid it). One per point.
      */
     static void sleeve(Model m, CablePart b, int[] e) {
         int n = CablePart.normalAxis(b.face);
@@ -167,7 +176,14 @@ public final class VoxelGeometry {
             hi[n] = bx[n + 3] - 0.05;
         }
         int argb = b.burnt != null ? 0xFFFFFFFF : b.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(b);
-        boxD(m, lo, hi, b.burnt != null ? BURNT : cableSprite(b.tier)).named("cable splice").argb(argb);
+        Identifier sprite = b.burnt != null ? BURNT : cableSprite(b.tier);
+        if (b.burnt == null && CableSpec.twisted(b.tier)) {
+            // on a twisted jacket a sleeve of its own pattern hardly shows: a brass band, so a joint is told from a cable
+            // merely lying past at a glance (Baughn: a test of the look for cables lying on each other)
+            sprite = cableSprite(1);
+            argb = rgb(0.86f, 0.66f, 0.26f);
+        }
+        boxD(m, lo, hi, sprite).named("cable splice").argb(argb);
     }
 
     static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes) {
@@ -203,10 +219,11 @@ public final class VoxelGeometry {
     // --- the parts ---
 
     /**
-     * A flat arrow lying on a face at height top on the stem axis: a shaft along axis from behind c to its middle, then a
-     * head of three steps narrowing toward flow's side (px; 0.5 px proud of the face).
+     * A flat arrow lying on a face at height top on the normal axis, facing out along it (out: +1, or -1 toward -axis): a
+     * shaft along axis from behind c to its middle, then a head of three steps narrowing toward flow's side, centred on
+     * c across (px; 0.5 px proud of the face; widths times scale).
      */
-    static void arrow(Model m, int axis, int side, int stem, double[] c, int flow, double top) {
+    static void arrow(Model m, int axis, int across, int normal, int out, double[] c, int flow, double top, double scale) {
         double[][] seg = {{-1.8, 0, 0.35}, {0, 0.6, 1.8}, {0.6, 1.2, 1.2}, {1.2, 1.8, 0.6}};   // (from, to along the flow; half width)
         String[] name = {"flow arrow shaft", "flow arrow head", "flow arrow head 2", "flow arrow tip"};
         for (int i = 0; i < seg.length; i++) {
@@ -214,42 +231,52 @@ public final class VoxelGeometry {
             double a0 = c[axis] + flow * seg[i][0], a1 = c[axis] + flow * seg[i][1];
             lo[axis] = Math.min(a0, a1);
             hi[axis] = Math.max(a0, a1);
-            lo[side] = c[side] - seg[i][2];
-            hi[side] = c[side] + seg[i][2];
-            lo[stem] = top;
-            hi[stem] = top + 0.5;
+            lo[across] = c[across] - seg[i][2] * scale;
+            hi[across] = c[across] + seg[i][2] * scale;
+            lo[normal] = Math.min(top, top + out * 0.5);
+            hi[normal] = Math.max(top, top + out * 0.5);
             boxD(m, lo, hi, PIPE[0]).named(name[i]).rgb(0.85f, 0.85f, 0.2f);
         }
+    }
+
+    /** A box from a to b along axis (either order), lo..hi across it. */
+    static double[][] span(int axis, double a, double b, double[] lo, double[] hi) {
+        lo[axis] = Math.min(a, b);
+        hi[axis] = Math.max(a, b);
+        return new double[][]{lo, hi};
     }
 
     /**
      * A gate valve: a body round the pipe, a stem, and a round handwheel wider than the pipe (Baughn: they looked like
      * buttons); the wheel red when shut, green when open. The control valve has a square actuator, the pressure valve a
-     * dome and a nub showing its flow.
+     * dome and a nub showing its flow. All toward its head (ValvePart.head), and a control or pressure valve's signal pin
+     * past it (pin; the pinned pressure valve's flow arrows on the dome's flanks, the pin standing on its top).
      */
     static void valve(Model m, ValvePart v) {
         int h = v.bore / 2 + 1, r = v.wheel(), s = v.reach();
         double[] c = {v.x, v.y, v.z};
         int[] o = others(v.axis);
         tube(m, v.axis, c[o[0]], c[o[1]], h, c[v.axis] - h, c[v.axis] + h, PIPE[0]).named("valve body").rgb(0.45f, 0.45f, 0.5f);
-        int stem = v.axis == 1 ? 0 : 1;   // (the stem's axis: up, or along x for a vertical pipe)
+        int stem = CableRouter.axis(v.head), sg = v.head % 2 == 1 ? 1 : -1;   // (the stem's axis and way: up, or east on an upright pipe, until turned)
         int[] so = others(stem);
-        tube(m, stem, c[so[0]], c[so[1]], 0.75, c[stem] + h - 0.5, c[stem] + s, PIPE[0]).named("valve stem").rgb(0.45f, 0.45f, 0.5f);
+        double s0 = c[stem] + sg * (h - 0.5), s1 = c[stem] + sg * s;
+        tube(m, stem, c[so[0]], c[so[1]], 0.75, Math.min(s0, s1), Math.max(s0, s1), PIPE[0]).named("valve stem").rgb(0.45f, 0.45f, 0.5f);
         // (the control and throttle valves: red shut, through yellow, to green open)
         float op = (float) (v.mode == ValvePart.ON_OFF ? (v.open ? 1 : 0) : v.opening());
         int shown = rgb(0.8f - 0.5f * op, 0.2f + 0.55f * op, 0.15f + 0.15f * op);
-        double plane = c[stem] + s;
+        double plane = c[stem] + sg * s;
+        boolean pinned = v.pin() != null;
         if (v.mode == ValvePart.PRESSURE) {
             // the pressure valve: a dome actuator (brass relieving, steel reducing) and a nub on the body's downstream
             // side showing its flow (Baughn 2026-10-29)
+            double dome = 1.5;
             double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane;
-            hi[stem] = plane + 1.5;
+            span(stem, plane, plane + sg * dome, lo, hi);
             lo[so[0]] = c[so[0]] - 2;
             hi[so[0]] = c[so[0]] + 2;
             lo[so[1]] = c[so[1]] - 2;
             hi[so[1]] = c[so[1]] + 2;
-            boxD(m, lo, hi, PIPE[0]).named("pressure dome").argb(v.pmode == ValvePart.RELIEF ? rgb(0.75f, 0.6f, 0.25f) : rgb(0.6f, 0.62f, 0.68f));
+            Solid d = boxD(m, lo, hi, PIPE[0]).named("pressure dome").argb(v.pmode == ValvePart.RELIEF ? rgb(0.75f, 0.6f, 0.25f) : rgb(0.6f, 0.62f, 0.68f));
             double[] nlo = new double[3], nhi = new double[3];
             double tip = c[v.axis] + v.flow * (h + 1);
             int side = so[0] == v.axis ? so[1] : so[0];
@@ -257,39 +284,73 @@ public final class VoxelGeometry {
             nhi[v.axis] = Math.max(c[v.axis] + v.flow * h, tip);
             nlo[side] = c[side] - 0.75;
             nhi[side] = c[side] + 0.75;
-            nlo[stem] = c[stem] + h - 1.5;
-            nhi[stem] = c[stem] + h;
+            span(stem, c[stem] + sg * (h - 1.5), c[stem] + sg * h, nlo, nhi);
             boxD(m, nlo, nhi, PIPE[0]).named("flow nub").rgb(0.85f, 0.85f, 0.2f);
             // and an arrow on the dome's top along the pipe (Baughn 2026-11-15: the nub, a 1.5 px tab under the dome,
-            // showed no direction to a player; the tooltip says "one way along its arrow")
-            arrow(m, v.axis, side, stem, c, v.flow, plane + 1.5);
+            // showed no direction to a player; the tooltip says "one way along its arrow"); with a pin standing there, a
+            // narrower one on each of the dome's flanks
+            if (!pinned) arrow(m, v.axis, side, stem, sg, c, v.flow, plane + sg * dome, 1);
+            else {
+                double[] mid = c.clone();
+                mid[stem] = plane + sg * dome / 2;
+                for (int f = -1; f <= 1; f += 2) arrow(m, v.axis, stem, side, f, mid, v.flow, c[side] + f * 2, dome / 2 / 1.8 * 0.9);
+                m.abut(pin(m, v, plane + sg * dome), d);
+            }
             return;
         }
         if (v.mode == ValvePart.CONTROL) {
-            // an actuator: a square box on the stem, coloured by the opening (its signal: a cable laid into the block)
-            double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane;
-            hi[stem] = plane + 1;
-            lo[so[0]] = c[so[0]] - 2;
-            hi[so[0]] = c[so[0]] + 2;
-            lo[so[1]] = c[so[1]] - 2;
-            hi[so[1]] = c[so[1]] + 2;
-            boxD(m, lo, hi, PIPE[0]).named("actuator").argb(shown);
+            // a diaphragm actuator (plan #653 step 3): a "pancake" of two shallow cones back to back on a yoke of two posts
+            // either side of the stem, coloured by the opening (its signal: on its pin); inside the disc's box
+            Local l = new Local(c, v.axis, v.head);
+            Solid lower = l.frustum(m, 'h', 0, 0, 0, 1.2, 2, s, s + 0.45, 12).named("actuator diaphragm").argb(shown);
+            Solid upper = l.frustum(m, 'h', 0, 0, 0, 2, 1.0, s + 0.45, s + 1, 12).named("actuator cover").argb(shown);
+            // (no caps where the two meet: they'd lie in one plane, hidden)
+            double seam = l.world(l.ha, 0, s + 0.45, 0);
+            for (Solid half : List.of(lower, upper)) {
+                Frustum fr = (Frustum) half;
+                fr.open(fr.a0 == seam, fr.a1 == seam);
+            }
+            for (int k = -1; k <= 1; k += 2)
+                m.abut(l.box(m, k * 0.95, k * 0.75, h - 0.3, s, -0.25, 0.25).named("actuator yoke " + (k < 0 ? "a" : "b")).rgb(0.45f, 0.45f, 0.5f), lower);
+            m.abut(upper, lower);
+            if (pinned) m.abut(pin(m, v, plane + sg), upper);
             return;
         }
         // the rim: a ring (AdventurAgent: 16 cubes read as beads); two spokes across
-        Ring rim = m.add(new Ring(stem, c[so[0]], c[so[1]], r - 1.1, r, plane, plane + 1, 16));
+        Ring rim = m.add(new Ring(stem, c[so[0]], c[so[1]], r - 1.1, r, Math.min(plane, plane + sg), Math.max(plane, plane + sg), 16));
         rim.named("handwheel").material(PIPE[0]).argb(shown).uv(RING_UV);
         for (int a = 0; a < 2; a++) {
             double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane + 0.2;
-            hi[stem] = plane + 0.8;
+            span(stem, plane + sg * 0.2, plane + sg * 0.8, lo, hi);
             lo[so[a]] = c[so[a]] - r + 0.5;
             hi[so[a]] = c[so[a]] + r - 0.5;
             lo[so[1 - a]] = c[so[1 - a]] - 0.4;
             hi[so[1 - a]] = c[so[1 - a]] + 0.4;
             boxD(m, lo, hi, PIPE[0]).named("spoke " + a).argb(shown);
         }
+    }
+
+    /**
+     * A signal pin's half width as drawn (px): well under its box's (the pick and contact boxes keep their size), so it
+     * reads as a thin stub on the head (Baughn 2026-11-29: thinner; a device's pins are drawn on their own, PinBox).
+     */
+    static final double PIN_HALF = 0.5;
+
+    /**
+     * A fitting's signal pin (SignalFitting.pin): a stub in the device pins' signal colour (PinBox.SIGNAL_RGB) from
+     * where its head is drawn to end (from, on the head's axis) to the pin's tip.
+     */
+    static Solid pin(Model m, SignalFitting f, double from) {
+        int[] tip = f.pin()[0];
+        int ax = CableRouter.axis(f.head());
+        double[] lo = new double[3], hi = new double[3];
+        for (int i = 0; i < 3; i++) {
+            lo[i] = tip[i] - PIN_HALF;
+            hi[i] = tip[i] + PIN_HALF;
+        }
+        span(ax, from, tip[ax], lo, hi);
+        float[] rgb = mods.eln.node.six.PinBox.SIGNAL_RGB;
+        return boxD(m, lo, hi, PLAIN).named("signal pin").rgb(rgb[0], rgb[1], rgb[2]);
     }
 
     /** The drawn radius of the pipe a fitting sits on (the one through its point), or the narrowest of its grid width. */
@@ -335,46 +396,182 @@ public final class VoxelGeometry {
     /**
      * The safety valve: a brass body standing on the pipe (from its axis, so it meets the round surface), a red cap
      * stacked on the body (Argon/Baughn 2026-10-30: the old cap ended in the body's top plane and z-fought), sized to the
-     * pipe as drawn.
+     * pipe as drawn. On a pipe's upper end: endValve.
      */
     static void safetyValve(Model m, SafetyValvePart sv, List<VoxelPart> parts) {
         double rp = pipeRadius(parts, sv.x, sv.y, sv.z, sv.bore), s = fittingScale(rp);
         int ax = outletAxis(sv.outlet), dir = sv.outlet % 2 == 1 ? 1 : -1;
         double[] c = {sv.x, sv.y, sv.z};
         int[] o = others(ax);
+        if (sv.end) {
+            endValve(m, sv, parts, rp, s);
+            return;
+        }
         double base = c[ax], top = base + dir * (rp + 3 * s), end = top + dir * s;
         Solid body = tube(m, ax, c[o[0]], c[o[1]], 1.4 * s, Math.min(base, top), Math.max(base, top), PIPE[0]).named("safety valve body").rgb(0.8f, 0.6f, 0.3f);
         // (a purge valve's cap is blue: Baughn 2026-11-10; a breather's green, as its icon's hood)
         Solid cap = tube(m, ax, c[o[0]], c[o[1]], 2 * s, Math.min(top, end), Math.max(top, end), PIPE[0]).named("safety valve cap");
         if (sv.breather) cap.rgb(0.2f, 0.6f, 0.25f);
         else cap.rgb(sv.purge ? 0.2f : 0.75f, sv.purge ? 0.4f : 0.15f, sv.purge ? 0.8f : 0.12f);
-        Solid pipe = pipeUnder(m, pipeAxis(parts, sv.x, sv.y, sv.z, ax), c, rp);
         Solid hit = box(m, sv.boxes().get(0), null).named("safety valve hitbox").ghost();
+        Solid pipe = pipeUnder(m, pipeAxis(parts, sv.x, sv.y, sv.z, ax), c, rp);
         m.attach(body, pipe, rp).abut(body, cap).within(cap, hit).disjoint(cap, pipe)
             .ratio("safety valve cap radius / pipe radius", 2 * s / rp, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / rp, 0.4, 1.5);
     }
 
     /**
-     * The pipe sensor (Baughn 2026-10-27): a stem (steel for pressure, copper for temperature, blue for steam quality)
-     * standing on the pipe, and a dial stacked on it whose face goes green to red with the reading's share of full
-     * scale; sized to the pipe as drawn, as the safety valve.
+     * The safety valve on a pipe's upper end (SafetyValvePart.end; Baughn 2026-11-28): the same body and cap in line with
+     * the pipe, standing where the valve's box starts, half the pipe's grid width over its last point, and exactly as
+     * tall as the box (SafetyValvePart.endHeight), so what is seen of the valve is what is picked as the valve. The
+     * pipe is drawn only to its last point: a collar of its own look carries it up to the body's foot, inside the
+     * pipe's box, where the crosshair reads the pipe.
+     */
+    static void endValve(Model m, SafetyValvePart sv, List<VoxelPart> parts, double rp, double s) {
+        int tier = 0;
+        for (VoxelPart p : parts) if (p instanceof PipePart pipe && pipe.passes(sv.x, sv.y, sv.z)) tier = pipe.tier;
+        double foot = sv.y + sv.bore / 2.0, top = foot + SafetyValvePart.endHeight(sv.bore), neck = top - s;
+        Solid collar = tube(m, 1, sv.x, sv.z, rp, sv.y, foot, PIPE[tier]).named("pipe end");
+        Solid body = tube(m, 1, sv.x, sv.z, 1.4 * s, foot, neck, PIPE[0]).named("safety valve body").rgb(0.8f, 0.6f, 0.3f);
+        Solid cap = tube(m, 1, sv.x, sv.z, 2 * s, neck, top, PIPE[0]).named("safety valve cap");
+        if (sv.breather) cap.rgb(0.2f, 0.6f, 0.25f);
+        else cap.rgb(sv.purge ? 0.2f : 0.75f, sv.purge ? 0.4f : 0.15f, sv.purge ? 0.8f : 0.12f);
+        Solid hit = box(m, sv.boxes().get(0), null).named("safety valve hitbox").ghost();
+        boolean bodyNarrower = 1.4 * s <= rp;
+        m.abut(bodyNarrower ? body : collar, bodyNarrower ? collar : body).abut(body, cap).within(cap, hit).within(body, hit).disjoint(cap, collar)
+            .ratio("safety valve cap radius / pipe radius", 2 * s / rp, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / rp, 0.4, 1.5);
+    }
+
+    /**
+     * A fitting's own frame (plan #653 step 3): coordinates along the pipe (p), out along the head (h, from the pipe's
+     * axis toward the head's way) and across both (w), round the fitting's point; solids built in it land on the block's
+     * axes (no rotation: boxes and cylinders stay axis-aligned, as the checker likes them).
+     */
+    static final class Local {
+        final double[] c;
+        final int pa, ha, wa, sg;
+
+        Local(double[] c, int pipeAxis, int head) {
+            this.c = c;
+            this.pa = pipeAxis;
+            this.ha = CableRouter.axis(head);
+            this.wa = 3 - pipeAxis - ha;
+            this.sg = head % 2 == 1 ? 1 : -1;
+        }
+
+        /** The world coordinate on axis a of a point (p, h, w). */
+        double world(int a, double p, double h, double w) {
+            return a == pa ? c[a] + p : a == ha ? c[a] + sg * h : c[a] + w;
+        }
+
+        /** A box from (p0, h0, w0) to (p1, h1, w1). */
+        Solid box(Model m, double p0, double p1, double h0, double h1, double w0, double w1) {
+            double[] lo = new double[3], hi = new double[3];
+            for (int a = 0; a < 3; a++) {
+                double u = world(a, p0, h0, w0), v = world(a, p1, h1, w1);
+                lo[a] = Math.min(u, v);
+                hi[a] = Math.max(u, v);
+            }
+            return boxD(m, lo, hi, PIPE[0]);
+        }
+
+        /** A frustum along the local axis along ('p', 'h' or 'w'), centred at (p, h, w) across it, r0 at a0 and r1 at a1
+         *  (local coordinates along it), sides corners (phase 0.5: flats facing the axes). */
+        Solid frustum(Model m, char along, double p, double h, double w, double r0, double r1, double a0, double a1, int sides) {
+            int ax = along == 'p' ? pa : along == 'h' ? ha : wa;
+            int[] o = others(ax);
+            double[] at = {world(0, p, h, w), world(1, p, h, w), world(2, p, h, w)};
+            double b0 = along == 'p' ? world(ax, a0, h, w) : along == 'h' ? world(ax, p, a0, w) : world(ax, p, h, a0);
+            double b1 = along == 'p' ? world(ax, a1, h, w) : along == 'h' ? world(ax, p, a1, w) : world(ax, p, h, a1);
+            Frustum f = b0 <= b1 ? new Frustum(ax, at[o[0]], at[o[1]], r0, r1, b0, b1, sides, 0.5) : new Frustum(ax, at[o[0]], at[o[1]], r1, r0, b1, b0, sides, 0.5);
+            return m.add(f).material(PIPE[0]).uv(TUBE_UV).culled();
+        }
+
+        Solid cylinder(Model m, char along, double p, double h, double w, double r, double a0, double a1) {
+            return frustum(m, along, p, h, w, r, r, a0, a1, 12);
+        }
+    }
+
+    /**
+     * The pipe sensors (Baughn 2026-10-27; own models, plan #653 step 3), told apart by shape alone (colourblind-safe),
+     * each inside its box (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width), standing on the pipe from
+     * its axis:
+     * <ul>
+     * <li>pressure: a bourdon gauge: a steel siphon stem, an eight-sided steel case facing across the pipe and the head, a
+     * white dial with a needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old
+     * dial's colour), twelve o'clock up;</li>
+     * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head with a band round it;</li>
+     * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a band
+     * round one end.</li>
+     * </ul>
+     * The temperature and quality sensors' bands show the reading as the old dial did, green at zero to red at full
+     * scale (Baughn 2026-11-29), so all three kinds show it.
+     * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
     static void sensor(Model m, PipeSensorPart ps, List<VoxelPart> parts) {
         double rp = pipeRadius(parts, ps.x, ps.y, ps.z, ps.bore), s = fittingScale(rp);
-        int ax = outletAxis(ps.outlet), dir = ps.outlet % 2 == 1 ? 1 : -1;
+        int ax = outletAxis(ps.outlet);
         double[] c = {ps.x, ps.y, ps.z};
-        int[] o = others(ax);
-        double base = c[ax], top = base + dir * (rp + 2 * s), end = top + dir * s;
-        int stemRgb = ps.sensing == PipeSensorPart.PRESSURE ? rgb(0.7f, 0.7f, 0.72f) : ps.sensing == PipeSensorPart.TEMPERATURE ? rgb(0.8f, 0.5f, 0.3f)
-            : rgb(0.35f, 0.55f, 0.85f);
-        Solid stem = tube(m, ax, c[o[0]], c[o[1]], 0.6 * s, Math.min(base, top), Math.max(base, top), PIPE[0]).named("sensor stem").argb(stemRgb);
-        float f = (float) Math.max(0, Math.min(1, ps.shown));
-        Solid dial = tube(m, ax, c[o[0]], c[o[1]], 2 * s, Math.min(top, end), Math.max(top, end), PIPE[0]).named("sensor dial")
-            .rgb(0.2f + 0.7f * f, 0.75f - 0.55f * f, 0.15f);
-        Solid pipe = pipeUnder(m, pipeAxis(parts, ps.x, ps.y, ps.z, ax), c, rp);
+        int pa = pipeAxis(parts, ps.x, ps.y, ps.z, ax);
+        Local l = new Local(c, pa, ps.outlet);
+        double top = ps.bore / 2.0 + 3;   // (the box's far side: the head reaches it, the pin starts there)
+        Solid pipe = pipeUnder(m, pa, c, rp);
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
-        m.attach(stem, pipe, rp).abut(stem, dial).within(dial, hit).disjoint(dial, pipe)
-            .ratio("sensor dial radius / pipe radius", 2 * s / rp, 0.5, 2);
+        Solid stem, head;
+        if (ps.sensing == PipeSensorPart.PRESSURE) {
+            // (r: the case's flat radius, its flats facing the head's way and along the pipe; between the box's near side,
+            // the grid width's half, and its far side; its dial faces across the pipe and the head, toward +across, so it is
+            // read from beside the pipe; with a level pipe and the head to a side that is up)
+            double r = Math.min(1.8, (top - Math.max(rp, ps.bore / 2.0) - 0.3) / 2), mid = top - r, t = 1.0;   // (t: half its thickness, over the pin's)
+            stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
+            double k8 = Math.cos(Math.PI / 8);   // (eight sides)
+            head = l.frustum(m, 'w', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
+            Solid face = l.frustum(m, 'w', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").material(PLAIN).rgb(0.95f, 0.95f, 0.92f);
+            // the needle: built along +h from the dial's centre, turned about the dial's normal (+across) so it reads as a
+            // gauge does in the world: twelve o'clock up (or, on a dial facing up, away from the pipe), from half past seven
+            // at zero clockwise (seen from the dial) to half past four at full scale; a positive turn about +across is
+            // anticlockwise seen from there
+            Solid needle = l.box(m, -0.15, 0.15, mid - 0.15, mid + 0.9 * (r - 0.25), t + 0.1, t + 0.18).named("gauge needle").material(PLAIN).rgb(0.75f, 0.1f, 0.08f);
+            double f = Math.max(0, Math.min(1, ps.shown));
+            double[] hv = new double[3], up = {0, 1, 0};
+            hv[l.ha] = l.sg;
+            int e1 = (l.wa + 1) % 3, e2 = (l.wa + 2) % 3;   // (right-handed about +across)
+            double hAng = Math.atan2(hv[e2], hv[e1]);
+            double upAng = Math.abs(up[e1]) + Math.abs(up[e2]) < 1e-9 ? hAng : Math.atan2(up[e2], up[e1]);
+            double ang = upAng + Math.toRadians(135 - 270 * f) - hAng;
+            double[] at = {l.world(0, 0, mid, 0), l.world(1, 0, mid, 0), l.world(2, 0, mid, 0)};
+            org.erisia.cad.Frame turn = l.wa == 0 ? org.erisia.cad.Frame.rotX(ang) : l.wa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
+            needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));
+            m.abut(stem, head).abut(face, head).abut(needle, face).within(head, hit).within(face, hit)
+                .ratio("gauge radius / pipe radius", r / rp, 0.4, 3.5);
+            // (its pin comes out of the case's top, from just over the dial: the case's top flat is narrower than the pin)
+            if (ps.pin() != null) m.attach(pin(m, ps, l.world(l.ha, 0, mid + r - 0.2, 0)), head, 0.21);
+        } else if (ps.sensing == PipeSensorPart.TEMPERATURE) {
+            double boss = rp + 0.6 * s, r = Math.min(1.4, 0.9 + 0.5 * s), h0 = top - 1.6 * s - 0.4;
+            stem = l.frustum(m, 'h', 0, 0, 0, 0.8 * s + 0.45, 0.8 * s + 0.45, 0, boss, 6).named("thermowell boss").rgb(0.62f, 0.63f, 0.66f);
+            Solid well = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, boss, h0).named("thermowell").rgb(0.7f, 0.7f, 0.72f);
+            head = l.cylinder(m, 'h', 0, 0, 0, r, h0, top).named("thermowell head").rgb(0.8f, 0.5f, 0.3f);
+            // (the reading band round the head's middle, a tenth proud of it, as the calorimeter's)
+            double hm = (h0 + top) / 2, bw = Math.min(0.4, (top - h0) / 4);
+            Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").material(PLAIN).argb(readingRgb(ps.shown));
+            m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
+        } else {
+            // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; the reading
+            // band round it off the pin's side, a tenth proud of it all round)
+            double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
+            stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
+            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
+            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
+            m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
+            if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
+        }
+        m.attach(stem, pipe, rp).disjoint(head, pipe);
+        if (ps.pin() != null && ps.sensing == PipeSensorPart.TEMPERATURE) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
+    }
+
+    /** A sensor's reading colour (as the old dial's): green at zero, through amber, to red at full scale (share 0..1). */
+    static int readingRgb(double share) {
+        float f = (float) Math.max(0, Math.min(1, share));
+        return rgb(0.2f + 0.7f * f, 0.75f - 0.55f * f, 0.15f);
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */
@@ -703,8 +900,10 @@ public final class VoxelGeometry {
         return axis == 0 ? new int[]{1, 2} : axis == 1 ? new int[]{0, 2} : new int[]{0, 1};
     }
 
-    /** A cable's insulation colour: its spec's dye (black stays the 1.12 dark grey), else that dark grey. */
+    /** A cable's insulation colour: its spec's dye (black stays the 1.12 dark grey), else that dark grey; white (no tint)
+     *  for a twisted jacket. */
     static int insulation(CablePart c) {
+        if (CableSpec.twisted(c.tier)) return 0xFFFFFFFF;   // (its own colours: the twist sprite)
         if (c.spec == null || c.spec.colour() == CableSpec.BLACK) return rgb(0.22f, 0.22f, 0.24f);
         return 0xFF000000 | net.minecraft.world.item.DyeColor.byId(c.spec.colour()).getTextureDiffuseColor();
     }

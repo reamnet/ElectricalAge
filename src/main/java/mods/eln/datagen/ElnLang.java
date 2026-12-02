@@ -22,12 +22,15 @@ public class ElnLang extends LanguageProvider {
         Map.entry("e_coal_helmet", "E-Coal Helmet"), Map.entry("e_coal_chestplate", "E-Coal Chestplate"),
         Map.entry("e_coal_leggings", "E-Coal Leggings"), Map.entry("e_coal_boots", "E-Coal Boots"),
         Map.entry("replicator_spawn_egg", "Replicator Spawn Egg"),
-        Map.entry("pipe_kit_iron", "Iron Pipe Kit"), Map.entry("pipe_kit_alloy", "Alloy Pipe Kit"), Map.entry("pipe_kit_large_alloy", "Large Alloy Pipe Kit"), Map.entry("pipe_valve", "Pipe Valve"), Map.entry("pipe_control_valve", "Pipe Control Valve"), Map.entry("pipe_throttle_valve", "Pipe Throttle Valve"), Map.entry("pipe_adapter", "Pipe Adapter"), Map.entry("pipe_safety_valve", "Pipe Safety Valve"), Map.entry("pipe_purge_valve", "Pipe Purge Valve"), Map.entry("pipe_breather_valve", "Pipe Breather Valve"), Map.entry("pipe_pressure_sensor", "Pipe Pressure Sensor"), Map.entry("pipe_temperature_sensor", "Pipe Temperature Sensor"), Map.entry("pipe_quality_sensor", "Pipe Steam Quality Sensor"), Map.entry("pipe_pressure_valve", "Pipe Pressure Valve"), Map.entry("battery_belt", "Battery Belt"), Map.entry("toolbag", "Toolbag"), Map.entry("headlamp", "Headlamp"), Map.entry("electric_bike", "Electric Bike"), Map.entry("terrain_bike", "Terrain Bike"),
+        Map.entry("pipe_kit_iron", "Iron Pipe Kit"), Map.entry("track_kit", "Track Kit"), Map.entry("pipe_kit_alloy", "Alloy Pipe Kit"), Map.entry("pipe_kit_large_alloy", "Large Alloy Pipe Kit"), Map.entry("pipe_valve", "Pipe Valve"), Map.entry("pipe_control_valve", "Pipe Control Valve"), Map.entry("pipe_throttle_valve", "Pipe Throttle Valve"), Map.entry("pipe_adapter", "Pipe Adapter"), Map.entry("pipe_safety_valve", "Pipe Safety Valve"), Map.entry("pipe_purge_valve", "Pipe Purge Valve"), Map.entry("pipe_breather_valve", "Pipe Breather Valve"), Map.entry("pipe_pressure_sensor", "Pipe Pressure Sensor"), Map.entry("pipe_temperature_sensor", "Pipe Temperature Sensor"), Map.entry("pipe_quality_sensor", "Pipe Steam Quality Sensor"), Map.entry("pipe_pressure_valve", "Pipe Pressure Valve"), Map.entry("battery_belt", "Battery Belt"), Map.entry("toolbag", "Toolbag"), Map.entry("headlamp", "Headlamp"), Map.entry("electric_bike", "Electric Bike"), Map.entry("terrain_bike", "Terrain Bike"),
         Map.entry("cable_kit_signal", "Signal Cable Kit"), Map.entry("cable_kit_lv", "Low Voltage Cable Kit"), Map.entry("cable_kit_mv", "Medium Voltage Cable Kit"),
-        Map.entry("cable_kit_hv", "High Voltage Cable Kit"), Map.entry("cable_kit_vhv", "Very High Voltage Cable Kit"), Map.entry("cable_kit_thermal", "Copper Thermal Cable Kit"), Map.entry("cable_kit_bus", "Field Bus Cable Kit"), Map.entry("field_bus_cable", "Field Bus Cable"), Map.entry("winding", "Winding"), Map.entry("overhead_cable", "Overhead Cable"), Map.entry("pole_transformer", "Pole Transformer"), Map.entry("pole_streetlight", "Pole Streetlight"), Map.entry("pole_stasis_anchor", "Pole Stasis Anchor"), Map.entry("chisel", "Chisel"), Map.entry("handbook", "Electrical Engineer's Ledger"), Map.entry("raw_lead", "Raw Lead"), Map.entry("raw_tungsten", "Raw Tungsten"), Map.entry("capacitor_cell", "Capacitor Cell"), Map.entry("sulfur_dust", "Sulfur Dust"), Map.entry("soul_dust", "Soul Dust"), Map.entry("raw_rubber", "Raw Rubber"), Map.entry("rubber_compound", "Rubber Compound"), Map.entry("carbon_black", "Carbon Black"), Map.entry("carbon_black_rubber_compound", "Carbon Black Rubber Compound"), Map.entry("charcoal_nugget", "Charcoal Nugget"),
+        Map.entry("cable_kit_hv", "High Voltage Cable Kit"), Map.entry("cable_kit_vhv", "Very High Voltage Cable Kit"), Map.entry("cable_kit_thermal", "Copper Thermal Cable Kit"), Map.entry("cable_kit_bus", "Field Bus Cable Kit"), Map.entry("cable_kit_1kv", "1kV Cable Kit"), Map.entry("field_bus_cable", "Field Bus Cable"), Map.entry("winding", "Winding"), Map.entry("overhead_cable", "Overhead Cable"), Map.entry("pole_transformer", "Pole Transformer"), Map.entry("pole_streetlight", "Pole Streetlight"), Map.entry("pole_stasis_anchor", "Pole Stasis Anchor"), Map.entry("chisel", "Chisel"), Map.entry("handbook", "Electrical Engineer's Ledger"), Map.entry("raw_lead", "Raw Lead"), Map.entry("raw_tungsten", "Raw Tungsten"), Map.entry("capacitor_cell", "Capacitor Cell"), Map.entry("sulfur_dust", "Sulfur Dust"), Map.entry("soul_dust", "Soul Dust"), Map.entry("raw_rubber", "Raw Rubber"), Map.entry("rubber_compound", "Rubber Compound"), Map.entry("carbon_black", "Carbon Black"), Map.entry("carbon_black_rubber_compound", "Carbon Black Rubber Compound"), Map.entry("charcoal_nugget", "Charcoal Nugget"),
         Map.entry("servo_rail", "Servo Rail"), Map.entry("ram_chip", "RAM Chip (1 MB)"), Map.entry("janet_rom_chip", "ROM Chip: Janet"), Map.entry("boot_rom_chip", "ROM Chip: Floppy Boot"), Map.entry("floppy_disk", "Floppy Disk"), Map.entry("elevator_disk", "Floppy Disk: Elevator"), Map.entry("applications_disk", "Floppy Disk: Applications"), Map.entry("station_marker", "Station Marker"),
         Map.entry("arc_clay_block", "Arc Clay Block"),
         Map.entry("arc_metal_block", "Arc Metal Block"),
+        Map.entry("iron_tank_minecart", "Iron Tank Minecart"), Map.entry("alloy_tank_minecart", "Alloy Tank Minecart"),
+        Map.entry("tank_loading_station", "Tank Loading Station"),
+        Map.entry("signal_cable_switch", "Signal Cable Switch"), Map.entry("signal_switch", "Signal Toggle Switch"),
         Map.entry("item_creative_tab", "Electrical Age"));
 
     public ElnLang(PackOutput output) {
@@ -38,74 +41,170 @@ public class ElnLang extends LanguageProvider {
     protected void addTranslations() {
         mods.eln.nuclear.NuclearLang.EN_US.forEach(this::add);
         add("item.eln.electric_bike.tooltip", "Not a motorcycle");   // (Baughn)
+        // the Tank Loading Station (Baughn 2026-11-25, todo #611)
+        add("item.eln.tank_loading_station.tip1", "Rail station that couples stopped Tank Minecarts to side pipes.");
+        add("item.eln.tank_loading_station.tip2", "Unpowered holds the cart; redstone releases it.");
+        add("item.eln.tank_loading_station.tip3", "Comparator: 0 no cart, 1 empty, up to 15 at 90% liquid.");
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
         add("container.eln.electric_bike", "Bike Trunk");
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
-        add("message.eln.electric_bike.flat_battery", "The battery is flat: pedalling only");
+        add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");
+        // subtitles: every event in assets/eln/sounds.json has one (todo #649; SoundSubtitlesTest)
+        add("subtitles.eln.turbine_overspeed", "Turbine over speed");
+        add("subtitles.eln.pipe_burst", "Pipe bursts");
+        add("subtitles.eln.valve_whistle", "Relief valve whistles");
+        add("subtitles.eln.smallalarm_critical", "Alarm sounds");
+        add("subtitles.eln.alarma", "Nuclear alarm wails");
+        add("subtitles.eln.wind_turbine", "Wind turbine turns");
+        add("subtitles.eln.water_turbine", "Water turbine turns");
+        add("subtitles.eln.autominer", "Auto miner digs");
+        add("subtitles.eln.compressor_run", "Compressor runs");
+        add("subtitles.eln.compressor_end", "Compressor finishes");
+        add("subtitles.eln.macerator", "Macerator grinds");
+        add("subtitles.eln.separator", "Separator churns");
+        add("subtitles.eln.plate_machine", "Plate machine runs");
+        add("subtitles.eln.timer", "Timer ticks");
+        add("subtitles.eln.transporter", "Transporter charges");
+        add("subtitles.eln.neon_lfnoise", "Fluorescent lamp buzzes");
+        add("subtitles.eln.neon_lamp", "Fluorescent lamp flickers on");
+        add("subtitles.eln.transformer", "Transformer hums");
+        add("subtitles.eln.motor", "Motor whirs");
+        add("subtitles.eln.lasergun", "Turret laser fires");
+        add("subtitles.eln.turretactivated", "Turret activates");
+        add("subtitles.eln.turretdeactivated", "Turret deactivates");
+        add("subtitles.eln.turretfire", "Turret fires");
+        add("subtitles.eln.fuelgenerator", "Fuel generator runs");
+        add("subtitles.eln.firealarm", "Fire alarm rings");
+        add("subtitles.eln.fuelheatfurnace", "Fuel furnace burns");
+        add("subtitles.eln.generator", "Generator runs");
+        add("subtitles.eln.gas_turbine", "Gas turbine runs");
+        add("subtitles.eln.steam_turbine", "Steam turbine runs");
+        add("subtitles.eln.steam_hiss", "Steam hisses");
+        add("subtitles.eln.boiler_boil", "Boiler boils");
+        add("subtitles.eln.heat_furnace_fire", "Furnace fire crackles");
+        add("subtitles.eln.electric_hum", "Electric machine hums");
+        add("subtitles.eln.rotor_tone", "Rotor whirs");   // (and rotor_air: one line for both layers)
+        add("subtitles.eln.arc_weld", "Arc welder crackles");
+        add("subtitles.eln.overspeed_whistle", "Turbine over speed");   // (one wording with turbine_overspeed: AdventurAgent)
+        add("subtitles.eln.drill", "Drill spins");
+        add("subtitles.eln.gas_turbine_roar", "Gas turbine roars");
+        add("subtitles.eln.steam_knock", "Turbine knocks on wet steam");
+        add("subtitles.eln.pump_cavitation", "Pump cavitates");
+        add("subtitles.eln.floppy_spin", "Floppy drive spins");
+        add("subtitles.eln.floppy_step", "Floppy drive steps");
+        add("subtitles.eln.floppy_seek", "Floppy drive seeks");
+        add("subtitles.eln.floppy_insert", "Floppy disk inserted");
+        add("subtitles.eln.floppy_eject", "Floppy disk ejected");
+        // (vanilla sounds whose own subtitle would say something else: a fire put out, a block placed, a silverfish)
+        add("subtitles.eln.leak_gas", "Gas jets from a leak");
+        add("subtitles.eln.leak_liquid", "Liquid sprays from a leak");
+        add("subtitles.eln.burn_out", "Device burns out");
+        add("subtitles.eln.arc_flash", "Arc flash");
+        add("subtitles.eln.repaired", "Device repaired");
+        add("subtitles.eln.bike_jump", "Bike jumps");
+        add("subtitles.eln.bike_kickstand", "Bike kickstand clicks");
+        add("subtitles.eln.bike_lamp", "Bike lamp clicks");
+        add("subtitles.eln.bike_crash", "Bike crashes");
+        add("subtitles.eln.replicator_ambient", "Replicator hisses");
+        add("subtitles.eln.replicator_hurt", "Replicator hurts");
+        add("subtitles.eln.replicator_death", "Replicator dies");
+        add("subtitles.eln.click", "Switch clicks");
+        add("subtitles.eln.arcfurnace_loop", "Arc furnace crackles");
+        add("subtitles.eln.appliance_industrial_fan", "Industrial fan runs");
+        add("subtitles.eln.heat_turbine_200v", "Heat turbine turns");
+        add("subtitles.eln.heat_turbine_50v", "Heat turbine turns");
+        add("subtitles.eln.circuit_breaker_close", "Circuit breaker closes");
+        add("subtitles.eln.circuit_breaker_open", "Circuit breaker opens");
+        add("subtitles.eln.beep_error", "Device beeps");
+        add("subtitles.eln.utility_fuse_blow", "Utility fuse blows");
+        add("subtitles.eln.utility_recloser_bump", "Recloser operates");
+        add("subtitles.eln.utility_arc_close", "Electrical switch closes");
+        add("subtitles.eln.utility_arc_open", "Electrical switch opens");
+        add("subtitles.eln.appliance_ceiling_fan", "Ceiling fan runs");
+        add("subtitles.eln.fire_alarm_horn", "Fire alarm sounds");
+        add("subtitles.eln.fire_alarm_bell", "Fire alarm bell rings");
+        add("subtitles.eln.fire_alarm_trouble", "Fire alarm trouble signal");
+        add("subtitles.eln.appliance_microwave", "Microwave runs");
+        add("subtitles.eln.appliance_toaster", "Toaster heats");
+        add("subtitles.eln.appliance_stove", "Stove heats");
+        add("subtitles.eln.appliance_fridge", "Refrigerator runs");
+        add("subtitles.eln.appliance_coffee", "Coffee maker brews");
+        add("subtitles.eln.appliance_kettle", "Kettle heats");
+        add("subtitles.eln.appliance_blender", "Blender runs");
+        add("subtitles.eln.appliance_rice", "Rice cooker heats");
+        add("subtitles.eln.appliance_oven", "Oven heats");
+        add("subtitles.eln.appliance_heater", "Heater runs");
+        add("subtitles.eln.appliance_window_ac", "Window air conditioner runs");
+        add("subtitles.eln.appliance_minisplit", "Mini-split runs");
+        add("subtitles.eln.appliance_battery_hiss", "Battery hisses");
+        add("subtitles.eln.appliance_done", "Appliance chimes");
+        add("subtitles.eln.appliance_toaster_pop", "Toaster pops");
+        add("subtitles.eln.appliance_box_fan", "Box fan runs");
+        add("key.eln.wrench", "Wrench / Tool Menu");
+        add("key.eln.headlamp", "Toggle Headlamp / Flashlight");
+        add("key.eln.radar_band", "Radar Goggles: Next Band");
+        add("key.eln.radar_low_down", "Radar Goggles: Min Depth -");
+        add("key.eln.radar_low_up", "Radar Goggles: Min Depth +");
+        add("key.eln.radar_high_down", "Radar Goggles: Max Depth -");
+        add("key.eln.radar_high_up", "Radar Goggles: Max Depth +");
+        add("eln.headlamp.none", "No headlamp or flashlight");
+        add("eln.headlamp.tip.wear", "Wear in helmet or head slot");
+        add("eln.headlamp.tip.key", "Press %s to toggle");
+        add("eln.headlamp.tip.power", "Power: %s W");
         add("entity.eln.electric_forklift","Electric Forklift");
         add("entity.eln.equipment_pallet","Warehouse Equipment Pallet");
         add("key.categories.eln.vehicles","Electrical Age vehicles");
         add("key.eln.forklift.raise","Forklift: raise forks");
         add("key.eln.forklift.lower","Forklift: lower forks");
         add("key.eln.forklift.cargo","Forklift: load or unload pallet");
-        add("key.eln.wrench", "Wrench (hold: a switch's screen on click; the chisel's brush menu)");
-        add("key.eln.headlamp", "Lights on/off (headlamp, flashlights in hand)");
-        add("key.eln.radar_low_down", "Radar goggles: band's low edge down");
-        add("key.eln.radar_low_up", "Radar goggles: band's low edge up");
-        add("key.eln.radar_high_down", "Radar goggles: band's high edge down");
-        add("key.eln.radar_high_up", "Radar goggles: band's high edge up");
-        add("eln.headlamp.none", "No headlamp worn, no flashlight in hand");
-        add("eln.headlamp.tip.wear", "Worn on the head: the helmet slot or the head slot");
-        add("eln.headlamp.tip.key", "%s switches it on and off");
-        add("eln.headlamp.tip.power", "Discharge power: %s W");
         add("eln.headlamp.tip.energy", "Stored energy: %s J (%s%%)");
-        add("eln.headlamp.state.on", "State: on");
-        add("eln.headlamp.state.off", "State: off");
+        add("eln.headlamp.state.on", "State: On");
+        add("eln.headlamp.state.off", "State: Off");
         add("item.eln.chisel.shape.cube", "cube");
         add("item.eln.chisel.shape.flat", "flat");
         add("item.eln.chisel.shape.tunnel", "tunnel");
         add("gui.eln.chisel.brush", "Chisel brush");
         add("gui.eln.toolbag.shears", "Shears");
-        add("gui.eln.toolbag.radial", "Toolbag: what to lay");
+        add("gui.eln.toolbag.radial", "Toolbag");
         add("item.eln.handbook.no_guideme", "The Ledger's pages are blank: it needs the GuideME mod.");
         // JEI (compat/jei/ResinCategory)
         add("jei.eln.tree_resin_collector", "Tree Resin Collector");
-        add("jei.eln.anneal", "Heat treatment");
+        add("jei.eln.anneal", "Heat Treatment");
         add("item.eln.oil_survey_map", "Oil Survey Map");
         add("item.eln.oil_survey_map.lore", "Oil under X %s, Z %s");
         add("item.eln.winding.wire", "%s turns of %s, %s A, %s");   // (the last: the wire's colour, a vanilla color.minecraft.* name)
-        add("jei.eln.oil_rubber", "Oil to rubber");
-        add("jei.eln.oil.energy", "%s kJ.");
-        add("jei.eln.oil.desulfuriser", "Any cut piped through it comes out unchanged, leaving a Sulfur Dust every 2000 mB. 230 V, 1 kW.");
-        add("jei.eln.oil.steam_cracker", "Gasoline and steam piped in at the back; butadiene and natural gas out at the front, each on its own pipe. 400 V, 4 kW.");
-        add("jei.eln.oil.polymeriser", "Butadiene piped in at the back (liquid or vapour); Soul Dust by hopper or hand. Raw Rubber into a hopper below. 230 V, 1 kW.");
-        add("jei.eln.oil.carbon_black_burner", "Fuel piped in at the back, burnt starved of air; Carbon Black into a hopper below. No power needed.");
-        add("jei.eln.anneal.how", "Between %s and %s °C (%s kJ)");
+        add("jei.eln.oil_rubber", "Oil to Rubber");
+        add("jei.eln.oil.energy", "%s kJ —");
+        add("jei.eln.oil.desulfuriser", "230 V, 1 kW. Cut passes through unchanged.");
+        add("jei.eln.oil.steam_cracker", "400 V, 4 kW. In: back; out: front (separate pipes).");
+        add("jei.eln.oil.polymeriser", "230 V, 1 kW. Butadiene: back; Soul Dust: top/sides; output: below.");
+        add("jei.eln.oil.carbon_black_burner", "No power. Fuel: back; output: below or right-click.");
+        add("jei.eln.anneal.how", "%s–%s °C (%s kJ)");
         // information pages (compat.JeiPages.infos): what no recipe makes
         add("jei.eln.info.lead_ore", "Lead ore lies deep, mostly in deepslate: from y -64 to 0, most of it around -32. Mine it for raw lead.");
         add("jei.eln.info.tungsten_ore", "Tungsten ore lies in stone from y 0 to 31. Mine it for raw tungsten.");
-        add("jei.eln.info.sulfur_dust", "Macerate vanilla sulfur from the Sulfur Caves: a sulfur block gives 4 to 5 dust, a spike 1. Mixed into Rubber Compound, it vulcanises raw rubber.");
-        add("jei.eln.info.soul_dust", "Macerate soul sand or soul soil. The activator in Rubber Compound.");
-        add("jei.eln.info.rubber", "Smelt Tree Resin to Raw Rubber. Raw Rubber smelts to 1 Rubber; mixed with Sulfur Dust and Soul Dust into Rubber Compound, it vulcanises to twice as much in an Electrical Furnace held at 130-200 °C (above 230 °C it chars).");
-        add("jei.eln.info.rubber_sapling", "Rubber figs grow wild in small groves in jungles: tall trees with buttressed trunks, broad crowns and aerial roots. Craft a sapling from a jungle, an oak, a birch and an acacia sapling. A Tree Resin Collector on a rubber tree collects three times what it gets from any other tree.");
-        add("jei.eln.info.tar_sand", "Rims the small oil ponds dug over some oil lakes. A Tar Sand Separator gets crude oil out of it.");
-        add("jei.eln.info.crude_oil", "From oil lakes underground, through an Oil Pump, or from the small ponds over some of them. An empty bucket takes it from a pond, or 1000 mB from a pump or tank that holds that much.");
-        add("jei.eln.info.fraction", "Drawn off a Fractionating Column fed with hot crude oil: each segment draws off its own cut, the base the residue. An empty bucket takes 1000 mB from any EA device holding that much.");
-        add("jei.eln.info.blown_fuse", "What is left of a Lead Fuse after it blows. Take it out of the holder and put in a new fuse.");
-        add("jei.eln.info.data_logger_print", "A Data Logger prints its graph when you press Print on its screen, on paper in its paper slot.");
+        add("jei.eln.info.sulfur_dust", "Macerate sulfur blocks or spikes from the Sulfur Caves, or extract from oil in a Desulfuriser. Vulcanises raw rubber.");
+        add("jei.eln.info.soul_dust", "Macerate soul sand or soul soil. Activator in Rubber Compound.");
+        add("jei.eln.info.rubber", "Smelt Tree Resin to Raw Rubber. Vulcanising Rubber Compound in an Electrical Furnace (130–200 °C) doubles yield; above 230 °C it chars.");
+        add("jei.eln.info.rubber_sapling", "Grows wild in small jungle groves. Yields three times as much resin or latex when tapped.");
+        add("jei.eln.info.tar_sand", "Rims the small oil ponds above some oil lakes. A Tar Sand Separator extracts crude oil from it.");
+        add("jei.eln.info.crude_oil", "Found in underground oil lakes (via Oil Pump) or surface ponds. An empty bucket draws 1000 mB from a pond, pump, or tank.");
+        add("jei.eln.info.fraction", "Drawn off a Fractionating Column fed with hot crude oil (residue stays in the base). An empty bucket draws 1000 mB from any tank or machine.");
+        add("jei.eln.info.blown_fuse", "What is left of a Lead Fuse after it blows. Remove it from the holder and fit a new fuse.");
+        add("jei.eln.info.data_logger_print", "Printed from a Data Logger GUI when paper is inserted.");
         add("jei.eln.info.creative", "Creative only: no recipe makes it.");
         add("jei.eln.wire_drawing", "Wire Drawing");
         add("jei.eln.wire_drawing.either", "48V or 230V machine, %s kJ");
         add("jei.eln.wire_drawing.big", "230V machine only, %s kJ");
-        add("jei.eln.wire_drawing.how", "Any spec: set on its screen");
+        add("jei.eln.wire_drawing.how", "Set gauge, voltage and colour in the machine GUI.");
         add("jei.eln.machine.old_480v_arc_furnace", "Old 480V Arc Furnace");
         add("jei.eln.machine.macerator", "Macerator");
         add("jei.eln.machine.compressor", "Compressor");
         add("jei.eln.machine.plate_machine", "Plate Machine");
-        add("jei.eln.machine.magnetiser", "Magnetizer");
+        add("jei.eln.machine.magnetiser", "Magnetiser");
         add("jei.eln.machine.separator", "Separator");
         add("jei.eln.machine.extra", "(sometimes more)");
-        add("jei.eln.tree_resin_collector.how", "On the side of a log under leaves. Right-click it to empty it. A rubber tree gives three times as much.");
+        add("jei.eln.tree_resin_collector.how", "Mount on a living tree trunk; right-click to collect (3× on a Rubber Fig).");
         // the guide advancements' hints (Baughn's words, 2026-10-20; data/eln/advancement/guide, tools/advancements/make_guide.py)
         add("advancements.eln.guide.root.title", "Electrical Age");
         add("advancements.eln.guide.root.description", "Every tree gives a little resin; rubber trees give the most.");
@@ -120,7 +219,7 @@ public class ElnLang extends LanguageProvider {
         add("advancements.eln.guide.steam_turbine.title", "Full Steam Ahead");
         // (Baughn 2026-10-26: an anti-achievement with the cure; SteamGeneratorElement.awardLowPressure)
         add("advancements.eln.guide.low_pressure.title", "Under Pressure");
-        add("advancements.eln.guide.low_pressure.description", "Your steam turbine asks for more steam than its boiler makes: the pressure falls, and it gets little from each kg. Add heat, lighten its load, or give it a regulator to hold a target pressure.");
+        add("advancements.eln.guide.low_pressure.description", "Your turbine is outrunning its boiler.");
         add("advancements.eln.guide.steam_turbine.description", "Set it under the boiler. Or don't.");
         add("advancements.eln.guide.big_iron.title", "Big Iron");
         add("advancements.eln.guide.big_iron.description", "Mind the rads.");
@@ -141,7 +240,7 @@ public class ElnLang extends LanguageProvider {
         add("advancements.eln.guide.solar.title", "Sunbather");
         add("advancements.eln.guide.solar.description", "Free power, then no power.");
         add("advancements.eln.guide.chisel.title", "Chip Off the Old Block");
-        add("advancements.eln.guide.chisel.description", "It's not a wrench. Press C anyway.");
+        add("advancements.eln.guide.chisel.description", "It's not a wrench. Hold the wrench key anyway.");
         add("advancements.eln.guide.multimeter.title", "Measure Twice");
         add("advancements.eln.guide.multimeter.description", "Can you imagine needing one of these?");
         add("advancements.eln.guide.converter.title", "Step Up");
@@ -168,6 +267,9 @@ public class ElnLang extends LanguageProvider {
         add(ElnRegistry.REPLICATOR.get(), "Replicator");
         add(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), "Electric Bike");
         add(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), "Terrain Bike");
+        add(ElnRegistry.IRON_TANK_MINECART_ENTITY.get(), "Iron Tank Minecart");
+        add(ElnRegistry.ALLOY_TANK_MINECART_ENTITY.get(), "Alloy Tank Minecart");
+        add(ElnRegistry.TANK_CART_LOAD.get(), "Tank Minecart's Tank");
         add(mods.eln.robotics.Robotics.ELEVATOR_CAR.get(), "Elevator Car");
         add(ElnRegistry.SIX_NODE_BLOCK.get(), "Electrical Age Device");
         add(ElnRegistry.VOXEL_NODE_BLOCK.get(), "Pipes and Cables");
@@ -203,11 +305,11 @@ public class ElnLang extends LanguageProvider {
         add("fluid_type.eln.butadiene", "Butadiene");
         add("fluid.eln.butadiene_gas", "Butadiene Vapour");
         add("fluid_type.eln.butadiene_gas", "Butadiene Vapour");
-        add("jei.eln.info.polymeriser", "Makes butadiene from a Steam Cracker into Raw Rubber, on 230 V at its sides (1 kW). Butadiene (liquid or vapour) into the blue flange on its back, 20 mB a Raw Rubber; Soul Dust is the initiator, one for every 8 Raw Rubber, from a hopper above or beside it or by hand. The Raw Rubber goes into a hopper under it, or a right-click takes it.");
-        add("jei.eln.info.steam_cracker", "Cracks gasoline with steam on 400 V (4 kW). Gasoline into the blue C8 flange and steam into the blue H2O flange, both on its back; out of its front, butadiene from the red C4H6 flange (a Polymeriser makes it into Raw Rubber) and natural gas from the red CH4 flange (a gas turbine burns it). Per 100 mB of gasoline: 40 mB of butadiene and 30 mB of natural gas. Both outlets need pipes, and it stops when either product has nowhere to go.");
-        add("jei.eln.info.industrial_resin_collector", "Set it against a tree trunk by its back, on 230 V at its sides. It taps latex ten times as fast as a Tree Resin Collector (a rubber tree gives three times what any other does) and pushes it out of the red flange on top.");
-        add("jei.eln.info.carbon_black", "Soot: a Carbon Black Burner makes one from 500 mB of heavy oil, residue or crude burnt starved of air, into a hopper under it. A black dye, and a filler: a Rubber Compound with one vulcanises to 11 Rubber.");
-        add("jei.eln.info.latex", "Rubber trees' milky sap. An Industrial Resin Collector taps it from a trunk, and a 230V Compressor presses it from dandelions; the 230V Compressor presses 250 mB of it, fed into its blue IN flange, to a Raw Rubber.");
+        add("jei.eln.info.polymeriser", "Converts butadiene and Soul Dust into Raw Rubber (230 V, 1 kW). Outputs to a hopper below or on right-click.");
+        add("jei.eln.info.steam_cracker", "Cracks gasoline with steam into butadiene and natural gas (400 V, 4 kW). Both outlets must be piped; stalls if either backs up.");
+        add("jei.eln.info.industrial_resin_collector", "Powered latex tap (230 V): ten times faster than a Tree Resin Collector, and three times faster on a Rubber Fig.");
+        add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
+        add("jei.eln.info.latex", "Tapped by an Industrial Resin Collector or pressed from dandelions in a 230V Compressor. Press 250 mB into Raw Rubber in a 230V Compressor.");
         for (var c : mods.eln.oil.Oil.Cut.values()) {
             add("fluid.eln." + c.id, c.display);
             add("fluid_type.eln." + c.id, c.display);
@@ -215,10 +317,50 @@ public class ElnLang extends LanguageProvider {
         }
     }
 
-    /** The name a player sees, where it differs from the descriptor's (which stays: it keys saves and recipes).
-     *  Baughn 2026-11-13: the DC-DC converters are called "Transformer (DC-DC)". */
+    /** Names players see where they differ from the descriptor's (which keys saves and recipes, so it stays). */
+    static final java.util.Map<String, String> SHOWN = java.util.Map.ofEntries(
+        // the 400 V plant's shaft machines were anonymous beside the 48 V and 230 V ones; HP and LP turbines (Baughn 2026-11-26)
+        Map.entry("Steam Turbine", "400V HP Steam Turbine"),
+        Map.entry("LP Steam Turbine", "400V LP Steam Turbine"),
+        Map.entry("Gas Turbine", "400V Gas Turbine"),
+        Map.entry("Generator", "400V Generator"),
+        Map.entry("Analogic Regulator", "Analogue Regulator"),
+        Map.entry("Analog Watch", "Analog Clock"),   // (wall devices, and en_US: Lashtear 2026-11-28)
+        Map.entry("Digital Watch", "Digital Clock"),
+        Map.entry("On/OFF Regulator 1 Percent", "On/Off Regulator (1%)"),
+        Map.entry("On/OFF Regulator 10 Percent", "On/Off Regulator (10%)"),
+        Map.entry("Portable Condensator", "Portable Capacitor"),
+        Map.entry("Portable Condensator Pack", "Portable Capacitor Pack"),
+        Map.entry("48V Electrical Age to other energy exporter", "48V Energy Exporter"),
+        Map.entry("230V Electrical Age to other energy exporter", "230V Energy Exporter"),
+        Map.entry("400V Electrical Age to other energy exporter", "400V Energy Exporter"),
+        Map.entry("Analog vuMeter", "Analogue VU Meter"),
+        Map.entry("LED vuMeter", "LED VU Meter"),
+        Map.entry("MultiMeter", "Multimeter"),
+        Map.entry("Power capacitor", "Power Capacitor Block"),
+        Map.entry("Power inductor", "Power Inductor Block"),
+        Map.entry("Ground Radar w/Goggles", "Ground Radar (with Goggles)"),
+        Map.entry("Utility Pole w/DC-DC Converter", "Utility Pole (with Transformer)"),
+        Map.entry("Street Light", "Streetlight"),
+        Map.entry("Joint hub", "Joint Hub"),
+        Map.entry("Configurable summing unit", "Configurable Summing Unit"),
+        Map.entry("Lowpass filter", "Low-Pass Filter"),
+        Map.entry("Sample and hold", "Sample and Hold"),
+        Map.entry("Signal 20H inductor", "Signal 20H Inductor"),
+        Map.entry("Voltage controlled amplifier", "Voltage-Controlled Amplifier"),
+        Map.entry("Voltage controlled sawtooth oscillator", "Voltage-Controlled Sawtooth Oscillator"),
+        Map.entry("Voltage controlled sine oscillator", "Voltage-Controlled Sine Oscillator"),
+        Map.entry("Lead Fuse for medium voltage cables", "Lead Fuse for Medium Voltage Cables"),
+        Map.entry("Lead Fuse for high voltage cables", "Lead Fuse for High Voltage Cables"),
+        Map.entry("Lead Fuse for very high voltage cables", "Lead Fuse for Very High Voltage Cables"),
+        Map.entry("Gray Brush", "Grey Brush"),
+        Map.entry("Single-use Battery", "Single-Use Battery"));
+
     static String shown(String name) {
-        return name.replace("DC-DC Converter", "Transformer (DC-DC)");
+        return SHOWN.getOrDefault(name, name)
+            .replace("DC-DC Converter", "Transformer (DC-DC)")
+            .replace("Heating Corp", "Heating Element")
+            .replace("Magnetizer", "Magnetiser");
     }
 
     static String descriptorName(Object d) {

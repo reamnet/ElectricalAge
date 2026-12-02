@@ -70,6 +70,7 @@ public final class ClientRenders {
         ElnRenders.six(mods.eln.sixnode.electricaldatalogger.ElectricalDataLoggerDescriptor.class, mods.eln.sixnode.electricaldatalogger.ElectricalDataLoggerRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalentitysensor.ElectricalEntitySensorDescriptor.class, mods.eln.sixnode.electricalentitysensor.ElectricalEntitySensorRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalgatesource.ElectricalGateSourceDescriptor.class, mods.eln.sixnode.electricalgatesource.ElectricalGateSourceRender::new);
+        ElnRenders.six(mods.eln.sixnode.mppt.MpptDescriptor.class, mods.eln.sixnode.mppt.MpptRender::new);
         ElnRenders.six(mods.eln.sixnode.electricallightsensor.ElectricalLightSensorDescriptor.class, mods.eln.sixnode.electricallightsensor.ElectricalLightSensorRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalmath.ElectricalMathDescriptor.class, mods.eln.sixnode.electricalmath.ElectricalMathRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalredstoneinput.ElectricalRedstoneInputDescriptor.class, mods.eln.sixnode.electricalredstoneinput.ElectricalRedstoneInputRender::new);
@@ -120,7 +121,7 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.transparentnode.energyconverter.EnergyConverterElnToOtherDescriptor.class,
             mods.eln.transparentnode.energyconverter.EnergyConverterElnToOtherRender::new);
         ElnRenders.transparent(mods.eln.oil.BoilerDescriptor.class, mods.eln.oil.BoilerRender::new);
-        ElnRenders.transparent(mods.eln.oil.StillPotDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
+        ElnRenders.transparent(mods.eln.oil.StillPotDescriptor.class, mods.eln.oil.SightGlassRender::new);
         ElnRenders.transparent(mods.eln.oil.CondenserCoilDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
         ElnRenders.transparent(mods.eln.oil.SteamGeneratorDescriptor.class, mods.eln.oil.SteamGeneratorRender::new);
         ElnRenders.transparent(mods.eln.oil.CompactTurbineDescriptor.class, mods.eln.oil.CompactTurbineRender::new);
@@ -134,17 +135,19 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.oil.SteamOvenDescriptor.class, mods.eln.oil.SteamOvenRender::new);
         ElnRenders.transparent(mods.eln.anvil.ElectricalAnvilDescriptor.class, mods.eln.anvil.ElectricalAnvilRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor.class, mods.eln.transparentnode.wiredrawing.WireDrawingRender::new);
-        ElnRenders.transparent(mods.eln.transparentnode.resincollector.IndustrialResinCollectorDescriptor.class, mods.eln.transparentnode.resincollector.IndustrialResinCollectorRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.resincollector.IndustrialResinCollectorDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.carbonblack.CarbonBlackBurnerDescriptor.class, mods.eln.transparentnode.carbonblack.CarbonBlackBurnerRender::new);
-        ElnRenders.transparent(mods.eln.transparentnode.desulfuriser.DesulfuriserDescriptor.class, mods.eln.transparentnode.desulfuriser.DesulfuriserRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.desulfuriser.DesulfuriserDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.groundradar.GroundRadarDescriptor.class, mods.eln.transparentnode.groundradar.GroundRadarRender::new);
-        ElnRenders.transparent(mods.eln.transparentnode.steamcracker.SteamCrackerDescriptor.class, mods.eln.transparentnode.steamcracker.SteamCrackerRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.steamcracker.SteamCrackerDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.polymeriser.PolymeriserDescriptor.class, mods.eln.transparentnode.polymeriser.PolymeriserRender::new);
         ElnRenders.transparent(mods.eln.robotics.servo.LinearServoDriveDescriptor.class, mods.eln.robotics.servo.LinearServoDriveRender::new);
         ElnRenders.transparent(mods.eln.robotics.computer.ComputerDescriptor.class, mods.eln.robotics.computer.ComputerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.capacitorbank.CapacitorBankDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
         ElnRenders.transparent(mods.eln.oil.CondenserDescriptor.class, mods.eln.oil.CondenserRender::new);
-        ElnRenders.transparent(mods.eln.oil.ColumnDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
+        // (the column's base has a level gauge, its segments none)
+        ElnRenders.transparent(mods.eln.oil.ColumnDescriptor.class, (e, d) -> d.RenderClass == mods.eln.oil.SightGlassRender.class
+            ? new mods.eln.oil.SightGlassRender(e, d) : new mods.eln.node.transparent.FrontDrawnRender(e, d));
         ElnRenders.transparent(mods.eln.oil.FlareStackDescriptor.class, mods.eln.oil.FlareStackRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.heatfurnace.HeatFurnaceDescriptor.class, mods.eln.transparentnode.heatfurnace.HeatFurnaceRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);

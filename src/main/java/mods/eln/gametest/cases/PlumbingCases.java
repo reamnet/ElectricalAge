@@ -30,6 +30,8 @@ public final class PlumbingCases {
         cases.add(new PumpMovesWater(false));
         cases.add(new PumpMovesWater(true));
         cases.add(new PumpMovesWater(false, true));
+        cases.add(new RebuildAskedMidStep(false));
+        cases.add(new RebuildAskedMidStep(true));
         cases.add(new PressureValve(ValvePart.REDUCING));
         cases.add(new PressureValve(ValvePart.RELIEF));
         cases.add(new QualitySensor());
@@ -52,8 +54,131 @@ public final class PlumbingCases {
         cases.add(new PurgeValve(false));
         cases.add(new PurgeValve(true));
         for (Breather.Row r : Breather.Row.values()) cases.add(new Breather(r));
+        // (the same on the stub a valve clicked on the tank builds: Baughn 2026-11-28)
+        cases.add(new PurgeValve(false, true));
+        cases.add(new PurgeValve(true, true));
+        for (Breather.Row r : List.of(Breather.Row.FILLS, Breather.Row.KEEPS_LIQUID, Breather.Row.PULLS_AIR)) cases.add(new Breather(r, true));
+        for (ValveOnTank.Row r : ValveOnTank.Row.values()) cases.add(new ValveOnTank(r));
         cases.add(new ValveDrawsAtItsPlace());
         cases.add(new HighFlangeTakesLiquid());
+        for (TankOnTank.Row r : TankOnTank.Row.values()) cases.add(new TankOnTank(r));
+    }
+
+    /**
+     * A tank in hand clicked on a tank places beside it as against any block (Lashtear 2026-11-28, todo #662: on a
+     * tank's top it did nothing and took a helper block; the tank swallowed the click), and joins its box; what the tank
+     * itself uses keeps working. Each through a player's whole right-click (TestContext.rightClick: the block's use, then
+     * the item's; TestContext.useOn skips the block).
+     * <ul>
+     * <li>TOP, TOP_SNEAK: an Iron Tank on the top of an Iron Tank stands on it, one box 1 x 2 x 1, one tank used up
+     * (sneaking skips the block's use, so that one worked before);</li>
+     * <li>SIDE: on its east face, beside it, one box 2 x 1 x 1;</li>
+     * <li>BUCKET: a water bucket empties into the tank and an empty bucket takes it back out; nothing is placed;</li>
+     * <li>VALVE: a breather valve on its top builds its stub (ValveOnTank) and no tank or block is placed;</li>
+     * <li>GUI: on a device with a screen (the Electrical Furnace) the screen opens and nothing is placed;</li>
+     * <li>WRENCH: with the wrench key held, on a device that doesn't turn (a Small Passive Thermal Dissipator), nothing
+     * is placed: a wrench click never places.</li>
+     * </ul>
+     */
+    static final class TankOnTank implements TestCase {
+        enum Row { TOP, TOP_SNEAK, SIDE, BUCKET, VALVE, GUI, WRENCH }
+
+        final Row row;
+        TankElement t;
+        final List<String[]> checks = new java.util.ArrayList<>();
+
+        TankOnTank(Row row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "tank_on_tank_" + row.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        void check(String what, boolean ok, String detail) {
+            checks.add(new String[]{ok ? "1" : "0", "tank on tank (" + row + "): " + what, detail});
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos at = ctx.at(2, 1, 1), up = at.above(), east = at.east();
+            if (row == Row.GUI) ctx.placeTransparent(Ids.transparent("Electrical Furnace"), at);
+            else if (row == Row.WRENCH) ctx.placeTransparent(Ids.transparent("Small Passive Thermal Dissipator"), at);
+            else t = (TankElement) ctx.placeTransparent(IRON_TANK, at);
+            var p = ctx.listener();
+            p.getInventory().clearContent();
+            p.setShiftKeyDown(row == Row.TOP_SNEAK);
+            net.minecraft.world.phys.Vec3 top = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.3, 1, 0.6);
+            try {
+                switch (row) {
+                    case TOP, TOP_SNEAK, SIDE -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.Eln.transparentNodeItem.getDescriptor(IRON_TANK).newItemStack(2));
+                        var r = row == Row.SIDE ? ctx.rightClick(p, at, net.minecraft.core.Direction.EAST, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(1, 0.5, 0.5))
+                            : ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        BlockPos to = row == Row.SIDE ? east : up;
+                        boolean placed = ctx.nodeAt(to) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement;
+                        check("the click places a tank " + (row == Row.SIDE ? "beside it" : "on it"), r.consumesAction() && placed,
+                            r + ", " + ctx.level().getBlockState(to) + ", " + p.lastActionBar());
+                        check("one tank of the two held is used", p.getMainHandItem().getCount() == 1, "" + p.getMainHandItem());
+                    }
+                    case BUCKET -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+                        var r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        check("a water bucket empties into it", r.consumesAction() && p.getMainHandItem().is(net.minecraft.world.item.Items.BUCKET),
+                            r + ", " + p.getMainHandItem());
+                        r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        check("the empty bucket takes it back out", r.consumesAction() && p.getMainHandItem().is(net.minecraft.world.item.Items.WATER_BUCKET),
+                            r + ", " + p.getMainHandItem());
+                        check("nothing is placed over it", ctx.level().getBlockState(up).isAir(), "" + ctx.level().getBlockState(up));
+                    }
+                    case VALVE -> {
+                        p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 64));
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(ValveOnTank.item(ValveOnTank.BREATHER)));
+                        var r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        var v = ctx.voxelAt(up);
+                        check("a breather valve on its top builds the stub with the valve on it", r.consumesAction() && ValveOnTank.valve(v) != null
+                            && ValveOnTank.pipe(v) != null && p.getMainHandItem().isEmpty(), r + ", " + ctx.level().getBlockState(up) + ", " + p.lastActionBar());
+                        check("no tank is placed", !(ctx.nodeAt(up) instanceof mods.eln.node.transparent.TransparentNode), "" + ctx.nodeAt(up));
+                    }
+                    case GUI, WRENCH -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.Eln.transparentNodeItem.getDescriptor(IRON_TANK).newItemStack(2));
+                        Object[] opened = {null};
+                        if (row == Row.GUI) mods.eln.node.NodeMenus.openedHook = (pl, m) -> opened[0] = m;
+                        else mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, true);
+                        net.minecraft.world.InteractionResult r;
+                        try {
+                            r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        } finally {
+                            mods.eln.node.NodeMenus.openedHook = null;
+                            mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, false);
+                        }
+                        if (row == Row.GUI) check("the furnace's screen opens", r.consumesAction() && opened[0] != null, r + ", " + opened[0]);
+                        else check("the wrench click is taken", r.consumesAction(), "" + r);
+                        check("nothing is placed over it, no tank used", ctx.level().getBlockState(up).isAir() && p.getMainHandItem().getCount() == 2,
+                            ctx.level().getBlockState(up) + ", " + p.getMainHandItem());
+                    }
+                }
+            } finally {
+                p.setShiftKeyDown(false);
+                p.getInventory().clearContent();
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            for (String[] c : checks) ctx.check(c[1], "1".equals(c[0]), c[2]);
+            if (row == Row.TOP || row == Row.TOP_SNEAK || row == Row.SIDE) {
+                BlockPos other = row == Row.SIDE ? t.node.coordonate.pos().east() : t.node.coordonate.pos().above();
+                TankElement o = ctx.nodeAt(other) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement te ? te : null;
+                var g = t.group;
+                boolean one = o != null && g != null && o.group == g && g.members.size() == 2
+                    && (row == Row.SIDE ? g.sx == 2 && g.sy == 1 : g.sx == 1 && g.sy == 2) && g.sz == 1;
+                ctx.check("tank on tank (" + row + "): the two are one box, as if placed against a helper block", one,
+                    g == null ? "no box" : g.sx + " x " + g.sy + " x " + g.sz + ", " + g.members.size() + " tanks");
+            }
+        }
     }
 
     /**
@@ -277,18 +402,24 @@ public final class PlumbingCases {
      * with it). Brim full of water, it vents the pipe's air, then shuts as the water reaches it.
      */
     static final class PurgeValve extends Big {
-        final boolean full;
+        final boolean full, onTank;
         TankElement t;
         BlockPos pipeAt;
         String err;
         double water0;
 
         PurgeValve(boolean full) {
+            this(full, false);
+        }
+
+        /** onTank: the valve clicked on the tank, on the stub that builds (ValveOnTank.click), not on a pipe laid by hand. */
+        PurgeValve(boolean full, boolean onTank) {
             this.full = full;
+            this.onTank = onTank;
         }
 
         public String id() {
-            return full ? "pipe_purge_valve_keeps_the_liquid" : "pipe_purge_valve_bleeds_the_gas";
+            return (onTank ? "pipe_purge_valve_on_tank_" : "pipe_purge_valve_") + (full ? "keeps_the_liquid" : "bleeds_the_gas");
         }
 
         public int ticks() {
@@ -298,9 +429,11 @@ public final class PlumbingCases {
         public void build(TestContext ctx) {
             t = tank(ctx, IRON_TANK, ctx.at(2, 1, 1), Direction.XN);
             pipeAt = ctx.at(2, 2, 1);
-            PipeCases.lay(ctx, pipeAt, 0, 8, 0, 8, 8, 12, 8);
-            var n = ctx.voxelByEntity(pipeAt);
-            err = n.addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
+            if (onTank) err = ValveOnTank.click(ctx, ctx.at(2, 1, 1), mods.eln.node.voxel.SafetyValvePart.PURGE);
+            else {
+                PipeCases.lay(ctx, pipeAt, 0, 8, 0, 8, 8, 12, 8);
+                err = ctx.voxelByEntity(pipeAt).addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
+            }
             fill(t.vessel, (full ? 0.995 : 0.5) * t.vessel.volume * Water.RHO_L, 3e5, 300);
             water0 = t.vessel.mWater;
         }
@@ -313,11 +446,11 @@ public final class PlumbingCases {
             ctx.check("purge valve: it fits on the pipe", err == null, "" + err);
             // (a client check: Jade's header read "Pipes and Cables" with the crosshair on the valve)
             var vn = ctx.voxelByEntity(pipeAt);
-            String onValve = null, onPipe = vn.nameAt(0.5, 1 / 16.0, 0.5);
+            String onValve = null, onPipe = vn.nameOf(vn.aimed(0.5, 1 / 16.0, 0.5));
             for (var part : vn.parts)
                 if (part instanceof mods.eln.node.voxel.SafetyValvePart sv) {
                     int[] b = sv.boxes().get(0);   // (its body, beside the pipe)
-                    onValve = vn.nameAt((b[0] + b[3]) / 32.0, (b[1] + b[4]) / 32.0, (b[2] + b[5]) / 32.0);
+                    onValve = vn.nameOf(vn.aimed((b[0] + b[3]) / 32.0, (b[1] + b[4]) / 32.0, (b[2] + b[5]) / 32.0));
                 }
             ctx.check("purge valve: Jade names it, and the pipe under it", "Pipe Purge Valve".equals(onValve) && "Iron Pipe".equals(onPipe), onValve + " / " + onPipe);
             // (the vapour in the gas it lets out goes too, a few hundredths of a gram: "it'll let out steam")
@@ -343,6 +476,8 @@ public final class PlumbingCases {
         enum Row { FILLS, KEEPS_LIQUID, PULLS_AIR, SAVES }
 
         final Row row;
+        /** The breathers clicked on the tanks, on the stubs that builds (ValveOnTank.click), not on stubs laid by hand. */
+        final boolean onTank;
         TankElement a, b;
         BlockPos aStub, bStub;
         String errA, errB;
@@ -351,11 +486,16 @@ public final class PlumbingCases {
         double aLo = Double.MAX_VALUE, aHi = -Double.MAX_VALUE, bLo = Double.MAX_VALUE, bHi = -Double.MAX_VALUE, liquidOut, airIn, aWater0, bWater0, bP0;
 
         Breather(Row row) {
+            this(row, false);
+        }
+
+        Breather(Row row, boolean onTank) {
             this.row = row;
+            this.onTank = onTank;
         }
 
         public String id() {
-            return "pipe_breather_valve_" + row.name().toLowerCase(java.util.Locale.ROOT);
+            return (onTank ? "pipe_breather_valve_on_tank_" : "pipe_breather_valve_") + row.name().toLowerCase(java.util.Locale.ROOT);
         }
 
         public int ticks() {
@@ -371,13 +511,13 @@ public final class PlumbingCases {
         public void build(TestContext ctx) {
             b = tank(ctx, IRON_TANK, ctx.at(4, 1, 1), Direction.XP);
             bStub = ctx.at(4, 2, 1);
-            errB = stub(ctx, bStub);
+            errB = onTank ? ValveOnTank.click(ctx, bStub.below(), mods.eln.node.voxel.SafetyValvePart.BREATHER) : stub(ctx, bStub);
             if (row == Row.PULLS_AIR || row == Row.SAVES) {
                 fill(b.vessel, 0.5 * b.vessel.volume * Water.RHO_L, row == Row.PULLS_AIR ? 0.5e5 : Water.P_ATM, 293.15);
             } else {
                 a = tank(ctx, IRON_TANK, ctx.at(2, 2, 1), Direction.XN);
                 aStub = ctx.at(2, 3, 1);
-                errA = stub(ctx, aStub);
+                errA = onTank ? ValveOnTank.click(ctx, aStub.below(), mods.eln.node.voxel.SafetyValvePart.BREATHER) : stub(ctx, aStub);
                 // (A's low east port, down a block, into B's high west port)
                 PipeCases.lay(ctx, ctx.at(3, 2, 1), 0, 0, 4, 8, 8, 4, 8, 8, 0, 8);
                 PipeCases.lay(ctx, ctx.at(3, 1, 1), 0, 8, 16, 8, 8, 12, 8, 16, 12, 8);
@@ -461,7 +601,7 @@ public final class PlumbingCases {
             ctx.check("breather: placed as a breather", sv != null && sv.breather && sv.mode == mods.eln.node.voxel.SafetyValvePart.BREATHER, "" + sv);
             if (sv == null) return;
             int[] box = sv.boxes().get(0);
-            String name = vn.nameAt((box[0] + box[3]) / 32.0, (box[1] + box[4]) / 32.0, (box[2] + box[5]) / 32.0);
+            String name = vn.nameOf(vn.aimed((box[0] + box[3]) / 32.0, (box[1] + box[4]) / 32.0, (box[2] + box[5]) / 32.0));
             ctx.check("breather: Jade names it", "Pipe Breather Valve".equals(name), name);
             ctx.check("breather: it has two vents (gas out, air in)", vn.fluidVents().size() == 2, "" + vn.fluidVents().size());
             var t = new net.minecraft.nbt.CompoundTag();
@@ -488,7 +628,456 @@ public final class PlumbingCases {
             var ls = (mods.eln.node.voxel.SafetyValvePart) mods.eln.node.voxel.VoxelPart.load(oldSafety);
             var lp = (mods.eln.node.voxel.SafetyValvePart) mods.eln.node.voxel.VoxelPart.load(oldPurge);
             ctx.check("breather: an old safety valve loads as one", ls.mode == mods.eln.node.voxel.SafetyValvePart.SAFETY && ls.setPa == 12e5, ls.mode + " " + ls.setPa);
+            // (a valve on a pipe's end, 2026-11-28, has one more key, "end"; an old valve on a level pipe loads where and
+            // as it was, as no end valve, and writes the tag it was read from)
+            var again = new net.minecraft.nbt.CompoundTag();
+            ls.write(again);
+            again.putString("kind", mods.eln.node.voxel.SafetyValvePart.KIND);
+            ctx.check("breather: an old valve on a level pipe loads unchanged (place, outlet, bore, box, the same tag back; on the pipe's side, drawing at its top)",
+                ls.x == 8 && ls.y == 8 && ls.z == 8 && ls.outlet == 1 && ls.bore == 2 && again.equals(oldSafety) && !ls.end && ls.draw() == 1
+                    && java.util.Arrays.equals(ls.boxes().get(0), new int[]{6, 9, 6, 10, 13, 10}), again + " from " + oldSafety);
+            var onEnd = new mods.eln.node.voxel.SafetyValvePart(8, 8, 8, 1, 2, 10e5, mods.eln.node.voxel.SafetyValvePart.SAFETY, true);
+            var te = new net.minecraft.nbt.CompoundTag();
+            onEnd.write(te);
+            te.putString("kind", mods.eln.node.voxel.SafetyValvePart.KIND);
+            var endBack = (mods.eln.node.voxel.SafetyValvePart) mods.eln.node.voxel.VoxelPart.load(te);
+            ctx.check("breather: a valve on a pipe's end saves that in one more key, and loads as one",
+                te.keySet().equals(java.util.Set.of("at", "g", "set", "end", "kind")) && endBack.end && endBack.outlet == 1
+                    && java.util.Arrays.equals(endBack.boxes().get(0), new int[]{6, 9, 6, 10, 12, 10}), te.toString());
             ctx.check("breather: an old purge valve loads as one", lp.purge && !lp.breather, lp.mode + "");
+        }
+    }
+
+    /**
+     * A safety, purge or breather valve clicked on a tank's top builds its own stub (Baughn 2026-11-28; Lashtear
+     * 2026-11-28: a breather fitted only on a pipe, and the stub over a tank took scaffolding to lay): half a block of
+     * the tank's kind of pipe up out of its free top port, from a kit the player carries, and the valve on its end,
+     * outlet up. Through the item, as a player holding it.
+     * <ul>
+     * <li>BREATHER, PURGE, SAFETY: a click on the tank's side builds nothing and says to click its top; without a kit
+     * it is refused and nothing is placed; with one, the block above holds the stub and the valve on its end, the kit
+     * is 8 voxels shorter and one valve of the three held is gone, Jade names the valve on all that is drawn of it and
+     * the pipe under it, a second valve is refused (the port has its pipe); broken, valve then stub, both come back and
+     * the port is free;</li>
+     * <li>TOOLBAG: the pipe from a Toolbag's kits; a kit of exactly 8 voxels is used up (the bag's slot, the
+     * inventory's); not from a bag whose menu is open;</li>
+     * <li>TIERS: an Alloy Tank takes alloy pipe though iron is carried too, is refused with iron alone, and gets alloy
+     * in creative (nothing taken); its safety valve is set to its 100 bar; an Iron Tank over the iron pipe's working
+     * pressure is refused;</li>
+     * <li>REFUSED: the top port piped already, a block over the tank, a valve in the block above already, something
+     * where the valve would stand, a box's lower tank, a block that is neither pipe nor tank, the valve failing once
+     * the stub stands (taken back), the build limit: each says why, and takes neither valve nor pipe;</li>
+     * <li>PIPE_END: a stub laid by hand capped by clicking its upper end (no kit needed); a click lower down fits one on
+     * its side as before; an end pointing sideways and one too near the block's top are refused;</li>
+     * <li>RELIEVES: a safety valve on the stub of a tank at 3 bar, set to 2 bar, lets it down to its setting;</li>
+     * <li>BOILING: a tank of boiling water at 8 bar, the valve set to 5: held at the setting, nothing bursts;</li>
+     * <li>REOPENS: a breather whose stub stood full of water opens again when the tank is drawn down.</li>
+     * </ul>
+     */
+    static final class ValveOnTank extends Big {
+        enum Row { BREATHER, PURGE, SAFETY, TOOLBAG, TIERS, REFUSED, PIPE_END, RELIEVES, BOILING, REOPENS }
+
+        static final int SAFETY = mods.eln.node.voxel.SafetyValvePart.SAFETY, PURGE = mods.eln.node.voxel.SafetyValvePart.PURGE,
+            BREATHER = mods.eln.node.voxel.SafetyValvePart.BREATHER;
+        final Row row;
+        final List<String[]> checks = new java.util.ArrayList<>();
+        TankElement t;
+        double water0, pHi, airIn;
+        boolean shutSeen;
+        IProcess watch;
+
+        ValveOnTank(Row row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "valve_on_tank_" + row.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int ticks() {
+            return row == Row.RELIEVES || row == Row.BOILING || row == Row.REOPENS ? 300 : 20;
+        }
+
+        static net.minecraft.world.item.Item item(int mode) {
+            return (mode == PURGE ? mods.eln.registry.ElnRegistry.PIPE_PURGE_VALVE : mode == BREATHER ? mods.eln.registry.ElnRegistry.PIPE_BREATHER_VALVE
+                : mods.eln.registry.ElnRegistry.PIPE_SAFETY_VALVE).get();
+        }
+
+        /** p clicks the block at on, on face at hit, with the valve of mode it holds (given one if its hand is empty),
+         *  through the item (TestContext.useOn). Null if it was fitted, else the action bar's refusal. */
+        static String click(TestContext ctx, mods.eln.gametest.ListeningPlayer p, BlockPos on, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit, int mode) {
+            if (p.getMainHandItem().isEmpty()) p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item(mode)));
+            p.actionBar.clear();
+            var r = ctx.useOn(p, on, face, hit);
+            return r.consumesAction() ? null : r + ": " + p.lastActionBar();
+        }
+
+        /** ... the top of the tank at on. */
+        static String top(TestContext ctx, mods.eln.gametest.ListeningPlayer p, BlockPos on, int mode) {
+            return click(ctx, p, on, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(on).add(0.3, 1, 0.6), mode);
+        }
+
+        /** ... a point of the voxel block at on (voxels). */
+        static String voxel(TestContext ctx, mods.eln.gametest.ListeningPlayer p, BlockPos on, double x, double y, double z, int mode) {
+            return click(ctx, p, on, net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(on).add(x / 16, y / 16, z / 16), mode);
+        }
+
+        /** A player carrying a kit of the tank's kind of pipe clicks the top of the tank at on with a valve of mode (the other cases' stubs). */
+        static String click(TestContext ctx, BlockPos on, int mode) {
+            var p = ctx.listener();
+            int tier = ctx.nodeAt(on) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement te ? te.descriptor().pipeTier() : 0;
+            p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(tier, 64));
+            return top(ctx, p, on, mode);
+        }
+
+        /** Voxels of pipe of a tier p carries: its kits and its Toolbags' kits. */
+        static int carried(net.minecraft.world.entity.player.Player p, int tier) {
+            int n = 0;
+            var inv = p.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                var s = inv.getItem(i);
+                if (s.getItem() instanceof mods.eln.node.voxel.PipeKitItem k && k.tier == tier) n += mods.eln.node.voxel.PipeKitItem.length(s);
+                if (s.getItem() instanceof mods.eln.node.voxel.ToolbagItem)
+                    for (var e : mods.eln.node.voxel.ToolbagItem.kinds(s).entrySet()) if (e.getKey().pipe() && e.getKey().tier() == tier) n += e.getValue();
+            }
+            return n;
+        }
+
+        static mods.eln.node.voxel.SafetyValvePart valve(VoxelNode n) {
+            if (n != null) for (var part : n.parts) if (part instanceof mods.eln.node.voxel.SafetyValvePart s) return s;
+            return null;
+        }
+
+        static mods.eln.node.voxel.PipePart pipe(VoxelNode n) {
+            if (n != null) for (var part : n.parts) if (part instanceof mods.eln.node.voxel.PipePart s) return s;
+            return null;
+        }
+
+        static boolean topFree(TestContext ctx, BlockPos tank) {
+            for (var q : mods.eln.fluid.FluidPlacement.portsAt(ctx.level(), tank))
+                if (q.face() == 1) return mods.eln.fluid.FluidPlacement.partners(ctx.level(), q).isEmpty();
+            return false;
+        }
+
+        void check(String what, boolean ok, String detail) {
+            checks.add(new String[]{what, ok ? "y" : "", detail});
+        }
+
+        /** The stub and valve the click built over the tank at tp: one pipe from the port's spot up STUB, the valve on its end. */
+        boolean built(TestContext ctx, BlockPos tp, int tier, int mode) {
+            VoxelNode n = ctx.voxelByEntity(tp.above());
+            var sv = valve(n);
+            var pp = pipe(n);
+            return n != null && n.parts.size() == 2 && sv != null && pp != null && pp.tier == tier
+                && java.util.Arrays.equals(pp.points, new int[]{8, 0, 8, 8, 8, 8}) && sv.mode == mode && sv.x == 8 && sv.y == 8 && sv.z == 8 && sv.outlet == 1
+                && sv.end && sv.draw() == 1 && !topFree(ctx, tp);
+        }
+
+        /** Nothing stands over the tank at tp and its top port is free. */
+        boolean bare(TestContext ctx, BlockPos tp) {
+            return ctx.level().getBlockState(tp.above()).isAir() && ctx.nodeAt(tp.above()) == null && topFree(ctx, tp);
+        }
+
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            BlockPos tp = ctx.at(2, 1, 1), above = tp.above();
+            switch (row) {
+                case BREATHER, PURGE, SAFETY -> {
+                    int mode = row == Row.BREATHER ? BREATHER : row == Row.PURGE ? PURGE : SAFETY;
+                    String name = new net.minecraft.world.item.ItemStack(item(mode)).getHoverName().getString();
+                    t = tank(ctx, IRON_TANK, tp, Direction.XN);
+                    var p = ctx.listener();
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item(mode), 3));
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));   // (not the hand's slot)
+                    String side = click(ctx, p, tp, net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(tp).add(0, 0.5, 0.5), mode);
+                    check("clicked on the tank's side it builds nothing, and says to click its top",
+                        side != null && side.contains("valve: click the tank's top to fit it on a stub") && bare(ctx, tp) && carried(p, 0) == 100, "" + side);
+                    p.getInventory().setItem(9, net.minecraft.world.item.ItemStack.EMPTY);
+                    String none = top(ctx, p, tp, mode);
+                    check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
+                        none != null && none.contains("needs half a block of iron pipe from a pipe kit in your inventory") && bare(ctx, tp)
+                            && p.getMainHandItem().getCount() == 3, "" + none);
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    String err = top(ctx, p, tp, mode);
+                    VoxelNode n = ctx.voxelByEntity(above);
+                    var sv = valve(n);
+                    check("with one, the block above holds one pipe up out of the port and the valve on its end, outlet up",
+                        err == null && built(ctx, tp, 0, mode), err + "; " + (n == null ? "no block" : n.parts.size() + " parts, " + n.getWaila(false)));
+                    check("the kit lost the stub's 8 voxels, the hand one valve of its three", carried(p, 0) == 92 && p.getMainHandItem().getCount() == 2,
+                        carried(p, 0) + " voxels, " + p.getMainHandItem());
+                    if (n == null || sv == null) return;
+                    double set = mode == PURGE ? mods.eln.node.voxel.SafetyValvePart.PURGE_PA : mode == BREATHER ? Water.P_ATM : 10e5;
+                    boolean top = true;
+                    for (var v : n.fluidVents()) top &= v.draw == 1;
+                    check("it is set as one fitted on a pipe, and vents from the top of the stub", sv.setPa == set
+                        && n.fluidVents().size() == (mode == BREATHER ? 2 : 1) && top, sv.setPa + " Pa, " + n.fluidVents().size() + " vents");
+                    int[] b = sv.boxes().get(0);
+                    check("its box stands on the pipe's box and is as tall as what is drawn (9 to 12 up, 4 across)", java.util.Arrays.equals(b, new int[]{6, 9, 6, 10, 12, 10}),
+                        java.util.Arrays.toString(b));
+                    // (what is drawn of it, from its model: nothing under the box's foot, nothing short of its top)
+                    var model = mods.eln.node.voxel.VoxelGeometry.model(n.parts, null);
+                    double[] drawn = model.bounds(x -> x.name != null && x.name.startsWith("safety valve") && !x.name.endsWith("hitbox"));
+                    double[] collar = model.bounds(x -> "pipe end".equals(x.name));
+                    check("the valve is drawn from its box's foot to its top, the pipe's collar under it up to there", Math.abs(drawn[1] - 9) < 1e-6 && Math.abs(drawn[4] - 12) < 1e-6
+                        && Math.abs(collar[1] - 8) < 1e-6 && Math.abs(collar[4] - 9) < 1e-6, drawn[1] + ".." + drawn[4] + ", collar " + collar[1] + ".." + collar[4]);
+                    String low = n.nameOf(n.aimed(0.5, 9.05 / 16, 0.5)), high = n.nameOf(n.aimed(0.5, 11.9 / 16, 0.5)), under = n.nameOf(n.aimed(0.5, 8.5 / 16, 0.5)),
+                        onPipe = n.nameOf(n.aimed(0.5, 3 / 16.0, 0.5));
+                    check("Jade names the valve on its lowest and highest drawn voxel, the pipe on the collar and below",
+                        name.equals(low) && name.equals(high) && "Iron Pipe".equals(under) && "Iron Pipe".equals(onPipe), low + " / " + high + " / " + under + " / " + onPipe);
+                    String second = top(ctx, p, tp, mode);
+                    check("a second one is refused: the port has its pipe", second != null && second.contains("valve: port already connected") && n.parts.size() == 2
+                        && carried(p, 0) == 92 && p.getMainHandItem().getCount() == 2, "" + second);
+                    // broken: the valve, then the stub
+                    boolean emptied = n.removePart(n.parts.indexOf(sv), true);
+                    check("the valve broken, the stub stays", !emptied && n.parts.size() == 1 && pipe(n) != null, n.parts.size() + " parts");
+                    if (n.removePart(0, true)) n.removeEmptyBlock();   // (as the block does when its last part is mined)
+                    check("the stub broken, the block is air again and the tank's top port free", bare(ctx, tp), "" + level.getBlockState(above));
+                }
+                case TOOLBAG -> {
+                    BlockPos a = tp, b = ctx.at(4, 1, 1), c = ctx.at(6, 1, 1), d = ctx.at(2, 1, 4);
+                    tank(ctx, ALLOY_TANK, a, Direction.XN);
+                    for (BlockPos q : List.of(b, c, d)) tank(ctx, IRON_TANK, q, Direction.XN);
+                    var p = ctx.listener();
+                    var bag = ToolbagCases.bag(mods.eln.node.voxel.PipeKitItem.kit(1, 8), mods.eln.node.voxel.PipeKitItem.kit(0, 50));
+                    p.getInventory().setItem(9, bag);
+                    String err = top(ctx, p, a, BREATHER);
+                    boolean slotEmpty = mods.eln.node.voxel.ToolbagItem.contents(bag).get(0).isEmpty();
+                    check("from a Toolbag in the inventory: its alloy kit of exactly 8 voxels is used up, its slot empty", err == null && built(ctx, a, 1, BREATHER)
+                        && carried(p, 1) == 0 && slotEmpty && carried(p, 0) == 50, err + "; alloy " + carried(p, 1) + ", iron " + carried(p, 0));
+                    err = top(ctx, p, b, BREATHER);
+                    check("an Iron Tank takes the bag's iron", err == null && built(ctx, b, 0, BREATHER) && carried(p, 0) == 42, err + "; iron " + carried(p, 0));
+                    // a loose kit of exactly 8 voxels (in a slot before the bag's): gone
+                    p.getInventory().setItem(5, mods.eln.node.voxel.PipeKitItem.kit(0, 8));
+                    err = top(ctx, p, c, BREATHER);
+                    check("a kit of exactly 8 voxels is used up: its slot is empty", err == null && built(ctx, c, 0, BREATHER) && p.getInventory().getItem(5).isEmpty()
+                        && carried(p, 0) == 42, err + "; slot " + p.getInventory().getItem(5) + ", iron " + carried(p, 0));
+                    // the bag's menu open: the menu has its own copy of the slots and would write it back
+                    p.containerMenu = mods.eln.node.voxel.ToolbagMenu.forTests(p.getInventory(), bag, 9);
+                    err = top(ctx, p, d, BREATHER);
+                    p.containerMenu = p.inventoryMenu;
+                    check("not from a Toolbag whose menu is open", err != null && err.contains("needs half a block of iron pipe") && bare(ctx, d) && carried(p, 0) == 42,
+                        err + "; iron " + carried(p, 0));
+                    err = top(ctx, p, d, BREATHER);
+                    check("its menu shut, it gives the pipe", err == null && built(ctx, d, 0, BREATHER) && carried(p, 0) == 34, err + "; iron " + carried(p, 0));
+                }
+                case TIERS -> {
+                    BlockPos a = tp, b = ctx.at(4, 1, 1), c = ctx.at(6, 1, 1), d = ctx.at(2, 1, 4);
+                    for (BlockPos q : List.of(a, b, c)) tank(ctx, ALLOY_TANK, q, Direction.XN);
+                    var hot = tank(ctx, IRON_TANK, d, Direction.XN);
+                    var p = ctx.listener();
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    String err = top(ctx, p, b, SAFETY);
+                    check("an Alloy Tank with only iron pipe carried is refused, naming alloy", err != null
+                        && err.contains("needs half a block of alloy pipe from a pipe kit in your inventory") && bare(ctx, b) && carried(p, 0) == 100, "" + err);
+                    p.getInventory().setItem(10, mods.eln.node.voxel.PipeKitItem.kit(1, 100));
+                    err = top(ctx, p, a, SAFETY);
+                    var sv = valve(ctx.voxelByEntity(a.above()));
+                    check("an Alloy Tank with both carried gets an alloy stub; the iron is untouched", err == null && built(ctx, a, 1, SAFETY) && carried(p, 1) == 92
+                        && carried(p, 0) == 100, err + "; alloy " + carried(p, 1) + ", iron " + carried(p, 0));
+                    check("its safety valve is set to the tank's 100 bar, not an iron pipe's 10", sv != null && sv.setPa == 100e5, sv == null ? "-" : sv.setPa + " Pa");
+                    // creative: the tank's kind of pipe still, nothing taken
+                    var cr = ctx.listener();
+                    cr.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    cr.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item(BREATHER)));
+                    err = top(ctx, cr, c, BREATHER);
+                    check("in creative an Alloy Tank gets an alloy stub too, with no kit, and the valve stays in hand", cr.isCreative() && err == null
+                        && built(ctx, c, 1, BREATHER) && cr.getMainHandItem().getCount() == 1, err + " " + cr.getMainHandItem());
+                    cr.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                    cr.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    // a tank over its pipe's working pressure now (an Iron Tank bursts at 40 bar, iron pipe works to 20)
+                    fill(hot.vessel, 0.5 * hot.vessel.volume * Water.RHO_L, 22e5, 300);
+                    err = top(ctx, p, d, SAFETY);
+                    check("a tank over the pipe's working pressure is refused, saying so", err != null && err.contains("the tank is at 22.0 bar, over the iron pipe's 20 bar")
+                        && bare(ctx, d) && carried(p, 0) == 100, "" + err);
+                    fill(hot.vessel, 0, Water.P_ATM, 300);
+                }
+                case REFUSED -> {
+                    int mode = BREATHER;
+                    var p = ctx.listener();
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    // the top port piped
+                    tank(ctx, IRON_TANK, tp, Direction.XN);
+                    PipeCases.lay(ctx, above, 0, 8, 0, 8, 8, 16, 8);
+                    String err = top(ctx, p, tp, mode);
+                    check("a top port that has a pipe", err != null && err.contains("Can't fit breather valve: port already connected")
+                        && ctx.voxelByEntity(above).parts.size() == 1, "" + err);
+                    // a block over the tank
+                    BlockPos b = ctx.at(4, 1, 1);
+                    tank(ctx, IRON_TANK, b, Direction.XN);
+                    level.setBlock(b.above(), stone, 3);
+                    err = top(ctx, p, b, mode);
+                    check("a block over the tank, named", err != null && err.contains("the Stone over the tank is in the way") && level.getBlockState(b.above()) == stone, "" + err);
+                    err = click(ctx, p, b.above(), net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(b.above()).add(0, 0.5, 0.5), mode);
+                    check("a block that is neither pipe nor tank", err != null && err.contains("must fit on a pipe, or on a tank's top"), "" + err);
+                    // a valve in the block above already (a purge valve on a pipe along x, clear of the port)
+                    BlockPos c = ctx.at(6, 1, 1);
+                    tank(ctx, IRON_TANK, c, Direction.XN);
+                    PipeCases.lay(ctx, c.above(), 0, 0, 12, 4, 16, 12, 4);
+                    String fitted = ctx.voxelByEntity(c.above()).addSafetyValveNear(4 / 16.0, 12 / 16.0, 4 / 16.0, true);
+                    err = top(ctx, p, c, mode);
+                    check("a block above that has a valve already: one to a block", fitted == null && err != null && err.contains("block already has a purge valve")
+                        && ctx.voxelByEntity(c.above()).parts.size() == 2, fitted + " / " + err);
+                    // a pipe where the valve would stand: neither stub nor valve is placed
+                    BlockPos d = ctx.at(2, 1, 4);
+                    tank(ctx, IRON_TANK, d, Direction.XN);
+                    PipeCases.lay(ctx, d.above(), 0, 0, 11, 8, 16, 11, 8);
+                    err = top(ctx, p, d, mode);
+                    check("something where the valve would stand: no stub is left either", err != null && err.contains("something is in the way")
+                        && ctx.voxelByEntity(d.above()).parts.size() == 1 && topFree(ctx, d), "" + err);
+                    // a box's lower tank has no top port
+                    BlockPos e = ctx.at(4, 1, 4);
+                    tank(ctx, IRON_TANK, e, Direction.XN);
+                    tank(ctx, IRON_TANK, e.above(), Direction.XN);
+                    err = top(ctx, p, e, mode);
+                    check("a tank under another of its box", err != null && err.contains("this tank has no top port"), "" + err);
+                    // the valve refusing once the stub stands: the stub is taken back
+                    BlockPos f = ctx.at(6, 1, 4);
+                    tank(ctx, IRON_TANK, f, Direction.XN);
+                    mods.eln.node.voxel.SafetyValveItem.failValveForTests = true;
+                    try {
+                        err = top(ctx, p, f, mode);
+                    } finally {
+                        mods.eln.node.voxel.SafetyValveItem.failValveForTests = false;
+                    }
+                    check("the valve failing after the stub is placed: the stub is taken back, the block above as before", err != null && err.contains("refused for a test")
+                        && bare(ctx, f), err + "; " + level.getBlockState(f.above()));
+                    // at the build limit: no block over the tank to build in
+                    BlockPos g = new BlockPos(tp.getX(), level.getMaxY(), tp.getZ());
+                    tank(ctx, IRON_TANK, g, Direction.XN);
+                    err = top(ctx, p, g, mode);
+                    check("a tank at the build limit", err != null && err.contains("no room over the tank") && ctx.nodeAt(g.above()) == null && topFree(ctx, g), "" + err);
+                    // a part put over the build limit by any item (an adapter clicked on a block there) is refused
+                    // before a node is made: nothing is left there, and nothing drops (a node breaking drops its parts)
+                    var box = new net.minecraft.world.phys.AABB(g).inflate(3);
+                    int itemsBefore = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).size();
+                    String over = mods.eln.node.voxel.PipeKitItem.place(level, g.above(), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 8, 8}), null);
+                    check("a pipe put over the build limit is refused, leaving no node and dropping nothing", over != null && ctx.nodeAt(g.above()) == null
+                        && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).size() == itemsBefore, "" + over);
+                    if (ctx.nodeAt(g) != null) ctx.nodeAt(g).onBreakBlock();
+                    level.removeBlock(g, false);
+                    check("the refusals took no pipe and no valve", carried(p, 0) == 100 && p.getMainHandItem().getCount() == 1,
+                        carried(p, 0) + " voxels, " + p.getMainHandItem());
+                    err = top(ctx, p, e.above(), mode);
+                    check("the box's top tank takes it", err == null && built(ctx, e.above(), 0, mode) && carried(p, 0) == 92, "" + err);
+                }
+                case PIPE_END -> {
+                    int mode = BREATHER;
+                    var p = ctx.listener();   // (no kit: capping a stub needs no pipe)
+                    // a stub standing in the block, its upper end clicked
+                    PipeCases.lay(ctx, tp, 0, 8, 0, 8, 8, 8, 8);
+                    String err = voxel(ctx, p, tp, 8, 9, 8, mode);
+                    var sv = valve(ctx.voxelByEntity(tp));
+                    check("a stub's upper end clicked: the valve stands on the end", err == null && sv != null && sv.y == 8 && sv.outlet == 1
+                        && sv.end && sv.draw() == 1 && p.getMainHandItem().isEmpty(), err + " " + (sv == null ? "" : sv.y + " outlet " + sv.outlet));
+                    // lower down: on its side, as before
+                    BlockPos b = ctx.at(4, 1, 1);
+                    PipeCases.lay(ctx, b, 0, 8, 0, 8, 8, 8, 8);
+                    err = voxel(ctx, p, b, 8, 3, 8, mode);
+                    sv = valve(ctx.voxelByEntity(b));
+                    check("clicked lower down: on its side, as before", err == null && sv != null && sv.y == 4 && sv.outlet >= 2 && !sv.end
+                        && sv.draw() == 0.5, err + " " + (sv == null ? "" : sv.y + " outlet " + sv.outlet));
+                    // an end pointing sideways
+                    BlockPos c = ctx.at(6, 1, 1);
+                    PipeCases.lay(ctx, c, 0, 0, 8, 8, 8, 8, 8);
+                    err = voxel(ctx, p, c, 8, 8, 8, mode);
+                    check("an end pointing sideways is refused", err != null && err.contains("only an end pointing up takes one") && ctx.voxelByEntity(c).parts.size() == 1, "" + err);
+                    // an end too near the block's top: a large pipe's at 12 (its valve would stand 15 to 19); an iron pipe's fits (13 to 16)
+                    BlockPos d = ctx.at(2, 1, 4);
+                    PipeCases.lay(ctx, d, 2, 8, 0, 8, 8, 12, 8);
+                    err = voxel(ctx, p, d, 8, 12.5, 8, mode);
+                    check("an end too near the block's top is refused", err != null && err.contains("no room over the pipe's end") && ctx.voxelByEntity(d).parts.size() == 1, "" + err);
+                    BlockPos f = ctx.at(6, 1, 4);
+                    PipeCases.lay(ctx, f, 0, 8, 0, 8, 8, 12, 8);
+                    err = voxel(ctx, p, f, 8, 12.5, 8, mode);
+                    sv = valve(ctx.voxelByEntity(f));
+                    check("an iron pipe's end at 12 has just the room (13 to 16)", err == null && sv != null && sv.end
+                        && java.util.Arrays.equals(sv.boxes().get(0), new int[]{6, 13, 6, 10, 16, 10}), err + " " + (sv == null ? "" : java.util.Arrays.toString(sv.boxes().get(0))));
+                    // the upper end of a pipe with a corner
+                    BlockPos e = ctx.at(4, 1, 4);
+                    PipeCases.lay(ctx, e, 0, 0, 4, 8, 8, 4, 8, 8, 8, 8);
+                    err = voxel(ctx, p, e, 8, 8.5, 8, mode);
+                    sv = valve(ctx.voxelByEntity(e));
+                    check("the upper end of a pipe that turns up", err == null && sv != null && sv.y == 8 && sv.outlet == 1 && sv.end, "" + err);
+                    // a second valve on the capped end's pipe
+                    err = voxel(ctx, p, tp, 8, 3, 8, mode);
+                    check("a second valve in the block is refused", err != null && err.contains("block already has a breather valve"), "" + err);
+                }
+                case RELIEVES, BOILING -> {
+                    t = tank(ctx, IRON_TANK, tp, Direction.XN);
+                    if (row == Row.BOILING) fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 8e5, Water.tsat(8e5));
+                    String err = click(ctx, tp, SAFETY);
+                    var sv = valve(ctx.voxelByEntity(above));
+                    check("it fits", err == null && sv != null, "" + err);
+                    if (sv != null) sv.setPa = row == Row.BOILING ? 5e5 : 2e5;
+                    if (row == Row.RELIEVES) fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 3e5, 300);
+                    water0 = t.vessel.mLiquid();
+                    Eln.simulator.addSlowProcess(watch = dt -> pHi = Math.max(pHi, t.vessel.P()));
+                }
+                case REOPENS -> {
+                    t = tank(ctx, IRON_TANK, tp, Direction.XN);
+                    String err = click(ctx, tp, BREATHER);
+                    VoxelNode n = ctx.voxelByEntity(above);
+                    check("it fits", err == null && n != null, "" + err);
+                    if (n == null) return;
+                    // brim full, the water standing in the stub under the breather
+                    fill(t.vessel, 0.999 * t.vessel.volume * Water.RHO_L, Water.P_ATM, 293.15);
+                    var stub = pipe(n).fluid;
+                    fill(stub, 0.999 * stub.volume * Water.RHO_L, Water.P_ATM, 293.15);
+                    water0 = t.vessel.mLiquid();
+                    int[] tick = {0};
+                    Eln.simulator.addSlowProcess(watch = dt -> {
+                        tick[0]++;
+                        if (tick[0] < 40) shutSeen |= "Shut by liquid".equals(n.getWaila(false).get("Breather valve"));
+                        // (drawn down: half its water gone, as a pump on its drain would leave it, the gas over it thin)
+                        if (tick[0] == 40) fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 0.9e5, 293.15);
+                        if (tick[0] > 40) for (var v : n.fluidVents()) if (v.inward && v.edge != null) airIn += v.edge.fAir * dt;
+                    });
+                }
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            if (watch != null) Eln.simulator.removeSlowProcess(watch);
+            String name = "valve on tank (" + row + "): ";
+            for (String[] c : checks) ctx.check(name + c[0], !c[1].isEmpty(), c[2]);
+            var drops = ctx.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(ctx.at(2, 2, 1)).inflate(3));
+            if (row == Row.BREATHER || row == Row.PURGE || row == Row.SAFETY) {
+                int mode = row == Row.BREATHER ? BREATHER : row == Row.PURGE ? PURGE : SAFETY;
+                int valves = 0, voxels = 0;
+                for (var d : drops) {
+                    if (d.getItem().is(item(mode))) valves += d.getItem().getCount();
+                    voxels += mods.eln.node.voxel.PipeKitItem.length(d.getItem());
+                }
+                ctx.check(name + "broken, the valve and the stub's 8 voxels of pipe come back", valves == 1 && voxels == 8, valves + " valves, " + voxels + " voxels");
+            }
+            for (var d : drops) d.discard();
+            VoxelNode n = ctx.voxelByEntity(ctx.at(2, 2, 1));
+            if (row == Row.RELIEVES || row == Row.BOILING || row == Row.REOPENS)
+                ctx.line(String.format("valve on tank (%s): tank %.3f bar (highest %.3f), %.4f -> %.4f kg of liquid; %s", row, t.vessel.P() / 1e5, pHi / 1e5, water0, t.vessel.mLiquid(),
+                    n == null ? "-" : n.getWaila(false)));
+            if (row == Row.RELIEVES) {
+                ctx.check(name + "the tank at 3 bar comes down to the valve's 2 bar and stays there (1.9 to 2.2 bar)", t.vessel.P() > 1.9e5 && t.vessel.P() < 2.2e5,
+                    String.format("%.3f bar", t.vessel.P() / 1e5));
+                ctx.check(name + "only gas went: the water stays (to 1 g)", t.vessel.mLiquid() > water0 - 1e-3, String.format("%.4f -> %.4f kg", water0, t.vessel.mLiquid()));
+            }
+            if (row == Row.BOILING) {
+                var stub = pipe(n);
+                // (no fire under it: let down to 5 bar it cools on by itself, a little under the setting by the end)
+                ctx.check(name + "boiling at 8 bar, it is let down to the valve's 5 bar and no further by the valve (4 to 5.1 bar)",
+                    t.vessel.P() > 4e5 && t.vessel.P() < 5.1e5, String.format("%.3f bar", t.vessel.P() / 1e5));
+                ctx.check(name + "from the first step on it never stood over the setting (5.2 bar), and nothing burst", pHi < 5.2e5 && stub != null && !stub.burst
+                    && Double.isFinite(t.vessel.T()), String.format("highest %.3f bar, stub %s", pHi / 1e5, stub == null ? "gone" : stub.burst ? "burst" : "whole"));
+                ctx.check(name + "steam went, the water boiling off to feed it (some, not all)", t.vessel.mLiquid() < water0 && t.vessel.mLiquid() > 0.5 * water0,
+                    String.format("%.4f -> %.4f kg", water0, t.vessel.mLiquid()));
+            }
+            if (row == Row.REOPENS && n != null) {
+                Object shown = n.getWaila(false).get("Breather valve");
+                ctx.check(name + "water standing in the stub shut it", shutSeen, "seen shut: " + shutSeen);
+                ctx.check(name + "the tank drawn down, the stub drains, the breather opens and lets air in (the tenth its gas was short of, over 0.03 g) up to the air's pressure (within 1 kPa)",
+                    !"Shut by liquid".equals(shown) && airIn > 3e-5 && t.vessel.P() > Water.P_ATM - 1000,
+                    String.format("%s, %.6f kg of air in, %.0f Pa", shown, airIn, t.vessel.P()));
+            }
         }
     }
 
@@ -542,6 +1131,96 @@ public final class PlumbingCases {
     }
 
     /**
+     * A rebuild asked for while the networks step waits for the next tick (Incognito crashed 2026-11-28 14:38 on a
+     * ConcurrentModificationException in FluidWorld.process: a device changed the topology after the step's rebuild,
+     * and the heavy-network marks looked its ports up through nodeFor, which rebuilt the networks inside the loop over
+     * them). A heavy tank and pipe step in the background, a light tank after them; a device after both asks for a
+     * rebuild every tick: in its own beforeFluidStep (joins before the networks step), or, duringStep, whenever its
+     * ports are read between its before and after (the heavy marks read every device's ports inside the loop over the
+     * networks). The first row asks in its first ASK ticks, the second after them: both at once rebuilt every network
+     * in the world twice a tick, and a breather test running beside them got no air.
+     */
+    static final class RebuildAskedMidStep extends Big {
+        TankElement a;
+        mods.eln.sim.fluid.FluidDevice asker;
+        IProcess watch;
+        int asked;
+        String note;
+        static final int ASK = 40;
+        final boolean duringStep;
+        boolean inStep, primed;
+        int ticked;
+
+        RebuildAskedMidStep(boolean duringStep) {
+            this.duringStep = duringStep;
+        }
+
+        public String id() {
+            return duringStep ? "fluid_rebuild_asked_inside_the_step_waits" : "fluid_rebuild_asked_mid_step_waits";
+        }
+
+        @Override
+        public boolean checkStalls() {
+            // (a heavy network rebuilt every tick: it falls behind by design)
+            return false;
+        }
+
+        public int ticks() {
+            return 2 * ASK;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos pa = ctx.at(5, 1, 1);
+            a = tank(ctx, IRON_TANK, pa, Direction.XN);
+            PipeCases.lay(ctx, pa.south(), 0, 8, 4, 0, 8, 4, 16);
+            fill(a.vessel, 0.5 * a.vessel.volume * Water.RHO_L, Water.P_ATM, Water.T_AMBIENT);
+            // (a second, light network after the heavy one: a list rebuilt to one network ends its loop unnoticed)
+            tank(ctx, IRON_TANK, ctx.at(1, 1, 7), Direction.XN);
+            asker = new mods.eln.sim.fluid.FluidDevice() {
+                public Object fluidLevel() {
+                    return a.fluidLevel();
+                }
+
+                public List<FluidPort> fluidPorts() {
+                    if (inStep) {
+                        asked++;
+                        mods.eln.fluid.FluidWorld.changed(this);
+                    }
+                    return List.of();
+                }
+
+                public void beforeFluidStep(double dt) {
+                    boolean mine = ticked++ < ASK != duringStep;
+                    if (!mine) return;
+                    if (!primed) a.vessel.slowSteps = 2 * mods.eln.sim.fluid.CoreStep.HEAVY_AFTER;   // (heavy from its first asking tick)
+                    primed = true;
+                    if (duringStep) inStep = true;
+                    else {
+                        asked++;
+                        mods.eln.fluid.FluidWorld.changed(this);
+                    }
+                }
+
+                public void afterFluidStep(double dt) {
+                    inStep = false;
+                }
+            };
+            mods.eln.fluid.FluidWorld.add(asker);
+            Eln.simulator.addSlowProcess(watch = dt -> {
+                String n = mods.eln.fluid.FluidWorld.heavyAt(a.node.coordonate.pos().asLong());
+                if (n != null) note = n;
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            Eln.simulator.removeSlowProcess(watch);
+            mods.eln.fluid.FluidWorld.remove(asker);
+            ctx.check("rebuild mid-step: the device asked for rebuilds " + (duringStep ? "inside the step" : "in its own step"), asked >= (duringStep ? 1 : ASK - 5), "asked " + asked);
+            ctx.check("rebuild mid-step: the tank's network stepped in the background, and Jade marks it heavy (the marks looked up its ports)", note != null && note.contains("Heavy pipe network"), "" + note);
+        }
+    }
+
+    /**
      * The inline pump on MVU: tank A's low port -> pipe -> pump -> pipe -> tank B's low port. With cold water in A it
      * moves it to B and draws power; with A full of water at its boiling point (1 atm, 100 C) its line flashes to steam,
      * and it moves that as it moves water (Baughn 2026-11-15: the pump works on gas as on liquid), steam and water both
@@ -568,6 +1247,7 @@ public final class PlumbingCases {
         boolean sawBackground, sawWaiting, injected, back;
         String note;
         int maxSpan;
+        String dumped;
         double water0, movedInBackground;
         static final double INJECTED = 0.01;
 
@@ -646,6 +1326,7 @@ public final class PlumbingCases {
                     }
                     if (net != null && net.pending()) {
                         sawWaiting = true;
+                        if (dumped == null && net.dumpWanted == null) net.dumpWanted = t -> dumped = t;   // (/elnlab fluiddump mid-step)
                         if (!injected) {   // (a device's write while a background step runs: a cup of cold water into B)
                             injected = true;
                             b.vessel.mWater += INJECTED;
@@ -686,7 +1367,9 @@ public final class PlumbingCases {
                 // (what its steps moved is handed out over their ticks: all of it, once)
                 ctx.check("background steps: the flows its edges show, tick by tick, add up to what the core handed out", booksMoved > 1e-3 && flowPeak > 0.98 * booksMoved && flowPeak <= booksMoved * (1 + 1e-6) && booksOff <= 1e-6 * booksMoved,
                     String.format("moved %.6f kg, flows sum to %.9f kg, at most %.3g kg from the core's", booksMoved, flowPeak, booksOff) + ", core built " + buildsSeen + " times");
-                ctx.check("background steps: Jade says it is a heavy network", note != null && note.contains("Heavy fluid network"), "" + note);
+                ctx.check("background steps: a dump asked for mid-step is written as the next step starts", dumped != null && !dumped.isBlank(),
+                    dumped == null ? "none" : dumped.length() + " chars");
+                ctx.check("background steps: Jade says it is a heavy network", note != null && note.contains("Heavy pipe network"), "" + note);
                 ctx.check("background steps: the pump moved water while in the background", movedInBackground > 0.001, String.format("%.4f kg", movedInBackground));
                 ctx.check("background steps: water put in while a step ran is kept, none made or lost", injected && Math.abs(w - water0 - INJECTED) < 1e-9 * water0,
                     String.format("%.9f + %.3f -> %.9f kg", water0, INJECTED, w));
@@ -700,11 +1383,11 @@ public final class PlumbingCases {
                 // against these low heads; the old law charged the full shut-off head on whatever moved)
                 ctx.check("pump: it draws power doing it", maxW > mods.eln.oil.InlinePumpDescriptor.IDLE_W + 1, String.format("%.0f W", maxW));
                 ctx.check("pump: it primed itself (passed the line's air on) and then pumped water", p.totalKg > 0.05, String.format("%.3f kg", p.totalKg));
-                ctx.check("pump: Jade says it is moving the air at its inlet", airJade.contains("moving air"), airJade);
+                ctx.check("pump: Jade says it is moving the air at its inlet", airJade.contains("(air)"), airJade);
             } else {
                 ctx.check("pump: boiling feed doesn't vapour-lock it: it keeps moving it (over 0.05 kg reach B)", moved > 0.05, String.format("%.3f kg", moved));
                 ctx.check("pump: steam at its inlet is not cavitation (no rattle)", !sawSteamCavitating, "");
-                ctx.check("pump: Jade says it is moving the steam at its inlet, not cavitating", !sawSteamBound || steamJade.contains("moving steam") && !steamJade.contains("CAVITATING"),
+                ctx.check("pump: Jade says it is moving the steam at its inlet, not cavitating", !sawSteamBound || steamJade.contains("(steam)") && !steamJade.contains("CAVITATING"),
                     sawSteamBound + ": " + steamJade);
             }
         }
@@ -888,7 +1571,7 @@ public final class PlumbingCases {
             ctx.check("tank flanges: a lone tank with no pipe draws none", a.coupled == 0 && ra.coupled == 0, Integer.toHexString(ra.coupled));
             ctx.check("tank flanges: B draws one, its east low port (the pipe's)", rb.coupled == 1 << 10, Integer.toHexString(rb.coupled));
             ctx.check("tank flanges: C draws one, its west low port (the pipe's)", rc.coupled == 1 << 8, Integer.toHexString(rc.coupled));
-            ctx.check("tank flanges: the ports still work (kits end at them): seven on a lone tank", b.fluidPorts().size() == 8 && a.getWaila().containsKey(mods.eln.i18n.I18N.tr("Ports")),
+            ctx.check("tank flanges: the ports still work (kits end at them): seven on a lone tank", b.fluidPorts().size() == 8 && a.getWaila().containsKey(mods.eln.i18n.I18N.tr("Pipes")),
                 b.fluidPorts().size() + " ports");
             // every side nozzle of a box up to 3 x 3 x 3, on every outer face of its blocks: its bore's end inside the shell
             var r = rb;

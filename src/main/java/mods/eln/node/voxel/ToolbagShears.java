@@ -72,22 +72,28 @@ public final class ToolbagShears {
         if (!(e.getEntity() instanceof ServerPlayer sp) || !(e.getLevel() instanceof ServerLevel sl)) return;
         var pick = sp.pick(sp.blockInteractionRange(), 1f, false);
         Vec3 hit = pick instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK && bh.getBlockPos().equals(e.getPos()) ? bh.getLocation() : null;
-        leftClick(sp, sl, bag, e.getPos(), hit);
+        leftClick(sp, sl, bag, e.getPos(), hit, VoxelNode.eyeOf(sp));
     }
 
-    /** A left-click with the bag at hit in the block at pos (null hit: not on it). */
+    /** A left-click with the bag at hit in the block at pos (null hit: not on it). The first starts a cut at the piece
+     *  aimed at and outlines it (show: "Cut: n blocks"); the next takes the outlined span ("Cut n blocks"). */
     public static void leftClick(ServerPlayer p, ServerLevel level, ItemStack bag, BlockPos pos, Vec3 hit) {
+        leftClick(p, level, bag, pos, hit, VoxelNode.eyeOf(p));
+    }
+
+    /** ... traced from eye (VoxelNode.eyeOf; null: the point hit alone). */
+    public static void leftClick(ServerPlayer p, ServerLevel level, ItemStack bag, BlockPos pos, Vec3 hit, Vec3 eye) {
         Cut c = CUTS.get(p.getUUID());
         if (c != null) {
-            if (hit != null) aim(p, level, pos, hit);
+            if (hit != null) aim(p, level, pos, hit, eye);
             cut(p, level, bag, c);
             return;
         }
         if (hit == null) return;
-        Piece at = pieceAt(level, pos, hit);
+        Piece at = pieceAt(level, pos, hit, eye);
         if (at == null) return;   // (not a cable or pipe: nothing to cut, and no block broken)
         if (shears(bag).isEmpty()) {
-            KitPreview.note(p, "No shears in the toolbag: put shears in its shears slot to cut");
+            KitPreview.note(p, mods.eln.i18n.I18N.tr("No shears in toolbag"));
             return;
         }
         List<Piece> run = run(level, at);
@@ -102,19 +108,19 @@ public final class ToolbagShears {
         Cut c = CUTS.get(p.getUUID());
         if (c == null) return false;
         if (!(p.getMainHandItem().getItem() instanceof ToolbagItem) || c.dim != level.dimension()) {
-            cancel(p, "Cut cancelled (the toolbag left your hand)");
+            cancel(p, mods.eln.i18n.I18N.tr("Cut cancelled"));
             return false;
         }
         if (p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK)
-            aim(p, level, bh.getBlockPos(), bh.getLocation());
+            aim(p, level, bh.getBlockPos(), bh.getLocation(), VoxelNode.eyeOf(p));
         return true;
     }
 
     /** Aimed at hit in pos: if it is a piece of the run, the span reaches from the first piece to it. */
-    static void aim(ServerPlayer p, ServerLevel level, BlockPos pos, Vec3 hit) {
+    static void aim(ServerPlayer p, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye) {
         Cut c = CUTS.get(p.getUUID());
         if (c == null) return;
-        Piece at = pieceAt(level, pos, hit);
+        Piece at = pieceAt(level, pos, hit, eye);
         if (at == null) return;
         int i = indexOf(c.run, at.part());
         if (i < 0) return;
@@ -125,9 +131,28 @@ public final class ToolbagShears {
         show(p, c);
     }
 
+    /** The part pieceAt gives for a click traced from eye (GameTests), or null. */
+    public static VoxelPart pieceAtForTests(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        Piece at = pieceAt(level, pos, hit, eye);
+        return at == null ? null : at.part();
+    }
+
     /** aim, for GameTests. */
     public static void aimForTests(ServerPlayer p, ServerLevel level, BlockPos pos, Vec3 hit) {
-        aim(p, level, pos, hit);
+        aim(p, level, pos, hit, VoxelNode.eyeOf(p));
+    }
+
+    /** aim as a real player's, traced from eye (GameTests). */
+    public static void aimForTests(ServerPlayer p, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        aim(p, level, pos, hit, eye);
+    }
+
+    /** The parts of the span outlined for p's cut, in order (GameTests); empty with no cut under way. */
+    public static List<VoxelPart> spanForTests(UUID p) {
+        Cut c = CUTS.get(p);
+        List<VoxelPart> out = new ArrayList<>();
+        if (c != null) for (Piece pc : c.span()) out.add(pc.part());
+        return out;
     }
 
     /** The span outlined (red), and on the action bar how much it is and what to do. */
@@ -141,7 +166,7 @@ public final class ToolbagShears {
             len += length(pc.part());
         }
         KitPreview.send(p, false, boxes);
-        p.sendOverlayMessage(Component.literal(String.format("Shears: %.1f blocks; move along it, left-click to cut, right-click to cancel", len / 16.0)));
+        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Cut: %1$ blocks", String.format("%.1f", len / 16.0))));
     }
 
     static int length(VoxelPart part) {
@@ -161,7 +186,7 @@ public final class ToolbagShears {
         KitPreview.send(p, true, List.of());
         KitPreview.forget(p.getUUID());
         if (shears(bag).isEmpty()) {
-            KitPreview.note(p, "No shears in the toolbag");
+            KitPreview.note(p, mods.eln.i18n.I18N.tr("No shears in toolbag"));
             return;
         }
         List<ItemStack> back = new ArrayList<>();
@@ -185,14 +210,15 @@ public final class ToolbagShears {
             sh.setDamageValue(sh.getDamageValue() + 1);
             if (sh.getDamageValue() >= sh.getMaxDamage()) {
                 c0.set(ToolbagItem.SHEARS_SLOT, ItemStack.EMPTY);
-                p.sendSystemMessage(Component.literal("The toolbag's shears broke"));
+                p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Toolbag shears broke")));
             }
         }
         ToolbagItem.setContents(bag, c0);
         int dropped = 0;
         for (ItemStack k : back) dropped += give(p, bag, k);
-        p.sendOverlayMessage(Component.literal(String.format("Cut %.1f blocks%s", len / 16.0,
-            dropped > 0 ? String.format(" (%.1f blocks didn't fit in the bag: dropped)", dropped / 16.0) : ", back in the bag")));
+        p.sendOverlayMessage(Component.literal(dropped > 0
+            ? mods.eln.i18n.I18N.tr("Cut %1$ blocks (%2$ dropped — bag full)", String.format("%.1f", len / 16.0), String.format("%.1f", dropped / 16.0))
+            : mods.eln.i18n.I18N.tr("Cut %1$ blocks", String.format("%.1f", len / 16.0))));
     }
 
     /** Kit k into the bag: its kits of that kind topped up, then empty kit slots; the rest dropped at p. Voxels dropped. */
@@ -200,12 +226,9 @@ public final class ToolbagShears {
         var c = ToolbagItem.contents(bag);
         int len = KitItem.length(k);
         for (int i = 0; i < ToolbagItem.KITS && len > 0; i++) {
-            ItemStack s = c.get(i);
-            if (s.isEmpty() || !KitItem.same(s, k)) continue;
-            int t = Math.min(KitItem.MAX - KitItem.length(s), len);
-            if (t <= 0) continue;
-            KitItem.setLength(s, KitItem.length(s) + t);
-            len -= t;
+            ItemStack rest = k.copy();
+            KitItem.setLength(rest, len);
+            len -= KitItem.pour(rest, c.get(i));
         }
         for (int i = 0; i < ToolbagItem.KITS && len > 0; i++) {
             if (!c.get(i).isEmpty()) continue;
@@ -231,9 +254,11 @@ public final class ToolbagShears {
 
     // ---- the run
 
-    static Piece pieceAt(Level level, BlockPos pos, Vec3 hit) {
+    /** The cable or pipe piece a crosshair traced from eye is on (VoxelPick, by the line of sight: the one Jade names),
+     *  or null. */
+    static Piece pieceAt(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
         if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return null;
-        int idx = n.partAt(hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ());
+        int idx = n.aimed(eye, hit).part();
         if (idx < 0) return null;
         VoxelPart part = n.parts.get(idx);
         return part instanceof CablePart || part instanceof PipePart ? new Piece(pos, part) : null;

@@ -31,6 +31,8 @@ public final class ClientKeys {
         RADAR_LOW_UP = new KeyMapping("key.eln.radar_low_up", InputConstants.KEY_RBRACKET, CATEGORY),
         RADAR_HIGH_DOWN = new KeyMapping("key.eln.radar_high_down", InputConstants.KEY_SEMICOLON, CATEGORY),
         RADAR_HIGH_UP = new KeyMapping("key.eln.radar_high_up", InputConstants.KEY_APOSTROPHE, CATEGORY);
+    /** The goggles' next named band (Baughn 1575645294446518445), beside the edge keys. */
+    public static final KeyMapping RADAR_BAND = new KeyMapping("key.eln.radar_band", InputConstants.KEY_BACKSLASH, CATEGORY);
     static boolean wrenchDown;
 
     static void register(RegisterKeyMappingsEvent e) {
@@ -41,6 +43,7 @@ public final class ClientKeys {
         e.register(RADAR_LOW_UP);
         e.register(RADAR_HIGH_DOWN);
         e.register(RADAR_HIGH_UP);
+        e.register(RADAR_BAND);
     }
 
     static void send(int key, boolean down) {
@@ -90,6 +93,8 @@ public final class ClientKeys {
      */
     static void beforeClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
         var mc = Minecraft.getInstance();
+        // (the previewed cable route goes before the click: G4)
+        if (e.isUseItem() && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) RoutePreviewClient.beforeUse();
         if (mc.getConnection() != null && mc.player != null && mc.player.getMainHandItem().getItem() instanceof mods.eln.node.voxel.ToolbagItem) {
             // (the Toolbag's sneak-click opens its radial: shift pressed in the same tick as the click would reach the
             // server after it, as the wrench key did, and the click lay instead; AdventurAgent on a pipe route)

@@ -69,7 +69,7 @@ final class AwgJunctionCase implements TestCase {
         center = ctx.at(2, 1, 3);
         branchFirst = ctx.at(2, 1, 4);
         branchEnd = ctx.at(2, 1, 5);
-        Wp9aCases.source(ctx, Wp9aCases.SOURCE, 0, 3, 12);
+        ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 3), 12);
         straight = Wp9aCases.resistor(ctx, Wp9aCases.POWER_RESISTOR, 6, 3, 36);
         ctx.placeSix(Wp9aCases.GROUND, ctx.at(7, 1, 3));
         branch = Wp9aCases.resistor(ctx, Wp9aCases.POWER_RESISTOR, 2, 6, 24);

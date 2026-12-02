@@ -181,6 +181,14 @@ public class Obj3D {
             return nameToFloatHash.getOrDefault(name, 0f);
         }
 
+        /**
+         * The part's origin (its .txt originX, originY, originZ; block units, the model's frame); getFloat("originY")
+         * gives the same.
+         */
+        public float[] origin() {
+            return new float[]{ox, oy, oz};
+        }
+
         public void draw(float angle, float x, float y, float z) {
             if (locked) return;
 
@@ -571,6 +579,10 @@ public class Obj3D {
                     } else if (words[0].equals("o")) {
                         part = nameToPartHash.get(words[1]);
                     } else if (words[0].equals("f")) {
+                        // (the origins are floats like any other too: getFloat("originY") read 0 whatever the .txt
+                        // said: the boilers' gauges, the oil separator's basin and the macerator's piece placed
+                        // themselves by it; Baughn 2026-11-28: fix it for all)
+                        if (words[1].startsWith("origin")) part.nameToFloatHash.put(words[1], Float.valueOf(words[2]));
                         if (words[1].equals("originX")) {
                             part.ox = Float.valueOf(words[2]);
                         } else if (words[1].equals("originY")) {

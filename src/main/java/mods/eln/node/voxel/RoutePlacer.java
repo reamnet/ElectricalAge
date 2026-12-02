@@ -10,7 +10,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,18 +44,23 @@ public final class RoutePlacer {
      * points); where it joins old runs at its start and end (world voxels, or null): the join clicked, or where the route
      * leaves the old run it ran inside near it (JoinRun).
      */
-    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence) {
+    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence, P raw) {
         Routed(String error, int length, P path) {
-            this(error, length, path, null, null, false);
+            this(error, length, path, null, null, false, path);
         }
 
         Routed(String error, int length, P path, long[] startJoin, long[] endJoin) {
-            this(error, length, path, startJoin, endJoin, false);
+            this(error, length, path, startJoin, endJoin, false, path);
         }
 
         /** No route, for a reason the player reads as it is (sentence), not after "Can't reach:". */
         static <P> Routed<P> said(String sentence) {
-            return new Routed<>(sentence, 0, null, null, null, true);
+            return new Routed<>(sentence, 0, null, null, null, true, null);
+        }
+
+        /** This route, its path as searched before any cut at its joins (raw: the server's gate replays it, Spec.validate). */
+        Routed<P> withRaw(P r) {
+            return new Routed<>(error, length, path, startJoin, endJoin, sentence, r);
         }
     }
 
@@ -91,15 +95,38 @@ public final class RoutePlacer {
             return Character.toUpperCase(noun.charAt(0)) + noun.substring(1);
         }
 
-        /** A click (click) or the preview's aim at hit on face of pos, for a kit of tier; start: no route yet. */
-        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, int tier, boolean start, boolean click);
+        /** A click (click) or the preview's aim at hit on face of pos, for a kit of tier; start: no route yet. eye: the
+         *  player's (VoxelNode.eyeOf), by which the part or device meant is picked; null: by the point hit alone. */
+        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click);
 
         /** The route from start over the waypoints to end, free round the joins (or null), over view, within budgetMs. */
         abstract Routed<P> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                  CableRouter.End end, long[] endJoin, long budgetMs);
 
+        /**
+         * The server's gate in front of lay (G1): may this route be laid as it is, in the live world, by this player? The
+         * route to lay (its length recomputed for the kit's charge), or why not (error). The kind's own checks; by
+         * default none (pipes, tracks: routed by the server).
+         */
+        Routed<P> validate(ServerLevel level, Player player, Plan plan, CableRouter.End end, long[] endJoin, Routed<P> r) {
+            return r;
+        }
+
         /** Lay a route found by route (all or nothing, joins included); null if laid, else why not. */
         abstract String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player);
+
+        /** ... knowing the route's two ends (the cable kit gives an old fitting an end was aimed at its pin then:
+         *  CableRouter.End.fit, CablePlacer.lay). */
+        String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player, CableRouter.End start,
+                   CableRouter.End end) {
+            return lay(level, tier, spec, r, startJoin, endJoin, player);
+        }
+
+        /** What a lay would refuse of the route by itself, whatever the world (Laying.checkAlone: it crosses itself, a bad
+         *  piece), or null: the preview asks, so a route it shows is one the click lays. By default nothing. */
+        String layCheck(Routed<P> r, int tier, CableSpec spec) {
+            return null;
+        }
 
         /** The parts a route found by route would lay, as boxes in world voxels (the preview's outline). */
         abstract List<int[]> boxes(Routed<P> r, int tier, CableSpec spec);
@@ -116,20 +143,53 @@ public final class RoutePlacer {
         String check(Level level, Routed<P> route, long[] startJoin, long[] endJoin, Player player) { return null; }
 
         void failed(Plan plan, ServerPlayer player) { }
+        /** What a click there would do, after the preview's length (KitPreview.suffix; the Track Kit says it its way). */
+        String suffix(boolean again, boolean join, boolean finish) {
+            return KitPreview.suffix(again, join, finish);
+        }
+
+        /** Is end b the same place as a (a click there again finishes): the same point and face; the Track Kit, any face. */
+        boolean sameEnd(CableRouter.End a, CableRouter.End b) {
+            return same(a, b);
+        }
+
+        /** Does a sneak-click put a stop (the Track Kit), not take back a waypoint? A sneak-click on the last point still does. */
+        boolean sneakMarksStops() {
+            return false;
+        }
+
+        /** A route's path on the wire (a client's route for a click, RouteSync): by default the kind has none (pipes,
+         *  tracks: the server routes them). */
+        void writePath(P path, java.io.DataOutputStream out) throws java.io.IOException {
+            throw new UnsupportedOperationException(noun + " routes are found by the server");
+        }
+
+        /** ... read back (bounded: a client's bytes); null: the kind takes no client routes. */
+        P readPath(java.io.DataInputStream in) throws java.io.IOException {
+            return null;
+        }
+
+        /** Does a client's path run from a to b (its first and last points theirs)? Else it was found for other ends
+         *  than the server resolves (the client's guess, or its aim a moment before): the server routes instead. */
+        boolean endsAt(P path, CableRouter.End a, CableRouter.End b) {
+            return false;
+        }
 
         /** A click with no route yet that this kind handles itself (cables: mending a burnt run); true if handled. */
-        boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, KitSupply kit) {
+        boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
             return false;
         }
     }
 
     /** The spec for what a supply lays. */
     static Spec<?> of(KitSupply kit) {
-        return kit.wire() != null ? AwgRouteSpec.of(kit.wire()) : kit.pipe() ? PipePlacer.ROUTE : CablePlacer.ROUTE;
+        return kit.wire() != null ? AwgRouteSpec.of(kit.wire()) : kit.track() ? TrackPlacer.ROUTE : kit.pipe() ? PipePlacer.ROUTE : CablePlacer.ROUTE;
     }
 
     /** A route being laid by a player. */
     static class Plan {
+        /** This plan among all (RouteSync: a client's route names the plan it was found for). */
+        final int id = NEXT_PLAN.incrementAndGet();
         final Spec<?> kind;
         final int tier;
         /** The kit's spec (power cables): a route is laid of one cable. Null for pipes. */
@@ -140,10 +200,9 @@ public final class RoutePlacer {
         final CableRouter.End start;
         /** Where it starts on an old cable or pipe (a branch: world voxels), or null. */
         final long[] startJoin;
-        final List<CableRouter.End> waypoints = new ArrayList<>();
+        final Waypoints waypoints = new Waypoints();
         final net.minecraft.resources.ResourceKey<Level> dim;
         long touched;
-
         Plan(Spec<?> kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, net.minecraft.resources.ResourceKey<Level> dim) {
             this.kind = kind;
             this.tier = tier;
@@ -151,6 +210,12 @@ public final class RoutePlacer {
             this.start = start;
             this.startJoin = startJoin;
             this.dim = dim;
+        }
+
+        /** Bumped by every change to the waypoints (an undo and a new waypoint too): a placement's search, a client's
+         *  route and its copy of the plan name the waypoints they are of by it. */
+        int revision() {
+            return waypoints.revision();
         }
 
         CableRouter.End last() {
@@ -164,8 +229,25 @@ public final class RoutePlacer {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_PLAN = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** A plan's waypoints, counting their changes (ArrayList's modCount: every add and remove). */
+    static final class Waypoints extends ArrayList<CableRouter.End> {
+        int revision() {
+            return modCount;
+        }
+    }
+
     /** Per player: the route being laid (one, of either kind). */
-    static final Map<UUID, Plan> PLANS = new HashMap<>();
+    static final Map<UUID, Plan> PLANS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The player's plan ends (laid, cancelled, lapsed, replaced, logout): it goes, and its placement's preview state
+     *  (world cache, search) with it. The plan that ended, or null. */
+    private static Plan end(UUID player) {
+        Plan p = PLANS.remove(player);
+        if (p != null) KitPreview.placementOver(player);
+        return p;
+    }
 
     /** A route left alone this long lapses (Baughn: waypoints must time out; a later cable started from an old attempt). */
     public static final long IDLE_TICKS = 20 * 60;
@@ -174,20 +256,26 @@ public final class RoutePlacer {
         return PLANS.get(player);
     }
 
+    /** Where a player's route starts on an old cable or pipe (world voxels), or null: no route, or no branch (GameTests). */
+    public static long[] startJoinForTests(UUID player) {
+        Plan p = PLANS.get(player);
+        return p == null ? null : p.startJoin;
+    }
+
     /** Forget a player's route (logout, death). */
     public static void forget(UUID player) {
-        PLANS.remove(player);
+        end(player);
     }
 
     /** Forget the player's route if it is of this kind. */
     static void forget(UUID player, Spec<?> kind) {
         Plan p = PLANS.get(player);
-        if (p != null && p.kind == kind) PLANS.remove(player);
+        if (p != null && p.kind == kind) end(player);
     }
 
     /** Forget every route (server stop). */
     public static void forgetAll() {
-        PLANS.clear();
+        for (UUID id : List.copyOf(PLANS.keySet())) end(id);
     }
 
     /** Is a route being laid by this player? */
@@ -215,7 +303,7 @@ public final class RoutePlacer {
 
     /** Drop the player's route; the plan dropped, or null. */
     static Plan drop(UUID player) {
-        return PLANS.remove(player);
+        return end(player);
     }
 
     /** Add waypoints to the player's route (a Toolbag's new kind keeps them). */
@@ -229,12 +317,12 @@ public final class RoutePlacer {
      * click, the player further from its last point than a full kit reaches, another dimension.
      */
     static String lapse(Plan plan, long now, boolean holdingItsKit, boolean sameDim, Vec3 at) {
-        if (!sameDim) return "another dimension";
-        if (!holdingItsKit) return "another item in hand";
-        if (now - plan.touched > IDLE_TICKS) return "a minute without a click";
+        if (!sameDim) return mods.eln.i18n.I18N.tr("changed dimension");
+        if (!holdingItsKit) return mods.eln.i18n.I18N.tr("kit unequipped");
+        if (now - plan.touched > IDLE_TICKS) return mods.eln.i18n.I18N.tr("timed out");
         CableRouter.End last = plan.last();
         double dx = at.x * 16 - last.x(), dy = at.y * 16 - last.y(), dz = at.z * 16 - last.z();
-        if (dx * dx + dy * dy + dz * dz > (double) KitItem.MAX * KitItem.MAX) return "too far from it";
+        if (dx * dx + dy * dy + dz * dz > (double) KitItem.MAX * KitItem.MAX) return mods.eln.i18n.I18N.tr("too far");
         return null;
     }
 
@@ -244,8 +332,8 @@ public final class RoutePlacer {
         if (plan == null) return;
         String why = lapse(plan, now, plan.laidBy(KitSupply.held(p)), plan.dim == p.level().dimension(), p.position());
         if (why == null) return;
-        PLANS.remove(p.getUUID());
-        p.sendOverlayMessage(Component.literal(plan.kind.title() + " route dropped (" + why + ")"));
+        end(p.getUUID());
+        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", plan.kind.title(), why)));
     }
 
     static boolean sameSpot(CableRouter.End a, CableRouter.End b) {
@@ -262,11 +350,19 @@ public final class RoutePlacer {
      * only for a sneak-click with no route (nothing to do).
      */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, boolean sneak) {
-        return use(of(kit), player, level, pos, face, kit, hit, sneak);
+        return use(player, level, pos, face, kit, hit, VoxelNode.eyeOf(player), sneak);
+    }
+
+    /** ... with the eye the click was traced from (the Toolbag replays a kept click later, when the player has moved:
+     *  with the eye of now it started from another part of the block). */
+    public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak) {
+        boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak);
+        RouteSync.syncPlan(player);   // (the client's plan follows each click at once)
+        return r;
     }
 
     private static <P> boolean use(Spec<P> k, ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit,
-                                   boolean sneak) {
+                                   Vec3 eye, boolean sneak) {
         int tier = kit.tier();
         CableSpec spec = kit.spec();
         UUID id = player.getUUID();
@@ -275,24 +371,50 @@ public final class RoutePlacer {
         // (the other kind's route: the next tick's lapse check would drop it for another item in hand; this click starts
         // afresh)
         if (plan != null && plan.kind != k) {
-            PLANS.remove(id);
+            end(id);
             plan = null;
         }
         boolean other = plan != null && !plan.laidBy(kit);
         boolean lapsed = plan != null && lapse(plan, now, true, plan.dim == level.dimension(), player.position()) != null;
         if (plan != null && (other || lapsed)) {
-            PLANS.remove(id);
-            if (other) player.sendOverlayMessage(Component.literal(k.title() + " route cancelled (another kind of " + k.noun + " in hand)"));
+            end(id);
+            if (other) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled", k.title())));
             plan = null;
         }
         if (plan != null) plan.touched = now;
+        // (the route the client found for this click, if it sent one: replayed and laid as it is, G3)
+        RouteSync.Pending sent = RouteSync.takePending(player, plan, now);
+        P mine = RouteSync.read(k, sent);
+        if (plan != null && mine == null && k == CablePlacer.ROUTE && !sneak && RouteDebug.on(player))
+            player.sendSystemMessage(Component.literal(sent != null && sent.refusal() != null ? "[route debug] the client's preview refused this click: \"" + sent.refusal() + "\""
+                : "[route debug] no client route came with this click: the server routes it"));
+        if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
+            Click c = k.endAt(level, pos, face, hit, eye, tier, false, true);
+            if (c.at() != null && !sameSpot(plan.last(), c.at())) {
+                if (!CablePlacer.reachable(player, pos, hit)) {
+                    KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
+                    return true;
+                }
+                plan.waypoints.add(new CableRouter.End(c.at().x(), c.at().y(), c.at().z(), TrackPlacer.STOP, c.at().dir()));
+                Routed<P> r = route(k, level, plan, null, null);
+                if (r.error() != null) {
+                    plan.waypoints.remove(plan.waypoints.size() - 1);
+                    KitPreview.note(player, unrouted(r));
+                } else {
+                    long n = plan.waypoints.stream().filter(w -> w.attach() == TrackPlacer.STOP).count();
+                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Stop %1$ (%2$ blocks)", n, String.format("%.1f", r.length() / 16.0))));
+                    show(player, level, k, r);
+                }
+                return true;
+            }
+        }
         if (sneak) return undo(player, level);
         if (!CablePlacer.reachable(player, pos, hit)) {
-            KitPreview.note(player, "Out of reach");
+            KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
             return true;
         }
-        if (plan == null && k.repair(player, level, pos, hit, kit)) return true;
-        Click c = k.endAt(level, pos, face, hit, tier, plan == null, true);
+        if (plan == null && k.repair(player, level, pos, hit, eye, kit)) return true;
+        Click c = k.endAt(level, pos, face, hit, eye, tier, plan == null, true);
         if (c.at() == null) {
             if (c.refusal() != null) player.sendOverlayMessage(Component.literal(c.refusal()));
             return true;
@@ -304,10 +426,11 @@ public final class RoutePlacer {
             p.spool = kit.spool();
             p.touched = now;
             PLANS.put(id, p);
-            player.sendOverlayMessage(Component.literal(k.title() + " route started. Click waypoints, then " + k.finishAt + "."));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route started", k.title())));
             return true;
         }
-        String hint = ". " + kit.undoSentence();   // (wording: Neon, 2026-11-21)
+        // (what a sneak-click would take back: the last waypoint, or with none the route itself)
+        String hint = ". " + (plan.waypoints.isEmpty() ? kit.cancelSentence() : kit.undoSentence());
         String from = plan.startJoin != null ? "from a " + k.noun + ", " : "";
         boolean again = again(plan, c);
         String refused = startRefusal(plan, c, again, kit);
@@ -315,7 +438,27 @@ public final class RoutePlacer {
             KitPreview.note(player, refused);
             return true;
         }
+        // (the client's preview showed this end refused: the click is refused so, as the player read it, not routed here
+        // into something never shown)
+        if (sent != null && sent.refusal() != null && same(sent.at(), at)) {
+            KitPreview.note(player, sent.refusal() + (sent.refusal().endsWith(".") ? " " : ". ") + hint.substring(2));
+            return true;
+        }
         if (!c.finish() && c.join() == null && !again) {
+            if (mine != null && !k.endsAt(mine, plan.start, at)) mine = otherEnd(player);   // (found for another end: routed here)
+            if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
+                Routed<P> r = validateClient(k, level, player, plan, at, null, mine);
+                if (r != null) {
+                    if (r.error() != null && !INSIDE.equals(r.error())) {
+                        KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't add the waypoint: %1$", r.error())) + hint);
+                        return true;
+                    }
+                    plan.waypoints.add(at);
+                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
+                    show(player, level, k, r);
+                    return true;
+                }
+            }
             plan.waypoints.add(at);
             long tRoute = System.nanoTime();
             Routed<P> r = route(k, level, plan, null, null);
@@ -329,43 +472,78 @@ public final class RoutePlacer {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
                 KitPreview.note(player, unrouted(r) + hint);
             } else {
-                player.sendOverlayMessage(Component.literal(String.format("Waypoint %d: %.1f blocks so far", plan.waypoints.size(), r.length() / 16.0)
-                    + ". Click it again to end there."));
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
                 show(player, level, k, r);
             }
             return true;
         }
-        // finish: at a machine, a cable or pipe, or the last waypoint
+        // finish: at a machine, a cable or pipe, or the last waypoint (taken off for the route, and put back unless the
+        // route is laid, however the click ends)
         CableRouter.End end = again ? plan.waypoints.remove(plan.waypoints.size() - 1) : at;
-        long tRoute = System.nanoTime();
-        Routed<P> r = k.cached(plan, end, c.join());
-        if (r == null) r = route(k, level, plan, end, c.join());
-        KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
-        if (r.error() != null) {
-            if (again) plan.waypoints.add(end);
-            KitPreview.note(player, unrouted(r) + hint);
+        boolean putBack = again;
+        try {
+            Routed<P> r = null;
+            if (mine != null && !k.endsAt(mine, plan.start, end)) mine = otherEnd(player);   // (found for another end: routed here)
+            // (the client's route: the gate replays it, by the router's own rule in the live world, its ends the plan's,
+            // loaded, not too long, the player allowed there; G1)
+            if (mine != null) r = validateClient(k, level, player, plan, end, c.join(), mine);
+            if (r == null) {
+                long tRoute = System.nanoTime();
+                r = k.cached(plan, end, c.join());
+                if (r == null) r = route(k, level, plan, end, c.join());
+                KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
+                if (r.error() != null) {
+                    KitPreview.note(player, unrouted(r) + hint);
+                    return true;
+                }
+                r = k.validate(level, player, plan, end, c.join(), r);   // (the server's own route through the same gate)
+            }
+            if (r.error() != null) {
+                KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't lay: %1$", r.error())) + hint);
+                return true;
+            }
+            int len = r.length();
+            boolean creative = player.isCreative();
+            if (!creative && kit.length() < len) {
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
+                show(player, level, k, r);
+                return true;
+            }
+            String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player, plan.start, end);
+            if (err != null) {
+                k.failed(plan, player);
+                KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err) + hint);
+                return true;
+            }
+            putBack = false;
+            end(id);
+            KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
+            if (!creative && !k.ownsPayment()) kit.take(len);
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
             return true;
+        } finally {
+            if (putBack) plan.waypoints.add(end);
         }
-        int len = r.length();
-        boolean creative = player.isCreative();
-        if (!creative && kit.length() < len) {
-            if (again) plan.waypoints.add(end);
-            player.sendOverlayMessage(Component.literal(String.format("This route takes %.1f blocks of %s; the kit holds %.1f", len / 16.0, k.noun,
-                kit.length() / 16.0)));
-            show(player, level, k, r);
-            return true;
+    }
+
+    /**
+     * The gate for a route the client sent (Spec.validate): the route to lay or why not; null if checking it failed
+     * (an exception: logged, and the server routes the click itself).
+     */
+    private static <P> Routed<P> validateClient(Spec<P> k, ServerLevel level, ServerPlayer player, Plan plan, CableRouter.End end, long[] endJoin, P mine) {
+        try {
+            return k.validate(level, player, plan, end, endJoin, new Routed<>(null, 0, mine));
+        } catch (RuntimeException ex) {
+            mods.eln.Eln.LOG.warn("Electrical Age: checking {}'s route failed; routing the click on the server", player.getName().getString(), ex);
+            return null;
         }
-        String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player);
-        if (err != null) {
-            if (again) plan.waypoints.add(end);
-            k.failed(plan, player);
-            KitPreview.note(player, "Can't lay it: " + err);
-            return true;
-        }
-        PLANS.remove(id);
-        if (!creative && !k.ownsPayment()) kit.take(len);
-        player.sendOverlayMessage(Component.literal(String.format("Laid %.1f blocks of %s", len / 16.0, k.noun)));
-        return true;
+    }
+
+    /** A client's route found for other ends than the click resolves to: not taken (null; the route debug kit says so). */
+    private static <P> P otherEnd(ServerPlayer player) {
+        if (RouteDebug.on(player))
+            player.sendSystemMessage(Component.literal("[route debug] the client's route was for another end: the server routes this click"));
+        return null;
     }
 
     /** Take back the route's last waypoint, or cancel it if it has none; false if there is no route. */
@@ -373,15 +551,14 @@ public final class RoutePlacer {
         Plan plan = PLANS.get(player.getUUID());
         if (plan == null) return false;
         if (plan.waypoints.isEmpty()) {
-            PLANS.remove(player.getUUID());
-            KitPreview.note(player, plan.kind.title() + " route cancelled");
+            end(player.getUUID());
+            KitPreview.note(player, mods.eln.i18n.I18N.tr("%1$ route cancelled", plan.kind.title()));
         } else {
             plan.waypoints.remove(plan.waypoints.size() - 1);
-            // (on the note line: the preview's next line takes the action bar at once, and a waypoint on the way to the
-            // aim changes neither the route drawn nor its length; AdventurAgent read an Undo as doing nothing)
-            KitPreview.note(player, "Waypoint taken back (" + plan.waypoints.size() + " left)");
-            redraw(plan.kind, player, level, plan);   // (and the route left drawn again)
+            KitPreview.note(player, mods.eln.i18n.I18N.tr("Waypoint undone (%1$ left)", plan.waypoints.size()));
+            redraw(plan.kind, player, level, plan);
         }
+        RouteSync.syncPlan(player);
         return true;
     }
 
@@ -393,7 +570,7 @@ public final class RoutePlacer {
 
     /** Is the aim c at the plan's last waypoint again (a plain surface click there: the route ends there)? */
     static boolean again(Plan plan, Click c) {
-        return !c.finish() && c.join() == null && !plan.waypoints.isEmpty() && same(plan.waypoints.get(plan.waypoints.size() - 1), c.at());
+        return !c.finish() && c.join() == null && !plan.waypoints.isEmpty() && plan.kind.sameEnd(plan.waypoints.get(plan.waypoints.size() - 1), c.at());
     }
 
     /**
@@ -402,9 +579,19 @@ public final class RoutePlacer {
      * the preview both ask.
      */
     static String startRefusal(Plan plan, Click c, boolean again, KitSupply kit) {
-        if (again || !plan.waypoints.isEmpty() || !sameSpot(plan.start, c.at())) return null;
+        if (again || !plan.waypoints.isEmpty() || !atStart(plan, c)) return null;
         return c.finish() || c.join() != null ? "That's the start. Finish elsewhere, or " + kit.cancelClause() + "."
             : "That's the start. Click elsewhere, or " + kit.cancelClause() + ".";
+    }
+
+    /**
+     * Is the click c at the plan's start: the same spot (within a voxel)? Any other point is an end, a stub of a voxel or
+     * two included (Baughn 2026-12-01: players must be able to place any valid cable, a stub to a probe too). A click
+     * and an aim at one spot resolve to one point (a surface end snapped from the hit as the aim's cell is:
+     * CablePlacer.surface, RouteSync.cell), so the start's spot says "That's the start" without more.
+     */
+    static boolean atStart(Plan plan, Click c) {
+        return sameSpot(plan.start, c.at());
     }
 
     /** Why a route lays nothing because it runs only inside the old cable or pipe it joins (wording: Neon, 2026-11-22). */

@@ -87,7 +87,10 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
 - Components (`mna/component/`): `Resistor`, `ResistorSwitch`, `VoltageSource` (adds a `CurrentState`), `Capacitor`,
   `Inductor` (backward Euler), `Delay`, `PowerSource`, `Transformer` (ideal, one SubSystem), `Monopole` (abstract,
   one pin), `InterSystem` (a `Resistor` that may be split), `Line`, `DelayInterSystem2`, `InterSystemAbstraction`.
-  `mna/process/`: `PowerSourceBipole` (solar panel), `TransformerInterSystemProcess` (isolating transformers).
+  `mna/process/`: `PvSourceBipole` (solar panel: `sim/PvCurve`'s single-diode curve met with the Thevenin load line
+  each pre-step iteration, safeguarded Newton), `PowerSourceBipole` (constant power within Umax/Imax; the solar panel's
+  source until 2026-11-25), `BuckConverterProcess` (the MPPT controller: two ports coupled from both Thevenin
+  equivalents, a lossy buck with an output limit; its ratio set each step by `sim/MpptTracker`), `TransformerInterSystemProcess` (isolating transformers).
 - States (`mna/state/`): `VoltageState`, `CurrentState`, `VoltageStateLineReady` (`ElectricalLoad` extends it).
   Flags: `setCanBeSimplifiedByLine(true)` (cables, poles, downlinks, CableNet), `setAsMustBeFarFromInterSystem()`
   (capacitors/inductors: their SubSystem is seeded first), `setAsPrivate()` (never merged with public states).
@@ -158,8 +161,20 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
 
 - Fluids: `src/main/java/mods/eln/sim/fluid/` (`FluidNetwork` implicit pressure solve, `Flash`, `Water`, `EaUnits`,
   `Species`, `SpeciesRegistry`), stepped by `src/main/java/mods/eln/fluid/FluidWorld.java` as a slow process; devices
-  join with their node's connectJob. Tests: `FluidCoreTest`, `FluidPropertyTest`, `MultiFluidTest`,
+  join with their node's connectJob (the Tank Loading Station, a block entity, while a cart is docked). Tests: `FluidCoreTest`, `FluidPropertyTest`, `MultiFluidTest`,
   `MultiFluidPropertyTest`. See content.md for pipes/oil.
+  A tick of the networks (`FluidWorld.process`) has three parts: `FluidNetwork.begin` on the server thread (which
+  step this tick: its own, or a background one started, awaited or applied), `run` on any thread (the network's state
+  into its core, `CoreStep.load`, and the core's solve), `finish` on the server thread (results onto nodes and
+  edges), in the list's order. `CoreStep.solveAll` runs a tick's solves on `fluidcore.FluidPool`, the server thread
+  among its threads (`-Deln.fluidThreads`, 4 at most by default; under 0.3 ms of expected work, on the server thread
+  alone): the solves cost the server thread the largest network or their sum over the threads, whichever is more.
+  Networks share no node or edge, and what the core shares feeds no result: per-thread caches and deadlines
+  (`WaterAir.VAP_CACHE`, `Network.HARD`), tunables nobody writes in the game, and diagnostic counters (`Sparse.REBUILDS`,
+  `Limiter.WORST`). So the result is the serial one (`FluidPoolStepTest`). `load` and the solve read nothing of
+  `FluidWorld`: a node's NaN guard, whose warning asks where it is, runs in `begin`. A network over `CoreStep.heavyNanos` a step (5 ms, `-Deln.fluidHeavyMs`) is stepped across ticks on two
+  background workers instead (its results a tick late). `/elnlab fluidstats` gives the server thread's wall time
+  per tick (preparing, solving, applying), the networks' own time on whichever thread, and the background workers'.
   A device joining, leaving or changing marks the world dirty; the next step (or query) rebuilds it in two parts.
   `FluidWorld.plan(devices)` is pure topology from the devices' `fluidPorts/fluidJoins/fluidLinks/fluidVents/fluidFlows`:
   the couplings (`FluidWorld.couples`, the one coupling rule: a port on the block in front of the other's face,

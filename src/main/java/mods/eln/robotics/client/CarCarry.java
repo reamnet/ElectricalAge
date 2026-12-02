@@ -30,13 +30,18 @@ public final class CarCarry {
         if (mc.level == null || mc.isPaused()) return;
         LocalPlayer player = mc.player;
         for (ElevatorCar c : new ArrayList<>(ElevatorCar.CLIENT)) {
-            if (c.level() != mc.level || c.isRemoved() || c.segment == null || c.origin == null) continue;
+            if (c.level() != mc.level || c.isRemoved()) {   // (from before a relog, or gone: not ours to step)
+                ElevatorCar.CLIENT.remove(c);
+                continue;
+            }
+            if (c.segment == null || c.origin == null) continue;
             AABB b0 = c.boxAt(c.clientPos(c.clientT));
             c.clientT++;
             double s1 = c.clientPos(c.clientT);
             AABB b1 = c.boxAt(s1);
             c.placeAt(s1);
             if (player != null) carry(player, b0, b1);
+            if (player != null && c.round()) clamp(player, c);
         }
     }
 
@@ -47,6 +52,24 @@ public final class CarCarry {
         AABB b0 = c.segment != null && c.origin != null ? c.boxAt(c.clientPos(c.clientT)) : null;
         c.apply(p);
         if (b0 != null && mc.player != null) carry(mc.player, b0, c.getBoundingBox());
+    }
+
+    /** Keep the player inside a round cabin (track B: the radial limit; the door, away from the rail, opens at a stop). */
+    static void clamp(LocalPlayer player, ElevatorCar c) {
+        if (player.isSpectator() || player.isPassenger()) return;
+        double s = c.posNow();
+        var out = c.towardRail(Double.isNaN(s) ? 0 : s).scale(-1);
+        var k = Riders.clampInside(player.getBoundingBox(), c.getX(), c.getZ(), ElevatorCar.ROUND_IN, c.getY(), c.getY() + ElevatorCar.CABIN,
+            out.x, out.z, ElevatorCar.DOOR_HALF_ANGLE, c.doorOpen());
+        if (k != null) player.setPos(player.position().add(k));
+    }
+
+    /** A car's track (TrackPayload's client handler): it runs on it from now on (none: its rail's straight path). */
+    public static void onTrack(mods.eln.robotics.servo.TrackPayload p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(p.entityId()) instanceof ElevatorCar c)) return;
+        c.setTrack(p.points(), p.stops());
+        if (c.segment != null && c.origin != null) c.placeAt(c.clientPos(c.clientT));
     }
 
     static void carry(LocalPlayer player, AABB b0, AABB b1) {

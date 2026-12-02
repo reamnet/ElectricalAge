@@ -1,6 +1,7 @@
 package mods.eln.transparentnode.solarpanel;
 
 import mods.eln.Eln;
+import mods.eln.api.Meters;
 import mods.eln.i18n.I18N;
 import mods.eln.item.SolarTrackerDescriptor;
 import mods.eln.misc.Direction;
@@ -16,9 +17,12 @@ import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.transparent.TransparentNodeElementInventory;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.ThermalLoad;
-import mods.eln.sim.mna.component.CurrentSource;
-import mods.eln.sim.mna.component.Resistor;
+import mods.eln.sim.mna.component.VoltageSource;
+import mods.eln.sim.mna.process.PvSourceBipole;
 import mods.eln.sim.nbt.NbtElectricalLoad;
+import mods.eln.sim.nbt.NbtThermalLoad;
+import mods.eln.sim.process.destruct.Failure;
+import mods.eln.sim.process.destruct.ThermalLoadWatchDog;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.Container;
@@ -26,7 +30,7 @@ import net.minecraft.nbt.CompoundTag;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class SolarPanelElement extends TransparentNodeElement {
@@ -37,9 +41,13 @@ public class SolarPanelElement extends TransparentNodeElement {
     SolarPanelDescriptor descriptor;
     NbtElectricalLoad positiveLoad = new NbtElectricalLoad("positiveLoad");
     NbtElectricalLoad negativeLoad = new NbtElectricalLoad("negativeLoad");
-    CurrentSource panelSrc = new CurrentSource("panelSrc", positiveLoad, negativeLoad);
-    Resistor panelShunt = new Resistor(positiveLoad, negativeLoad);
-    SolarPanelPowerProcess powerSource;
+    VoltageSource positiveSrc = new VoltageSource("posSrc", positiveLoad, null);
+    VoltageSource negativeSrc = new VoltageSource("negSrc", negativeLoad, null);
+
+    /** The panel's diode curve driving its two terminals (Baughn's option B+, board #79). */
+    final PvSourceBipole pv;
+    /** The panel's own temperature: sunlight heats it, the power taken out and the air cool it. */
+    final NbtThermalLoad panelHeat = new NbtThermalLoad("panel");
 
     SolarPannelSlowProcess slowProcess = new SolarPannelSlowProcess(this);
 
@@ -55,32 +63,34 @@ public class SolarPanelElement extends TransparentNodeElement {
 
         grounded = false;
 
-        powerSource = new SolarPanelPowerProcess(positiveLoad, negativeLoad, panelSrc, panelShunt,
-            this.descriptor.openCircuitVoltage, this.descriptor.optimumVoltage,
-            this.descriptor.optimumCurrent, this.descriptor.shortCircuitCurrent);
-
+        pv = new PvSourceBipole(positiveLoad, negativeLoad, positiveSrc, negativeSrc, this.descriptor.newCurve());
+        double rp = this.descriptor.panelRp();
+        panelHeat.set(1e9, rp, SolarPanelDescriptor.THERMAL_TAU / rp);
+        panelHeat.setAsSlow();
+        thermalLoadList.add(panelHeat);
+        // driven backwards hard (a reversed battery through its bypass) it overheats and burns: 150 C
+        slowProcessList.add(new ThermalLoadWatchDog().set(panelHeat).setTMax(130).setBudget(30).set(new Failure(this).electronics()));
 
         electricalLoadList.add(positiveLoad);
         electricalLoadList.add(negativeLoad);
 
 
-        electricalComponentList.add(panelSrc);
-        electricalComponentList.add(panelShunt);
-        electricalComponentList.add(new Resistor(negativeLoad, null).pullDown());
+        electricalComponentList.add(positiveSrc);
+        electricalComponentList.add(negativeSrc);
 
         slowProcessList.add(slowProcess);
     }
 
     @Override
     public void connectJob() {
-        Eln.simulator.mna.addProcess(powerSource);
+        Eln.simulator.mna.addProcess(pv);
         super.connectJob();
     }
 
     @Override
     public void disconnectJob() {
         super.disconnectJob();
-        Eln.simulator.mna.removeProcess(powerSource);
+        Eln.simulator.mna.removeProcess(pv);
     }
 
     @Override
@@ -116,13 +126,28 @@ public class SolarPanelElement extends TransparentNodeElement {
 
     @Override
     public String multiMeterString(Direction side) {
-        double volts = positiveLoad.getU() - negativeLoad.getU();
-        return Utils.plotUIP(volts, powerSource.getGeneratedCurrent(Math.max(0.0, volts)));
+        return Utils.plotUIP(pv.getU(), pv.getI());
     }
 
     @Override
     public String thermoMeterString(Direction side) {
-        return "";
+        return Utils.plotCelsius("T", panelHeat.Tc);
+    }
+
+    /** The panel's temperature, absolute C (thermal loads keep K above 20 C). */
+    public double panelCelsius() {
+        return 20 + panelHeat.Tc;
+    }
+
+    /** Air cooling at this light: still air, faster in wind and rain (from the slow process's refresh). */
+    void coolPanel(double light) {
+        double rain = 0, wind = 0;
+        if (node != null && node.coordonate.getWorldExist()) {
+            double[] w = Utils.weatherAt(node.coordonate.world(), node.coordonate.pos());
+            rain = Math.max(w[0], w[1]);
+            wind = Math.min(Utils.getWind(node.coordonate, 0) / 10.0, 1.0);
+        }
+        panelHeat.Rp = descriptor.panelRp() / (1 + 0.6 * rain + 0.5 * wind);
     }
 
     @Override
@@ -158,7 +183,7 @@ public class SolarPanelElement extends TransparentNodeElement {
     @Override
     public void writeToNBT(CompoundTag nbt) {
         super.writeToNBT(nbt);
-        powerSource.writeToNBT(nbt, "powerSource");
+        pv.writeToNBT(nbt, "pv");
         nbt.putDouble("panelAlpha", panelAlpha);
         if (roofMountKnown) nbt.putInt("roofUphill", roofMount.getUphill() == null ? -1 : roofMount.getUphill().get3DDataValue());
     }
@@ -166,9 +191,8 @@ public class SolarPanelElement extends TransparentNodeElement {
     @Override
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
-        powerSource.readFromNBT(nbt, "powerSource");
-        double savedAngle = nbt.getDoubleOr("panelAlpha", Math.PI / 2);
-        panelAlpha = descriptor.alphaTrunk(Double.isFinite(savedAngle) ? savedAngle : Math.PI / 2);
+        pv.readFromNBT(nbt, "pv");   // (saves before B+ carry powerSourceP/Umax/Imax: re-derived, ignored)
+        panelAlpha = ClientValues.load(nbt.getDoubleOr("panelAlpha", 0.0), descriptor.alphaMin, descriptor.alphaMax, descriptor.alphaTrunk(Math.PI / 2));
         // Global node restore must not sample supports or request unloaded chunks. Old saves are flat.
         roofMount = SolarRoofMount.fromId(nbt.getIntOr("roofUphill", -1));
         roofMountKnown = true;
@@ -226,14 +250,13 @@ public class SolarPanelElement extends TransparentNodeElement {
 
     @Override
     public Map<String, String> getWaila() {
-        Map<String, String> info = new HashMap<String, String>();
-        info.put(I18N.tr("Sun angle"), Utils.plotValue(((slowProcess.getSolarAlpha()) * (180 / Math.PI)) - 90, "\u00B0"));
-        info.put(I18N.tr("Panel angle"), Utils.plotValue((panelAlpha * (180 / Math.PI)) - 90, "\u00B0"));
-        info.put(I18N.tr("Producing energy"), (slowProcess.getSolarLight() != 0 ? "Yes" : "No"));
-        if (Eln.wailaEasyMode) {
-            info.put(I18N.tr("Produced power"), Utils.plotPower("", powerSource.getPower()));
-        }
-        return info;
+        double[] mpp = pv.curve().maxPowerPoint();
+        return mods.eln.compat.jade.ProbeLines.of()
+            .headline(I18N.tr("Power"), Meters.watts(Math.max(0, pv.getP())) + " @ " + Meters.volts(pv.getU()))
+            .headline(I18N.tr("Best"), mpp[1] > 0 ? Meters.watts(mpp[1]) + " @ " + Meters.volts(mpp[0]) : I18N.tr("No light"))
+            .headline(I18N.tr("Panel temperature"), Meters.celsius(panelCelsius()))
+            .detail(I18N.tr("Sun angle"), Utils.plotValue(((slowProcess.getSolarAlpha()) * (180 / Math.PI)) - 90, "\u00B0"))
+            .detail(I18N.tr("Panel angle"), Utils.plotValue((panelAlpha * (180 / Math.PI)) - 90, "\u00B0"));
     }
 
 }

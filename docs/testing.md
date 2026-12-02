@@ -10,6 +10,7 @@ self-test cases and the golden-data diffs on a headless server (`src/main/java/m
 | `nix develop` | Dev shell from `flake.nix`: JDK 25 (`JAVA_HOME`, `JDK25`) and JDK 21 (`JDK21`). `gradle.properties` reads both through `org.gradle.java.installations.fromEnv=JDK21,JDK25`; auto-download is off. Elsewhere, export those two variables. |
 | `./gradlew test` | Unit tests (JUnit 5 platform; JUnit 4 via vintage; jqwik). Run under ModDevGradle `unitTest`, so Minecraft is on the classpath (sim NBT uses `CompoundTag`). |
 | `./gradlew runGameTestServer` | Every registered GameTest, headless; exit code = number of failed required tests. Sets `neoforge.enabledGameTestNamespaces=eln` and `eln.golden=golden/1.12`. In game: `/test runall`. |
+| `./gradlew runGameTestServer -PelnGameTests=id1,id2,prefix*` | Only the cases with those ids, or whose id starts with what comes before a trailing `*`; for re-running a handful while working. |
 | `./gradlew runGameTestServer -PelnBench=result.json [-PelnBenchLabel=name]` | The cable benchmark only (no other test registered). Extra: `-PelnBenchConvert` (same scene through the voxel-cable converter), `-PelnBenchNoRthCache` (`DelayInterSystem2.cacheRth` off, 1.12 behaviour). |
 | `./gradlew runGameTestServer -PelnRenderBench=/abs/result.json [-PelnBenchLabel=name] [-PelnRenderBenchBase=/abs/earlier.json]` | The render benchmark's CPU tier only (no other test registered, about 11 s of measuring): per device vertices, ns per draw with and without the static bake, what the chunk takes. No GPU. With a base it fails (exit 1) when a device's vertex or call counts differ from that earlier result; times never fail it. See "Render benchmark" in `rendering.md`. |
 | `./gradlew runClientData` | Datagen (lang, models, tags, recipes) into `src/generated/resources` (committed). There is no separate `runData` run. |
@@ -52,6 +53,7 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 | `node/voxel/CableArmsPropertyTest` (jqwik) | `CableConverter.plan` + `CablePart.arms`: one conductor, opens at edge middles, inner-corner joins. |
 | `node/voxel/CableRouterTest`, `PipeRouterTest` | Routers on synthetic worlds. |
 | `node/voxel/ChiselBrushTest` | Chisel brush boxes (cube, flat, tunnel) for every axis, size and hit voxel; brush validation. |
+| `sound/SoundSubtitlesTest` | Every `sounds.json` event has a `subtitles.eln.*` subtitle present in the generated en_us.json (allow-list `SILENT`, empty); every EA sound the code names is an event there: each `"eln:..."` literal on a line that mentions a sound (lookups, commands, loops and their ternaries, `set*Sound`, `driveSound`, `Failure.sound`), the arguments of the alarm and wind and water turbine descriptors, the bike's and drill's lookups by path (`findsEveryForm` pins each form). |
 | `client/gui/RadialMenuTest` | Radial menu hit test (ring and segment under the mouse). |
 | `gui/LayoutTest` | Layout engine; every `assets/eln/gui/*.json` has no overlaps and nothing outside its panel. |
 | `sixnode/hub/HubSlotsTest` | The hub screen against the world: the slot and link seen at each place on every face for every way the player faces, never mirrored; the device's slot -> world side and link tables (saved data) are unchanged; `gui/hub.json` has the places. |
@@ -81,7 +83,8 @@ also checks the committed output, so asset drift is detected without launching d
   `placeTransparent(id, p)` (as a FakePlayer click; `placeByPlayer(id, p, yaw)` facing it, null if it doesn't fit), `stream(writer)` (GUI packet bytes), `listener()` (a fake player
   that records its chat and action-bar messages apart), `player()` (the level's shared fake player) and
   `holding(stack, p -> ...)` (with the stack in its hand, emptied after), `nodeAt(p)` / `voxelAt(p)` (the node
-  manager's node) and `voxelByEntity(p)` (through the block entity's cached node), `source(id, p, u)` /
+  manager's node) and `voxelByEntity(p)` (through the block entity's cached node), `useOn(player, on, face, hit)` (the item in the player's hand clicked on a block, through the item's own use), `rightClick(player, on, face, hit)` (a whole right-click as the server runs it: the block's use first, then the item's), `kitClick(player, kit, on, face, hit[, sneak])` (or `kitClick(player, kit, on, sneak)` on the top face's middle)
+  (a cable, pipe or track kit's click as that player, standing over the point and put back after), `source(id, p, u)` /
   `setVolts(source, u)` (an Electrical or Signal Source at u volts), static `TestContext.field(o, name)`
   (reflection read up the class chain), `check`, `checkValue` (1%).
   Implementations: `GameTestContext` (fails the test at the end if any check failed), `WorldTestContext` (live
@@ -194,7 +197,7 @@ machine, floor ghost, a mob carried, the cabin's walls; structure `floor_11x12x9
 ### Golden data (`golden/1.12/*.json`, see `golden/README.md`)
 
 - `GoldenCase` (`golden_descriptors`): every descriptor's primitive fields vs `inventory.json`. Lists: `IGNORED`
-  (render/1.12-only fields), `RECREATED` (X-Ray Scanner: only listed fields compared), `CHANGED` (per item and field, with
+  (render/1.12-only fields), `RECREATED` (X-Ray Scanner: only listed fields compared), `COMMENTED` (plain items now with a tooltip: their 1.12 class's WithComment subclass), `CHANGED` (per item and field, with
   reason), `NEW_IN_26` (registry keys with no 1.12 twin), `NEW_IN_26_NAMES`.
 - `GoldenRecipesCase` (`golden_recipes`): datagen recipes vs `recipes.json` (minecraft:/eln: ingredients only). Lists:
   `DEFERRED`, `CHANGED`, `REMOVED`, `ORES_TO_CHUNKS`, `NOW_VANILLA`.

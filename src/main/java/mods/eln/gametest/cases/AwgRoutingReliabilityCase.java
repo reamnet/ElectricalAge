@@ -93,7 +93,7 @@ final class AwgRoutingReliabilityCase implements TestCase {
     }
 
     private void rollback(TestContext ctx, FakePlayer player, ItemStack spool, UtilityCableDescriptor wire, BlockPos start) {
-        var source = Wp9aCases.source(ctx, Wp9aCases.SOURCE, 0, 1, 12);
+        var source = ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 1), 12);
         var existingSpool = wire.newItemStack();
         wire.setRemainingLengthMeters(existingSpool, 1);
         if (AwgCablePart.place(ctx.level(), start, 0, 4, 16, 4, existingSpool) != null)

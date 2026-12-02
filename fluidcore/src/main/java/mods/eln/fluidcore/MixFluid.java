@@ -55,7 +55,14 @@ final class MixFluid implements NodeFluid {
         groups = new int[gs.size()][];
         for (int g = 0; g < groups.length; g++) groups[g] = gs.get(g).stream().mapToInt(Integer::intValue).toArray();
         m = new double[S];
+        none = D.c(0, NG);
     }
+
+    /** The liquid of every volatile in a group that holds nothing (emptyGroup): zero, no slopes. One object (a D is
+     *  never written to), so that core can tell it from a liquid that only happens to be none. */
+    private final D none;
+    /** Moles under which a group holds nothing (below it the split's squares underflow). */
+    private static final double NO_MOLES = 1e-30;
 
     /** Tests: throw on a non-finite state or slope instead of passing it on. */
     static boolean DEBUG_NAN = false;
@@ -149,6 +156,13 @@ final class MixFluid implements NodeFluid {
         /** Per group: mole fractions in its liquid (x), its liquid volume, reference density (for the head), actual density, per-kg shares and enthalpy. */
         D[][] x = new D[groups.length][], y = new D[groups.length][];
         D[] layerVol = new D[groups.length], rhoRef = new D[groups.length], rhoAct = new D[groups.length], hL = new D[groups.length];
+        /**
+         * No liquid at all, as a constant (every volatile's liquid is none: core): every layer is empty, so each port sees
+         * the gas alone at the gas's pressure. The layers' densities, shares, enthalpies, order and tops (y, layerVol,
+         * rhoRef, rhoAct, hL, order, top) are then worked out only if someone reads them (layers(), which sets layered:
+         * a flue duct's node, most of a furnace plant's, never needs them).
+         */
+        boolean dry, layered;
         /** Groups from the bottom up (by reference density), and the levels of their tops (shares of the height). */
         int[] order = new int[groups.length];
         D[] top = new D[groups.length];
@@ -189,21 +203,31 @@ final class MixFluid implements NodeFluid {
         D p = pGas;
         for (int pass = 0; pass < 3; pass++) {
             D pNext = pGas;
+            boolean allEmpty = true;
             for (int g = 0; g < groups.length; g++) {
-                split(e, g, T, Vg, p, mm);
+                allEmpty &= split(e, g, T, Vg, p, mm);
                 for (int i : groups[g]) pNext = pNext.add(e.pv[i]);
             }
             p = pNext;
+            // (no group holds anything: no split read the pressure, so the next pass would come out the same to the bit.
+            // A flue duct's node is this every time, and its three passes were most of its flash)
+            if (allEmpty) break;
         }
         e.p = p;
         // the liquid's volumes, the energy, the volume residual
         D E = T.add(-T0).mul(cush * WaterAir.CV_A), vl = D.c(0, n);
+        e.dry = true;
         for (int i = 0; i < S; i++) {
             Species s = sp[i];
             if (s.liquidCapable()) {
+                e.dry &= e.ml[i] == none;
                 e.v[i] = vLiquid(s, p);
-                vl = vl.add(e.ml[i].mul(e.v[i]));
-                E = E.add(e.ml[i].mul(uLiquid(s, T).add(eElastic(s, e.v[i]))));
+                // (no liquid of it, as a constant: its terms are zero times a finite number, value and slopes; finite short
+                // of 1e12 Pa, where the liquid's volume underflows and the terms were NaN: the polish then fails either way)
+                if (e.ml[i] != none) {
+                    vl = vl.add(e.ml[i].mul(e.v[i]));
+                    E = E.add(e.ml[i].mul(uLiquid(s, T).add(eElastic(s, e.v[i]))));
+                }
             }
             if (s.kind != Species.Kind.NONE) E = E.add(e.mv[i].mul(uVapour(s, T, e.pv[i])));
         }
@@ -212,7 +236,7 @@ final class MixFluid implements NodeFluid {
         return e;
     }
 
-    /** core()'s state with the gas's and the layers' shares and enthalpies, the layers' order and their tops. */
+    /** core()'s state with the gas's shares and enthalpy, and (unless it is dry: then on demand, layers()) the layers'. */
     private Eval complete(Eval e) {
         int n = NG;
         D T = e.T, p = e.p;
@@ -231,6 +255,14 @@ final class MixFluid implements NodeFluid {
             hG = hG.add(e.yG[i].mul(hVapour(sp[i], T, e.pv[i])));
         }
         e.hG = hG;
+        if (!e.dry) layers(e);
+        return e;
+    }
+
+    /** complete()'s second half: the layers' volumes, densities, shares and enthalpies, their order and tops. */
+    private void layers(Eval e) {
+        int n = NG;
+        D T = e.T, p = e.p;
         // the layers: composition from the mole fractions (finite for an empty layer too)
         for (int g = 0; g < groups.length; g++) {
             D massX = D.c(0, n), volRef = D.c(0, n), volAct = D.c(0, n), lv = D.c(0, n);
@@ -265,7 +297,14 @@ final class MixFluid implements NodeFluid {
             cum = cum.add(e.layerVol[ord[k]].mul(1 / V));
             e.top[k] = cum;
         }
-        return e;
+        e.layered = true;
+    }
+
+    /** The state with its layers worked out (a dry one's on first use: an empty layer still has a composition, the
+     *  one a first trace would have, which liquidDraw and rhoLiquid answer with). */
+    private Eval layered() {
+        if (!st.layered) layers(st);
+        return st;
     }
 
     /**
@@ -281,20 +320,34 @@ final class MixFluid implements NodeFluid {
      * lam <= 1 on the c_i makes the shares sum to 1 at that N (softplus rises no faster than its argument, so
      * sum n_i / (N + c_i) <= 1 and lam exists): x_i = n_i / (N + lam c_i) are the liquid's mole fractions and
      * n_l,i = x_i N.
+     * True if the group holds nothing and was settled without reading p (core: with every group so, one pass is all
+     * three); false also for a group that ends empty by its saturation pressures, which do read p.
      */
-    private void split(Eval e, int g, D T, D Vg, D p, D[] mm) {
+    private boolean split(Eval e, int g, D T, D Vg, D p, D[] mm) {
         int[] mem = groups[g];
         int k = mem.length, n = NG;
         D[] nn = new D[k], c = new D[k];
         boolean[] inf = new boolean[k];
         double ntot = 0;
         boolean anyFinite = false;
+        double nAll = 0;
         for (int a = 0; a < k; a++) {
             Species s = sp[mem[a]];
             // (a mass that rounding left below zero counts as none, slopes kept: as an amount it gave negative
             // shares, and a negative width where it outweighed the rest)
             D ma = mm[mem[a]];
             nn[a] = (ma.v < 0 ? ma.add(-ma.v) : ma).mul(1 / s.molarMass);
+            nAll += nn[a].v;
+        }
+        // (a group holding nothing ends in the empty case below whatever its saturation pressures are, the moles that
+        // count there being no more than these: decided before they are worked out, and without the pressure)
+        if (nAll <= NO_MOLES) {
+            e.x[g] = new D[k];
+            emptyGroup(e, g, T, Vg, mm);
+            return true;
+        }
+        for (int a = 0; a < k; a++) {
+            Species s = sp[mem[a]];
             if (s.kind == Species.Kind.NONE) {
                 c[a] = D.c(0, n);
                 anyFinite = true;
@@ -318,16 +371,9 @@ final class MixFluid implements NodeFluid {
         e.x[g] = new D[k];
         // an empty group (or one whose present species are all past their no-root point): a first trace of a volatile
         // is vapour, of a non-volatile liquid (right-hand slopes)
-        if (ntot <= 1e-30 || !anyFinite || pick(c, nn, inf) < 0) {   // (1e-30 mol: below it the solve's squares underflow)
-            for (int a = 0; a < k; a++) {
-                int i = mem[a];
-                boolean liquid = sp[i].kind == Species.Kind.NONE;
-                e.ml[i] = liquid ? mm[i] : D.c(0, n);
-                e.mv[i] = liquid ? D.c(0, n) : mm[i];
-                e.x[g][a] = D.c(1.0 / k, n);
-            }
-            finishVapour(e, g, T, Vg);
-            return;
+        if (ntot <= NO_MOLES || !anyFinite || pick(c, nn, inf) < 0) {
+            emptyGroup(e, g, T, Vg, mm);
+            return false;
         }
         D ntotD = D.c(0, n);
         for (int a = 0; a < k; a++) if (!inf[a]) ntotD = ntotD.add(nn[a]);   // (those past their no-root point are all vapour)
@@ -476,6 +522,7 @@ final class MixFluid implements NodeFluid {
             }
         }
         finishVapour(e, g, T, Vg);
+        return false;
     }
 
     /** softplus(t) = ln(1 + e^t), cut as D.softplus cuts it. */
@@ -509,6 +556,21 @@ final class MixFluid implements NodeFluid {
         for (int a = 0; a < c.length; a++)
             if (!inf[a] && nn[a].v > 0 && (best < 0 || c[a].v < c[best].v)) best = a;
         return best;
+    }
+
+    /** split() of a group with nothing to split: a first trace of a volatile is vapour, of a non-volatile liquid
+     *  (right-hand slopes). It reads no pressure. */
+    private void emptyGroup(Eval e, int g, D T, D Vg, D[] mm) {
+        int[] mem = groups[g];
+        int k = mem.length, n = NG;
+        for (int a = 0; a < k; a++) {
+            int i = mem[a];
+            boolean liquid = sp[i].kind == Species.Kind.NONE;
+            e.ml[i] = liquid ? mm[i] : none;
+            e.mv[i] = liquid ? D.c(0, n) : mm[i];
+            e.x[g][a] = D.c(1.0 / k, n);
+        }
+        finishVapour(e, g, T, Vg);
     }
 
     /** The group's vapours' partial pressures (water with its virial). */
@@ -796,7 +858,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double level() {
-        return groups.length == 0 ? 0 : st.top[groups.length - 1].v;
+        return groups.length == 0 || st.dry ? 0 : st.top[groups.length - 1].v;
     }
 
     /**
@@ -807,6 +869,8 @@ final class MixFluid implements NodeFluid {
     private D portPD(double f) {
         int c = slot(f);
         if (c >= 0 && cPort[c] != null) return cPort[c];
+        // (no liquid: every layer is empty and adds no head, at any height: the gas's pressure)
+        if (st.dry) return st.p;
         D p = st.p;
         D w = D.c(0.25 * BAND, NG);
         D below = D.softplus(D.c(-f, NG), w);
@@ -853,6 +917,12 @@ final class MixFluid implements NodeFluid {
     private D[] windows(double f) {
         int L = groups.length;
         D[] xs = new D[L];
+        Eval st = this.st;
+        if (st.dry && f >= 0) {   // (every top at the floor: a port at or above it is under no surface)
+            for (int k = 0; k < L; k++) xs[k] = none;
+            return xs;
+        }
+        if (!st.layered) layers(st);
         for (int k = 0; k < L; k++) {
             D arg = st.top[k].add(-Math.min(f, 1 - BAND)).mul(2 / BAND).add(-1);
             xs[k] = arg.map(smoothStep(arg.v), stepSlope(arg.v));
@@ -864,6 +934,13 @@ final class MixFluid implements NodeFluid {
     private D[] drawD(double f) {
         int c = slot(f);
         if (c >= 0 && cDraw[c] != null) return cDraw[c];
+        if (st.dry && f >= 0) {   // (under no surface: the gas's shares and enthalpy, whole)
+            D[] gasOnly = new D[S + 1];
+            for (int i = 0; i < S; i++) gasOnly[i] = st.yG[i];
+            gasOnly[S] = st.hG;
+            if (c >= 0) cDraw[c] = gasOnly;
+            return gasOnly;
+        }
         D[] xs = windows(f);
         int L = groups.length;
         D[] out = new D[S + 1];
@@ -928,7 +1005,8 @@ final class MixFluid implements NodeFluid {
     public double rhoLiquid(double f) {
         double[] w = layerWeights(f);
         double v = 0;
-        for (int k = 0; k < w.length; k++) v += w[k] / st.rhoAct[st.order[k]].v;
+        Eval e = layered();
+        for (int k = 0; k < w.length; k++) v += w[k] / e.rhoAct[e.order[k]].v;
         return v > 0 ? 1 / v : 0;
     }
 
@@ -939,10 +1017,11 @@ final class MixFluid implements NodeFluid {
     public double[] liquidDraw(double f) {
         double[] w = layerWeights(f);
         double[] o = new double[S + 1];
+        Eval e = layered();
         for (int k = 0; k < w.length; k++) {
-            int g = st.order[k];
-            for (int a = 0; a < groups[g].length; a++) o[groups[g][a]] += w[k] * st.y[g][a].v;
-            o[S] += w[k] * st.hL[g].v;
+            int g = e.order[k];
+            for (int a = 0; a < groups[g].length; a++) o[groups[g][a]] += w[k] * e.y[g][a].v;
+            o[S] += w[k] * e.hL[g].v;
         }
         return o;
     }

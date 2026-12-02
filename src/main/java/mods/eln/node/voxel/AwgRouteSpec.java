@@ -31,12 +31,12 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
     }
 
     @Override
-    RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, int tier, boolean start, boolean click) {
+    RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
         long[][] join = new long[1][];
         // Endpoint selection uses only the descriptor profile; payment always uses the live held spool in lay.
-        var at = CablePlacer.endForSupply(level, pos, face, hit, start, join, KitSupply.awg(ItemStack.EMPTY, wire));
-        if (at == null) return RoutePlacer.Click.none(CablePlacer.noEnd(level, pos, hit));
-        return new RoutePlacer.Click(at, join[0], at.dir() >= 0, CablePlacer.isDevice(level, pos, hit), null);
+        var at = CablePlacer.endForSupply(level, pos, face, hit, eye, start, join, KitSupply.awg(ItemStack.EMPTY, wire));
+        if (at == null) return RoutePlacer.Click.none(CablePlacer.noEnd(level, pos, hit, eye));
+        return new RoutePlacer.Click(at, join[0], at.dir() >= 0, CablePlacer.isDevice(level, pos, hit, eye), null);
     }
 
     @Override

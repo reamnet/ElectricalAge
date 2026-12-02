@@ -10,12 +10,13 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 |---|---|---|
 | `VoxelNode` | server | `extends SixNode implements FluidDevice`; uuid `"v"` (registered in `Eln.java` via `NodeManager.registerUuid`). Holds `parts`, a `used` voxel BitSet, `legacy` (six-node NBT for revert), `host` (imitated BlockState), `carved` |
 | `VoxelPart` | both | Base of the parts; `read`/`deserialize` dispatch on `kind` |
-| `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal) |
-| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output joined to the block's signal cables, as a control valve's input; no longer made since 2026-11-02, loaded and working where fitted); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
+| `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal, Field Bus, then 1 kV at index 7, appended: tiers are stored by index in kits, windings and packets; compare power tiers by `CableSpec.rank`, voltage order `CableSpec.POWER_TIERS`) |
+| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); fitted by the pipe sensor items again since plan #653 step 2, several to a block: Pipe sensors on pipes); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
+| `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
-| `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface) |
+| `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface); cables search with `SurfaceRouter` |
 | `RoutePlacer`, `CablePlacer`, `PipePlacer`, `KitPreview` | server | Kit UX, one flow for both kinds: `RoutePlacer` holds the route (start, waypoints, finish, undo, lapse); `CablePlacer.ROUTE` and `PipePlacer.ROUTE` are the kinds' specs (where a click ends, routing, laying, the preview's answer); `KitPreview` one preview through the spec, outlines sent as `Eln.packetKitPreview`; a failed click's reason (no route, can't reach a waypoint, can't lay) as `Eln.packetRouteNote`, drawn by client `RouteNoteHud` above the action bar for 3 s, since the preview's length line takes the action bar at once (Baughn 2026-11-18, #521) |
-| `KitItem`, `KitRecipes`, `CableKitItem`, `PipeKitItem`, `CableKitRecipes`, `PipeKitRecipes` | both | Kits: length in custom data "kitLen" (1024 voxels max). One shared fill/unroll code for both kinds (`KitRecipes`): coils or plates into a kit, a lone kit back to one block of coil or plates, kits merge up to a full kit with the rest left in the grid |
+| `KitItem`, `KitRecipes`, `CableKitItem`, `PipeKitItem`, `CableKitRecipes`, `PipeKitRecipes` | both | Kits: length in custom data "kitLen" (1024 voxels max). One shared fill/unroll code for both kinds (`KitRecipes`): coils or plates into a kit, a lone kit back to one block of coil or plates, kits merge up to a full kit with the rest left in the grid. A craft takes one unit a slot. Kits of a kind merge wherever they meet (`KitItem.pour`: `tick` in a player's inventory, the Toolbag's slots, `KitMoveMixin` on shift-click, `onClose` in containers, `onPickup`, kit clicked on kit) |
 | `Mimic`, `ChiselItem`, `ChiselBrush` | server (`ChiselBrush`: both, pure) | Imitate passive decorative blocks (stairs, slabs, fences, walls, panes, bars, carpets); carve plain blocks (see Chisel) |
 | `CableConverter` | server | Six-node block -> voxel node and back |
 | `VoxelGeometry` | both (pure) | Parts -> textured quads; no client classes |
@@ -66,10 +67,11 @@ Every part has an id unique in its block, never reused (`VoxelPart.id`, `VoxelNo
 knuckle's port index) or its body (-1) connects to: CONT (the next piece, here or across a face; on both pieces), SPLICE
 (an end on another piece's line; on the branch), TERM_ELEMENT (a device in this or the neighbouring voxel block: slot,
 edge, terminal offset), TERM_NEIGHBOUR (a machine in a non-voxel neighbour: EA's edge rule, a bus peer, a face pin),
-TERM_FITTING (a valve's or pipe sensor's signal), TOUCH (bodies touching across a face). Networks are still built by
+TERM_FITTING (a valve's or pipe sensor's signal, at its point; with the fitting's block offset appended when its pin's
+tip is on the face and the cable in the next block), TOUCH (bodies touching across a face). Networks are still built by
 the rules above; the joints are kept alongside:
 - **Implied** joints (flag `IMPLIED`): every rule that links a piece records one (`CableNet.build`, `connectElementsToCables`,
-  `connectPins`, valves and sensors, `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
+  `connectPins`, fittings (`connectFittings`, `connectFittingsAcross`), `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
   `connectPeerPins`). `CableLinks.clearImplied` drops them at each `connectJob` (and the neighbours' into the block),
   so they say what the network had; joints toward a block out of the simulation and burnt pieces' are kept.
 - **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`; the
@@ -176,25 +178,58 @@ the rules above; the joints are kept alongside:
   that device's face (`placeFace`).
 - `CableConverter.revert` refuses a block holding such devices.
 
-## Pipe sensor devices
+## Pipe sensors on pipes
+
+Plan #653, step 2 (Baughn 2026-11-28: sensors back on the pipe; 2026-11-29: several to a block, Q6). The three pipe
+sensor items (`eln:pipe_{pressure,temperature,quality}_sensor`, ids and recipes unchanged) fit a `PipeSensorPart` on a
+straight stretch of pipe (`PipeSensorItem.fit`, `VoxelNode.addSensorAimed`): at the free lattice point nearest where the
+line of sight meets the pipe (VoxelPick.Met; a click past a thin pipe takes the pipe looked at, `ValveItem.lookedAt`),
+with its pin, its head turned as a new valve's (Fitting pins: down first, toward a surface a cable can come from).
+Refused in the "Can't fit sensor: …" frame: off a pipe ("must fit on a pipe"), on a fitting ("a valve is already
+there", …), where the pipe turns, or with no room for its pin. Several go in one block, each at its own lattice point
+(fits and the shared-point check keep them apart; valves stay one to a block). Jade: each sensor's line (reading of full
+scale, output volts, its pin wired or not), same-kind sensors numbered by their place in the block ("Pressure sensor",
+"Pressure sensor 2"), the one aimed at first. An empty-hand click steps its full scale as before. A sensor reads what
+the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tests: `PipeSensorFitCases`
+(`pipe_sensor_fits_on_pipe_<kind>`, `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_<kind>`),
+`fitting_pin_kit_*_new_sensor_*`.
+
+- The retired devices' own items (`eln:pipe_{pressure,temperature,quality}_transmitter`, kept registered, in old
+  inventories) fit a sensor on a pipe in the same click (`PipeSensorItem.fitByClick`, from `SixNodeItem.useOn`), and show
+  no device preview: no new device goes on a face (`pipe_sensor_old_device_item_fits_on_pipe`).
+- Valves, safety valves and sensors take the nearest free lattice point where the pipe runs straight
+  (`VoxelNode.fittingPoint`; a safety valve also a free upward end): a point another fitting holds is skipped, and with
+  none "no free straight stretch of pipe here" (a valve clicked beside a sensor tried the sensor's point and said "no
+  room for its pin"; a sensor at a pipe's end said "the pipe turns there"; a purge valve where two pipes meet at a valve
+  said "the pipe ends there").
+- A mined pipe takes what is fitted on it (`removePart`): its sensors, safety, purge and breather valves (side or end),
+  each dropping its item, and a valve between two halves when either half goes (it can't work on one; its cut isn't
+  mended). A whole block broken drops everything once, as before (`pipe_mined_takes_its_fittings_*`).
+
+## Pipe sensor devices (retired)
+
+Retired by plan #653 step 2 (Baughn 2026-11-29, option b): the pipe sensor items no longer place them; those placed keep
+working and saving exactly as before, and drop the pipe sensor item when broken, which fits on a pipe now. Their
+descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDeviceForTests` places one for the GameTests
+(`PipeTransmitterCases`). As they were:
 
 - `sixnode/pipetransmitter/PipeTransmitter{Descriptor,Element,Render}` (Baughn 2026-11-02): placed by the pipe sensor
-  items (`PipeSensorItem.place`) on any face, always off centre (`VoxelNode.placeOffCentre`, a slot past the faces even
+  items on any face, always off centre (`VoxelNode.placeOffCentre`, a slot past the faces even
   at the face's centre) with its centre on the pipe routers' lattice (4, 8 or 12 across the face), the lattice point
   nearest the click where it fits, its front from the player's (as the Voltage Probe's) then turned clockwise. Refused
   in mid-air, on a pipe or fitting, and where its body or the column up past its port would come within a voxel of a
   pipe or fitting (`PipeSensorItem.nearPipe`: a lab test put one under a floor pipe, its port inside it).
-- `VoxelNode.aimed` gives the device, not the pipe, for a point in its body grown by a voxel or within 3 voxels of its
-  port (`PipeTransmitterElement.aimBoxes`): the end of the pipe laid to it covered the body from most angles, so Jade
-  and clicks got the pipe. Breaking still picks by `VoxelNodeBlock`'s own rule.
+- The pick (`VoxelPick`, below) gives the device, not the pipe, for a line of sight into its body grown by a voxel or
+  within 3 voxels of its port (`PipeTransmitterDescriptor.aimBoxes`): the end of the pipe laid to it covered the body
+  from most angles, so Jade and clicks got the pipe. Breaking picks the same way.
 - A pipe kit route doesn't start or end at a device's port that already has a pipe (`PipePlacer.portTaken`; a lab test
   laid a second pipe beside the first). The same holds for every machine's fluid port, the Large Boiler's ghost ports
   included (`FluidPlacement.partners`: FluidWorld's one coupling rule, `FluidWorld.couples`, asked of the block in front of the port;
   AdventurAgent: a second route to a tank's piped port "gave up"), in the preview and on the click.
 - Its kind shows on the body's top: a coloured plate (pressure blue, temperature red, quality green) with a raised white
-  letter P, T or Q for colourblind players. Jade's three headline lines: the reading, the output volts, the full scale. Under them, when the run holds a liquid other than water, its viscosity
-  (`EaUnits.viscosity`, todo #590). A pipe's own Jade has the same line (`EaUnits.putViscosity`), third, in the headline,
-  when the liquid is thick (200x water or more), else after the contents.
+  letter P, T or Q for colourblind players. Jade's three headline lines: the reading, the output volts, the full scale. When the run holds a liquid other than water, its viscosity
+  (`EaUnits.putViscosity`, todo #590): a headline under them when a layer is thick (200x water or more), else a detail.
+  A pipe's own Jade has the same line by the same rule: in the headline after the contents when thick, else a detail.
 - Its own hidden items are out of the creative tab (`addWithoutRegistry`) and JEI (`compat/JeiPages.hidden`).
 - Its port is `PORT_HEIGHT` (4) voxels off the face over its centre (`PipeTransmitterElement.port`), clear of its
   2-voxel body. `PipePlacer.devicePort` makes it a routing end any way round (dir -1) when a pipe kit clicks the
@@ -202,6 +237,152 @@ the rules above; the joints are kept alongside:
   the same.
 - The element reads `VoxelNode.pipeAt(port)` (any pipe through or ending at the port) via `FluidWorld.nodeFor` each
   slow step, no fluid of its own; `PipeSensorPart.reading/nextScale/name/unit` are shared with the fitted sensor.
+
+## Safety, purge and breather valves: on a pipe, on its end, on a tank
+
+One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `SafetyValveItem`; one to a block.
+
+- On a pipe's side (`VoxelNode.addSafetyValveNear`/`Aimed`): at the lattice point nearest where the line of sight met
+  the pipe, on a straight stretch (the pipe 2 voxels either way), its outlet out of the most open side, up first; on
+  an upright pipe a side only. A top outlet draws at the top of the run, a side outlet half way up
+  (`SafetyValvePart.draw`), where liquid shuts a purge valve or breather.
+- On a pipe's end (`VoxelNode.addSafetyValveOnEnd`; Baughn 2026-11-28): when that nearest lattice point is the pipe's
+  own end inside the block, the end points up (its last piece comes up from below) and nothing is on it (no junction,
+  second pipe, valve, sensor or pipe sensor device's port), the valve stands on the end in place of the cap, outlet
+  up, and draws at the top of the run. An end pointing sideways or down is refused ("only an end pointing up takes
+  one"). The part's `end` flag says so (saved as `"end"`, absent on the others); it is set when fitted and stays if
+  the pipe is later cut (the valve stands where it stood, as any fitting); mined, the pipe takes it (below); the fluid
+  reads only the outlet.
+  Its box starts on top of the pipe's own box (which runs half the grid width past the pipe's last point) and is
+  exactly as tall as the valve is drawn there (`SafetyValvePart.endHeight`: 3 voxels on iron and alloy, 4 on the large
+  pipe; 4 across), so an iron end at 8 has the valve at 9..12 and needs it inside the block ("no room over the pipe's
+  end": a large pipe's end at 12; an iron one's at 12 just fits). The model (`VoxelGeometry.endValve`) is the body and
+  cap in line with the pipe from the box's foot to its top, with a collar of the pipe's own look from the pipe's last
+  point up to the foot: the collar is inside the pipe's box, so the crosshair on it reads the pipe and on anything
+  brass or capped the valve. (On a pipe's side the box is still 4 tall for every tier, sized for the large pipe: on
+  iron it reaches 2.5 voxels over the cap, and the half voxel of body between the drawn pipe's skin and the pipe's box
+  picks as the pipe. Left as it is: shrinking it by tier changes the placing rule, the saved valves' used voxels and
+  the pick cases.) No route joins at a capped end (`fittingAt`).
+- On a tank (`SafetyValveItem.onTank`; Baughn 2026-11-28 "C4: A", after Lashtear 2026-11-28: a breather fitted only
+  on a pipe, and a stub over a tank's top port could not be laid without scaffolding, a pipe route ending only at a
+  port, on a pipe or at a face clicked): the item clicked on the TOP of a tank (`oil/TankElement`, so a Still Pot's
+  receivers and a box's top row; a tank lower in a box says it has no top port) stands a pipe `STUB` (8 voxels, half a
+  block) on the tank's top port in the block above, and the valve on its end. On another face of a tank it builds
+  nothing ("click the tank's top to fit it on a stub": a click meant for a thin pipe running past the tank lands
+  there). The pipe is the tank's kind (`TankDescriptor.pipeTier`: iron for the Iron Tank, alloy for the Alloy Tank, in
+  creative too; an iron stub on an Alloy Tank at its pressure would burst) and comes from a kit of it the player
+  carries (`KitSupply.pipeCarried`: a kit in the inventory or a Toolbag's kits there holding 8 voxels, not a Toolbag
+  whose menu is open; none: "needs half a block of alloy pipe from a pipe kit in your inventory"; creative: free). A
+  safety valve is set to the lower of the pipe's default and the tank's rating (10 bar, 100 bar). Stub and valve are
+  checked together (`Laying.check`) before either is placed, and the stub is taken back if the valve still fails.
+  Refused, in the valve's "Can't fit …" frame on the action bar: "port already connected" (`PipePlacer.PORT_TAKEN`'s
+  words: a pipe or a device's flange there), "the <block> over the tank is in the way", "no room over the tank" (the
+  build limit), "block already has a … valve", "something is in the way at x, y, z", "the tank is at 22.0 bar, over the
+  iron pipe's 20 bar" (its pressure now over the stub's working pressure). On a block that is neither: "must fit on a
+  pipe, or on a tank's top". Broken, the valve drops as its item and the stub as a kit of 8 voxels, as any fitting and
+  pipe. `PipeKitItem.place` refuses a position outside the world's height before it makes a node, and takes its node back out, the part first and without drops, when the world refuses the block (another mod):
+  before, the node stayed without a block and kept the port beside it coupled.
+- GameTests (`PlumbingCases`): `valve_on_tank_<breather|purge|safety>` (through the item, `TestContext.useOn`: a side
+  click, no kit, built with one, one valve of three and 8 voxels taken, the drawn valve against its box, Jade on its
+  lowest and highest voxel and on the collar, a second refused, broken and returned), `_toolbag` (a kit of exactly 8
+  used up, an open menu's bag left alone), `_tiers` (alloy for the Alloy Tank, creative, the pressure refusal),
+  `_refused` (with the take-back and the build limit), `_pipe_end`, `_relieves`, `_boiling`, `_reopens`; the
+  breather's and purge valve's fluid cases run again on the stub the click builds
+  (`pipe_breather_valve_on_tank_<fills|keeps_liquid|pulls_air>`, `pipe_purge_valve_on_tank_*`);
+  `pipe_breather_valve_saves` checks an old valve's tag loads and writes back unchanged. The model:
+  `VoxelCases.fittings` ("safety valve on a stub's end").
+
+## Fitting pins
+
+Plan #653, step 1 (Baughn 2026-11-28/29). A control or pressure valve's signal input and a pipe sensor's output
+(`SignalFitting`) are a pin on the fitting's head: the valve's stem and actuator or dome, the sensor's stem and dial.
+The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) and carries the pin (Q1: P2).
+
+- **Geometry:** the pin is a 2 x 2 stub from the head's end (`headEnd`: the actuator's far side, `reach() + 1`; the
+  sensor's stack, `bore / 2 + 3`) to a tip on the 2-voxel cable lattice one voxel or more past it
+  (`SignalFitting.tipDistance`); its contact box is the voxel just past the tip, 2 x 2 across, as a device's pin
+  (`VoxelNode.Pin`). The pin's box is the part's last box (`boxes().get(0)` stays the body), so the outline, the used
+  voxels and the pick follow it. Iron and alloy fittings at a block's middle have their tip 6 voxels out (2 or 14);
+  large pipe fittings reach 7 (a sensor 6), so their tip is on the block's face and the contact in the next block.
+- **Linking** (`VoxelNode.connectFittings`, one rule for valves and sensors, in both connect passes): every working
+  signal cable (`fittingCable(k)`: a load and a signal descriptor, the test `fittingsFromJoints` links by too) whose
+  boxes take the contact is joined to the fitting (Q4: a pin ties all the cables touching it), by the one conductor
+  test device pins use (`cableTaking(block, contact, mask)`; also `connectPins`, `pinToCables`). Each records a
+  TERM_FITTING joint on the piece taking the contact. A tip on the block's face takes a cable in the face neighbour
+  (`connectFittingsAcross`, from either block's connect, a NodeConnection either drops; the joint carries the
+  fitting's block offset, and `acrossFromJoints` links those).
+- **Old fittings** (plan option B): a valve or sensor saved before the pins (no `pin` key) loads pinless with its
+  head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
+  (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
+  is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
+  signal route is laid to it (`givePin`, head by the placing rule below). It keeps the cable it has
+  (`VoxelNode.oldRuleCable`; Baughn: the old rule lasts until the player rewires; the coordinator's call 2026-11-30): its
+  first choice under this jar, by the old rule, is noted (`wire`: its nearest piece's id, saved), and used while that
+  piece is a working signal cable piece in the block; a cable laid later nearer its line never takes it over (a cable to
+  a new pin beside it would pull it off its own, two outputs then on one). A noted piece removed (trimmed, shorn) or cut
+  by a device hands the note to the nearest piece left of the same cable (`handOnWire`); only with its cable gone does
+  it choose again. The pin (a laid route, the wrench) clears the note. Jade shows "Signal: old wiring: lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
+- **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
+  down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
+  pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
+  tip meets a solid block past a lattice step of air within a cable's reach of a pin (40 voxels, `solidAhead`); else
+  the first that fits not pointing straight into a block; else the first that fits; none: "no room for its pin".
+  So a large pipe's (bore 8) head goes to a side when the pipe lies low in its block (no room below for the head) or
+  at the middle of a block resting on the ground (the pin's tip would sit on it, a cable can't come in); a large pipe
+  with air below takes it down as an iron pipe does (GameTest `pipe_sensor_default_head`).
+- **The wrench** (`VoxelNode.wrenchTurn(part)`, dispatched where `onBlockActivated` handles part clicks, before the
+  hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
+  to the next way where it and its pin fit, skipping the rest; an old fitting whose own way is the only one with room
+  gets its pin there, unturned; refused while a signal cable is joined at its pin, in the devices' words ("Can't turn
+  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9). A pipe tool in hand (a valve, a
+  kit) is used by the item, not here.
+- A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
+  or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
+  (and a sensor's output process) leaves the simulation with it, and so do all of them when the block is broken whole.
+- The route debug kit's replay token ends with which of its ends are pins (a token without it reads as none).
+- **Kits** (`CablePlacer.fittingEnd`): a signal kit clicked on a fitting with a pin starts at its tip, leaving
+  straight out along the head (lying against a face across it), or ends there, arriving along it (attach -1); the
+  click finishes the route and the preview says " — connects" in the machine port's colour. On an old fitting the
+  preview and the clicks end where its pin will be, and it gets the pin only when the route lays (`CablePlacer.lay`).
+  Only the fitting an end was aimed at, named by the end (`CableRouter.End.fit`: block, part id, way); an end that
+  names none (the floor under it, an old floor cable's end, another pin) changes nothing. Before laying, the heads and
+  pins are checked against the blocks as they will be, the route's pieces in and the other changing fittings turned
+  (`VoxelNode.pinsFit`, two old fittings in one block wired to each other too), and the lay refused if one has no room: a route started at a live old
+  valve and cancelled, lapsed, short of cable or failed leaves it on its old cable. The player is told "Rewired to its
+  pin: the old cable no longer drives it" (the kit's note; the wrench says the same on the action bar when it rewires
+  one). Another kit on an old fitting ends on the floor under it, as before; on a pinned one it has no end. A route to a
+  fitting's pin that finds no path says "Can't reach: pin out of reach; the wrench turns it"; other failures (too far
+  or tangled, a leg before it) keep their words.
+- **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
+  up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
+  voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
+- **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
+  built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
+  step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
+  both the pipe and the head, always toward +across, so up when the head is sideways on a level pipe; twelve o'clock
+  is world up, or away from the pipe on a dial facing up, and the needle rises clockwise from half past seven at zero
+  to half past four at full scale with the published reading: the section re-meshes on a 5 % change, as the old
+  dial's colour did; the CAD rows draw it at 0, 0.5 and 1 on every outlet, and `VoxelPreviewTest.gaugeNeedle` draws
+  it with the head down, up and sideways; its pin comes out of the case's top),
+  the temperature sensor a thermowell (hex boss, thin well, round copper head with a band round it), the steam quality
+  sensor a sampling probe (thin tube, square calorimeter can lying across, a band round one end); told apart by shape.
+  Their bands show the published reading as the old dial did, green at zero to red at full scale (`readingRgb`;
+  Baughn 2026-11-29), so all three kinds show it. The control valve's actuator
+  is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.
+  The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`), 1 voxel across (`PIN_HALF`; Baughn
+  2026-11-29: thinner), centred in its 2 x 2 box, which with the pick (grown by `PIN_AIM`) and the kit's marker keeps its
+  size; device pins are drawn on their own (`PinBox`) and unchanged. A pinned pressure valve's flow arrows
+  are on the dome's flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`, the gauge's needle
+  at zero, half and full scale), exempt from the old drawing. Pictures: `VoxelPreviewTest.fittingModels`,
+  `gaugeNeedle`, `sensorBands` (-PcadPreviews=DIR; lit more strongly than the game, `Raster.ambient`, `direct`,
+  `headlight`; `gauge-head-down-game-light` in the game's light: the dial, needle, pins and bands are drawn on the
+  light `PLAIN` sprite so they read in their own colours in play too).
+- Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
+- Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
+  `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,
+  `fitting_pin_old_valve_<kept|wrenched|wired>`, `wrench_turn_fitting_<control|blocked|wired|handwheel|old_sensor>`),
+  `voxel_pick_fittings` (the pin, with the client's view), `pipe_valve_refit_and_one_cable` (and `_old_save`),
+  `cable_air_reach_to_pin`.
 
 ## Burn chain
 
@@ -221,8 +402,9 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
   before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
-- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`.
-  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
+- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
+  or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
+  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
   (`publishBeforeElements`).
 
@@ -269,23 +451,101 @@ Tests: `gametest/cases/KitDeviceCases`.
 One router for cables and pipes (Baughn 2026-11-11): `Router` holds the A* core (queue, best costs, expansion limit,
 wall-clock deadline) and the moves by the `RouteKind`'s placement; `RouteKind` carries what the search needs
 (placement, cross-section, lattice, bend and block costs, clearance, margin, support). `CableRouter` and `PipeRouter`
-are the kinds' entry points (same signatures) and output stages (`pieces`, `perBlock`). `RouterDifferentialTest`
-holds them to frozen copies of the routers before the merge (`LegacyCableRouter`, `LegacyPipeRouter`).
-- SURFACE kinds (cables): lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner /
-  outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, `MAX_EXPANSIONS` 400000, budget `PipeRouter.TIME_BUDGET_MS`
-  (200 ms).
+are the kinds' entry points (same signatures) and output stages (`pieces`, `perBlock`). On random little worlds,
+`CableRoutePropertyTest`, `CableRouteSeededTest` (every tier, waypoints, device ends, off-centre points) and
+`PipeRoutePropertyTest` check every route they return (from start to end through its waypoints, whole, clear of solid
+voxels). The frozen copies of the routers before the merge, and the test comparing against them, were
+retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baughn).
+- SURFACE kinds (cables): `SurfaceRouter` (router study, 2026-11-30, Baughn 1576958980779937895; `Router.surface`
+  calls it). Lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner / lift-off /
+  outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, up to 800000 expansions a leg (`SurfaceRouter.MAX_EXPANSIONS`),
+  budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview.
+  - One search: an air stretch is walked whole as edges from the state it leaves (to where it lands, or the leg's end
+    in mid-air), so the state carries no air counter and there is no supports-only pass first. Core: states packed in
+    a long, a primitive map and node arrays, a heap on (f, larger g), a cancel check. Heuristic (admissibility argued
+    in `Leg.h`): the larger of Manhattan's distance and the block-distance bound, plus bend x the least number of bends.
+    The block-distance bound (`Leg.coarse`): the end's block's distance, in block steps through blocks that aren't shut,
+    from the blocks a point touches; a route from there crosses at least d block boundaries, so it is at least 16 (d - 3)
+    voxels long (it sees walls). A block is shut only where that is sure (solid, or in the way in every voxel:
+    `CableRouter.Space.filled`); one wrongly open only loosens the bound.
+  - The constrained end: each leg's search takes `SurfaceRouter.FLOOD` (4000) expansions, then the far end is tried
+    (`deadEnd`): a quick search from it, and where that runs out of states the flood (`refuted`), which walks the move
+    rule backwards (a superset of every legal route reversed) and so proves there is no route; only then is the leg
+    refused at once. `FloodProofTest`, `SurfaceRouterLabTest.floodProof`.
+  - The placement cache keeps no answer whose queries reach past its snapshot (`RouteCache.cov`: the box shrunk by 3
+    blocks); a snapshot of another box forgets what lies outside it, and a placement's search whose box it covers
+    differently starts again (`RouteCacheCoverTest`). Changed blocks are compared by what the router reads of a state.
+  - One transition rule, `SurfaceRouter.Leg.legal` (a move from a state: its cost and the state reached, or why not,
+    `WHY`): the search asks it for every move, and `SurfaceRouter.replay` checks a given route with it in linear time
+    (the first violation, or the route's cost; for the server's check of a route it didn't search). `SurfaceReplayTest`.
+  - World answers: the space directly, or for the preview one `RouteCache` per placement (`KitPreview.cacheFor`, from
+    the first click until laid or cancelled, Baughn): the predicates memoised per lattice point and face, carried
+    across preview jobs; each job's snapshot is diffed with the last (`RouteView.Snapshot.changed`) and the answers
+    within a block of a changed block are forgotten. Near a route's joins the route's own space is asked
+    (`World.NEAR`).
+  - The server's gate for a route it didn't search (`CablePlacer.validated`, `RoutePlacer.Spec.validate`): the route
+    is replayed from the plan's resolved ends (its joins freed as for a search), capped at a full kit's length (creative
+    too), every block it touches loaded (no chunk is loaded for it) and buildable by the player (`mayInteract`); its
+    length is recomputed for the kit charge. Laying it checks each piece against every used voxel of the block
+    (`VoxelNode.canAddRouted`: device bodies, plates, kept slots, what is left of an imitated block, other cables)
+    except cables it joins at a route join. `RouteGateCases`.
+  - The client's route view (for routing on the client): `RouteView.live`/`snapshot` over a client level read each voxel
+    block from what it publishes (`VoxelNodeEntity.clientVoxels`: its parts, the slots' devices with their place, front
+    and pins and the kept face slots, `VoxelNode.writeRouteSlots`, and the imitated block), as the server's node fills
+    them (`fillUsed`, `wireBoxes`); never the node. `RouteClientViewCases` reads each node's publish as a client does and
+    compares the router's Space over the area voxel by voxel (`SpaceCheck`); on a live server `/elnc spacecheck [r]`
+    hashes the client's view round the player and has `/elnlab spacecheck` compare the server's.
+  - Ends and clicks between client and server (`RouteSync`): the server sends the player's plan after every change
+    (`packetRoutePlan`: id, kind, tier, spec, start, waypoints; the first state always, none included) and, for every
+    new aim, the end it resolves there (`packetRouteAim`: the aimed cell, the end, its join, finish, port, or why
+    none). Until that answer comes the client resolves plain surfaces and branches itself (`CablePlacer.localEnd`, null
+    where only the server knows: devices, machines, fittings, a surface near a port it may snap to); the server's
+    answer replaces it (`client.RouteClient`). A click may bring the route the client found (`packetRouteClick`: plan
+    id, waypoint count, the kind's path: cable steps as zigzag-varint moves, at most a full kit's), sent just before the
+    click (both come through the server's one packet queue in order, and EA's payload handler runs at once on the server
+    thread: `ServerPacketHandler`). An aim's cell is an eighth of a block rounded as a surface end's lattice point is
+    (`RouteSync.cell`), so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
+    another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
+    before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
+    "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them. `RouteClientClickCases`.
+  - The cable preview runs on the client while a cable route is being laid (`ClientRoutePreview`, drawn by
+    `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of the plan go to the server's
+    own preview job (`KitPreview.clientJob`: the placement's search, its `RouteCache`, the router) on the client's worker,
+    over a snapshot the client takes of its own world (reused for half a second while it covers the ends; each job's
+    snapshot diffed with the last, as on the server). The search and cache are kept under the client's own key (in a
+    single-player game the integrated server shares those maps). The outline and the action-bar line are drawn by the
+    client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
+    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). The server
+    still resolves every aim's end and draws the start marker, and previews pipes and tracks on its worker as before
+    (`-Deln.serverCablePreview=true` on the server: it previews cables too, as before G4, and tells the client so in the plan packet). `/elnc routedebug`
+    says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` runs the client's job over the test
+    world and clicks with its route.
+  - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
+    `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
+    202 cases).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).
   `CableAirCases.ToPinOnPillarCase`.
-- Air runs (Baughn 2026-11-11, D5): a SURFACE kind's `airTiers` let it leave its support: cables `RouteKind.CABLE_AIR`,
-  up to 10 voxels off any support at +4 per step and up to 20 at +16, never further (the same for every tier, Baughn
-  2026-11-12). The state gains `air` (voxels since the last support, carried across waypoint legs). An air stretch is
-  one straight line: off an edge, or lifted off a face (a turn as if a wall stood straight ahead, only from a support),
-  to where it lands (a supported step, or an inner corner onto a wall). No bends in the air: they made the search ~10x
-  dearer. A state reached as cheaply with no more air behind it prunes this one. An air piece is an ordinary flat
-  piece whose plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes
-  on its face (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
+- Air runs: a SURFACE kind's `airTiers` let it leave its support: cables up to 32 voxels (2 blocks) from the last
+  support, every stretch alike (a pin doubles nothing), each air voxel costing `cableAirCost` (config, default 1.4)
+  times a supported one (Baughn 2026-11-30; before, 10 voxels at +4 a step and 20 at +16, 40 to a pin). Costs are in
+  `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
+  as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
+  supported step, or an inner corner onto a wall). No bends in the air. In the air a step's own voxels must be free and
+  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`) and wires
+  (`Space.wires`, `VoxelNode.wireBoxes`: cable pieces and device and fitting pin contacts, which today's contact rules
+  would wire a touching cable to); it may pass beside and over pipes and other parts (one part per voxel; D3). Near a
+  route's ends wires don't count (`World.END_NEAR`: what it connects to). An air piece is an ordinary flat piece whose
+  plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes on its face
+  (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
+- Ends have no direction (Baughn 2026-11-30, "these are voxels; why do they have orientation?"): an end is a point on a
+  face (a pin's on any face), reached and left any way the geometry allows, so a route and its reverse cost the same
+  (`SurfaceRouterLabTest`: 6 of the 202 lab cases still differ, where an air stretch ends turning onto a wall in mid-air,
+  which no move mirrors). A pin keeps its line: today's link rule wires a cable to a pin only if it covers the voxel
+  past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
+  and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
+  turns toward a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling
@@ -308,7 +568,7 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   `fluidLinks` links each arm's end to it (the end's own conductance and height; a level end an opening as tall as the
   bore, the junction an opening as tall as its body, so a vertical arm gets the counter-flow pair: a sealed riser drains,
   `FluidDevice.Link.spanA/spanB`). So each branch is its own run. It takes up to four arms, isn't aimed at on its own
-  (`partAt` gives the nearest arm), and goes when fewer than two arms are left, its contents with it (Baughn
+  (the pick gives the arm nearest the place looked at: `VoxelPick.armNear`), and goes when fewer than two arms are left, its contents with it (Baughn
   2026-11-25: given to the last arm, they squeezed its run to thousands of bar). Over its arms' rating an arm at it
   bursts. Old saves' coinciding ends (no part) stay lumped until the phase 3 converter.
   `FluidWorld` reports any node under `MIN_RELIABLE_VOLUME` (1e-6 m^3) once (Baughn). Tests: `JunctionCases`.
@@ -362,9 +622,12 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
 - The preview (`KitPreview.tick`, one for both): the start before a route, then the route to the aim on the preview
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
-  ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine, " — joins", " — open
+  ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine or a fitting's pin, " — joins", " — open
   end" at the last waypoint, or " — waypoint" (wording: Neon). It shows the click's refusals too: back at the start
-  spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Slow steps go to the log (`KitPreview.slow`) and the
+  spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Right after a lay, while the aim stays on the
+  block the route finished at with no route started, it says no "no end here" line (`KitPreview.laidAt`, `quiet`: aimed
+  at a fitting's pin just taken it said "Not a place for a cable" over "Laid", todo #665; GameTests
+  `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases). Slow steps go to the log (`KitPreview.slow`) and the
   route debug kit (`RouteDebug`, `/elnlab debugkit` on a cable or pipe kit; a pipe's replay token starts `p_`) reports
   each preview, for both kinds.
 - Breaking a pipe deletes what was in it (Baughn 2026-11-25), whichever way it goes (mined, the shears, `removePart`, the
@@ -404,7 +667,8 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   clicks past reach made waypoints. With the bag in hand
   the client sends its sneak state before a click (`ClientKeys.beforeClick`), so a sneak-click opens the radial even
   when shift goes down in the same tick. Its tooltip lists the kits by kind only (the container's own list hidden).
-- Shears (`ToolbagShears`, #517): with shears in the bag, a left-click on a cable or pipe (no block is broken with the
+- Shears (`ToolbagShears`, #517; the piece clicked or aimed at is the one the line of sight is on, the pick above: with
+  two cables side by side, the one Jade names): with shears in the bag, a left-click on a cable or pipe (no block is broken with the
   bag) starts a cut; the run through that piece is found once (a cable by its CONT joints, stopping at a device
   joint, at an end where several pieces or a splice meet, and before a piece another's end splices onto; a pipe by its
   ends, in the block or across a face, stopping at fittings and where several pipes meet), and the span from the first
@@ -437,11 +701,105 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   on the centre commits), Esc cancels. A changed brush is sent as `Eln.packetChiselBrush`; `ChiselItem.applyBrush` sets
   it on the server's main-hand stack only if that is a chisel and the size and shape are valid.
 
+## The pick: what the crosshair is on
+
+One function, `VoxelPick.pick(Scene, eye, look, hit)` (pure, both sides; Baughn 2026-11-28), answers it for Jade, the
+outline (`client/render/VoxelOutline`), breaking and its tool (`VoxelNodeBlock.aimedBy`), right-click
+(`VoxelNode.onBlockActivated`), middle-click, and every item clicked on the block: kits and their preview, the
+Toolbag and its shears, valves, pipe sensors, devices. It returns `VoxelNode.Aimed(element slot, part index)`, one of
+them set, or neither. Before, there were five copies (Jade and clicks, the outline, breaking, the breaking tool, the
+kits' `elementAt`/`partAt` order): Jade named the last cable laid within 2 voxels of the hit point, the outline the
+first.
+
+- The `Scene` is the block's boxes: the parts, each slot's device boxes, a pipe sensor device's aim boxes, what's left
+  of the imitated block (from the block entity's kept shapes on both sides). `VoxelNode.scene()` on the server,
+  `VoxelNodeEntity.scene()` on the client (from the last publish; a device's boxes by `VoxelNode.deviceBoxes`).
+  Callers use `VoxelNode.aimed(eye, hit)` / `VoxelNodeEntity.aimed(eye, hit)`, world coordinates.
+- It follows the line of sight, not the hit point. The hit is on the block's outline, which stands 2 voxels proud of
+  every part (`VoxelNodeBlock.outlineOf`), so seen at an angle the ray stops on one cable's outline while the crosshair
+  is drawn over the next. The line runs from the hit point on (nothing of the block is in front of it), from the eye
+  through the hit, to where it leaves the block or meets the imitated block.
+- The eye is the one the ray was traced from. Client: the camera entity's at the frame's partial tick
+  (`VoxelOutline.aimed`, for the outline and Jade's tooltip alike; the eye at the tick's end is up to a tick's walk
+  away, and the line swung between neighbouring cables while the player moved). Server: `VoxelNode.eyeOf(player)`, a
+  real player's eye (its idea of the look lags, the hit is the client's own, so eye to hit); `VoxelNodeBlock.aimedBy`
+  traces its own ray for breaking and middle-click, which send none. Anything but a real player (a fake player, a
+  deployer; GameTests' clicks): no eye, the point form.
+- An eye that could not have traced the hit is not believed, and the pick is by the point (`VoxelPick.believable`,
+  the one guard: another mod's fake `ServerPlayer`, a stale eye, a rider whose place on the server lags): farther
+  than 8 blocks from the hit, or with one of the block's own boxes (a part's, a device's, the imitated block's)
+  between it and the hit. The hit is where the ray first touched the outline and every box lies inside the outline,
+  so an eye behind or inside what was hit fails that; it is the "does the clicked face look at the eye" test without
+  needing the face. There is no "the picked part's outline must hold the hit" rule: nearly every angled pick breaks it.
+- A click kept and replayed keeps its eye: the Toolbag's `Click` (the radial's choice, another kind chosen
+  mid-route) holds the eye of the click and `RoutePlacer.use(…, eye, …)` takes it, so the route starts again from
+  the same cable or pin wherever the player stands by then. The kit preview's cache key holds what is aimed at
+  (`KitPreview.tick`), since that changes with the eye while the crosshair stays in one cell.
+- Rule: the box it enters first (true boxes, grown 0.05); if it enters none, the part or device whose own box is
+  nearest the line, among those whose outline (2.05 voxels) it passes through. Entered together or equally near: a
+  pipe sensor device's aim box, a fitting (a valve's box takes in its pipe), a pipe or cable, a junction, a device;
+  then the lower first box or slot. Never the order in the parts list: the client isn't sent part ids, and both sides
+  must agree.
+- Never nothing: a ray that stopped on the block's outline is on some part's or device's outline (the outline is
+  the union of their boxes grown 2 voxels, and reach is counted the same way, per axis: a box grown 2.05, so the far
+  corner of an outline, 3.46 voxels off in a straight line, is in), so the pick gives one, by the line and by the
+  point alone; only with an imitated block can it give neither. GameTest `voxel_pick_never_nothing` (the edges, and
+  every ray of a grid of eyes and directions on three blocks). What reads as a dead zone at the end of reach is not
+  the pick: a ray that runs out of reach in the air of the block's cell is a MISS whose position is the voxel block
+  (seen from 4 to 5 blocks, aimed at the floor just past the far cable: it ends a little over the outline), and on a
+  miss vanilla draws no outline, asks Jade nothing and mines nothing, as for any block
+  (`voxel_pick_at_the_end_of_reach`).
+- A junction is never the answer: its arm whose first piece (from the junction to the pipe's next corner) is nearest
+  the place the line met it (`armNear`).
+- The imitated block hides what is behind it: a line that meets it first is on nothing of ours (its own outline and
+  breaking). When the hit is on the imitated block's own face the line is that point alone, and the nearest-within-
+  2.05 pass can still give a part: a cable in a channel carved into the block is named and mined from the block's
+  face within 2 voxels of it, as before.
+- The point form (`VoxelNode.aimed(x, y, z)`, `partAt(x, y, z)`; `aimed(null, hit)`) is the same rule for a point: the
+  box holding it, else the nearest of those within 2.05 voxels. It is for a point with no viewer: a fake player's
+  click, a click the code works out (`CablePlacer.endAt` beside a machine), GameTests. Item clicks pick WHAT is
+  clicked by the line (`CablePlacer.endAt`/`isDevice`/`noEnd`/`repair`, `PipePlacer.joinPoint`/`deviceAt`,
+  `ToolbagShears.pieceAt`, `ToolbagItem.kindAt`, `ValveItem`, `SafetyValveItem`, `PipeSensorItem`, `placeFace`,
+  `DevicePreview`). WHERE on it (the branch point on a cable, the lattice point on a pipe for a join or a valve, the
+  nearest pin) is nearest the place the line met the picked thing (`VoxelPick.Met`, `VoxelNode.met`: where it
+  entered its box or came nearest), not the hit: the hit is on the outline of the first thing the ray touched, which
+  may be another part's (a pipe crossing over a floor cable seen low: the pick is the cable, the hit on the pipe's
+  outline at the other end). With no eye, and for a device being placed (its own spot on the face), it is the hit.
+  For one cable or pipe alone in a block the place is the same or nearer what the crosshair covers (the hit stands 2
+  voxels proud, so at an angle it was up to a few voxels short). So with a kit or the Toolbag in hand the shears
+  cut, and the kit joins, the cable Jade names. A point 0.3 voxels off a
+  device's pin and 1.7 from a cable is the device (the outline is fattened round pins for kit clicks, `PIN_AIM`).
+  A fitting's signal pin is entered a voxel round (`VoxelNodeEntity.PIN_AIM`, as a device pin in the outline), so a
+  line onto the stub's foot that grazes the cable laid to its tip names the fitting (a client test named the cable).
+  `VoxelNode.holdingForTests` (the exact pass alone) is for GameTests of a model box's extent; `placeFaceForTests`
+  and `addSensorNearForTests` are the point forms GameTests use.
+- Jade (`compat/jade/VoxelProbe`): the server sends an entry for every device and part of the block (`elnParts`: the
+  device's `slot`, or the part's `id` and first `box`; title, lines, headline count), 64 at most, in the order of the
+  asker's line of sight (`VoxelPick.ranked`: the one aimed at, then the nearest), and last a keyless entry for the
+  block as a whole. The client chooses the entry each time the tooltip is built, with the call the outline makes
+  (through the hook `VoxelProbe.clientAimed`, set by `client/ElnClient`: the plugin names no client class), so
+  the tooltip follows the crosshair within a block without waiting for the server and names what is outlined. It
+  matches a part by its first box (parts don't overlap). One with no entry (past 64, or laid since the answer) shows
+  the block's lines as a whole until the next answer.
+- The outline is still off while a kit, the Toolbag or the chisel is held.
+- GameTests `gametest/cases/VoxelPickCases.java`: `voxel_pick_parallel_cables`, `_fittings`, `_junction`,
+  `_behind_imitated_block`, `_device_beside_cable` (rows of lines of sight and points; each also checks the client's
+  view: parts read back from their publish bytes, devices from their published place),
+  `voxel_pick_never_nothing`, `voxel_pick_at_the_end_of_reach`, (fittings: a control valve's pin and a sensor's,
+  from the side and below),
+  `voxel_pick_outline_jade_and_break_agree`, `voxel_pick_item_clicks_follow_the_line` (clicks with an eye: kit,
+  shears, Toolbag replay, valve), `voxel_pick_jade_entry_per_part`; the sensor device's rays in
+  `pipe_transmitter_lab_fixes`.
+
 ## Rendering pointers
 
 `VoxelGeometry` (quads) -> `VoxelModel` (NeoForge dynamic block-state model, `{"type": "eln:voxel_node"}`,
 registered in `client/ElnClient.java`), reading parts from `VoxelNodeEntity.getModelData()`; a publish that changes
-parts re-meshes the section. Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
+parts re-meshes the section. Every sprite the geometry uses is resolved when the model bakes (`VoxelModel.bake`:
+`PIPE`, `BURNT`, `PLAIN`, the cable tiers'); a new one goes there, its PNG under `textures/block/` (the block atlas
+takes that folder). Parts are tinted onto their sprite, so a colour that must read as itself (the gauge's white dial,
+needle, pins, reading bands) uses `PLAIN` (`block/fitting_plain`, near white), not the pipe's metal (about 45 % grey).
+Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
 device terminal plates) applies to six-node floor cables only, not voxel cables.
 
 ## Tests

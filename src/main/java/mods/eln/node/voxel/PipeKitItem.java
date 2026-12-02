@@ -67,7 +67,15 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.translatable(getDescriptionId()).append(String.format(" (%.2f blocks)", length(stack) / 16.0));
+        return KitItem.nameWithLength(getDescriptionId(), stack);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
+                                java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
+        String flow = tier == 0 ? "1x" : tier == 1 ? "2.25x" : "72x";
+        out.accept(Component.literal(mods.eln.sim.fluid.EaUnits.ratedLine(PipePart.WORKING_PA[tier], PipePart.BURST_PA[tier]) + ", "
+            + mods.eln.i18n.I18N.tr("%1$ flow", flow)).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     /**
@@ -103,6 +111,7 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
 
     /** Put a part into the block at pos: a new voxel node in air (or anything replaceable), or into one already there. */
     public static String place(Level level, BlockPos pos, VoxelPart part, Player player) {
+        if (level.isOutsideBuildHeight(pos)) return "outside the world's height";
         BlockState old = level.getBlockState(pos);
         VoxelNodeBlock block = ElnRegistry.VOXEL_NODE_BLOCK.get();
         if (old.getBlock() instanceof VoxelNodeBlock) {
@@ -123,10 +132,14 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
             node.onBreakBlock();
             return err;
         }
+        // (refused by the world, by another mod say. The node must not stay without its block, its pipe's port coupled
+        // to the tank or pipe beside it. The part comes out first, without drops: nobody has paid for it yet, and a
+        // node breaking drops its parts)
         if (!level.setBlock(pos, mimic ? VoxelNodeBlock.forHost(old) : block.stateFor(level, pos), 3)) {
-            node.removePart(0, false);
+            node.removePart(node.parts.indexOf(part), false);
+            node.host = null;
             node.onBreakBlock();
-            return "the voxel block could not be installed";
+            return "the block can't be placed here";
         }
         return null;
     }

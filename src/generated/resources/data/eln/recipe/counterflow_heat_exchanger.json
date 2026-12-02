@@ -1,7 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "eln:iron_tank",
+    "I": {
+      "neoforge:ingredient_type": "neoforge:components",
+      "components": {
+        "!eln:tank_contents": {}
+      },
+      "items": "eln:iron_tank"
+    },
     "c": "eln:copper_thermal_cable"
   },
   "pattern": [

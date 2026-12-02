@@ -42,7 +42,7 @@ final class AwgBendCase implements TestCase {
         spool = wire.newItemStack();
         wire.setRemainingLengthMeters(spool, 7.25);
         player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-        Wp9aCases.source(ctx, Wp9aCases.SOURCE, 0, 1, 12);
+        ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 1), 12);
         resistor = Wp9aCases.resistor(ctx, Wp9aCases.POWER_RESISTOR, 3, 4, CableCases.CORE);
         Wp9aCases.orient(resistor, mods.eln.misc.LRDU::right, mods.eln.misc.Direction.ZN);
         ctx.placeSix(Wp9aCases.GROUND, ctx.at(3, 1, 5));

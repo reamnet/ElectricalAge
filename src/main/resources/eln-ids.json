@@ -989,6 +989,12 @@
   "kind": "six_node",
   "name": "very_high_voltage_cable"
  },
+ "eln:six_node@2068": {
+  "descriptor": "ElectricalCableDescriptor",
+  "display": "1kV Cable",
+  "kind": "six_node",
+  "name": "1kv_cable"
+ },
  "eln:six_node@3072": {
   "descriptor": "ThermalCableDescriptor",
   "display": "Removed_from_mod_Copper_Thermal_Cable.name",
@@ -1679,6 +1685,18 @@
   "kind": "six_node",
   "name": "lowpass_filter"
  },
+ "eln:six_node@8000": {
+  "descriptor": "MpptDescriptor",
+  "display": "MPPT Charge Controller",
+  "kind": "six_node",
+  "name": "mppt_charge_controller"
+ },
+ "eln:six_node@8001": {
+  "descriptor": "MpptDescriptor",
+  "display": "Advanced MPPT Charge Controller",
+  "kind": "six_node",
+  "name": "advanced_mppt_charge_controller"
+ },
  "eln:transparent_node@1024": {
   "descriptor": "BatteryDescriptor",
   "display": "Cost Oriented Battery",
@@ -2242,6 +2260,12 @@
   "display": "230V Air Blower",
   "kind": "transparent_node",
   "name": "230v_air_blower"
+ },
+ "eln:transparent_node@5400": {
+  "descriptor": "PipeHeaterDescriptor",
+  "display": "230V Pipe Heater",
+  "kind": "transparent_node",
+  "name": "230v_pipe_heater"
  },
  "eln:transparent_node@5440": {
   "descriptor": "ElectricalAnvilDescriptor",

@@ -1002,7 +1002,7 @@ public final class VoxelDeviceCases {
             c.floor(q.below());
             var w = block(c, q);
             CableCases.voxel(c, q, List.of(new CablePart(LV, FLOOR, new int[]{0, 0, 8, 8, 0, 8})));
-            face = String.valueOf(w.placeFace(net.minecraft.core.Direction.EAST, 8.0 / 16, 0.5 / 16, 8.2 / 16));
+            face = String.valueOf(w.placeFaceForTests(net.minecraft.core.Direction.EAST, 8.0 / 16, 0.5 / 16, 8.2 / 16));
         }
 
         public void measure(TestContext c) {
@@ -1335,7 +1335,7 @@ public final class VoxelDeviceCases {
             stuck = "turn " + to + ", said: " + err[0];
             LRDU was = s.front;
             WrenchInLineCase.wrench(c, s);
-            stuckOk = to == null && err[0] != null && err[0].startsWith("No other way round fits here") && s.front == was;
+            stuckOk = to == null && err[0] != null && err[0].startsWith("No other orientation fits") && s.front == was;
         }
 
         public void measure(TestContext c) {
@@ -1488,7 +1488,7 @@ public final class VoxelDeviceCases {
                     inNear |= mods.eln.node.voxel.VoxelPart.contains(bx, cx, near, cz, 0);
                     inFar |= mods.eln.node.voxel.VoxelPart.contains(bx, cx, far, cz, 0);
                 }
-                for (int[] bx : ve.deviceBoxes()) inDrawn |= mods.eln.node.voxel.VoxelPart.contains(bx, cx, near, cz, 0);
+                for (int f = 0; f < mods.eln.node.six.SixNode.SLOTS; f++) for (int[] bx : ve.slotBoxes(f)) inDrawn |= mods.eln.node.voxel.VoxelPart.contains(bx, cx, near, cz, 0);
                 var atPin = mods.eln.node.voxel.CablePlacer.deviceEnd(v, p, placed.slot, new double[]{cx, pin[1] / 16.0, cz}, true, -1);
                 var kit = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), p, net.minecraft.core.Direction.UP,
                     net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(cx, near, cz), true, new long[1][]);

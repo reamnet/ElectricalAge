@@ -1,4 +1,4 @@
-// 26.3	2026-11-27T22:09:24.242606944	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-02T10:36:52.71682068	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -74,6 +74,7 @@ b31beb201cd017bf7b45f084369e032c673f41f7 data/eln/advancement/recipes/misc/230v_
 4f34ede9703f66eab8c091731dedfb757fb3a9d5 data/eln/advancement/recipes/misc/230v_macerator.json
 10cc285538d3583d8dd852de266a5a318f82af5e data/eln/advancement/recipes/misc/230v_magnetizer.json
 f810edac8015fce58fc8b20b8273733cb0b5dae8 data/eln/advancement/recipes/misc/230v_oil_pump.json
+891053b6af46f273a216521088a96068199552a2 data/eln/advancement/recipes/misc/230v_pipe_heater.json
 d8315d77168d0070acade95b6932c508f28b99e6 data/eln/advancement/recipes/misc/230v_plate_machine.json
 ecd902b2213a1761325442b159c85dc633b6c9de data/eln/advancement/recipes/misc/230v_power_socket.json
 0ac1ada0f3d769d8c6efe84a3f662303660ef345 data/eln/advancement/recipes/misc/230v_shaft_motor.json
@@ -205,9 +206,11 @@ e5eee541194899763929e0fce2549c7fbbfdf88f data/eln/advancement/recipes/misc/adjus
 77337270d3bcb51cd04bcfbbe92d2b91205082b0 data/eln/advancement/recipes/misc/advanced_electrical_motor.json
 3a619981495eb6f8bd59182f26cbc226b1dd4a70 data/eln/advancement/recipes/misc/advanced_energy_meter.json
 fa365aabe999e77b03e64373107eb501cad2b094 data/eln/advancement/recipes/misc/advanced_machine_block.json
+b675ba6d892208147a703b0863ba3e5fb2522643 data/eln/advancement/recipes/misc/advanced_mppt_charge_controller.json
 f70b299049c176c75a99881d9bb884024c4a16e1 data/eln/advancement/recipes/misc/allmeter.json
 44d9994058ce6f90ef2b7f32ea0381792d6ad2ec data/eln/advancement/recipes/misc/alloy_dust.json
 46a1bc5bf44016039d5a7b278377fac0d516c730 data/eln/advancement/recipes/misc/alloy_tank.json
+a1cf82595d006f75f0f822cd2b753d3b0749e75d data/eln/advancement/recipes/misc/alloy_tank_minecart.json
 fdc571d821b352cf5714cb838127bb7272194fcf data/eln/advancement/recipes/misc/alloy_turbine_blade.json
 b834b8ed0ebe5dc9ac5dbf68467fc9dffb551391 data/eln/advancement/recipes/misc/aluminum_roller_wheel.json
 d5fb6b8e7356d15e8befa93dd2868cd5e615f99c data/eln/advancement/recipes/misc/amplifier.json
@@ -250,6 +253,7 @@ ea4a23df4a7a128d57958862c4ec71848f1a61cd data/eln/advancement/recipes/misc/boule
 7d99ddf6a770f2d9a3e99f992901d073c6e2cebf data/eln/advancement/recipes/misc/brown_brush.json
 730b64258aa7daeaa776dc6c257d90b8799ceaf8 data/eln/advancement/recipes/misc/bus_i_o_module.json
 584c5b77a213ffc861a89d2cb454748db624045b data/eln/advancement/recipes/misc/busbar_support_insulator.json
+e632c9044ec958d3fffa26dfb20675265e3ecf6e data/eln/advancement/recipes/misc/cable_kit_1kv.json
 9385f32bfd3aaf89dd4d13b8dd4375fcb0b1dd2c data/eln/advancement/recipes/misc/cable_kit_hv.json
 f563b5713b684dad4d03a5ac1209d7541bda83f9 data/eln/advancement/recipes/misc/cable_kit_lv.json
 de31a6e035c77509cf4b3518e791722dd591a9b1 data/eln/advancement/recipes/misc/cable_kit_lv_2.json
@@ -432,6 +436,7 @@ e56522c0a4cf8f74cc1f81dd8fc4fc347816cd4d data/eln/advancement/recipes/misc/indus
 9189bb3d24157f8df62700156499c111cff7a6a8 data/eln/advancement/recipes/misc/iron_clutch_plate.json
 36911902b55011201994746f5173dbebfd92709b data/eln/advancement/recipes/misc/iron_roller_wheel.json
 caa773201e3270ec7194fa6ad69acb7e3b4f7c13 data/eln/advancement/recipes/misc/iron_tank.json
+07738cf2223caefefdafdcd9b48dfdddcb85a1c2 data/eln/advancement/recipes/misc/iron_tank_minecart.json
 f8baf5f303d6915265cdf1416225d07e0b15a17c data/eln/advancement/recipes/misc/iron_turbine_blade.json
 7d9c400e33d03fa7cd2c892addb12379771ed90a data/eln/advancement/recipes/misc/irresponsible_electrical_drill.json
 56fdbaa22c54cbd26384faeb1291429238fad4b9 data/eln/advancement/recipes/misc/jack_o_lantern_table_lamp.json
@@ -503,6 +508,7 @@ dd1242cd6b9ff29ba81aac774e1b969ec8f0ec6b data/eln/advancement/recipes/misc/moder
 d86da4cbdb60c57deceee290e0bc95d1a5e17ce2 data/eln/advancement/recipes/misc/modern_three_blade_ceiling_fan.json
 610c33e376abf2f1d751476431a162f19c57bd8b data/eln/advancement/recipes/misc/monster_filter.json
 44fd407c60a540d466bc662c4292d70c33cb5e2c data/eln/advancement/recipes/misc/motor_cowling.json
+dae056696c52b7e094ea8c8fa6ba7e9dcbaca62c data/eln/advancement/recipes/misc/mppt_charge_controller.json
 046dfec5a4294d393fbddb41d68841e7ccdeeed4 data/eln/advancement/recipes/misc/mppt_solar_controller.json
 f5bb44fa55e3da53b55af497e7b3b9304fac427e data/eln/advancement/recipes/misc/multicolor_christmas_string_lights.json
 a01298ec8e541c6feab50f4e82db1222a81ec47b data/eln/advancement/recipes/misc/multicolor_deck_globe_string_lights.json
@@ -696,6 +702,7 @@ d651a80dd1aec69e4d304b7221cdfd64d92ac98f data/eln/advancement/recipes/misc/surfa
 1dce20debaeb1c44db815198b22cbbc5df6243bd data/eln/advancement/recipes/misc/suspended_factory_fluorescent_light.json
 8c7779a14aa260ae9e6e6fd490c679ba77c96e9f data/eln/advancement/recipes/misc/suspended_lamp_socket.json
 cd249cd9cc2d5f0682bd91cba7bbc7732797f160 data/eln/advancement/recipes/misc/tachometer.json
+ad5b3fddf48414439ada82e4e6b7873ea2fcf5bb data/eln/advancement/recipes/misc/tank_loading_station.json
 95fdaa08550153fb31f584f8fdcd9049735ac618 data/eln/advancement/recipes/misc/temperature_probe.json
 f0253581b66ab9981d592b8d55f9b07f10edd060 data/eln/advancement/recipes/misc/terrain_bike.json
 ee029a2dfa893a338f3cd2f42471b733e9d1d11b data/eln/advancement/recipes/misc/thermal_insulation.json
@@ -721,6 +728,7 @@ bcf146d8e1ddc5b59ad25f3cd7c5e3841ebd890f data/eln/advancement/recipes/misc/three
 e81fe63d6ebf286ca2d635251ca59dfce8d887ed data/eln/advancement/recipes/misc/three_pole_solid_state_relay.json
 969585b9a595d2a94fe710d8835470a53bf34e43 data/eln/advancement/recipes/misc/through_roof_service_mast.json
 d430822798a5f441a1dd42061276cb0ab4a09a5b data/eln/advancement/recipes/misc/tilted_terminal_logger.json
+50b5580561e5527f8601d5f64071bd5392856655 data/eln/advancement/recipes/misc/track_kit.json
 ac82093a9ffb476e5995ab206ae95b72bfc8ec6d data/eln/advancement/recipes/misc/traditional_lantern_post_light.json
 732169f478590faa3d0b388fed344261dce50e3d data/eln/advancement/recipes/misc/transmission_aluminum_busbar.json
 3b3c4b481cb4a14be04b88deeae93579f5c9613b data/eln/advancement/recipes/misc/transmission_copper_busbar.json
@@ -887,6 +895,7 @@ bb52ea119c34f3e68042bb58e800a272744be9d6 data/eln/recipe/230v_iron_heating_corp.
 b2bc41b4629f2c46260114fcfdff7291a52c17f2 data/eln/recipe/230v_macerator.json
 85b337d8c2972bad481b20f081d80f73afa315c8 data/eln/recipe/230v_magnetizer.json
 f52b8037748b5855a326b573fe52f465705d9bea data/eln/recipe/230v_oil_pump.json
+d3e5e039ddcecaa1aeb1b5ba1550b8cc514fac0f data/eln/recipe/230v_pipe_heater.json
 145d0d1fc7f4a0631ef21e5b2768de5439aa100c data/eln/recipe/230v_plate_machine.json
 d65b891d3b5433a63e5220932399f63f82936541 data/eln/recipe/230v_power_socket.json
 0211123725a846fc6c4c5057398badec8f7e53a3 data/eln/recipe/230v_shaft_motor.json
@@ -1018,9 +1027,11 @@ d3daa32f1ca60a00ff5badaef13476c4a386dcc8 data/eln/recipe/adjustable_suspended_wa
 b29e40b134ba723e2994352a9e9c57db075ebebb data/eln/recipe/advanced_electrical_motor.json
 ebc391934a2473c53d31289ac62a39b93aca573f data/eln/recipe/advanced_energy_meter.json
 a423457ff31535b559770376ebc14b04c271f5e8 data/eln/recipe/advanced_machine_block.json
+8b81e0a0bd813fb26ce7be0f62bb86cc774f977f data/eln/recipe/advanced_mppt_charge_controller.json
 23dc3a28332b359aee832565c162e5f1e53db807 data/eln/recipe/allmeter.json
 3195eb3d865c65466172a7fbd6ac9ed00fbc5c40 data/eln/recipe/alloy_dust.json
-cbaccff23f3f97a836e6927f38b28d1ef2f967fe data/eln/recipe/alloy_tank.json
+46e58385304e0c25757994edeaed6661cd245524 data/eln/recipe/alloy_tank.json
+35ac8078937c474f67bb787d9614d145f9d3130c data/eln/recipe/alloy_tank_minecart.json
 c3d8d3fddf58e5bddb184c9123fdb0b1d873319a data/eln/recipe/alloy_turbine_blade.json
 c46d3120857c0416578aeb26f4a747bb08ddb17c data/eln/recipe/aluminum_roller_wheel.json
 df6fff4b10786a0a7c9cec342b128d16cceeb85d data/eln/recipe/amplifier.json
@@ -1063,6 +1074,7 @@ bd83f8e28296e360fafeb22cf8cab8536161a42c data/eln/recipe/blasting_raw_tungsten_2
 9bf14159b70a5eb86642c34c15c2aca5cd1233c6 data/eln/recipe/brown_brush.json
 7847343d5a748f096ece13561b48c9c3e772a286 data/eln/recipe/bus_i_o_module.json
 dbe6f3cface820a328a519485593dbf3af92ba02 data/eln/recipe/busbar_support_insulator.json
+2b93f075b343ce6abc763de10699bede268e6670 data/eln/recipe/cable_kit_1kv.json
 947ba3e4720da17455914a08814cdad083fad6ae data/eln/recipe/cable_kit_hv.json
 07f2a607d4089921bf6adf5c07d5736d743b4295 data/eln/recipe/cable_kit_lv.json
 2caf62be97bd698679047e873aa4f4dde417b2f8 data/eln/recipe/cable_kit_lv_2.json
@@ -1105,7 +1117,7 @@ b99487bebe5fb5db55128da9327d630d8b0b2ade data/eln/recipe/copper_coil.json
 8c328672129b25913e931b652ce23f22576e63d7 data/eln/recipe/copper_thermal_cable.json
 836168ec2234349f8e92493da4fb6e2578ce81bc data/eln/recipe/copper_thermal_cable_2.json
 9643182e16d3d956fe122b811abe678bbfdec6ad data/eln/recipe/cost_oriented_battery.json
-1706c766097ce60b9eddf7b274b547650e38c338 data/eln/recipe/counterflow_heat_exchanger.json
+4f07008ca57b004849083e5ade1cd314bbc0afd5 data/eln/recipe/counterflow_heat_exchanger.json
 136efd4451558729395c3a4c73989b2f4a4a4df2 data/eln/recipe/countertop_blender.json
 f7a74d3e150543fc92b6263026b32540e1e0a916 data/eln/recipe/crystal_tier_foyer_chandelier.json
 ce6d0ac0cea12579d72058660fd90558a03db127 data/eln/recipe/current_oriented_battery.json
@@ -1245,6 +1257,7 @@ b9c14ea4923bf1b6a5c7a0634144213bad0ba188 data/eln/recipe/industrial_yard_area_li
 bbf51e77c7c9b4b39d8064b9befedd998f5a77b8 data/eln/recipe/iron_clutch_plate.json
 ff4c3c82db840e1dfc23de8ff0fe6bcd767ee0a0 data/eln/recipe/iron_roller_wheel.json
 4b9f9ef5fa11f713b714c8dd328c65558f315235 data/eln/recipe/iron_tank.json
+c2f4a337fc63ea0c6ee4feafff3f2e0b55dafa9d data/eln/recipe/iron_tank_minecart.json
 550efaca697a3de631d23c9c8ca0924e48e8d3f6 data/eln/recipe/iron_turbine_blade.json
 1d122ccf51b413d069f59a8ab067621b5e9207b8 data/eln/recipe/irresponsible_electrical_drill.json
 270fbc04b6a83192d63347c83a258f4c2ac20ee1 data/eln/recipe/jack_o_lantern_table_lamp.json
@@ -1316,6 +1329,7 @@ a6770f74cf9548ef82ab69701135f0fe59828f06 data/eln/recipe/modern_sputnik_foyer_ch
 76931f229f0cefaf5c6724500c2f45a6a9e40eff data/eln/recipe/modern_three_blade_ceiling_fan.json
 b937a3eff0a8f08a2d43f6bc97d126a15a5689fa data/eln/recipe/monster_filter.json
 6e99944f4335e79672bb999cf237b3f5295ffc57 data/eln/recipe/motor_cowling.json
+f8075c3493331fa1551aea0807c1078a45b8f4d1 data/eln/recipe/mppt_charge_controller.json
 23bad57c57984cae1127203c1bd744942a95323d data/eln/recipe/mppt_solar_controller.json
 24cacc633be4f3d04d06b2b328099c6685c5231e data/eln/recipe/multicolor_christmas_string_lights.json
 2e51d8d3a5245a014c7b9019570bb2b86c7867cf data/eln/recipe/multicolor_deck_globe_string_lights.json
@@ -1360,7 +1374,7 @@ c5b8082a0f4371b3a9d0d19015a5cb184cc23fcd data/eln/recipe/pid_regulator.json
 5362dd18a03bc561706eea3492fe9199dc32350e data/eln/recipe/pier_lantern_post_light.json
 c31f1c59279d00c829341217db7ecf75091cf6fa data/eln/recipe/pink_brush.json
 c2b22523c777815fbe197d62d158005a661e04c7 data/eln/recipe/pipe_mixer.json
-6ea63de7579029a939062d12a7c7930d2b78a4fc data/eln/recipe/plant_steam_condenser.json
+aaa96b72700221435ddbc07bca93ac301d1f87a1 data/eln/recipe/plant_steam_condenser.json
 31bea419e6ecfe9febfd542ffead3424dfd77c2b data/eln/recipe/player_filter.json
 0e803994d3a7e894af1d6d822976bec076cc7673 data/eln/recipe/pole_fuse_link.json
 3c80941bae44b472e0d93d5fe5ef7a80ec3ed3a5 data/eln/recipe/pole_streetlight.json
@@ -1488,7 +1502,7 @@ ff1f01b7ca32f60906aee4f3b9273933d1635873 data/eln/recipe/square_recessed_pool_li
 2f40bddf8890ebca5947a80dca4ffa3e82c9f8ad data/eln/recipe/standby_gasoline_generator.json
 ded834877e775b622d5109cb7184b593a97c2b20 data/eln/recipe/standing_drum_floor_lamp.json
 c4a92d71ecc73f59ecdd4e92dba9ace4eaf4260b data/eln/recipe/steam_condenser.json
-9d4f9aad2634e27f24bbf845e98c830f88ff5871 data/eln/recipe/steam_cracker.json
+08bc9298de05c03918e54252562b90c161e39c9e data/eln/recipe/steam_cracker.json
 de6b0d86f1b6a83a630f6f99c80a28f8adcf17e5 data/eln/recipe/steam_injection_wellhead.json
 ad38d8978faeb5e64094fb9e2d5f61f950b2a9c1 data/eln/recipe/steam_oven.json
 df4376d994f9e3513bbc771e3a99de8fe92cb599 data/eln/recipe/steam_turbine.json
@@ -1509,6 +1523,7 @@ f3b115cebb2db0f19a44c13f16dfefb77753fadd data/eln/recipe/surface_linear_led_stri
 6d6486703a471357d64922ecf4922dbca1236c2c data/eln/recipe/suspended_factory_fluorescent_light.json
 2dd44bbf82dca6fe077678b44dfae6276ea32cf7 data/eln/recipe/suspended_lamp_socket.json
 bc6f705dcd98d0320791535c98937a868e5c2998 data/eln/recipe/tachometer.json
+c5ce51228e50dcfd3ab98f7d4bfcec8241104603 data/eln/recipe/tank_loading_station.json
 d3c9be2a659332bf91a00ce7d8970f72a6fbd853 data/eln/recipe/temperature_probe.json
 cc117cbb2a25ed6e3bfaafad358dcf90f9253c06 data/eln/recipe/terrain_bike.json
 ad1c5258b30328edec6333acc45bcc1cba8d78e1 data/eln/recipe/thermal_insulation.json
@@ -1534,6 +1549,7 @@ c59d848aad46be14d89f9cd356edef478953ad11 data/eln/recipe/three_phase_transformer
 11240b089af74966bb0b47b7fb5c82881aa873d7 data/eln/recipe/three_pole_solid_state_relay.json
 4635682ce50d27b181b81e6cbaf02ce6fcc3afb1 data/eln/recipe/through_roof_service_mast.json
 ba6171c46cdef5e54d351d3d002ee195daae0359 data/eln/recipe/tilted_terminal_logger.json
+1350a2fad0840bcc38edab25927f2d15393a4750 data/eln/recipe/track_kit.json
 77fba34953dacea467a89151adc276260633f684 data/eln/recipe/traditional_lantern_post_light.json
 5037c0c0af856436e575775c73be340c13f3c5df data/eln/recipe/transmission_aluminum_busbar.json
 e55353f4d76815cdeeeeed140f4df06d15ea13b7 data/eln/recipe/transmission_copper_busbar.json

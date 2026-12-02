@@ -33,12 +33,14 @@ public final class CablePlacer {
     /** The cable kit in RoutePlacer's one flow (a route's path: the router's steps). */
     static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f, false, true) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, int tier, boolean start, boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
             long[][] join = new long[1][];
-            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, start, join, tier);
-            if (at == null) return RoutePlacer.Click.none(noEnd(level, pos, hit));
+            // (an old pinless fitting: the end is where its pin will be; it gets the pin only when the route lays, lay)
+            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
+            if (at == null) return RoutePlacer.Click.none(noEnd(level, pos, hit, eye));
             // a machine's port: snapped to it and in its own colour (Baughn: it wasn't obvious that cables connect to machines)
-            return new RoutePlacer.Click(at, join[0], at.dir() >= 0, isDevice(level, pos, hit), null);
+            boolean fitting = at.dir() >= 0 && isFitting(level, pos, hit, eye);
+            return new RoutePlacer.Click(at, join[0], at.dir() >= 0, isDevice(level, pos, hit, eye) || fitting, null);
         }
 
         @Override
@@ -54,14 +56,38 @@ public final class CablePlacer {
         }
 
         @Override
+        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+                   net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
+            List<long[]> joins = new ArrayList<>();
+            if (r.startJoin() != null) joins.add(r.startJoin());
+            if (r.endJoin() != null) joins.add(r.endJoin());
+            if (startJoin != null) joins.add(startJoin);
+            if (endJoin != null) joins.add(endJoin);
+            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end), joins);
+        }
+
+        @Override
+        RoutePlacer.Routed<List<CableRouter.Step>> validate(ServerLevel level, net.minecraft.world.entity.player.Player player, RoutePlacer.Plan plan,
+                                                           CableRouter.End end, long[] endJoin, RoutePlacer.Routed<List<CableRouter.Step>> r) {
+            return validated(level, player, plan.tier, plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
+        }
+
+        @Override
+        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+            return Laying.checkAlone(tier, spec, r.path());
+        }
+
+        @Override
         List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
-            CablePart.Tier t = tierOf(tier, spec);
+            List<BlockPos> at = new ArrayList<>();
+            List<CablePart> parts = new ArrayList<>();
+            parts(tier, spec, r.path(), at, parts);
             List<int[]> boxes = new ArrayList<>();
-            for (CableRouter.Piece pc : CableRouter.pieces(r.path(), t.width(), t.height())) {
-                CablePart part = pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points());
-                for (int[] b : part.boxes())
-                    boxes.add(new int[]{(int) pc.bx() * 16 + b[0], (int) pc.by() * 16 + b[1], (int) pc.bz() * 16 + b[2],
-                        (int) pc.bx() * 16 + b[3], (int) pc.by() * 16 + b[4], (int) pc.bz() * 16 + b[5]});
+            for (int i = 0; i < parts.size(); i++) {
+                BlockPos bp = at.get(i);
+                for (int[] b : parts.get(i).boxes())
+                    boxes.add(new int[]{bp.getX() * 16 + b[0], bp.getY() * 16 + b[1], bp.getZ() * 16 + b[2], bp.getX() * 16 + b[3], bp.getY() * 16 + b[4],
+                        bp.getZ() * 16 + b[5]});
             }
             return boxes;
         }
@@ -76,8 +102,25 @@ public final class CablePlacer {
         }
 
         @Override
-        boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, KitSupply kit) {
-            return CablePlacer.repair(player, level, pos, hit, kit, kit.tier(), kit.spec());
+        void writePath(List<CableRouter.Step> path, java.io.DataOutputStream out) throws java.io.IOException {
+            RouteSync.writeSteps(path, out);
+        }
+
+        @Override
+        List<CableRouter.Step> readPath(java.io.DataInputStream in) throws java.io.IOException {
+            return RouteSync.readSteps(in);
+        }
+
+        @Override
+        boolean endsAt(List<CableRouter.Step> path, CableRouter.End a, CableRouter.End b) {
+            if (path.isEmpty()) return false;
+            CableRouter.Step f = path.get(0), l = path.get(path.size() - 1);
+            return f.x() == a.x() && f.y() == a.y() && f.z() == a.z() && l.x() == b.x() && l.y() == b.y() && l.z() == b.z();
+        }
+
+        @Override
+        boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
+            return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), kit.spec());
         }
     };
 
@@ -114,6 +157,21 @@ public final class CablePlacer {
             public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return CablePlacer.solid(view, x0, y0, z0, x1, y1, z1);
             }
+
+            @Override
+            public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.hard(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.filled(view, x0, y0, z0, x1, y1, z1);
+            }
         };
     }
 
@@ -147,10 +205,11 @@ public final class CablePlacer {
                     BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
                     if (!view.loaded(p)) return false;
                     BlockState s = view.state(p);
-                    if (!(s.getBlock() instanceof mods.eln.node.NodeBlock) && s.isCollisionShapeFullBlock(view.shapes(), p)) continue;
+                    RouteView.Kind kind = RouteView.kind(s);   // (the one classifier: RouteView.kind)
+                    if (kind == RouteView.Kind.FULL) continue;
                     List<int[]> boxes = null;
-                    if (Mimic.allowed(s)) boxes = Mimic.boxes(s, view.shapes(), p);
-                    else if (s.getBlock() instanceof VoxelNodeBlock) {
+                    if (kind == RouteView.Kind.MIMIC) boxes = Mimic.boxes(s, view.shapes(), p);
+                    else if (kind == RouteView.Kind.VOXEL) {
                         RouteView.Voxels v = view.voxels(p);
                         if (v != null) boxes = v.hostBoxes();
                     }
@@ -176,19 +235,123 @@ public final class CablePlacer {
      */
     static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs) {
+        return route(view, tier, spec, start, startJoin, wps, end, endJoin, budgetMs, null);
+    }
+
+    /** A search a caller puts in the place of the router's (a placement's: PlacementPreview.search): the whole route over
+     *  s (with the joins), base (without) and the join points; null: the router's own. */
+    interface Searcher {
+        CableRouter.Result search(CableRouter.Space s, CableRouter.Space base, List<long[]> joins);
+    }
+
+    /** ... with searcher (null: none) for the route freed round its joins, the one the preview shows. */
+    static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
+                                                             List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs, Searcher searcher) {
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
-        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs);
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs, searcher);
         // (a route that came back onto or across the old cable away from its cut, as after a waypoint: the freed voxels
         // let it. Routed again without them, as before JoinRun, it goes round; through the free cube round the join
         // point it still can, and is refused rather than laid over the old cable or refused only by the click)
         CablePart.Tier ti = tierOf(tier, spec);
         if (crosses(r, sj, ej, ti)) {
-            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
+            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs, null);
             if (crosses(r, sj, ej, ti)) return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
         }
+        // (to a fitting's pin in mid-air, which a cable reaches only along its line, within the air allowance like any
+        // stretch: the wrench points it elsewhere)
+        if (r.error() != null && !r.sentence() && end.attach() < 0 && end.dir() >= 0 && end.pin() && r.error().startsWith("no path;"))
+            return new RoutePlacer.Routed<>(PIN_HINT, 0, null);
         return r;
     }
+
+    /** The most steps a route may have (a full kit at one lattice step each: no route the router finds comes near it). */
+    static final int MAX_ROUTE_STEPS = KitItem.MAX / CableRouter.LATTICE + 64;
+
+    /**
+     * The server's gate for a cable route (G1): the raw route (start to end through the waypoints, as searched, before
+     * the cut at its joins) may be laid as it is, by this player, in the live world, now? Checked: its size (a full kit,
+     * in creative too), every block it reaches loaded (none is loaded to check), the route replayed by the router's own
+     * move rule (SurfaceRouter.replay: from the plan's start, through its waypoints, ending as the plan's end; with the
+     * old run near a join freed as the router frees it, or not, as CablePlacer.route tries both), the cut at its joins
+     * and the crossing check, the player allowed to build in each block it lays in. The route to lay, its length
+     * recomputed from it (the kit's charge), or why not. The clicked route from the client (G4) and the server's own both
+     * pass here; laying then checks each piece against what the blocks use (Laying.check, VoxelNode.canAddRouted).
+     */
+    static RoutePlacer.Routed<List<CableRouter.Step>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, CableSpec spec,
+                                                                CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
+                                                                long[] endJoin, List<CableRouter.Step> raw) {
+        if (raw == null || raw.isEmpty()) return new RoutePlacer.Routed<>(TR_NO_ROUTE, 0, null);
+        if (raw.size() > MAX_ROUTE_STEPS || new CableRouter.Result(raw, null).lengthLong() > KitItem.MAX) return new RoutePlacer.Routed<>(TR_TOO_LONG, 0, null);
+        // (every block within a block of a step, along each run: what the replay's queries reach)
+        for (int i = 0; i < raw.size(); i++) {
+            CableRouter.Step a = raw.get(i), b = raw.get(i == 0 ? 0 : i - 1);
+            long x0 = Math.floorDiv(Math.min(a.x(), b.x()), 16) - 1, x1 = Math.floorDiv(Math.max(a.x(), b.x()), 16) + 1;
+            long y0 = Math.floorDiv(Math.min(a.y(), b.y()), 16) - 1, y1 = Math.floorDiv(Math.max(a.y(), b.y()), 16) + 1;
+            long z0 = Math.floorDiv(Math.min(a.z(), b.z()), 16) - 1, z1 = Math.floorDiv(Math.max(a.z(), b.z()), 16) + 1;
+            for (long x = x0; x <= x1; x++)
+                for (long y = y0; y <= y1; y++)
+                    for (long z = z0; z <= z1; z++)
+                        if (!level.isLoaded(new BlockPos((int) x, (int) y, (int) z))) return new RoutePlacer.Routed<>(TR_NOT_LOADED, 0, null);
+        }
+        RouteView view = RouteView.live(level);
+        JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
+        JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
+        CablePart.Tier t = tierOf(tier, spec);
+        RouteKind kind = RouteKind.cable("cable", t.width(), t.height());
+        RoutePlacer.Routed<List<CableRouter.Step>> ok = null;
+        String why = null;
+        for (boolean free : new boolean[]{true, false}) {
+            CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
+            SurfaceRouter.Replay rp = SurfaceRouter.replay(s, kind, start, wps, end, raw);
+            if (!rp.ok()) {
+                if (why == null) why = rp.violation();
+                continue;
+            }
+            List<CableRouter.Step> steps = raw;
+            if (sj != null) steps = sj.trimStepsHead(steps);
+            if (ej != null && steps != null) steps = ej.trimStepsTail(steps);
+            if (steps == null) return RoutePlacer.Routed.said(RoutePlacer.INSIDE);
+            long[] from = startJoin == null ? null : new long[]{steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
+            CableRouter.Step last = steps.get(steps.size() - 1);
+            long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
+            RoutePlacer.Routed<List<CableRouter.Step>> r = new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(raw);
+            if (crosses(r, sj, ej, t)) {
+                if (why == null) why = "it crosses the cable it joins";
+                continue;
+            }
+            ok = r;
+            break;
+        }
+        if (ok == null) return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("the route doesn't fit there now (%1$)", why), 0, null);
+        // (the player may build in every block it lays in: spawn protection, claims, adventure mode)
+        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) {
+            BlockPos bp = new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz());
+            if (player != null && (!player.mayBuild() || !level.mayInteract(player, bp)))
+                return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("you may not build at %1$", bp.toShortString()), 0, null);
+        }
+        return ok;
+    }
+
+    /** validated for GameTests: why the raw route may not be laid, or "ok <length>". */
+    public static String validatedForTests(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, CableRouter.End start,
+                                           List<CableRouter.End> wps, CableRouter.End end, List<CableRouter.Step> raw) {
+        var r = validated(level, player, tier, null, start, null, wps, end, null, raw);
+        return r.error() != null ? r.error() : "ok " + r.length();
+    }
+
+    /** Laying.check of one cable piece at pos for GameTests: joins null for the old check, else the strict one. */
+    public static String layCheckForTests(Level level, BlockPos pos, CablePart part, List<long[]> joins) {
+        return Laying.check(level, List.of(pos), List.of(part), joins);
+    }
+
+    static final String TR_NO_ROUTE = mods.eln.i18n.I18N.tr("no route");
+    static final String TR_TOO_LONG = mods.eln.i18n.I18N.tr("the route is longer than a full kit");
+    static final String TR_NOT_LOADED = mods.eln.i18n.I18N.tr("part of the route isn't loaded");
+
+    /** A route to a fitting's pin that found no path, in place of the router's reason: and how to point the pin elsewhere
+     *  (plan #653). Short: the kit's note is cut past about 60 characters. */
+    static final String PIN_HINT = mods.eln.i18n.I18N.tr("pin out of reach; the wrench turns it");
 
     /** Does a route found come back onto or across the old cable at either join away from its cut (JoinRun.crosses)? */
     private static boolean crosses(RoutePlacer.Routed<List<CableRouter.Step>> r, JoinRun sj, JoinRun ej, CablePart.Tier t) {
@@ -207,15 +370,18 @@ public final class CablePlacer {
     /** One routing: free through the old cable near the joins (free) or not, cut where it leaves them. */
     private static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                                      JoinRun sj, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin,
-                                                                     JoinRun ej, boolean free, long budgetMs) {
-        RouteView v = view;
-        if (free && sj != null) v = sj.freeing(v);
-        if (free && ej != null) v = ej.freeing(v);
-        CableRouter.Space s = space(v);
-        if (startJoin != null) s = around(s, startJoin);
-        if (endJoin != null) s = around(s, endJoin);
+                                                                     JoinRun ej, boolean free, long budgetMs, Searcher searcher) {
+        CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
         CablePart.Tier t = tierOf(tier, spec);
-        CableRouter.Result r = CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs);
+        // (the placement's world cache, if the preview gave one: it holds the world without the joins, so the route's own
+        // space is asked near them)
+        RouteCache cache = view.cache();
+        List<long[]> joins = new ArrayList<>();
+        if (startJoin != null) joins.add(startJoin);
+        if (endJoin != null) joins.add(endJoin);
+        CableRouter.Result r = searcher == null ? null : searcher.search(s, space(view), joins);
+        if (r == null) r = cache == null ? CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs)
+            : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null, false);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<CableRouter.Step> steps = r.steps;
         if (sj != null && steps != null) steps = sj.trimStepsHead(steps);
@@ -224,11 +390,44 @@ public final class CablePlacer {
         long[] from = startJoin == null ? null : new long[]{steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
         CableRouter.Step last = steps.get(steps.size() - 1);
         long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
-        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to);
+        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(r.steps);
     }
 
-    /** Free round a junction point (the new cable meets the old one there): of what's in the way there, only the old
-     *  cable; solid blocks stay solid (they were free too, and a route could pass through a floor beside a junction). */
+    /** The spaces a placement's search reads for a route from start (on a cable at startJoin, or null): {with the join
+     *  (freed through the old cable near it and round the point, as route frees them), without it}. */
+    static CableRouter.Space[] placementSpaces(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin) {
+        CableRouter.Space base = space(view);
+        if (startJoin == null) return new CableRouter.Space[]{base, base};
+        return new CableRouter.Space[]{joinSpace(view, JoinRun.cable(view, startJoin, start.attach(), tier, spec), null, startJoin, null, true), base};
+    }
+
+    /** The world a route with joins reads (the one helper: route, validated, a placement's search): free through the old
+     *  cables near the joins (free; sj, ej: their runs, or null) and round the join points. */
+    static CableRouter.Space joinSpace(RouteView view, JoinRun sj, JoinRun ej, long[] startJoin, long[] endJoin, boolean free) {
+        RouteView v = view;
+        if (free && sj != null) v = sj.freeing(v);
+        if (free && ej != null) v = ej.freeing(v);
+        CableRouter.Space s = space(v);
+        if (startJoin != null) s = around(s, startJoin);
+        if (endJoin != null) s = around(s, endJoin);
+        return s;
+    }
+
+    /** The cable parts a route's steps make, as the lay cuts them (pieces per block, knuckles at outer corners): parts and
+     *  their blocks filled in route order; the pieces returned. */
+    static List<CableRouter.Piece> parts(int tier, CableSpec spec, List<CableRouter.Step> steps, List<BlockPos> at, List<CablePart> parts) {
+        CablePart.Tier t = tierOf(tier, spec);
+        List<CableRouter.Piece> pieces = CableRouter.pieces(steps, t.width(), t.height());
+        for (CableRouter.Piece pc : pieces) {
+            parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
+            at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+        }
+        return pieces;
+    }
+
+    /** Free round a junction point (the new cable meets the old one there), a cube of 8 voxels: of what's in the way
+     *  there, only what isn't solid (the old cable, parts); solid blocks stay in the way (a route could pass through a
+     *  floor beside a junction). Hard things and wires are the space's (no wires in the cube); filled never in it. */
     static CableRouter.Space around(CableRouter.Space s, long[] p) {
         final int h = 4;
         PipeRouter.Space free = RouteView.freeAround(s, p, h);
@@ -258,18 +457,36 @@ public final class CablePlacer {
             public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return s.solid(x0, y0, z0, x1, y1, z1);
             }
+
+            // (hard things and wires as the space has them, but the old cable's wires in the cube round the junction:
+            // the defaults took everything in the way for both, so a route from a cable kept an air run's clearance
+            // from every pipe and part, and a placement's search took the floor at its aim for wires)
+            @Override
+            public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.hard(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+                if (x0 >= p[0] - h && x1 <= p[0] + h && y0 >= p[1] - h && y1 <= p[1] + h && z0 >= p[2] - h && z1 <= p[2] + h) return false;
+                return s.wires(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+                // (a box reaching into the cube may hold room the cube freed: as blocked has it, not filled)
+                if (x0 < p[0] + h && x1 > p[0] - h && y0 < p[1] + h && y1 > p[1] - h && z0 < p[2] + h && z1 > p[2] - h) return false;
+                return s.filled(x0, y0, z0, x1, y1, z1);
+            }
         };
     }
 
     /** Is the clicked thing a device (a machine's face, hosted in a voxel block or a block of its own)? */
-    static boolean isDevice(Level level, BlockPos pos, Vec3 hit) {
+    static boolean isDevice(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         if (n == null) return false;
         if (!(n instanceof VoxelNode v)) return true;
-        double hx = hit.x - pos.getX(), hy = hit.y - pos.getY(), hz = hit.z - pos.getZ();
-        int el = v.elementAt(hx, hy, hz, 0);
-        if (el < 0 && v.partAt(hx, hy, hz) < 0) el = v.elementAt(hx, hy, hz, 2);
-        return el >= 0;
+        return v.aimed(eye, hit).element() >= 0;
     }
 
     /** Why a click is no end: on a machine, no connector on that edge (AdventurAgent: say so); else no place for one. */
@@ -288,17 +505,19 @@ public final class CablePlacer {
     }
 
     public static String noEndForTests(Level level, BlockPos pos, Vec3 hit) {
-        return noEnd(level, pos, hit);
+        return noEnd(level, pos, hit, null);
     }
 
     /** The same, for a click at hit: a Lamp Socket still in Lamp Supply mode (as every socket ships) has no cable pin;
      *  it says how to give it one (AdventurAgent, the handbook play-through: "Not a place for a cable" told nothing). */
-    static final String LAMP_SUPPLY = "This socket takes wireless Lamp Supply power: switch it to Cable in its screen first";
+    static final String LAMP_SUPPLY = mods.eln.i18n.I18N.tr("Socket is set to wireless Lamp Supply");
 
-    static String noEnd(Level level, BlockPos pos, Vec3 hit) {
+    static String noEnd(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         if (n instanceof VoxelNode v && hit != null) {
-            int el = v.elementAt(hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ(), 2);
+            int pi = v.met(eye, hit).what().part();
+            if (pi >= 0 && v.parts.get(pi) instanceof SignalFitting f && f.pinned() && v.pinCable(f) != null) return PIN_TAKEN;
+            int el = v.aimed(eye, hit).element();
             if (el >= 0 && v.sideElementList[el] instanceof mods.eln.sixnode.lampsocket.LampSocketElement ls && ls.poweredByLampSupply())
                 return LAMP_SUPPLY;
         } else if (n instanceof mods.eln.node.six.SixNode six)   // (a socket in an old six-node block)
@@ -309,75 +528,35 @@ public final class CablePlacer {
 
     static String noEnd(Level level, BlockPos pos) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
-        // a utility pole's foot is a socket only with a pole transformer fitted (its low side)
         if (n instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.gridnode.electricalpole.ElectricalPoleElement pole
             && !pole.hasTransformer())
-            return "This pole has no transformer: fit a Pole Transformer (right-click the pole with it), then its foot takes a cable";
-        return n != null && !(n instanceof VoxelNode) ? "No connector there: try another face or edge of the machine" : "Not a place for a cable";
+            return mods.eln.i18n.I18N.tr("Pole needs a Pole Transformer");
+        return n != null && !(n instanceof VoxelNode) ? mods.eln.i18n.I18N.tr("No cable port on that face") : mods.eln.i18n.I18N.tr("Not a place for a cable");
     }
 
     /** A click as a routing end: on a device, its face's nearest edge; on a cable, a point of it; else a point on the
      *  face clicked. join (out) gets the junction point for a cable. */
     static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join) {
-        return endAt(level, pos, face, hit, start, join, -1);
+        return endAt(level, pos, face, hit, null, start, join, -1);
     }
 
-    /** The same for a kit of that tier (-1: any): a device off centre ends at its nearest pin of the kit's kind. */
-    static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join, int tier) {
+    /** The same for a kit of that tier (-1: any): a device off centre ends at its nearest pin of the kit's kind. What
+     *  is clicked: VoxelPick, by the line of sight from eye (null: the point hit alone); where on it (the pin, the
+     *  branch point): nearest where that line met it (VoxelPick.Met), not the hit, which may be on another part's outline. */
+    static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         double hx = hit.x - pos.getX(), hy = hit.y - pos.getY(), hz = hit.z - pos.getZ();
         if (n instanceof VoxelNode v) {
             // a device hosted here: the edge of its face nearest the click that has a connector (a trimmer has one, on
             // its front); the cable comes from the next block, on the same face plane, and ends at that edge's midpoint
             // (its port)
-            int el = v.elementAt(hx, hy, hz, 0);
-            if (el < 0 && v.partAt(hx, hy, hz) < 0) el = v.elementAt(hx, hy, hz, 2);
-            if (el >= 0) return deviceEnd(v, pos, el, new double[]{hx, hy, hz}, start, tier);
-            int idx = v.partAt(hx, hy, hz);
-            // a control valve: its signal comes from a signal cable laid into its block: the floor under it (Baughn
-            // 2026-10-26; AdventurAgent: clicking its actuator was "not a place for a cable")
-            if (idx >= 0 && v.parts.get(idx) instanceof ValvePart cv && (cv.mode == ValvePart.CONTROL || cv.mode == ValvePart.PRESSURE))
-                return new CableRouter.End(pos.getX() * 16L + cv.x, pos.getY() * 16L, pos.getZ() * 16L + cv.z, 0, -1);
-            // a pipe sensor likewise (AdventurAgent: its dial and the pipe were "not a place for a cable")
-            if (idx >= 0 && v.parts.get(idx) instanceof PipeSensorPart ps)
-                return new CableRouter.End(pos.getX() * 16L + ps.x, pos.getY() * 16L, pos.getZ() * 16L + ps.z, 0, -1);
-            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
-                // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
-                // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
-                List<CablePart> cands = new ArrayList<>();
-                // (power cables of any voltage join each other: players know what they mean, Baughn 2026-11-12: a 230 V
-                // kit couldn't branch off a 48 V cable; signal, bus and thermal stay apart)
-                if (tier < 0 || joins(clicked.tier, tier)) cands.add(clicked);
-                else for (VoxelPart vp : v.parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
-                // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
-                // past the 1.2-block limit (Baughn 2026-11-11)
-                cands.removeIf(c -> !supported(level, pos, c));
-                long[] best = null;
-                int bestFace = -1;
-                double bd = Double.MAX_VALUE;
-                // (inside the block, never on its faces: a branch from a point on a face looked, from either block, like
-                // a plain corner, and got no sleeve; AdventurAgent)
-                for (CablePart c : cands)
-                for (int a = 2; a <= 14; a += 2)
-                    for (int b = 2; b <= 14; b += 2) {
-                        int[] q = new int[3];
-                        int nx = CablePart.normalAxis(c.face);
-                        int[] o = VoxelGeometry.others(nx);
-                        q[nx] = c.points[nx];
-                        q[o[0]] = a;
-                        q[o[1]] = b;
-                        if (!c.passes(q[0], q[1], q[2])) continue;
-                        double d = sq(q[0] - hx * 16) + sq(q[1] - hy * 16) + sq(q[2] - hz * 16);
-                        if (d < bd) {
-                            bd = d;
-                            best = new long[]{pos.getX() * 16L + q[0], pos.getY() * 16L + q[1], pos.getZ() * 16L + q[2]};
-                            bestFace = c.face;
-                        }
-                    }
-                if (best == null) return null;
-                join[0] = best;
-                return new CableRouter.End(best[0], best[1], best[2], bestFace, -1);
-            }
+            VoxelPick.Met met = v.met(eye, hit);
+            int el = met.what().element(), idx = met.what().part();
+            if (el >= 0) return deviceEnd(v, pos, el, new double[]{met.x(), met.y(), met.z()}, start, tier);
+            // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
+            // dial was "not a place for a cable"): its pin (plan #653)
+            if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier, join);
+            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, v.parts, clicked, met, tier, join);
             if (v.host != null) return surface(pos, face, hx, hy, hz);   // (the imitated stair's surface)
             return null;
         }
@@ -435,6 +614,133 @@ public final class CablePlacer {
         return surface(pos, face, hx, hy, hz);
     }
 
+    /** A branch from a cable in the block at pos (parts: the block's), clicked (met) on clicked: the point nearest the
+     *  click on a cable of the kit's tier there (join: out), or null. Server (endAt) and client (localEnd) alike. */
+    static CableRouter.End branchEnd(Level level, BlockPos pos, List<VoxelPart> parts, CablePart clicked, VoxelPick.Met met, int tier, long[][] join) {
+        // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
+        // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
+        List<CablePart> cands = new ArrayList<>();
+        // (power cables of any voltage join each other: players know what they mean, Baughn 2026-11-12: a 230 V
+        // kit couldn't branch off a 48 V cable; signal, bus and thermal stay apart)
+        if (tier < 0 || joins(clicked.tier, tier)) cands.add(clicked);
+        else for (VoxelPart vp : parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
+        // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
+        // past the 1.2-block limit (Baughn 2026-11-11)
+        cands.removeIf(c -> !supported(level, pos, c));
+        long[] best = null;
+        int bestFace = -1;
+        double bd = Double.MAX_VALUE;
+        // (inside the block, never on its faces: a branch from a point on a face looked, from either block, like
+        // a plain corner, and got no sleeve; AdventurAgent)
+        for (CablePart c : cands)
+        for (int a = 2; a <= 14; a += 2)
+            for (int b = 2; b <= 14; b += 2) {
+                int[] q = new int[3];
+                int nx = CablePart.normalAxis(c.face);
+                int[] o = VoxelGeometry.others(nx);
+                q[nx] = c.points[nx];
+                q[o[0]] = a;
+                q[o[1]] = b;
+                if (!c.passes(q[0], q[1], q[2])) continue;
+                double d = sq(q[0] - met.x() * 16) + sq(q[1] - met.y() * 16) + sq(q[2] - met.z() * 16);
+                if (d < bd) {
+                    bd = d;
+                    best = new long[]{pos.getX() * 16L + q[0], pos.getY() * 16L + q[1], pos.getZ() * 16L + q[2]};
+                    bestFace = c.face;
+                }
+            }
+        if (best == null) return null;
+        join[0] = best;
+        return new CableRouter.End(best[0], best[1], best[2], bestFace, -1);
+    }
+
+    /**
+     * Client (router study G3): the end at a plain surface or a branch from the client's world alone, as endAt has it
+     * there; null where the server's answer is needed (a device, a machine, a fitting, a surface near a machine whose
+     * port it may snap to, nothing to end at). The server's answer replaces it when it comes (RouteSync.Aim).
+     */
+    public static CableRouter.End localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
+        double hx = hit.x - pos.getX(), hy = hit.y - pos.getY(), hz = hit.z - pos.getZ();
+        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e) {
+            VoxelPick.Met met = VoxelPick.meet(e.scene(), pos, eye, hit);
+            int el = met.what().element(), idx = met.what().part();
+            List<VoxelPart> parts = e.parts();
+            if (el >= 0 || idx >= parts.size()) return null;
+            if (idx >= 0 && parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, parts, clicked, met, tier, join);
+            if (idx >= 0) return null;
+            return e.host() != null ? surface(pos, face, hx, hy, hz) : null;
+        }
+        if (level.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock) return null;
+        // (a machine or device beside the cable's block, near the click: the server may snap the end to its port, snapToPort)
+        for (Near near : nearPorts(pos, face, hx, hy, hz)) {
+            BlockPos nb = near.at();
+            if (!(level.getBlockState(nb).getBlock() instanceof mods.eln.node.NodeBlock)) continue;
+            // (a voxel block: only a device on the same surface has a port there, as snapToPort reads it)
+            if (level.getBlockEntity(nb) instanceof VoxelNodeEntity ve && !ve.hasElementAt(mods.eln.misc.Direction.fromEnumFacing(face.getOpposite()).getInt())) continue;
+            return null;
+        }
+        return surface(pos, face, hx, hy, hz);
+    }
+
+    /**
+     * The end at a fitting with a signal (SignalFitting, plan #653): its pin's tip, left straight out along the head or
+     * reached arriving along it, for a signal kit (any: tier -1); null for another kit. An old pinless fitting: where its
+     * pin will be (it gets it when a route laid there lays: lay), or the floor under it, as the old rule's cable
+     * was laid, if it has no room for a pin or the kit isn't a signal kit.
+     */
+    static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier) {
+        return fittingEnd(v, pos, idx, start, tier, new long[1][]);
+    }
+
+    /**
+     * ... join (out) the junction point when its pin already has a cable whose far end is free (a stub left when the
+     * block the rest of it lay in went: setblock, an explosion, a break): the end is then that end, the new cable
+     * continuing it, arriving along the pin's line (a lab test: the stub on the pin left every route from the floor
+     * searching to its limit). A pin whose cable runs on elsewhere: no end (noEnd says why).
+     */
+    static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier, long[][] join) {
+        SignalFitting f = (SignalFitting) v.parts.get(idx);
+        boolean signal = DevicePlacer.fits(VoxelNode.maskElectricalGate, tier);
+        if (signal && f.pinned()) {
+            Object[] w = v.pinCable(f);
+            if (w != null) {
+                VoxelNode cn = (VoxelNode) w[0];
+                CablePart c = (CablePart) w[1];
+                int far = v.farEnd(f, cn, c);
+                if (far < 0) return null;
+                int[] e = c.ends()[far];
+                long[] p = {cn.coordonate.x * 16L + e[0], cn.coordonate.y * 16L + e[1], cn.coordonate.z * 16L + e[2]};
+                join[0] = p;
+                int toward = f.head() ^ 1;   // (along the pin's line, toward its tip)
+                return new CableRouter.End(p[0], p[1], p[2], c.face, start ? f.head() : toward, true);
+            }
+        }
+        int way = f.pinned() ? f.head() : signal ? v.pinWay(idx) : -1;
+        if (way < 0) return f.pinned() ? null : new CableRouter.End(pos.getX() * 16L + f.x(), pos.getY() * 16L, pos.getZ() * 16L + f.z(), 0, -1);
+        if (!signal) return null;
+        int[] tip = f.pinToward(way)[0];
+        // (no face either way: the route may lie on any face there; an end has no direction, Baughn 2026-11-30)
+        // (an old fitting: which one and its way go with the end, for the lay to give it its pin)
+        CableRouter.Fit fit = f.pinned() ? null : new CableRouter.Fit(pos.asLong(), ((VoxelPart) f).id, way);
+        return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], -1,
+            start ? way : CableRouter.reverse(way), true, fit);
+    }
+
+    /** A kit clicked on a fitting whose pin's cable runs on elsewhere (route from that cable instead). */
+    static final String PIN_TAKEN = mods.eln.i18n.I18N.tr("Its pin already has a cable");
+
+    /** What a signal kit's laid route did to an old fitting at its ends (lay): the player is told. */
+    public static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
+
+
+    /** Is the part aimed at a fitting with a signal (its pin a machine's port, for the preview's colour)? */
+    static boolean isFitting(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
+        if (!(n instanceof VoxelNode v)) return false;
+        int i = v.aimed(eye, hit).part();
+        return i >= 0 && v.parts.get(i) instanceof SignalFitting f && f.hasSignal();
+    }
+
     /**
      * Has the machine's face side a connector of the kit's tier on edge g (mask m)? On a FacePins edge only its pins
      * count: such an edge takes no plain connection.
@@ -480,17 +786,18 @@ public final class CablePlacer {
         return sq(point[0] - x * 16) + sq(point[1] - y * 16) + sq(point[2] - z * 16);
     }
 
-    static CableRouter.End endForSupply(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start,
+    static CableRouter.End endForSupply(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start,
                                         long[][] join, KitSupply supply) {
         if (supply.wire() != null && level instanceof ServerLevel server) {
             var node = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
             if (node instanceof VoxelNode voxel) {
-                int index = voxel.partAt(hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ());
+                var met = voxel.met(eye, hit);
+                int index = met.what().part();
                 if (index >= 0 && voxel.parts.get(index) instanceof AwgCablePart wire)
-                    return wire.tapEnd(server, pos, hit, join);
+                    return wire.tapEnd(server, pos, new Vec3(pos.getX() + met.x(), pos.getY() + met.y(), pos.getZ() + met.z()), join);
             }
         }
-        var end = endAt(level, pos, face, hit, start, join, supply.tier());
+        var end = endAt(level, pos, face, hit, eye, start, join, supply.tier());
         if (supply.wire() != null && join[0] != null) return null;
         return end;
     }
@@ -519,7 +826,7 @@ public final class CablePlacer {
             if (best == null) return null;
             int f = e.side.toEnumFacing().get3DDataValue();
             return new CableRouter.End(pos.getX() * 16L + best.tip()[0], pos.getY() * 16L + best.tip()[1], pos.getZ() * 16L + best.tip()[2], f,
-                start ? best.out() : CableRouter.reverse(best.out()));
+                start ? best.out() : CableRouter.reverse(best.out()), true);
         }
         var side = mods.eln.misc.Direction.fromInt(el);
         int f = side.toEnumFacing().get3DDataValue();
@@ -590,16 +897,13 @@ public final class CablePlacer {
      * node, or a six-node device on the same surface (hosted in a VoxelNode). Null if there's no such machine.
      */
     static CableRouter.End snapToPort(Level level, BlockPos pos, Direction face, double hx, double hy, double hz, boolean start, long[][] join, int tier) {
-        BlockPos cb = pos.relative(face);
-        double[] h = {hx, hy, hz};
         CableRouter.End best = null;
-        double bd = 0.75;
-        for (Direction d : Direction.values()) {
-            if (d.getAxis() == face.getAxis()) continue;
-            int ax = d.getAxis().ordinal();
-            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
+        double bd = PORT_REACH;
+        for (Near near : nearPorts(pos, face, hx, hy, hz)) {
+            Direction d = near.d();
+            double dist = near.dist();
             if (dist > bd) continue;
-            BlockPos nb = cb.relative(d);
+            BlockPos nb = near.at();
             var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(nb, level));
             if (n == null) continue;
             CableRouter.End e;
@@ -617,13 +921,34 @@ public final class CablePlacer {
                 // the machine's face toward the cable, low on the edge the cable lies along
                 Vec3 hit = Vec3.atCenterOf(nb).add(-d.getStepX() * 0.5, -d.getStepY() * 0.5, -d.getStepZ() * 0.5)
                     .add(-face.getStepX() * 0.45, -face.getStepY() * 0.45, -face.getStepZ() * 0.45);
-                e = endAt(level, nb, d.getOpposite(), hit, start, join, tier);
+                e = endAt(level, nb, d.getOpposite(), hit, null, start, join, tier);
                 if (e == null) continue;   // (no connector on that edge)
             }
             best = e;
             bd = dist;
         }
         return best;
+    }
+
+    /** How near (blocks) a click must be to a neighbour's edge for a port there to take the end (snapToPort). */
+    static final double PORT_REACH = 0.75;
+
+    /** A block beside the cable's block, toward d, the click dist (blocks) from that edge. */
+    record Near(Direction d, BlockPos at, double dist) {}
+
+    /** The blocks beside the cable's block (in front of face of pos) whose edge the click (hx, hy, hz in the block) is
+     *  within PORT_REACH of: where snapToPort (the server: their nodes) and localEnd (the client: their states) look. */
+    static List<Near> nearPorts(BlockPos pos, Direction face, double hx, double hy, double hz) {
+        BlockPos cb = pos.relative(face);
+        double[] h = {hx, hy, hz};
+        List<Near> out = new ArrayList<>(4);
+        for (Direction d : Direction.values()) {
+            if (d.getAxis() == face.getAxis()) continue;
+            int ax = d.getAxis().ordinal();
+            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
+            if (dist <= PORT_REACH) out.add(new Near(d, cb.relative(d), dist));
+        }
+        return out;
     }
 
     /** A point on the surface clicked (a block's face, or a stair's step inside its block), the cable lying on it. */
@@ -633,9 +958,23 @@ public final class CablePlacer {
         double[] h = {hx, hy, hz};
         long[] base = {pos.getX() * 16L, pos.getY() * 16L, pos.getZ() * 16L};
         long[] p = new long[3];
-        for (int a = 0; a < 3; a++)
-            p[a] = a == fa ? base[a] + Math.round(h[a] * 16 / CableRouter.LATTICE) * CableRouter.LATTICE : base[a] + snap(h[a] * 16);
+        for (int a = 0; a < 3; a++) {
+            long v = snapHit(base[a] / 16.0 + h[a]);
+            p[a] = a == fa ? v : Math.max(base[a] + CableRouter.LATTICE, Math.min(base[a] + 16 - CableRouter.LATTICE, v));
+        }
         return new CableRouter.End(p[0], p[1], p[2], CableRouter.reverse(f), -1);
+    }
+
+    /** The one snapping of a hit coordinate (blocks) to the lattice (world voxels): the click's hit and the aim's alike
+     *  (surface; RouteSync.cell is its cell), so one crosshair spot is one end on both sides. */
+    static long snapHit(double v) {
+        return Math.round(v * 16 / CableRouter.LATTICE) * CableRouter.LATTICE;
+    }
+
+    /** The router's route (as searched, before any cut) from a to b on the live world, or null (GameTests). */
+    public static List<CableRouter.Step> rawRouteForTests(Level level, int tier, CableRouter.End a, CableRouter.End b) {
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(RouteView.live(level), tier, null, a, null, List.of(), b, null, PipeRouter.TIME_BUDGET_MS);
+        return r.error() != null ? null : r.raw();
     }
 
     public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join) {
@@ -643,7 +982,12 @@ public final class CablePlacer {
     }
 
     public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join, int tier) {
-        return endAt(level, pos, face, hit, start, join, tier);
+        return endAt(level, pos, face, hit, null, start, join, tier);
+    }
+
+    /** ... as a real player's click, traced from eye. */
+    public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
+        return endAt(level, pos, face, hit, eye, start, join, tier);
     }
 
     /** A lattice coordinate inside the block (not on its edge). */
@@ -703,12 +1047,12 @@ public final class CablePlacer {
      * 2026-11-11): every burnt piece joined to the clicked one through the blocks' faces, for the kit length they
      * hold. False if the click isn't on a burnt cable (the kit then routes as usual).
      */
-    static boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, KitSupply kit, int tier, CableSpec spec) {
+    static boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit, int tier, CableSpec spec) {
         if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return false;
-        int idx = n.partAt(hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ());
+        int idx = n.aimed(eye, hit).part();
         if (idx < 0 || !(n.parts.get(idx) instanceof CablePart c) || c.burnt == null) return false;
         if (c.tier != tier || spec != null && c.spec != null && spec.mm2() != c.spec.mm2()) {
-            player.sendOverlayMessage(Component.literal("This kit doesn't match the burnt cable"));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Kit doesn't match burnt cable")));
             return true;
         }
         List<Object[]> run = burntRun(level, pos, n, c);
@@ -716,14 +1060,14 @@ public final class CablePlacer {
         for (Object[] r : run) len += ((CablePart) r[1]).isKnuckle() ? 0 : ((CablePart) r[1]).length();
         boolean creative = player.isCreative();
         if (!creative && kit.length() < len) {
-            player.sendOverlayMessage(Component.literal(String.format("Mending it takes %.1f blocks of cable; the kit holds %.1f", len / 16.0, kit.length() / 16.0)));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks to mend (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
             return true;
         }
         for (Object[] r : run) ((VoxelNode) r[0]).repairCable((CablePart) r[1]);
         if (!creative) {
             kit.take(len);
         }
-        player.sendOverlayMessage(Component.literal(String.format("Mended %.1f blocks of burnt cable", len / 16.0)));
+        player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Mended %1$ blocks of cable", String.format("%.1f", len / 16.0))));
         return true;
     }
 
@@ -780,6 +1124,12 @@ public final class CablePlacer {
         return lay(level, tier, r.path(), null);
     }
 
+    /** Route between two ends with a kit of that tier, without laying (GameTests: how far a route reaches). */
+    public static CableRouter.Result routeForTests(Level level, int tier, CableRouter.End start, CableRouter.End end) {
+        CablePart.Tier t = tierOf(tier, null);
+        return CableRouter.route(space(level), t.width(), t.height(), start, List.of(), end);
+    }
+
     /** Route between two ends and lay it (GameTests). Null if done, else why not. */
     /**
      * Lab timing (elnlab routetime): an LV route between the tops of two blocks' columns on the live world, with and
@@ -805,11 +1155,46 @@ public final class CablePlacer {
         return sb.toString();
     }
 
+    /**
+     * `/elnlab routecompare`: an LV route between two blocks' tops (as routetime) by the router and by the router before
+     * it (LegacySurfaceRouter, for removal), on the live world: their lengths, costs where known, times and expansions.
+     */
+    /**
+     * `/elnlab routecompare` (lab only, op; the router before is for removal): the route between two columns' tops by the
+     * router and the router before, over a snapshot taken now on the server thread and routed on a lab thread of its
+     * own (both may take their whole budgets); done gets the line, on that thread.
+     */
+    public static void routeCompareForTests(Level level, BlockPos a0, BlockPos b0, java.util.function.Consumer<String> done) {
+        var hm = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
+        BlockPos a = new BlockPos(a0.getX(), level.getHeight(hm, a0.getX(), a0.getZ()) - 1, a0.getZ());
+        BlockPos b = new BlockPos(b0.getX(), level.getHeight(hm, b0.getX(), b0.getZ()) - 1, b0.getZ());
+        CableRouter.End ea = new CableRouter.End(a.getX() * 16L + 8, (a.getY() + 1) * 16L, a.getZ() * 16L + 8, 0, -1);
+        CableRouter.End eb = new CableRouter.End(b.getX() * 16L + 8, (b.getY() + 1) * 16L, b.getZ() * 16L + 8, 0, -1);
+        RouteKind k = RouteKind.cable("cable", 2, 1);
+        int m = CableRouter.MARGIN / 16 + 2;
+        CableRouter.Space snap = space(RouteView.snapshot(level, Math.min(a.getX(), b.getX()) - m, Math.min(a.getY(), b.getY()) - m, Math.min(a.getZ(), b.getZ()) - m,
+            Math.max(a.getX(), b.getX()) + m, Math.max(a.getY(), b.getY()) + m, Math.max(a.getZ(), b.getZ()) + m));
+        Thread t = new Thread(() -> {
+            long t0 = System.nanoTime();
+            var n = CableRouter.route(snap, k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
+            long nMs = (System.nanoTime() - t0) / 1_000_000;
+            int nExp = Router.LAST_EXPANSIONS.get();
+            long cost = SurfaceRouter.LAST_COST.get();
+            t0 = System.nanoTime();
+            var o = LegacySurfaceRouter.route(snap, k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
+            long oMs = (System.nanoTime() - t0) / 1_000_000;
+            done.accept(a.toShortString() + " -> " + b.toShortString() + ": router " + (n.error != null ? n.error : String.format("%.1f blocks, cost %d", n.length() / 16.0, cost))
+                + ", " + nMs + " ms, " + nExp + " expansions | before " + (o.error != null ? o.error : String.format("%.1f blocks", o.length() / 16.0)) + ", " + oMs + " ms");
+        }, "Electrical Age route compare (lab)");
+        t.setDaemon(true);
+        t.start();
+    }
+
     public static String routeAndLayForTests(Level level, int tier, CableRouter.End start, CableRouter.End end) {
         CablePart.Tier t = tierOf(tier, null);   // (the preset's cross-section, as lay() lays it)
         var r = CableRouter.route(space(level), t.width(), t.height(), start, List.of(), end);
         if (r.error != null) return r.error;
-        return lay(level, tier, r.steps, null);
+        return lay(level, tier, null, r.steps, null, List.of(start, end));   // (an end aimed at an old fitting gives it its pin, as a kit's)
     }
 
     /** Lay a route: a cable part per block piece (and the knuckles); checked first, all or nothing. */
@@ -818,18 +1203,55 @@ public final class CablePlacer {
     }
 
     public static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player) {
-        CablePart.Tier ti = tierOf(tier, spec);
-        List<CableRouter.Piece> pieces = CableRouter.pieces(steps, ti.width(), ti.height());
+        return lay(level, tier, spec, steps, player, List.of());
+    }
+
+    /**
+     * ... and give the old fittings the ends were aimed at their pins (CableRouter.End.fit, plan #653: once the route is
+     * laid, not before, so a live valve on old wiring stays on its old cable through a cancelled or failed route). Their
+     * heads and pins are checked first against the block as it will be (the route's pieces in, the other fittings
+     * turned: VoxelNode.pinsFit), and the lay refused if one has no room now. An end not aimed at an old fitting (a
+     * floor, the old rule's floor end, another pin) never changes one.
+     */
+    public static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
+                             List<CableRouter.End> ends) {
+        return lay(level, tier, spec, steps, player, ends, null);
+    }
+
+    /** ... joins: the route's join points (world voxels), the only places its pieces may meet old cables (a routed lay,
+     *  checked strictly: Laying.check); null for the old check. */
+    static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
+                      List<CableRouter.End> ends, List<long[]> joins) {
         List<BlockPos> at = new ArrayList<>();
-        List<VoxelPart> parts = new ArrayList<>();
+        List<CablePart> cps = new ArrayList<>();
+        List<CableRouter.Piece> pieces = parts(tier, spec, steps, at, cps);
         // (how its spans across the air hang: worked out once, now, and stored on the pieces; CableHang)
         CableHang.Laid hung = CableHang.laid(space(level), RouteKind.cable(tier, spec), steps);
-        for (CableRouter.Piece p : pieces) {
-            CablePart part = p.face() < 0 ? CablePart.knuckle(tier, spec, p.points()[0], p.points()[1], p.points()[2]) : new CablePart(tier, spec, p.face(), p.points());
-            if (!part.isKnuckle()) part.hang2 = CableHang.encode(p, hung.route(), hung.hangs());
-            parts.add(part);
-            at.add(new BlockPos((int) p.bx(), (int) p.by(), (int) p.bz()));
+        for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
+        List<VoxelPart> parts = new ArrayList<>(cps);
+        List<VoxelNode.PinChange> old = new ArrayList<>();
+        for (CableRouter.End e : ends) {
+            if (e == null || !e.pin() || e.fit() == null || !DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) continue;
+            if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(BlockPos.of(e.fit().block()), level)) instanceof VoxelNode v)
+                || !(v.partById(e.fit().part()) instanceof SignalFitting f) || !f.hasSignal())
+                return mods.eln.i18n.I18N.tr("the fitting it ends at is gone");
+            if (f.pinned()) {
+                if (f.head() != e.fit().way()) return mods.eln.i18n.I18N.tr("its pin has no room there now");
+                continue;
+            }
+            old.add(new VoxelNode.PinChange(v, f, e.fit().way()));
         }
-        return Laying.lay(level, at, parts, player);   // (all or nothing)
+        if (!old.isEmpty() && VoxelNode.pinsFit(old, at, parts) != null) return mods.eln.i18n.I18N.tr("its pin has no room there now");
+        String err = Laying.lay(level, at, parts, List.of(), player, joins);   // (all or nothing)
+        if (err != null) return err;
+        if (old.isEmpty()) return null;
+        boolean given = VoxelNode.pinsFit(old, List.of(), List.of()) == null;   // (again: what was laid is in the blocks now)
+        if (given) VoxelNode.applyPins(old);
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) KitPreview.note(sp, given ? REWIRED : PIN_LOST);
+        return null;
     }
+
+    /** A route laid to an old fitting whose pin then had no room after all (it stays on its old cable; not expected:
+     *  checked before laying). */
+    static final String PIN_LOST = mods.eln.i18n.I18N.tr("Laid, but the fitting had no room for its pin: still on its old cable");
 }

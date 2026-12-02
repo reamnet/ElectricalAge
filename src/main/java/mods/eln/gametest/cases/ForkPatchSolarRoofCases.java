@@ -32,7 +32,7 @@ public final class ForkPatchSolarRoofCases {
         public int floorDepth() { return 10; }
         public void build(TestContext c) {}
         public void measure(TestContext c) {}
-        SolarPanelDescriptor descriptor(int type) { return (SolarPanelDescriptor)Eln.transparentNodeItem.getDescriptor(SolarCases.transparent(PANELS[type])); }
+        SolarPanelDescriptor descriptor(int type) { return (SolarPanelDescriptor)Eln.transparentNodeItem.getDescriptor(Ids.transparent(PANELS[type])); }
         BlockPos origin(TestContext c) { return c.at(5,1,5); }
         void stairs(TestContext c,Direction up) {
             BlockPos origin=origin(c);
