@@ -7,8 +7,8 @@ package mods.eln.sim;
  * controllers do (Baughn 2026-11-25, board #79).
  * <ul>
  *   <li>{@link #perturbAndObserve()}: every second, a step (2 %, doubling to 8 % while the power keeps rising); keep
- *       the direction while the power rises. It hunts
- *       round the peak and follows changing light slowly (the cheap tier).</li>
+ *       the direction while the power rises. It takes shorter steps on reversals near the peak and follows
+ *       changing light slowly (the cheap tier).</li>
  *   <li>{@link #incrementalConductance()}: every third step, compares dI/dV with -I/V (zero at the peak) and steps
  *       in proportion to how far off it is (the good tier).</li>
  * </ul>
@@ -19,7 +19,7 @@ public final class MpptTracker {
     private final boolean incremental;
     private final double period;
     private double clock;
-    private double vPrev = Double.NaN, iPrev, pPrev = Double.NaN;
+    private double vPrev = Double.NaN, iPrev, pPrev = Double.NaN, ratioPrev;
     private int direction = -1;   // -1: lower the input voltage (raise the ratio); +1: raise it
 
     private MpptTracker(boolean incremental, double period) {
@@ -50,6 +50,7 @@ public final class MpptTracker {
         if (!flowing || !(uIn > 0)) {
             this.turned = false;   // (a fresh start: P&O may stride again)
             this.poStep = 0.02;
+            this.incStepLimit = 0.03;
             this.vPrev = Double.NaN;
             this.pPrev = Double.NaN;
             this.clock = 0;
@@ -70,6 +71,7 @@ public final class MpptTracker {
         this.vPrev = uIn;
         this.iPrev = iIn;
         this.pPrev = p;
+        this.ratioPrev = ratio;
         return clamp(next);
     }
 
@@ -77,14 +79,19 @@ public final class MpptTracker {
     private boolean turned;
 
     private double observe(double p, double ratio) {
-        // a 2 % step, doubled (to 8 %) while the power keeps rising after a start, 2 % from the first turn on: from a far start
-        // (the input read before it settled) it gets there in seconds, then hunts in small steps
+        // Stride towards the peak at first. Keep the ordinary 2 % hunt on a smooth curve, and shorten it
+        // when a 2 % or smaller step drops appreciable power across a sharp knee.
         if (Double.isFinite(this.pPrev) && p < this.pPrev) {
             this.direction = -this.direction;
-            this.poStep = 0.02;
-            this.turned = true;
+            if (!this.turned) {
+                // A long step can overshoot by 8 %. Return to the measured better point before hunting.
+                this.poStep = 0.02;
+                this.turned = true;
+                return this.ratioPrev;
+            }
+            if (p < this.pPrev * 0.975) this.poStep = Math.max(0.0025, this.poStep * 0.5);
         } else if (Double.isFinite(this.pPrev) && !this.turned) {
-            this.poStep = Math.min(0.08, this.poStep * 2);   // (only on the way there: past the first turn it hunts at 2 %)
+            this.poStep = Math.min(0.08, this.poStep * 2);
         }
         if (ratio >= 1.0 && this.direction < 0) {   // at the buck's end stop (input = output): turn back
             this.direction = 1;
@@ -92,6 +99,8 @@ public final class MpptTracker {
         }
         return ratio * (1 - this.poStep * this.direction);   // direction +1 (raise the voltage): lower ratio
     }
+
+    private double incStepLimit = 0.03;
 
     private double incremental(double v, double i, double ratio) {
         if (!Double.isFinite(this.vPrev)) return ratio * (1 - 0.01 * this.direction);   // a first step to measure from
@@ -107,8 +116,13 @@ public final class MpptTracker {
             g = di / dv + i / v;
         }
         double rel = Math.abs(g) / Math.max(i / v, 1e-12);   // 0 at the peak, ~1 far from it
-        double step = Math.min(0.03, Math.max(0.0005, 0.02 * rel));
-        this.direction = g > 0 ? 1 : -1;
+        int nextDirection = g > 0 ? 1 : -1;
+        // A sharp panel knee can keep reversing the gradient at full step size. Tighten each reversal
+        // and let sustained movement increase the limit again when light or the load changes.
+        this.incStepLimit = nextDirection != this.direction
+            ? Math.max(0.001, this.incStepLimit * 0.5) : Math.min(0.03, this.incStepLimit * 1.25);
+        double step = Math.min(this.incStepLimit, Math.max(0.0005, 0.02 * rel));
+        this.direction = nextDirection;
         // at the end stop and wanting more: the peak is out of reach (the battery above it) or the readings are stale;
         // a dither's step back keeps it measuring without leaving the best reachable point
         if (ratio >= 1.0 && this.direction < 0) return ratio * (1 - 0.001);

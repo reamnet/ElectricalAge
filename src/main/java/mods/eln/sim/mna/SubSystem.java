@@ -532,6 +532,42 @@ public class SubSystem {
         return result;
     }
 
+    public record SourcePairThevenin(double voltage, double resistance, double negativeAtZero, double negativeSlope) {
+        public void drive(VoltageSource positive, VoltageSource negative, double difference) {
+            double common = negativeAtZero + negativeSlope * difference;
+            negative.setU(common);
+            positive.setU(common + difference);
+        }
+    }
+
+    /** A floating differential port driven by two existing ground-referenced voltage sources. */
+    public SourcePairThevenin sourcePairThevenin(VoltageSource positive, VoltageSource negative) {
+        if (!matrixValid) generateMatrix();
+        var plus = positive.getCurrentState();
+        var minus = negative.getCurrentState();
+        if (plus.getSubSystem() != this || minus.getSubSystem() != this || singularMatrix) return null;
+        sampleCheckedRhs();
+        if (!finiteProbeSolution()) return null;
+        int p = plus.getId(), n = minus.getId();
+        double[] pos = cachedProbeResponse(p, -1), neg = cachedProbeResponse(n, -1);
+        double iPos = projectProbe(pos, p, n), iNeg = projectProbe(neg, p, n);
+        double sumPlus = pos[p] + neg[p], sumMinus = pos[n] + neg[n];
+        double commonConductance = sumPlus + sumMinus;
+        double scale = Math.max(Math.abs(pos[p]), Math.abs(neg[n]));
+        double common = negative.getU(), commonSlope = 0;
+        // Cancel common-mode current where the external network has a ground path.
+        if (Math.abs(commonConductance) > scale * 1e-12) {
+            common = -(iPos + iNeg) / commonConductance;
+            commonSlope = -sumPlus / commonConductance;
+        }
+        double diffPlus = (pos[p] - neg[p]) * 0.5, diffMinus = (pos[n] - neg[n]) * 0.5;
+        double conductance = -(diffPlus + (diffPlus + diffMinus) * commonSlope);
+        if (!(conductance > 1e-18)) return null;
+        double voltage = ((iPos - iNeg) * 0.5 + (diffPlus + diffMinus) * common) / conductance;
+        if (!Double.isFinite(voltage) || !Double.isFinite(common) || !Double.isFinite(commonSlope)) return null;
+        return new SourcePairThevenin(voltage, 1 / conductance, common, commonSlope);
+    }
+
     private Thevenin probeUnloadedSource(VoltageSource source) {
         Thevenin result = new Thevenin();
         State a = source.aPin, b = source.bPin;
@@ -579,11 +615,15 @@ public class SubSystem {
     }
 
     private double projectProbe(double[] row, int excluded) {
+        return projectProbe(row, excluded, -1);
+    }
+
+    private double projectProbe(double[] row, int excluded, int secondExcluded) {
         double sum = 0, correction = 0;
         int terms = probeStampsKnown ? probeStampedCount : stateCount;
         for (int k = 0; k < terms; k++) {
             int i = probeStampsKnown ? probeStampedRows[k] : k;
-            if (i == excluded || row[i] == 0 || Idata[i] == 0) continue;
+            if (i == excluded || i == secondExcluded || row[i] == 0 || Idata[i] == 0) continue;
             double product = row[i] * Idata[i], next = sum + product;
             correction += Math.abs(sum) >= Math.abs(product) ? (sum - next) + product : (product - next) + sum;
             correction += Math.fma(row[i], Idata[i], -product);

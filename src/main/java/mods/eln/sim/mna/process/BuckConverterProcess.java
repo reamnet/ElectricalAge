@@ -121,12 +121,10 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
 
     @Override
     public void rootSystemPreStepProcess() {
-        SubSystem.Th ip = this.inPos.getSubSystem().getTh(this.inPos, this.inPosSrc);
-        SubSystem.Th in = this.inNeg.getSubSystem().getTh(this.inNeg, this.inNegSrc);
-        SubSystem.Th op = this.outPos.getSubSystem().getTh(this.outPos, this.outPosSrc);
-        SubSystem.Th on = this.outNeg.getSubSystem().getTh(this.outNeg, this.outNegSrc);
-        double aU = ip.U - in.U, aR = ip.R + in.R;   // input port: what drives it
-        double bU = op.U - on.U, bR = op.R + on.R;   // output port: what it drives
+        var input = port(this.inPos, this.inNeg, this.inPosSrc, this.inNegSrc);
+        var output = port(this.outPos, this.outNeg, this.outPosSrc, this.outNegSrc);
+        double aU = input.voltage(), aR = input.resistance();
+        double bU = output.voltage(), bR = output.resistance();
         this.outputFloating = !(bR < 1e9);   // (getTh gives 1e19 for a node nothing ties to anything)
         double eta = this.efficiency;
         double n = this.ratio;
@@ -161,10 +159,8 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
         double iOut = Double.isFinite(v) ? (v - bU) / bR : 0;
         if (!(iIn > 0 && iOut > 0) || !Double.isFinite(u + v) || this.outputFloating) {   // (floating: only rounding flows)
             // backwards, or nothing to convert: both ports float
-            this.inPosSrc.setU(ip.U);
-            this.inNegSrc.setU(in.U);
-            this.outPosSrc.setU(op.U);
-            this.outNegSrc.setU(on.U);
+            input.drive(this.inPosSrc, this.inNegSrc, aU);
+            output.drive(this.outPosSrc, this.outNegSrc, bU);
             this.flowing = false;
             this.uIn = Math.max(aU, 0);
             this.uOut = Math.max(bU, 0);
@@ -172,18 +168,26 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
             this.ratioUsed = this.ratio;
             return;
         }
-        // drop over each side's Thevenin share, as PvSourceBipole does
-        double fallIn = aU - u, riseOut = v - bU;
-        this.inPosSrc.setU(ip.U - fallIn * (ip.R / aR));
-        this.inNegSrc.setU(in.U + fallIn * (in.R / aR));
-        this.outPosSrc.setU(op.U + riseOut * (op.R / bR));
-        this.outNegSrc.setU(on.U - riseOut * (on.R / bR));
+        input.drive(this.inPosSrc, this.inNegSrc, u);
+        output.drive(this.outPosSrc, this.outNegSrc, v);
         this.flowing = true;
         this.uIn = u;
         this.iIn = iIn;
         this.uOut = v;
         this.iOut = iOut;
         this.ratioUsed = n;
+    }
+
+    private static SubSystem.SourcePairThevenin port(State pos, State neg, VoltageSource posSrc, VoltageSource negSrc) {
+        SubSystem p = pos.getSubSystem(), n = neg.getSubSystem();
+        if (p == n) {
+            var paired = p.sourcePairThevenin(posSrc, negSrc);
+            if (paired != null) return paired;
+        }
+        SubSystem.Th posTh = p.getTh(pos, posSrc), negTh = n.getTh(neg, negSrc);
+        double voltage = posTh.U - negTh.U, resistance = posTh.R + negTh.R;
+        double share = resistance > 0 ? negTh.R / resistance : 0;
+        return new SubSystem.SourcePairThevenin(voltage, resistance, negTh.U + voltage * share, -share);
     }
 
     /**
