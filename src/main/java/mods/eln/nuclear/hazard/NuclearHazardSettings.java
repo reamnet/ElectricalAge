@@ -12,14 +12,13 @@ import net.minecraft.nbt.Tag;
 import java.math.BigDecimal;
 
 /**
- * Bounded, server-applied settings for the later nuclear hazard adapter.
+ * Bounded settings for the server's fictional hazard adapter.
  *
  * <p>These are pure invented gameplay knobs: a fixed game-tick sampling
  * interval and the hard ceilings for the exposure point cap and hazard
  * marker radius. The values are validated at the value and codec boundary so
- * malformed saves or packets cannot exceed the documented ceilings. This type
- * is intentionally not wired into any NeoForge configuration; a later adapter
- * may decode it with smaller bounds of its own.
+ * malformed saves or packets cannot exceed the documented ceilings. The
+ * server configuration uses these same bounds.
  *
  * <p>{@code intervalTicks} is bounded to {@link #INTERVAL_TICKS_MIN}..
  * {@link #INTERVAL_TICKS_MAX}, {@code pointCap} to {@link #POINT_CAP_MIN}..
