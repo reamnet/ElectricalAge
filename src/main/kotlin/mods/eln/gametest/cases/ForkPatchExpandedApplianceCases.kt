@@ -12,13 +12,18 @@ import mods.eln.utility.*
 import mods.eln.sim.IProcess
 import mods.eln.sim.mna.component.*
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.core.BlockPos
+import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.animal.pig.Pig
+import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.item.*
 import net.minecraft.world.phys.*
 import java.io.DataInputStream
 import kotlin.math.abs
 
 object ForkPatchExpandedApplianceCases {
-    @JvmStatic fun cases():List<TestCase> = KitchenType.entries.map{Kitchen(it)}+FanType.entries.flatMap{listOf(Fan(it,false),Fan(it,true))}+MatterMachineKind.entries.map{Matter(it)}+SubstationKind.entries.flatMap{listOf(Station(it,false),Station(it,true))}+MatterMachineKind.entries.map{Finish(it)}+mods.eln.sixnode.lampsocket.RatedLampBulbs.ratings.map{BulbPower(it)}+FanType.entries.filter{!it.industrial}.map{FanCarry(it)}+SubstationKind.entries.flatMap{listOf(StationFault(it,false),StationFault(it,true))}+listOf(GridCore(),Bulbs(),Processes(),Hazard())
+    @JvmStatic fun cases():List<TestCase> = KitchenType.entries.map{Kitchen(it)}+FanType.entries.flatMap{listOf(Fan(it,false),Fan(it,true))}+FanType.entries.map{FanAir(it)}+FanAir(FanType.SHOP,true)+MatterMachineKind.entries.map{Matter(it)}+SubstationKind.entries.flatMap{listOf(Station(it,false),Station(it,true))}+MatterMachineKind.entries.map{Finish(it)}+mods.eln.sixnode.lampsocket.RatedLampBulbs.ratings.map{BulbPower(it)}+FanType.entries.filter{!it.industrial}.map{FanCarry(it)}+SubstationKind.entries.flatMap{listOf(StationFault(it,false),StationFault(it,true))}+listOf(GridCore(),Bulbs(),Processes(),Hazard())
     private open class Base:TestCase {
         override fun id()="forkpatch_expanded_base"
         override fun width()=24;override fun height()=12;override fun depth()=24;override fun floorDepth()=24
@@ -90,6 +95,83 @@ object ForkPatchExpandedApplianceCases {
             graphics(c,e)
         }finally{Eln.simulator.removeElectricalComponent(power)}}
     }
+    private class FanAir(val type: FanType, val slow: Boolean = false): Base() {
+        private lateinit var fan: FanElement
+        private lateinit var power: VoltageSource
+        private val pigs = mutableListOf<Pig>()
+        override fun id() = "gameplay_v4_fan_airflow_${type.name.lowercase()}_${if (slow) "slow" else "full"}"
+        override fun ticks() = 312
+
+        override fun build(c: TestContext) {
+            val pos = c.at(11, 1, 11)
+            c.floor(pos.below())
+            fan = requireNotNull(c.placeByPlayer(7964 + type.ordinal, pos, 90f * type.ordinal)) as FanElement
+            if (slow) fan.networkUnserialize(c.stream { it.writeByte(81); it.writeDouble(.25) })
+            power = VoltageSource("native fan airflow mains", fan.load, null).setU(type.volts)
+            Eln.simulator.addElectricalComponent(power)
+            val world = c.level()
+            val hub = Vec3.atCenterOf(fan.coordonate().pos()).add(0.0, type.centerY, 0.0)
+            val front = Vec3.atLowerCornerOf(fan.front.toEnumFacing().unitVec3i)
+            val side = Vec3(-front.z, 0.0, front.x)
+            fun animal(depth: Double, lateral: Double): Pig {
+                val location = hub.add(front.scale(depth)).add(side.scale(lateral))
+                val pig = requireNotNull(EntityTypes.PIG.create(world, EntitySpawnReason.COMMAND))
+                pig.removeAllGoals { true }
+                pig.setNoGravity(true)
+                pig.setPos(location.x, location.y - .26, location.z)
+                check(world.addFreshEntity(pig))
+                pigs.add(pig)
+                return pig
+            }
+            fun distance(pig: Pig) = pig.position().subtract(hub).dot(front)
+            c.after(260) {
+                val left = animal(1.35, -.56)
+                val right = animal(1.35, .56)
+                val behind = animal(-1.35, 0.0)
+                c.after(12) {
+                    val a = distance(left) - 1.35
+                    val b = distance(right) - 1.35
+                    c.check("two live animals move along the fan axis within the speed limit",
+                        a > .001 && b > .001 && a <= 12 * type.airflowSpeed && b <= 12 * type.airflowSpeed,
+                        "$type speed=${fan.rotor.speed}, movement=${"%.4f".format(a)}/${"%.4f".format(b)} blocks, direction=$front, velocity=${left.deltaMovement}/${right.deltaMovement}")
+                    c.check("fan does not pull entities from the rear", abs(distance(behind) + 1.35) < .001,
+                        "rear=${distance(behind)}")
+                    pigs.forEach { it.discard() }
+                    for (lateral in -2..2) {
+                        val wall = BlockPos.containing(hub.add(front.scale(1.1)).add(side.scale(lateral.toDouble())))
+                        world.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState())
+                    }
+                    val shielded = animal(1.85, 0.0)
+                    c.after(12) {
+                        c.check("solid wall prevents airflow while the device still draws power",
+                            abs(distance(shielded) - 1.85) < .001 && fan.motor.p > 0,
+                            "wall displacement=${distance(shielded) - 1.85}, power=${fan.motor.p}")
+                        shielded.discard()
+                        for (lateral in -2..2) {
+                            val wall = BlockPos.containing(hub.add(front.scale(1.1)).add(side.scale(lateral.toDouble())))
+                            world.removeBlock(wall, false)
+                        }
+                        power.setU(0.0)
+                        c.after(5) {
+                            val unpowered = animal(1.35, 0.0)
+                            c.after(10) {
+                                c.check("unpowered fan stops pushing immediately while the rotor is still coasting",
+                                    abs(distance(unpowered) - 1.35) < .001 && fan.rotor.speed > 0,
+                                    "displacement=${distance(unpowered) - 1.35}, rotor=${fan.rotor.speed}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun measure(c: TestContext) {
+            pigs.forEach { it.discard() }
+            Eln.simulator.removeElectricalComponent(power)
+            power.breakConnection()
+        }
+    }
+
     private class Matter(val kind:MatterMachineKind):Base(){
         lateinit var e:MatterMachineElement;lateinit var power:VoltageSource
         override fun id()="forkpatch_expanded_matter_${kind.name.lowercase()}_real_power_water_components"

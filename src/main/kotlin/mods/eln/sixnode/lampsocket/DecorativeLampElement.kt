@@ -11,6 +11,7 @@ import java.io.DataOutputStream
 import java.io.DataInputStream
 import net.minecraft.nbt.CompoundTag
 import mods.eln.sim.mna.component.Resistor
+import mods.eln.transparentnode.fan.FanAirflow
 import mods.eln.transparentnode.fan.FanDynamics
 import kotlin.math.abs
 
@@ -22,6 +23,14 @@ class DecorativeLampElement(node: SixNode, side: Direction, descriptor: SixNodeD
     var fanEnabled = true
         private set
     private val rotor = FanDynamics()
+    private val airflow = when (style) {
+        DecorativeLampStyle.FAN_INDUSTRIAL -> FanAirflow.Profile(2.5, 7.0, .27)
+        DecorativeLampStyle.FAN_CLASSIC -> FanAirflow.Profile(1.2, 4.0, .13)
+        DecorativeLampStyle.FAN_AURA -> FanAirflow.Profile(1.1, 3.8, .12)
+        DecorativeLampStyle.FAN_PATIO -> FanAirflow.Profile(1.0, 3.6, .105)
+        DecorativeLampStyle.FAN_MODERN -> FanAirflow.Profile(.95, 3.4, .09)
+        else -> null
+    }
     val fanPower get() = rotor.speed
     val fanMotor = Resistor(null,null)
     var motionMode = 0
@@ -62,9 +71,19 @@ class DecorativeLampElement(node: SixNode, side: Direction, descriptor: SixNodeD
         }
     }
     fun afterPhysicalStep(seconds: Double) {
-        if(!style.fan)return
-        val fraction=abs(positiveLoad.u)/fanVoltage
-        rotor.step(seconds,if(fanEnabled && hasPowerLead && fraction>=.5) fraction.coerceAtMost(1.0) else 0.0)
+        val profile = airflow ?: return
+        val fraction = abs(positiveLoad.u) / fanVoltage
+        val target = if (fanEnabled && hasPowerLead && fraction >= .5) fraction.coerceAtMost(1.0) else 0.0
+        rotor.step(seconds, target)
+        if (target > 0.0 && fanPower > 0.0) {
+            val world = coordonate.world() as? net.minecraft.server.level.ServerLevel
+            if (world != null) {
+                val hub = net.minecraft.world.phys.Vec3.atCenterOf(coordonate.pos())
+                val exit = style.worldPoint(hub, side, front, net.minecraft.world.phys.Vec3(.54, 0.0, 0.0))
+                val forward = style.worldDirection(side, front, net.minecraft.world.phys.Vec3(1.0, 0.0, 0.0))
+                FanAirflow.push(world, exit, forward, profile, fanPower, seconds)
+            }
+        }
         if(style==DecorativeLampStyle.FAN_INDUSTRIAL)hazard.tick()
         if(abs(fanPower-publishedSpeed)>.009 || fanPower==0.0 && publishedSpeed!=0.0) {
             publishedSpeed=fanPower;needPublish()

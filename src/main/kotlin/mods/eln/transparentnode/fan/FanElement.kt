@@ -32,6 +32,7 @@ class FanElement(node: TransparentNode,descriptor: TransparentNodeDescriptor): T
     override fun acceptsCord(rating: CordRating)=rating.accepts(type.volts)
     override val cordPortable get()=!type.industrial
     private val hitAfter=mutableMapOf<UUID,Long>()
+    private val airflow = FanAirflow.Profile(type.radius, type.airflowRange, type.airflowSpeed)
     private var publishedSpeed=0.0
     init {
         electricalLoadList.add(load);electricalComponentList.add(motor)
@@ -46,12 +47,16 @@ class FanElement(node: TransparentNode,descriptor: TransparentNodeDescriptor): T
         val target=if(enabled && abs(load.u) in type.volts*.8..type.volts*1.2)setting*(abs(load.u)/type.volts).coerceAtMost(1.0) else 0.0
         rotor.step(dt,target)
         if(abs(rotor.speed-publishedSpeed)>.009 || rotor.speed==0.0 && publishedSpeed!=0.0) { publishedSpeed=rotor.speed;needPublish() }
-        if(type.industrial)hazard()
+        val world = world() as? ServerLevel ?: return
+        val center = Vec3.atCenterOf(coordonate().pos()).add(0.0, type.centerY, 0.0)
+        if (target > 0.0 && rotor.speed > 0.0) {
+            val forward = Vec3.atLowerCornerOf(front.toEnumFacing().unitVec3i)
+            FanAirflow.push(world, center.add(forward.scale(.51)), forward, airflow, rotor.speed, dt)
+        }
+        if (type.industrial) hazard(world, center)
     }
-    private fun hazard() {
-        val world=world() as? ServerLevel ?: return
+    private fun hazard(world: ServerLevel, center: Vec3) {
         if(rotor.speed<.1) { hitAfter.clear();return }
-        val c=coordonate();val center=Vec3(c.x+.5,c.y+.5+type.centerY,c.z+.5)
         val entities=world.getEntitiesOfClass(LivingEntity::class.java,AABB(center,center).inflate(2.7))
         val touching=mutableSetOf<UUID>()
         for(e in entities) {
