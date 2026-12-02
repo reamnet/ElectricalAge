@@ -62,6 +62,14 @@ Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCa
 - Run the fresh manual turbine-to-load check independently of the fixture. Use ordinary item placement, bucket loading, native pipe-kit clicks and linked control. Record the cold baseline and post-start steam, turbine electrical output and load temperature.
 - After candidate and art delivery, run the [Stage 07 integration checks](STAGE07_INTEGRATION.md) on the exact JAR. Include both client GUI scales and legacy saves, wrong and overfull stacks, stale automation and menu paths, native rollback, reload and break, and two-player arbitration. Regenerate English and recheck registry, recipe and acquisition baselines.
 
+## Stage 08
+
+- Compare the exact production JAR, embedded clean runtime revision and legacy registry manifest to the archived checkpoints. Build again from a detached checkout. Check the included license and attribution, dependent library notices and raw resource paths. Run datagen twice and compare hashes against both the runtime source tree and the first run.
+- Qualify the AWG transition family independently of the general regression. Record the native emitted item at the cut and keep the later topology and electrical checks. Check the archived flake evidence against the new result.
+- Run `nuclear_qualified_plant_grade_1`, `nuclear_qualified_plant_grade_2` and `nuclear_qualified_plant_grade_3` through one complete charge and cooldown. Confirm connected, loaded existing machines, paid work, a native powered feed, bounded steam pressure, electrical load and one spent result. Combine that fixture evidence with the archived player-laid plant and fresh native acceptance.
+- Exercise naturally generated ore on a disposable survival world. Record ingredient or workshop setup separately from native harvesting, crafting, process work, construction and recipe discovery. Verify the JEI plugin and compare the live acquisition graph and recipe collisions.
+- Record the wall time and game ticks from two-client testing. Include a period of normal loaded operation, shared storage, chunk transitions, reconnects, dedicated restart, equipment and an owner-only score. Use the separate packaged configuration matrix for default-off and independent switch behavior.
+
 ## Local candidate recovery
 
 `tools/nuclear/run-qwen-verified.py` still accepts committed version-2 manifests. A manifest with no `base_commit` starts worktrees at the supplied `--base` revision. A manifest may pin the same full `base_commit` in every task. The pin must be an ancestor of the commit containing the manifest. The runner creates independent candidate branches by default. Existing invocations can keep `--no-merge`.

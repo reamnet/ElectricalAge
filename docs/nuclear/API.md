@@ -1,6 +1,6 @@
 # Nuclear gameplay contracts
 
-Stage 01 supplies internal mod interfaces under `mods.eln.nuclear`. This package is outside the published EA API jar. Values for later machinery below are design constraints for implementation and testing.
+The expansion's interfaces live under `mods.eln.nuclear`, outside the published EA API jar. The early-stage sections preserve the original design. The shipped contracts are in the Stage 04, Stage 06 and Stage 07 sections below.
 
 ## Registered today
 
@@ -167,3 +167,5 @@ The registered equipment IDs are `eln:nuclear_dosimeter`, `eln:nuclear_protectiv
 - The vest occupies the chest slot. Only its equipped stack counts toward the existing tag-driven 6-point rating. It uses native equippable stack data. The current protection contract has no additional wear, custom packet or maintenance slot.
 - The locker is one floor-supported native block with one stored stack under its block entity. Its logical inventory has no fluid or power ports. It accepts only valid spent assemblies through manual and native item automation paths. Automated transfer uses the existing WorldlyContainer transaction adapter. Save, reload, break and extraction transfer or drop only the exact stored stack. Loaded identity guards menu validity and cached automation; a replacement at the same coordinates has its own inventory and witnesses.
 - A reduced or cleared fictional marker may keep its receipt as a tombstone so the same failed identity cannot recreate that marker. Gameplay removal, if implemented, is a loaded-only server action; receipt retention is part of the saved-data contract.
+
+Stage 08 adds no registry IDs, packet identifiers or save fields. The loaded plant fixtures exercise the existing interfaces and leave the ownership and persistence contracts above in place.
