@@ -42,6 +42,7 @@ public final class CableCases {
         cases.add(new mods.eln.node.voxel.AwgNativeSlabCase());
         cases.add(new mods.eln.node.voxel.AwgNativeLengthCase());
         cases.add(new mods.eln.node.voxel.AwgSharedProfileCase());
+        cases.add(new mods.eln.node.voxel.AwgSharedBundleCase());
         cases.add(new mods.eln.node.voxel.AwgSpoolCompatibilityCase());
         cases.add(new mods.eln.node.voxel.AwgNativeDecorCase());
         cases.add(new mods.eln.node.voxel.AwgNativeDecorCase(true));

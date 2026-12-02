@@ -14,7 +14,10 @@ import mods.eln.sim.process.destruct.IBurnable;
 import mods.eln.sim.process.destruct.ThermalLoadWatchDog;
 import mods.eln.sim.process.destruct.VoltageStateWatchDog;
 import mods.eln.sim.process.heater.ElectricalLoadHeatThermalLoad;
+import mods.eln.sixnode.electricalcable.CableBundleLoad;
+import mods.eln.sixnode.electricalcable.CableConnections;
 import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -48,6 +51,20 @@ final class CableNet {
         this.node = node;
     }
 
+    /** A bundle's default load carries the core identities to the ordinary connection code. */
+    private static final class BundleLoad extends ElectricalLoad implements CableBundleLoad {
+        private final int[] colors;
+        private final ElectricalLoad[] cores;
+
+        BundleLoad(int[] colors, ElectricalLoad[] cores) {
+            this.colors = colors;
+            this.cores = cores;
+        }
+
+        @Override public int[] coreColors() { return colors; }
+        @Override public ElectricalLoad[] coreLoads() { return cores; }
+    }
+
     /** One conductor: pieces of one tier on one face, joined. */
     final class Conductor implements IBurnable {
         final List<CablePart> parts = new ArrayList<>();
@@ -57,8 +74,9 @@ final class CableNet {
         final int tier, face;
         /** A power cable's spec (null otherwise). */
         final CableSpec spec;
-        /** Null for a thermal cable. */
+        /** Default electrical core. Null for thermal and field-bus cables. */
         final ElectricalLoad load;
+        final ElectricalLoad[] loads;
         ThermalLoad thermal;
         final List<IProcess> slow = new ArrayList<>(), thermalSlow = new ArrayList<>();
         /** A thermal cable's glow (Incandescence): its look in 25 K steps (published) and its block light. */
@@ -73,7 +91,19 @@ final class CableNet {
             this.td = CablePart.TIERS[tier].thermalDescriptor();
             this.bus = CablePart.TIERS[tier].bus();
             this.port = bus ? new mods.eln.bus.BusPort() : null;
-            this.load = td != null || bus ? null : new ElectricalLoad();
+            if (td != null || bus) {
+                load = null;
+                loads = new ElectricalLoad[0];
+            } else if (d instanceof UtilityCableDescriptor wire && !wire.getActsAsSingleConductor()) {
+                int[] colors = wire.getColorPalettes()[0].getConductorColors();
+                int primary = CableConnections.INSTANCE.defaultCore(colors);
+                loads = new ElectricalLoad[colors.length];
+                load = new BundleLoad(colors, loads);
+                for (int i = 0; i < loads.length; i++) loads[i] = i == primary ? load : new ElectricalLoad();
+            } else {
+                load = new ElectricalLoad();
+                loads = new ElectricalLoad[]{load};
+            }
         }
 
         /** A field bus conductor: no load of any kind; its bus is found by mods.eln.bus.BusNet through its port. */
@@ -103,11 +133,16 @@ final class CableNet {
                 makeThermal(s);
                 return;
             }
-            load.setCanBeSimplifiedByLine(true);
-            d.applyTo(load, s);
-            // (save() gives every piece its conductor's state; a piece added since starts from the first's)
-            double u = parts.get(0).u, t = parts.get(0).t;
-            load.state = u;
+            // Every saved piece holds its conductor's electrical and thermal state.
+            CablePart saved = parts.getFirst();
+            double t = saved.t;
+            for (int i = 0; i < loads.length; i++) {
+                ElectricalLoad core = loads[i];
+                core.setCanBeSimplifiedByLine(true);
+                d.applyTo(core, s);
+                core.state = saved.coreVoltages != null && saved.coreVoltages.length == loads.length
+                    ? saved.coreVoltages[i] : core == load ? saved.u : 0;
+            }
             if (face < 0) return;   // (a knuckle: no watchdogs, its neighbours' see the same voltage)
             Failure failure = new Failure(this, node, node.coordonate, "cable " + d.name).cable();
             ThermalLoadWatchDog tw = null;
@@ -129,19 +164,23 @@ final class CableNet {
                 }
                 thermal.setAsSlow();
                 thermal.Tc = t;
-                thermalSlow.add(new ElectricalLoadHeatThermalLoad(load, thermal));
+                for (ElectricalLoad core : loads) thermalSlow.add(new ElectricalLoadHeatThermalLoad(core, thermal));
                 tw = new ThermalLoadWatchDog();
                 tw.set(thermal).setLimit(d.thermalWarmLimit, d.thermalCoolLimit).set(failure);
                 watchdogs.add(tw);
             }
-            VoltageStateWatchDog vw = new VoltageStateWatchDog();
-            vw.set(load).setUMaxMin(d.electricalNominalVoltage).set(failure);
-            watchdogs.add(vw);
-            // both in one slow process (Baughn: keep per-block processes cheap)
+            var voltage = new VoltageStateWatchDog[loads.length];
+            for (int i = 0; i < loads.length; i++) {
+                var vw = new VoltageStateWatchDog();
+                vw.set(loads[i]).setUMaxMin(d.electricalNominalVoltage).set(failure);
+                voltage[i] = vw;
+                watchdogs.add(vw);
+            }
+            // One slow process per conductor, including its cores.
             ThermalLoadWatchDog t0 = tw;
             slow.add(time -> {
                 if (t0 != null) t0.process(time);
-                vw.process(time);
+                for (var vw : voltage) vw.process(time);
             });
         }
 
@@ -281,7 +320,7 @@ final class CableNet {
                         }
                 if (!any) continue;
                 if (a.isBurntNow() || b.isBurntNow()) continue;
-                if (a.load != null && b.load != null) internalE.add(new ElectricalConnection(a.load, b.load));
+                internalE.addAll(CableConnections.create(a.load, a.mask(), b.load, b.mask()));
                 if (a.thermal != null && b.thermal != null) internalT.add(new ThermalConnection(a.thermal, b.thermal));
                 if (a.port != null && b.port != null) internalB.add(new mods.eln.bus.BusPort[]{a.port, b.port});
             }
@@ -321,7 +360,7 @@ final class CableNet {
             if (!NodeBase.compareConnectionMask(a.mask(), b.mask())) continue;
             int ia = conductors.indexOf(a), ib = conductors.indexOf(b);
             if (!done.add((long) Math.min(ia, ib) << 32 | Math.max(ia, ib))) continue;
-            if (a.load != null && b.load != null) internalE.add(new ElectricalConnection(a.load, b.load));
+            internalE.addAll(CableConnections.create(a.load, a.mask(), b.load, b.mask()));
             if (a.thermal != null && b.thermal != null) internalT.add(new ThermalConnection(a.thermal, b.thermal));
             if (a.port != null && b.port != null) internalB.add(new mods.eln.bus.BusPort[]{a.port, b.port});
         }
@@ -374,7 +413,7 @@ final class CableNet {
         double ambient = mods.eln.sim.Ambient.relative(node.coordonate);
         for (Conductor k : live()) {
             if (k.thermal != null) k.thermal.ambient = ambient;
-            if (k.load != null) Eln.simulator.addElectricalLoad(k.load);
+            for (ElectricalLoad core : k.loads) Eln.simulator.addElectricalLoad(core);
             if (k.thermal != null) Eln.simulator.addThermalLoad(k.thermal);
             for (IProcess p : k.slow) Eln.simulator.addSlowProcess(p);
             for (IProcess p : k.thermalSlow) Eln.simulator.addThermalSlowProcess(p);
@@ -399,7 +438,7 @@ final class CableNet {
             for (IProcess p : k.slow) Eln.simulator.removeSlowProcess(p);
             for (IProcess p : k.thermalSlow) Eln.simulator.removeThermalSlowProcess(p);
             if (k.thermal != null) Eln.simulator.removeThermalLoad(k.thermal);
-            if (k.load != null) Eln.simulator.removeElectricalLoad(k.load);
+            for (ElectricalLoad core : k.loads) Eln.simulator.removeElectricalLoad(core);
         }
     }
 
@@ -409,6 +448,7 @@ final class CableNet {
             if (!k.valid() || k.isBurntNow()) continue;
             for (CablePart p : k.parts) {
                 p.u = k.load == null ? 0 : k.load.state;
+                p.coreVoltages = k.loads.length > 1 ? java.util.Arrays.stream(k.loads).mapToDouble(core -> core.state).toArray() : null;
                 if (k.thermal != null) p.t = k.thermal.Tc;
             }
         }

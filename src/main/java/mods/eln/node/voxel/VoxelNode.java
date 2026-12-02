@@ -3034,18 +3034,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             v.setNeedPublish(true);
             return;
         }
-        mods.eln.sim.ElectricalConnection e = null;
+        var electrical = mods.eln.sixnode.electricalcable.CableConnections.create(k.load, k.mask(), kt.load, kt.mask());
         mods.eln.sim.ThermalConnection t = null;
-        if (k.load != null && kt.load != null) {
-            e = new mods.eln.sim.ElectricalConnection(k.load, kt.load);
-            Eln.simulator.addElectricalComponent(e);
-        }
         if (k.thermal != null && kt.thermal != null) {
             t = new mods.eln.sim.ThermalConnection(k.thermal, kt.thermal);
             Eln.simulator.addThermalConnection(t);
         }
-        if (e == null && t == null && !always) return;   // (touching bodies with nothing in common: as connectTouching)
-        var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, v, dir.getInverse(), LRDU.Up, e, t);
+        if (electrical.isEmpty() && t == null && !always) return;   // (touching bodies with nothing in common)
+        var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, v, dir.getInverse(), LRDU.Up, null, t);
+        for (var e : electrical) {
+            Eln.simulator.addElectricalComponent(e);
+            c.addElectricalConnection(e);
+        }
         nodeConnectionList.add(c);
         v.nodeConnectionList.add(c);
         v.setNeedPublish(true);
@@ -3812,7 +3812,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (var e : elementLinksE) out.accept(new Object[]{'E', e.a(), e.b()});
         for (var t : elementLinksT) out.accept(new Object[]{'T', t.L1, t.L2});
         for (var c : nodeConnectionList) {
-            if (c.electrical() != null) out.accept(new Object[]{'E', c.electrical().a(), c.electrical().b()});
+            c.forEachElectrical(e -> out.accept(new Object[]{'E', e.a(), e.b()}));
             if (c.thermal() != null) out.accept(new Object[]{'T', c.thermal().L1, c.thermal().L2});
         }
         for (CableNet.Conductor k : cables.live())
@@ -3828,7 +3828,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (CablePart c : k.parts) ids.add(c.id);
             java.util.Collections.sort(ids);
             String n = at + ids;
-            if (k.load != null) m.put(k.load, n + ".E");
+            for (int i = 0; i < k.loads.length; i++) {
+                m.put(k.loads[i], n + ".E" + (k.loads.length > 1 ? i : ""));
+            }
             if (k.thermal != null) m.put(k.thermal, n + ".T");
             if (k.port != null) m.put(k.port, n + ".B");
         }
@@ -3845,7 +3847,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (var e : elementLinksE) out.accept(new Object[]{'E', e.a(), e.b(), "element"});
         for (var t : elementLinksT) out.accept(new Object[]{'T', t.L1, t.L2, "element"});
         for (var c : nodeConnectionList) {
-            if (c.electrical() != null) out.accept(new Object[]{'E', c.electrical().a(), c.electrical().b(), "node"});
+            c.forEachElectrical(e -> out.accept(new Object[]{'E', e.a(), e.b(), "node"}));
             if (c.thermal() != null) out.accept(new Object[]{'T', c.thermal().L1, c.thermal().L2, "node"});
             if (c.electrical() == null && c.thermal() == null) out.accept(new Object[]{'N', "empty link to " + c.other(this).coordonate.x + "," + c.other(this).coordonate.y + "," + c.other(this).coordonate.z, "-", "node"});
         }
@@ -3936,6 +3938,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (var p : e.edgePins()) if (p.lrdu() == l && p.offset() == j[7])
             return mods.eln.transparentnode.cord.CordSupport.mask(e, p.load(), p.mask());
         return j[7] != 0 ? 0 : e.connectionMask(l);
+    }
+
+    int terminalElectricalMask(int[] j) {
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_FITTING) return maskElectricalGate;
+        if (kind == CableLinks.TERM_NEIGHBOUR && j.length >= 6 && j[4] == CableLinks.TERM_PIN) {
+            Direction d = Direction.fromInt(j[2]);
+            if (getNeighbor(d) instanceof mods.eln.node.FacePins pins)
+                for (var pin : pins.facePins(d.getInverse()))
+                    if (pin.lrdu().toInt() == j[3] && pin.leftward() == j[5]) return pin.mask();
+        }
+        return Math.max(0, terminalMask(j));
     }
 
     Object[] terminal(int[] j) {

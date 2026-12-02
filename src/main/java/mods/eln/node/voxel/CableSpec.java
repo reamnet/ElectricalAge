@@ -23,14 +23,13 @@ public record CableSpec(int mm2, int colour, UtilityCableDescriptor utility) {
     }
 
     public static CableSpec utility(UtilityCableDescriptor wire) {
-        if (!wire.getActsAsSingleConductor() || wire.getMelted())
-            throw new IllegalArgumentException("Expected an intact single-conductor utility wire");
+        if (!wire.getUsesVoxelRouting()) throw new IllegalArgumentException("Expected a voxel utility cable profile");
         return new CableSpec(0, BLACK, wire);
     }
 
     static CableSpec utilityById(int id) {
         if (Eln.sixNodeItem.getDescriptor(id) instanceof UtilityCableDescriptor wire
-            && wire.getActsAsSingleConductor() && !wire.getMelted()) return utility(wire);
+            && wire.getUsesVoxelRouting()) return utility(wire);
         return null;
     }
 

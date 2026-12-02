@@ -37,20 +37,24 @@ public final class AwgWireLength {
     public static AwgWireLength purchase(UtilityCableDescriptor wire, ItemStack spool, int routeVoxels) {
         requireSingleConductor(wire);
         var length = new AwgWireLength(wire.parentItemDamage, routeVoxels, true);
-        if (spool.getCount() != 1 || !spool.is(wire.parentItem)) return null;
+        return debit(wire, spool, routeVoxels) ? length : null;
+    }
+
+    /** Native cable stock, measured in voxels of jacket even when it contains several cores. */
+    static boolean debit(UtilityCableDescriptor wire, ItemStack spool, int routeVoxels) {
+        if (routeVoxels <= 0 || spool.getCount() != 1 || !spool.is(wire.parentItem)) return false;
         var tag = ItemNbt.get(spool);
-        if (tag != null && tag.contains("utilityLengthMeters") && !(tag.get("utilityLengthMeters") instanceof NumericTag)) {
-            return null;
-        }
+        if (tag != null && tag.contains("utilityLengthMeters") && !(tag.get("utilityLengthMeters") instanceof NumericTag))
+            return false;
 
         double before = wire.getRemainingLengthMeters(spool);
-        double cost = length.physicalMeters();
+        double cost = routeVoxels / VOXELS_PER_METER;
         double after = before - cost;
         // A corrupt huge spool can be too coarse to represent the debit. Reject it rather than mint wire.
-        if (after < 0 || before - after != cost) return null;
+        if (after < 0 || before - after != cost) return false;
         wire.setRemainingLengthMeters(spool, after);
         if (after == 0) spool.shrink(1);
-        return length;
+        return true;
     }
 
     private static void requireSingleConductor(UtilityCableDescriptor wire) {

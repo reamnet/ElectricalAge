@@ -106,7 +106,7 @@ public interface KitSupply {
                 return stack.getCount() == 1 ? (int) Math.floor(wire.getRemainingLengthMeters(stack) * 16) : 0;
             }
             public void take(int len) {
-                if (AwgWireLength.purchase(wire, stack, len) == null)
+                if (!AwgWireLength.debit(wire, stack, len))
                     throw new IllegalStateException("The spool cannot pay for this route");
             }
             public UtilityCableDescriptor wire() { return wire; }
@@ -142,9 +142,10 @@ public interface KitSupply {
         if (s.getItem() instanceof CableKitItem || s.getItem() instanceof PipeKitItem || s.getItem() instanceof TrackKitItem) return of(s);
         if (s.getItem() instanceof mods.eln.node.six.SixNodeItem item
             && item.descriptor instanceof UtilityCableDescriptor wire
-            && AwgCablePart.supportsSpool(wire)) {
+            && wire.getUsesVoxelRouting()) {
             var plan = RoutePlacer.plan(p.getUUID());
-            return utility(s, wire, plan != null && plan.kind instanceof AwgRouteSpec ? null : CableSpec.utility(wire));
+            return utility(s, wire, plan != null && plan.kind instanceof AwgRouteSpec && AwgCablePart.supportsSpool(wire)
+                ? null : CableSpec.utility(wire));
         }
         if (s.getItem() instanceof ToolbagItem) return ToolbagItem.supply(s);
         return null;

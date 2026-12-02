@@ -27,9 +27,12 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 Blocks: `voxel_node`, `voxel_node_wooden_fence`, `voxel_node_fence`, `voxel_node_wall` (fence/wall variants carry the
 vanilla tags so neighbours join an imitated fence), one BE type `voxel_node` (`registry/ElnRegistry.java`).
 
-## Single-conductor utility spools
+## Utility spools
 
-Copper and aluminum utility spools use the same voxel placement, preview, and topology as cable kits. Use a spool on a
+Copper and aluminum single-conductor spools and the AWG-labelled multicore spools use the same voxel placement,
+preview, and topology as cable kits. A multicore jacket pays once for the routed length. Its cores match by color,
+and a single-wire terminal takes the matching or default core. Dedicated service and overhead bundles keep their
+existing terminal interfaces. Use a spool on a
 support or terminal to start a route. Add waypoints on supports, finish at a terminal or cable, or use the last waypoint
 again to finish there. Sneak-use undoes a waypoint or cancels. Stock is measured in meters and charged along the
 centerline. Breaking a paid piece returns its original spool type and owned length. A knuckle or a corner fill adds no

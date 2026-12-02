@@ -227,6 +227,7 @@ public final class CablePart extends VoxelPart {
         id = c.id;
         burnt = c.burnt;
         paid = c.paid;
+        coreVoltages = c.coreVoltages;
         hang = c.hang;
         hang2 = c.hang2;
         byConverter = c.byConverter;
@@ -260,6 +261,7 @@ public final class CablePart extends VoxelPart {
     public boolean byConverter;
     /** Saved state (server): voltage and temperature, restored into its conductor. */
     public double u, t;
+    double[] coreVoltages;
 
     /** A piece of its tier's preset spec (power tiers). */
     public CablePart(int tier, int face, int[] points) {
@@ -551,6 +553,8 @@ public final class CablePart extends VoxelPart {
         if (hang2 != null) tag.putIntArray("hang2", hang2);
         writeJoints(tag, true);
         tag.putDouble("u", u);
+        if (coreVoltages != null)
+            tag.putLongArray("coreVoltages", java.util.Arrays.stream(coreVoltages).mapToLong(Double::doubleToLongBits).toArray());
         tag.putDouble("t", t);
     }
 
@@ -600,6 +604,9 @@ public final class CablePart extends VoxelPart {
             for (int i = 0; i < l.size(); i++) l.getIntArray(i).filter(a -> a.length >= 2).ifPresent(a -> p.joints.add(a));
         });
         p.u = tag.getDoubleOr("u", 0);
+        if (p.spec != null && p.spec.utility() != null && !p.spec.utility().getActsAsSingleConductor())
+            tag.getLongArray("coreVoltages").filter(bits -> bits.length == p.spec.utility().getConductorCount())
+                .ifPresent(bits -> p.coreVoltages = java.util.Arrays.stream(bits).mapToDouble(Double::longBitsToDouble).toArray());
         p.t = tag.getDoubleOr("t", 0);
         return p;
     }

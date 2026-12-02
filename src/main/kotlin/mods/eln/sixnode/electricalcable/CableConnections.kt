@@ -7,7 +7,16 @@ import mods.eln.sim.nbt.NbtElectricalLoad
 
 /** The default load carries its bundle identity through every native connection path, including voxel pins.
  * Only topology construction expands cores; no world searches or routing work occurs during a solve. */
-class UtilityConductorLoad(val cable: UtilityCableElement,index: Int): NbtElectricalLoad("conductor$index")
+interface CableBundleLoad {
+    fun coreColors(): IntArray
+    fun coreLoads(): Array<out ElectricalLoad>
+}
+
+class UtilityConductorLoad(private val cable: UtilityCableElement,index: Int):
+    NbtElectricalLoad("conductor$index"), CableBundleLoad {
+    override fun coreColors()=cable.activeColors()
+    override fun coreLoads()=cable.conductorLoads
+}
 
 class GroundTerminalLoad: NbtElectricalLoad("electricalLoad")
 
@@ -26,20 +35,32 @@ object CableConnections {
         return if(a!=null) selected(a,maskB).takeIf { it>=0 }?.let { listOf(CorePair(it,0)) } ?: emptyList()
             else selected(b!!,maskA).takeIf { it>=0 }?.let { listOf(CorePair(0,it)) } ?: emptyList()
     }
-    @JvmStatic fun create(a: ElectricalLoad?,maskA: Int,b: ElectricalLoad?,maskB: Int): List<ElectricalConnection> {
-        if(a==null || b==null)return emptyList()
-        val ca=(a as? UtilityConductorLoad)?.cable?.takeUnless { it.descriptor.actsAsSingleConductor }
-        val cb=(b as? UtilityConductorLoad)?.cable?.takeUnless { it.descriptor.actsAsSingleConductor }
-        // A bare ground terminal must not silently ground a hot when this bundle has no protective core.
-        if(ca!=null && b is GroundTerminalLoad && maskB and (NodeBase.maskColorCareData or NodeBase.maskColorData)==0 && ca.activeColors().none(::ground))return emptyList()
-        if(cb!=null && a is GroundTerminalLoad && maskA and (NodeBase.maskColorCareData or NodeBase.maskColorData)==0 && cb.activeColors().none(::ground))return emptyList()
-        fun groundMask(c: UtilityCableElement?,peer: ElectricalLoad,mask: Int): Int {
-            if(c==null || peer !is GroundTerminalLoad || mask and (NodeBase.maskColorCareData or NodeBase.maskColorData)!=0)return mask
-            val color=c.activeColors().firstOrNull(::ground) ?: return mask
-            return (1 shl NodeBase.maskColorCareShift) or (color shl NodeBase.maskColorShift)
+    data class Ends(val a: ElectricalLoad, val b: ElectricalLoad)
+
+    @JvmStatic fun create(a: ElectricalLoad?, maskA: Int, b: ElectricalLoad?, maskB: Int): List<ElectricalConnection> =
+        ends(a, maskA, b, maskB).map { ElectricalConnection(it.a, it.b) }
+
+    /** Resolve the same core pairs for connection construction and stored-joint verification. */
+    @JvmStatic fun ends(a: ElectricalLoad?, maskA: Int, b: ElectricalLoad?, maskB: Int): List<Ends> {
+        if (a == null || b == null) return emptyList()
+        val ca = (a as? CableBundleLoad)?.takeIf { it.coreLoads().size > 1 }
+        val cb = (b as? CableBundleLoad)?.takeIf { it.coreLoads().size > 1 }
+        val colorsA = ca?.coreColors()
+        val colorsB = cb?.coreColors()
+        if (unmatchedGround(colorsA, b, maskB) || unmatchedGround(colorsB, a, maskA)) return emptyList()
+        return route(colorsA, groundMask(colorsB, a, maskA), colorsB, groundMask(colorsA, b, maskB)).map { pair ->
+            Ends(ca?.coreLoads()?.get(pair.a) ?: a, cb?.coreLoads()?.get(pair.b) ?: b)
         }
-        return route(ca?.activeColors(),groundMask(cb,a,maskA),cb?.activeColors(),groundMask(ca,b,maskB)).map { pair->
-            ElectricalConnection(ca?.conductorLoads?.get(pair.a) ?: a,cb?.conductorLoads?.get(pair.b) ?: b)
-        }
+    }
+
+    private val COLOR_BITS = NodeBase.maskColorCareData or NodeBase.maskColorData
+
+    private fun unmatchedGround(colors: IntArray?, peer: ElectricalLoad, mask: Int) =
+        colors != null && peer is GroundTerminalLoad && mask and COLOR_BITS == 0 && colors.none(::ground)
+
+    private fun groundMask(colors: IntArray?, peer: ElectricalLoad, mask: Int): Int {
+        if (colors == null || peer !is GroundTerminalLoad || mask and COLOR_BITS != 0) return mask
+        val color = colors.firstOrNull(::ground) ?: return mask
+        return (1 shl NodeBase.maskColorCareShift) or (color shl NodeBase.maskColorShift)
     }
 }

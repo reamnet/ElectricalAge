@@ -1,8 +1,8 @@
 package mods.eln.node.six;
 
 import mods.eln.node.NodeManager;
-import mods.eln.node.voxel.AwgCablePart;
 import mods.eln.node.voxel.CablePlacer;
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 import mods.eln.node.voxel.KitSupply;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,7 +44,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
                                 java.util.function.Consumer<net.minecraft.network.chat.Component> out, net.minecraft.world.item.TooltipFlag flag) {
         super.appendHoverText(stack, context, display, out, flag);
-        if (AwgCablePart.supportsSpool(descriptor)) {
+        if (descriptor instanceof UtilityCableDescriptor wire && wire.getUsesVoxelRouting()) {
             out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Use to route cable. Use the last waypoint again to place.")));
             out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Sneak-use to undo or cancel.")));
         }
@@ -52,7 +52,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
 
     @Override
     public InteractionResult use(Level level, Player player, net.minecraft.world.InteractionHand hand) {
-        if (player.isShiftKeyDown() && AwgCablePart.supportsSpool(descriptor)
+        if (player.isShiftKeyDown() && (descriptor instanceof UtilityCableDescriptor wire && wire.getUsesVoxelRouting())
             && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer server
             && CablePlacer.undo(server)) return InteractionResult.SUCCESS;
         return super.use(level, player, hand);
@@ -61,7 +61,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Level world = ctx.getLevel();
-        if (AwgCablePart.supportsSpool(descriptor)) {
+        if (descriptor instanceof UtilityCableDescriptor wire && wire.getUsesVoxelRouting()) {
             if (ctx.getHand() != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             if (world instanceof ServerLevel level && ctx.getPlayer() instanceof ServerPlayer player) {

@@ -1,5 +1,8 @@
 package mods.eln.node.voxel;
 
+import mods.eln.sim.ElectricalLoad;
+import mods.eln.sixnode.electricalcable.CableConnections;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -84,7 +87,11 @@ public final class CableVerify {
             for (CableNet.Conductor k : n.conductors()) {
                 if (!k.valid() || k.isBurntNow()) continue;
                 String name = n.coordonate.x + "," + n.coordonate.y + "," + n.coordonate.z + " " + describe(k);
-                for (Object o : new Object[]{k.load, k.thermal, k.port}) {
+                for (int i = 0; i < k.loads.length; i++) {
+                    label.put(k.loads[i], name + (k.loads.length > 1 ? " core " + (i + 1) : ""));
+                    if (in.contains(n)) scoped.add(k.loads[i]);
+                }
+                for (Object o : new Object[]{k.thermal, k.port}) {
                     if (o == null) continue;
                     label.put(o, name);
                     if (in.contains(n)) scoped.add(o);
@@ -121,6 +128,7 @@ public final class CableVerify {
                 for (int[] j : c.joints) {
                     String where = n.coordonate.x + "," + n.coordonate.y + "," + n.coordonate.z + " piece " + c.id + " " + CableLinks.describe(j);
                     Object[] other;
+                    int otherMask;
                     String jkey;
                     int kind = CableLinks.kind(j);
                     if (kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH) {
@@ -138,6 +146,7 @@ public final class CableVerify {
                         if (tk == null || !tk.valid() || tk.isBurntNow()) continue;
                         if (tk == k) continue;   // (a joint inside a conductor: the group check)
                         other = new Object[]{tk.load, tk.thermal, tk.port};
+                        otherMask = tk.mask();
                         String a = ref(n, c, kind == CableLinks.TOUCH ? -1 : j[1]), b = ref(t, tc, kind == CableLinks.CONT ? j[6] : -1);
                         jkey = kind == CableLinks.SPLICE ? a + ">" + b : a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a;
                     } else {
@@ -147,15 +156,23 @@ public final class CableVerify {
                             continue;
                         }
                         if (!n.terminalMatches(k, j)) continue;   // (kinds that don't match: no link, as the build)
+                        otherMask = n.terminalElectricalMask(j);
                         jkey = ref(n, c, j[1]) + ">" + java.util.Arrays.toString(j);
                     }
-                    Object[] own = {k.load, k.thermal, k.port};
-                    char[] layers = {'E', 'T', 'B'};
-                    for (int i = 0; i < 3; i++) {
-                        if (own[i] == null || other[i] == null || own[i] == other[i]) continue;
-                        if (!scoped.contains(own[i]) && !scoped.contains(other[i])) continue;
-                        String ek = key(layers[i], own[i], other[i], ids);
-                        fromJoints.put(ek, text(layers[i], own[i], other[i], label) + "  (" + where + ")");
+                    for (var ends : CableConnections.ends(k.load, k.mask(), (ElectricalLoad) other[0], otherMask)) {
+                        if (ends.getA() == ends.getB() || !scoped.contains(ends.getA()) && !scoped.contains(ends.getB())) continue;
+                        String edge = key('E', ends.getA(), ends.getB(), ids);
+                        fromJoints.put(edge, text('E', ends.getA(), ends.getB(), label) + "  (" + where + ")");
+                        jointsPerEdge.computeIfAbsent(edge, x -> new HashSet<>()).add(jkey);
+                    }
+                    Object[] own = {k.thermal, k.port};
+                    char[] layers = {'T', 'B'};
+                    for (int i = 0; i < own.length; i++) {
+                        Object peer = other[i + 1];
+                        if (own[i] == null || peer == null || own[i] == peer) continue;
+                        if (!scoped.contains(own[i]) && !scoped.contains(peer)) continue;
+                        String ek = key(layers[i], own[i], peer, ids);
+                        fromJoints.put(ek, text(layers[i], own[i], peer, label) + "  (" + where + ")");
                         jointsPerEdge.computeIfAbsent(ek, x -> new HashSet<>()).add(jkey);
                     }
                 }

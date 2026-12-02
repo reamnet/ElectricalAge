@@ -75,7 +75,7 @@ final class AwgCatalogCase implements TestCase {
                 classes.keySet().equals(Set.of(3.309, 33.631)) && classes.values().stream().allMatch(ratings::equals)
                     && catalog.stream().allMatch(UtilityCableDescriptor::getInsulated), classes.toString());
         }
-        ctx.check("melted and multicore entries stay out of voxel placement",
+        ctx.check("legacy AWG geometry accepts only intact single-conductor spools",
             UtilityCables.INSTANCE.getAll().stream().filter(w -> w.getMelted() || !w.getActsAsSingleConductor())
                 .noneMatch(AwgCablePart::supportsSpool), "");
         ctx.source(Wp9aCases.SOURCE, ctx.at(0, 1, 1), 0.5);

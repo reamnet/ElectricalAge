@@ -23,6 +23,11 @@ public class NodeConnection {
         return EC;
     }
 
+    public void forEachElectrical(java.util.function.Consumer<ElectricalConnection> visit) {
+        if (EC != null) visit.accept(EC);
+        extra.forEach(visit);
+    }
+
     /** Its thermal link, or null. */
     public ThermalConnection thermal() {
         return TC;

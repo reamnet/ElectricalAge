@@ -234,6 +234,7 @@ public final class DevicePlacer {
         for (CablePart x : new CablePart[]{pa, pb})
             if (x != null) {
                 x.u = c.u;
+                x.coreVoltages = c.coreVoltages;
                 x.t = c.t;
             }
         return new Cut(seg.part, pa, pb, returned, true);
@@ -320,6 +321,7 @@ public final class DevicePlacer {
         CablePart t = new CablePart(c.tier, c.spec, c.face, q);
         if (!t.valid()) return null;
         t.u = c.u;
+        t.coreVoltages = c.coreVoltages;
         t.t = c.t;
         int returned;
         if (c.paid < 0) returned = c.length() - t.length();

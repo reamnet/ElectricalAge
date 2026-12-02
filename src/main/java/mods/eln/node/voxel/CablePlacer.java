@@ -1018,7 +1018,7 @@ public final class CablePlacer {
 
     /** The same, laid from a supply (a kit, or several taken as one); sneak: the click takes back a waypoint or cancels. */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, boolean sneak) {
-        if (!sneak && hit != null && kit != null && kit.wire() != null && kit.spec() != null && !active(player.getUUID())
+        if (!sneak && hit != null && kit != null && AwgCablePart.supportsSpool(kit.wire()) && kit.spec() != null && !active(player.getUUID())
             && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof VoxelNodeEntity entity
             && entity.getNode() instanceof VoxelNode node) {
             int part = node.aimed(VoxelNode.eyeOf(player), hit).part();
@@ -1083,7 +1083,7 @@ public final class CablePlacer {
             return true;
         }
         boolean utility = spec != null && spec.utility() != null;
-        if (!creative && utility && AwgWireLength.purchase(spec.utility(), kit.spool(), len) == null) {
+        if (!creative && utility && !AwgWireLength.debit(spec.utility(), kit.spool(), len)) {
             KitPreview.note(player, mods.eln.i18n.I18N.tr("The spool cannot pay for this repair"));
             return true;
         }
@@ -1271,7 +1271,7 @@ public final class CablePlacer {
             if (length <= 0 || pieces.stream().mapToInt(CableRouter.Piece::centerlineLength).sum() != length)
                 return mods.eln.i18n.I18N.tr("the route has an invalid length");
             for (int i = 0; i < cps.size(); i++) cps.get(i).paid = pieces.get(i).centerlineLength();
-            debit = () -> player.getMainHandItem() == spool && AwgWireLength.purchase(spec.utility(), spool, length) != null;
+            debit = () -> player.getMainHandItem() == spool && AwgWireLength.debit(spec.utility(), spool, length);
         }
         String err = Laying.layCable(level, at, parts, player, joins, debit);
         if (err != null) return err;
