@@ -79,8 +79,11 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual("class SampleTest { int original; }\n", (worktree / ADDED).read_text())
             self.assertIn("Use the checked test API.", command[-1])
             self.assertIn("+class SampleTest { int original; }", command[-1])
-            self.assertIn("Sample.java:5: error: cannot find symbol", command[-1])
-            self.assertIn("symbol: method missing()", command[-1])
+            if self.mode == "junit":
+                self.assertIn("AssertionFailedError at SampleTest.java:12", command[-1])
+            else:
+                self.assertIn("Sample.java:5: error: cannot find symbol", command[-1])
+                self.assertIn("symbol: method missing()", command[-1])
             self.assertIn('sandbox_workspace_write.network_access=false', command)
             self.assertIn("model_context_window=65536", command)
             self.write(worktree, TRACKED, "class Sample { int recovered; }\n")
@@ -102,6 +105,9 @@ class RunnerTests(unittest.TestCase):
         if not recovery:
             if self.mode == "dependency":
                 logfile.write_text("Could not resolve example:missing:1\n> Task :compileJava FAILED\n")
+                return 1
+            if self.mode == "junit":
+                logfile.write_text("org.opentest4j.AssertionFailedError at SampleTest.java:12\n")
                 return 1
             if self.mode == "check-timeout":
                 self.clock += 240
@@ -157,6 +163,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(2, rc)
         self.assertEqual("compiler", result["classification"])
         self.assertEqual(1, len(result["attempts"]))
+
+    def test_junit_failure_still_runs_the_dedicated_gate_before_recovery(self):
+        self.mode = "junit"
+        rc, result, _ = self.run_queue()
+        self.assertEqual(0, rc)
+        original, recovery = result["attempts"]
+        self.assertEqual("junit", original["classification"])
+        self.assertEqual("test-sample-gametest.log", original["logs"]["gametest"])
+        self.assertEqual("test-sample-recovery-gametest.log", recovery["logs"]["gametest"])
+        self.assertEqual([300, 300, 240, 100, 235, 175], [seconds for _, seconds, _ in self.calls])
 
     def test_an_eligible_recovery_failure_goes_to_hosted_review(self):
         self.mode = "double-failure"

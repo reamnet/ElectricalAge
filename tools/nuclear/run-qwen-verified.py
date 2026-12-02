@@ -346,8 +346,12 @@ def run_checks(task, worktree, env, logs, budget):
         for name in task["unit_tests"]:
             check += ["--tests", name]
     rc = budget.run("checks", check, worktree, env, logs["check"])
+    failure = None
     if rc:
-        raise gate_failure(logs["check"], "Gradle", rc)
+        failure = gate_failure(logs["check"], "Gradle", rc)
+        # A failing assertion leaves compiled classes available for the native gate.
+        if failure.classification != "junit":
+            raise failure
     cases = game_cases(task)
     if cases:
         init = worktree / "build" / "qwen-gametest-init.gradle"
@@ -356,12 +360,22 @@ def run_checks(task, worktree, env, logs, budget):
         command = ["./gradlew", "--offline", "--no-daemon", "--max-workers=2", "-I", str(init),
                    "runGameTestServer", "-PelnGameTests=" + ",".join(cases)]
         rc = budget.run("checks", command, worktree, env, logs["gametest"])
+        game_failure = None
         if rc:
-            raise gate_failure(logs["gametest"], "Dedicated GameTest", rc)
-        try:
-            verify_game_log(logs["gametest"], task)
-        except ValueError as exc:
-            raise AttemptFailure("gametest", str(exc), str(exc)) from exc
+            game_failure = gate_failure(logs["gametest"], "Dedicated GameTest", rc)
+        else:
+            try:
+                verify_game_log(logs["gametest"], task)
+            except ValueError as exc:
+                game_failure = AttemptFailure("gametest", str(exc), str(exc))
+        if game_failure is not None:
+            if failure is None:
+                raise game_failure
+            decisive = failure if game_failure.classification in RECOVERABLE else game_failure
+            raise AttemptFailure(decisive.classification, f"{failure}; {game_failure}",
+                                 f"{failure.diagnostics}\n{game_failure.diagnostics}")
+    if failure is not None:
+        raise failure
 
 
 def run_attempt(task, worktree, before, branch, root, suffix, prompt, command, env, budget):
