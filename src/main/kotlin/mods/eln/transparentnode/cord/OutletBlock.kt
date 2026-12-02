@@ -50,7 +50,7 @@ class OutletBlock(p: BlockBehaviour.Properties,val outlet: OutletDescriptor): Tr
     companion object {
         @JvmField val RECESSED=BooleanProperty.create("recessed")
         @JvmField val HORIZONTAL=BooleanProperty.create("horizontal")
-        @JvmField val FACING=BlockStateProperties.HORIZONTAL_FACING
+        @JvmField val FACING=BlockStateProperties.FACING
         fun box(front: Direction,horizontal: Boolean,strip: Boolean): AABB {
             val width=if(strip).40 else .17;val height=if(strip).22 else .31
             val w=if(horizontal)height else width;val h=if(horizontal)width else height

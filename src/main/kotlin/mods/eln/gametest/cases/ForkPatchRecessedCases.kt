@@ -29,7 +29,7 @@ import kotlin.math.abs
 /** Actual native wall transactions, original property restoration and real paid electrical paths. */
 object ForkPatchRecessedCases {
     private val fronts=listOf(Direction.XN,Direction.XP,Direction.ZN,Direction.ZP)
-    @JvmStatic fun cases(): List<TestCase> = fronts.map { Placement(it) } +
+    @JvmStatic fun cases(): List<TestCase> = Direction.values().map { Surface(it) } + fronts.map { Placement(it) } +
         fronts.flatMap { f -> listOf(false,true).flatMap { voxel -> listOf(false,true).map { order -> Wired(f,voxel,order) } } } +
         listOf(Cancelled(),Permission(),ReloadWall(),Settings(),Removal("survival"),Removal("creative"),Removal("physical"),Removal("explosion"),Removal("replacement"),Strip(),FrontConsumer(false),FrontConsumer(true),Light(),ForeignCancellation(),ForeignRemoval())
     private open class Base: TestCase {
@@ -43,10 +43,13 @@ object ForkPatchRecessedCases {
         fun wall()=Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.X)
         fun player(c: TestContext)=TransportTestPlayer(c.level(),GameProfile(UUID.nameUUIDFromBytes(id().toByteArray()),"wallTester")).also { it.setGameMode(net.minecraft.world.level.GameType.SURVIVAL) }
         fun item(lookup: Int=8002)=requireNotNull(Eln.transparentNodeItem.getDescriptor(lookup)).newItemStack()
-        fun use(c: TestContext,p: net.minecraft.world.entity.player.Player,front: Direction,lookup: Int=8002): net.minecraft.world.InteractionResult {
+        fun use(c: TestContext,p: net.minecraft.world.entity.player.Player,front: Direction,lookup: Int=8002,
+                legacy: Boolean=true): net.minecraft.world.InteractionResult {
             val held=item(lookup).apply { count=3 };ItemNbt.edit(held) { it.putString("unchanged","settings") };p.setItemInHand(InteractionHand.MAIN_HAND,held)
             val face=front.toEnumFacing();val pos=at(c)
-            return held.useOn(UseOnContext(p,InteractionHand.MAIN_HAND,BlockHitResult(Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.unitVec3i).scale(.5)),face,pos,false)))
+            val click=UseOnContext(p,InteractionHand.MAIN_HAND,BlockHitResult(Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.unitVec3i).scale(.5)),face,pos,false))
+            if (legacy) OutletWall.placeLegacyForTests(held.item as TransparentNodeItem,click)?.let { return it }
+            return held.useOn(click)
         }
         fun owner(c: TestContext)=((NodeManager.instance.getNodeFromCoordonate(Coordonate(at(c),c.level())) as? TransparentNode)?.element as? OutletElement) ?: error("No recessed outlet")
         fun place(c: TestContext,front: Direction=Direction.ZP,p: TransportTestPlayer=player(c)): OutletElement {
@@ -72,6 +75,68 @@ object ForkPatchRecessedCases {
             }finally { tile.clientDestroy() }
         }
     }
+    private class Surface(val front: Direction): Base() {
+        override fun id()="forkpatch_surface_outlet_${front.name.lowercase()}"
+        private lateinit var outlet: OutletElement
+        private lateinit var source: VoltageSource
+        private lateinit var load: Resistor
+        private fun position(c: TestContext)=at(c).relative(front.toEnumFacing())
+        private fun placed(c: TestContext)=(c.nodeAt(position(c)) as TransparentNode).element as OutletElement
+
+        override fun build(c: TestContext) {
+            val player=player(c)
+            val support=at(c)
+            val target=position(c)
+            c.level().setBlock(support,wall(),3)
+            check(use(c,player,front,legacy=false)==net.minecraft.world.InteractionResult.SUCCESS)
+            outlet=placed(c)
+            val state=c.level().getBlockState(target)
+            c.check("native placement keeps the supporting block and debits one outlet",c.level().getBlockState(support)==wall()
+                && player.mainHandItem.count==2 && !outlet.recessed && outlet.front==front
+                && state.getValue(OutletBlock.FACING)==front.toEnumFacing(),"")
+            val box=state.getCollisionShape(HostileView,target).bounds()
+            val outward=Vec3.atLowerCornerOf(front.toEnumFacing().unitVec3i)
+            val center=box.center.subtract(.5,.5,.5)
+            val plug=CordGeometry.world(front,CordGeometry.tip(0,false,false))
+            c.check("collision shape and cord exit point share the supporting face",
+                center.dot(outward)<-.35 && abs(plug.dot(outward)+.224)<1e-9 && box==state.getShape(HostileView,target).bounds(),"$box / $plug")
+            val edge=front.right()
+            val cablePos=target.relative(edge.toEnumFacing())
+            c.floor(cablePos.relative(front.inverse.toEnumFacing()))
+            val cable=c.placeSix(mods.eln.registry.ElnDeviceRegistry.meduimVoltageCableDescriptor.parentItemDamage,cablePos,front.inverse)
+                as mods.eln.sixnode.electricalcable.ElectricalCableElement
+            check(CableConverter.convert(cable.sixNode)==null)
+            val port=requireNotNull(c.voxelAt(cablePos)?.outletWallPort(front.inverse,edge.inverse))
+            source=VoltageSource("surface outlet feed",port.load(),null).setU(200.0)
+            load=Resistor(outlet.output,null).setR(40.0)
+            Eln.simulator.addElectricalComponent(source)
+            Eln.simulator.addElectricalComponent(load)
+        }
+
+        override fun measure(c: TestContext) {
+            try {
+                c.check("native electrical terminal powers the outlet",outlet.input.u in 195.0..200.0 && load.p>950,
+                    "${outlet.input.u} V / ${load.p} W")
+            } finally {
+                Eln.simulator.removeElectricalComponent(load);load.breakConnection()
+                Eln.simulator.removeElectricalComponent(source);source.breakConnection()
+            }
+            val original=outlet.anchor(0)
+            val reloaded=Reload.node(c.level(),position(c))
+            outlet=(reloaded.fresh as TransparentNode).element as OutletElement
+            c.check("reload retains the outlet and its rotated cord anchor",reloaded.tagsEqual()
+                && outlet.anchor(0)==original && CordAnchor.read(original.write())==original,"")
+            val before=drops(c,item())
+            c.level().destroyBlock(position(c),true)
+            c.check("breaking the outlet leaves the original support and returns one item",
+                c.level().getBlockState(at(c))==wall() && drops(c,item())==before+1,"")
+            check(use(c,player(c),front,legacy=false)==net.minecraft.world.InteractionResult.SUCCESS)
+            c.level().removeBlock(at(c),false)
+            c.check("removing the support detaches the outlet and returns it once",
+                c.level().isEmptyBlock(position(c)) && c.nodeAt(position(c))==null && drops(c,item())==before+2,"")
+        }
+    }
+
     private class Placement(val front: Direction): Base() {
         override fun id()="forkpatch_recessed_${front.name.lowercase()}_survival_properties_geometry"
         override fun measure(c: TestContext) {

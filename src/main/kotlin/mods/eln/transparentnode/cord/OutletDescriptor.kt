@@ -16,6 +16,7 @@ class OutletDescriptor(val rating: CordRating,val strip: Boolean=false): PowerCa
     val sockets get()=if(strip)6 else 2
     private val model=requireNotNull(Eln.obj.getObj(when { strip->"sixsocketpowerstrip";rating==CordRating.V240_30->"dryeroutlet30";rating.industrial->"industrialmachineoutlet";rating==CordRating.V120->"appliancewalloutlet";else->"walloutlet240" }))
     private val body=requireNotNull(model.getPart("Case"));private val black=requireNotNull(model.getPart("Black"));private val trim=requireNotNull(model.getPart("Trim"));private val top=model.getPart("TopSocket")
+    override fun permitsVerticalMount() = true
     override fun wallBox(front: Direction)=OutletBlock.box(front,false,strip)
     override fun hasItemDraw()=true
     override fun drawItem(entity: Boolean) {
@@ -26,7 +27,7 @@ class OutletDescriptor(val rating: CordRating,val strip: Boolean=false): PowerCa
         } finally { GL11.glPopMatrix() }
     }
     fun draw(front: Direction,horizontal: Boolean,occupied: Int) {
-        GL11.glPushMatrix();front.inverse.glRotateZnRef();if(horizontal)GL11.glRotatef(90f,0f,0f,1f)
+        GL11.glPushMatrix();CordGeometry.rotate(front);if(horizontal)GL11.glRotatef(90f,0f,0f,1f)
         GL11.glPushAttrib(0xFFFF)
         try {
             GL11.glDisable(GL11.GL_TEXTURE_2D);val c=if(rating.industrial)rating.color else floatArrayOf(.86f,.85f,.79f)

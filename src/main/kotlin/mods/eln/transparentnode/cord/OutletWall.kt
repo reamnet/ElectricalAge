@@ -15,8 +15,8 @@ import net.minecraft.world.level.block.state.BlockState
 object OutletWall {
     @JvmStatic fun eligible(state: BlockState)=state.isSolidRender && !state.hasBlockEntity() && state.fluidState.isEmpty
 
-    /** Null means ordinary surface placement; a rejected recessed transaction must not fall through. */
-    @JvmStatic fun use(item: TransparentNodeItem,context: UseOnContext): InteractionResult? {
+    /** Builds the historical placed format for compatibility fixtures. */
+    @JvmStatic fun placeLegacyForTests(item: TransparentNodeItem,context: UseOnContext): InteractionResult? {
         val desc=item.descriptor as? OutletDescriptor ?: return null
         val world=context.level;val at=context.clickedPos;val wall=world.getBlockState(at)
         if(desc.strip || context.clickedFace.axis==net.minecraft.core.Direction.Axis.Y || !eligible(wall))return null

@@ -17,8 +17,10 @@ open class PowerCabinetDescriptor(name: String, element: Class<*>, render: Class
     override fun getFrontType() = if (wallMounted) TransparentNode.FrontType.BlockSideInv else super.getFrontType()
     override fun mustHaveFloor() = !wallMounted
     override fun mustHaveWallFrontInverse() = wallMounted
+    protected open fun permitsVerticalMount() = false
+
     override fun checkCanPlace(coord: Coordonate?, front: Direction): String? {
-        if (wallMounted && front.isY) return tr("Place this cabinet against a vertical wall")
+        if (wallMounted && front.isY && !permitsVerticalMount()) return tr("Place this cabinet against a vertical wall")
         return super.checkCanPlace(coord, front)
     }
     fun connectionPlane(front: Direction) = if (wallMounted) front.inverse else Direction.YN

@@ -25,12 +25,12 @@ data class CordAnchor(val dimension: Int,val pos: BlockPos,val id: UUID,val fron
             val id=CordNbt.uuid(t,"outletId") ?: return null
             val rating=CordRating.read(t.getStringOr("rating","")) ?: return null
             val front=Direction.fromInt(t.getIntOr("facing",-1)) ?: return null
-            if(front==Direction.YN || front==Direction.YP)return null
             val slot=t.getIntOr("socket",-1);if(slot !in 0..5 || !t.contains("position") || !t.contains("dimension"))return null
             val pos=t.getLongOr("position",Long.MIN_VALUE);val dim=t.getIntOr("dimension",Int.MIN_VALUE)
             if(pos==Long.MIN_VALUE || dim==Int.MIN_VALUE)return null
             val strip=t.getBooleanOr("strip",false);val recessed=t.getBooleanOr("recessed",false)
             val cabinet=t.getBooleanOr("cabinet",false)
+            if (front.isY && (recessed || cabinet)) return null
             if(strip && recessed || cabinet && (strip || recessed || t.getBooleanOr("horizontal",false) || rating !in setOf(CordRating.V120,CordRating.V240)) || slot>=if(cabinet)4 else if(strip)6 else 2)return null
             return CordAnchor(dim,BlockPos.of(pos),id,front,rating,slot,t.getBooleanOr("horizontal",false),strip,recessed,cabinet)
         }

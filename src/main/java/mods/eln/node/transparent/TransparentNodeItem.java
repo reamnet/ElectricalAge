@@ -38,8 +38,6 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         if (descriptor instanceof mods.eln.transparentnode.festive.FairyLightsDescriptor) return mods.eln.transparentnode.festive.FairyLightPlacement.INSTANCE.use(this,ctx);
-        var recessed = mods.eln.transparentnode.cord.OutletWall.use(this, ctx);
-        if (recessed != null) return recessed;
         Level world = ctx.getLevel();
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
