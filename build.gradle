@@ -252,6 +252,8 @@ tasks.named('jar') {
     from sourceSets.api.output
     from sourceSets.apiTestkit.output
     from sourceSets.fluidcore.output
+    from('LICENSE.md') { into 'META-INF' }
+    from('licenses') { into 'META-INF/licenses' }
 }
 
 def apiJars = [api: 'eln-api', apiTestkit: 'eln-api-testkit'].collectEntries { setName, artifact ->

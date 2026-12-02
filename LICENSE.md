@@ -1,5 +1,7 @@
 # License
 
-The source code of this mod is licensed under the LGPL V3.0 licence. See http://www.gnu.org/copyleft/lesser.html for more informations.
+The source code is licensed under the GNU Lesser General Public License, version 3. The LGPL and the GNU General Public License it incorporates are in `licenses/` in the source tree and `META-INF/licenses/` in the mod JAR.
 
-All graphics and 3D models are licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported License. To view a copy of this license, visit http://creativecommons.org/licenses/by-nc-sa/3.0/.
+The project's graphics and 3D models are licensed under [Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-nc-sa/3.0/). Attribute Electrical Age to Dolu1990 and the Electrical Age contributors, and the 26.x port to tsugumi-lab and the port contributors. The [port source repository](https://github.com/reamnet/ElectricalAge) records changes and contributor history.
+
+Third-party material retains its own notices. The ProjectE notice is in `assets/eln/licenses/ProjectE.txt`. Bundled libraries retain the notices in their individual JARs.
