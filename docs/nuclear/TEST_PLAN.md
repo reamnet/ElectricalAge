@@ -55,6 +55,13 @@ Prefer the existing `TestCase` and fixture hooks from `ElnGameTests`, `OreDropCa
 - Run `nuclear_reactor_turbine_load` for an initially cold existing steam turbine, an EA pipe route from the placed reactor and a 48 V heater. Compare positive measured steam output, turbine consumption, generated power and heater temperature against the dry baseline.
 - Record the two clients' native F2 views and distinguish actual menu, inventory and remote interactions from server-side tests. Keep visual defects with Terra and compare dedicated regression failure identities with the Stage 04Q baseline.
 
+## Stage 06 and Stage 07
+
+- Run the exact clean production archive in the dedicated nuclear selection and the full dedicated suite. Exercise both hazard switches off, both on, and each individually off. Record the active configuration from the checks and compare the three historical failures by assertion and affected item.
+- With two native clients on the matching archive, produce distinct nonzero server exposure values by ordinary sampling. Verify each owner receives their own value and an independently tracked peer receives no attachment. Save, reconnect and restart the dedicated world, then compare points. Check a player entity replacement such as death and respawn. Verify the first marker receipt and bounded radius across reload and repeated failure of the same identity. Use the native passive-read and eviction fixture for unloaded checks.
+- Run the fresh manual turbine-to-load check independently of the fixture. Use ordinary item placement, bucket loading, native pipe-kit clicks and linked control. Record the cold baseline and post-start steam, turbine electrical output and load temperature.
+- After candidate and art delivery, run the [Stage 07 integration checks](STAGE07_INTEGRATION.md) on the exact JAR. Include both client GUI scales and legacy saves, wrong and overfull stacks, stale automation and menu paths, native rollback, reload and break, and two-player arbitration. Regenerate English and recheck registry, recipe and acquisition baselines.
+
 ## Local candidate recovery
 
 `tools/nuclear/run-qwen-verified.py` still accepts committed version-2 manifests. A manifest with no `base_commit` starts worktrees at the supplied `--base` revision. A manifest may pin the same full `base_commit` in every task. The pin must be an ancestor of the commit containing the manifest. The runner creates independent candidate branches by default. Existing invocations can keep `--no-merge`.

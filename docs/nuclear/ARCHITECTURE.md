@@ -61,3 +61,5 @@ The controller, linked console and annunciator now use Terra's CAD assets and pu
 The reactor work ledger retains ownership of its lifecycle. The hazard adapter samples that loaded owner and records only the actual transition to FAILED. Online player points use a NeoForge player attachment with versioned NBT and owner-only sync. The level's native saved-data record stores each failure receipt and local marker together. Both sampled regions and marker creation use loaded-only lookups. Server settings bound the sample rate, score and radius.
 
 Stage 07 equipment adapters use those contracts for the detector, equipped protection and a one-slot waste locker. The player-facing items and locker art follow their own handoff. Existing reactor meshes, controls and recipes continue to use the Stage 05I integration.
+
+The [Stage 07 integration plan](STAGE07_INTEGRATION.md) maps the equipment candidates and art to native registration, ownership, menus, synchronization and release checks.
