@@ -22,6 +22,8 @@ Use the [reactor construction and piping instructions](PLAYER_GUIDE.md#craft-and
 
 Craft the Advanced Reactor Control Board with two Reactor Control Consoles, an advanced machine block, alloy and iron plates, a glass pane and redstone. Search JEI for the exact pattern. Allow three blocks across and two blocks high over three solid floor blocks. The cabinet is about one block deep. Stand in front of the center foundation block when placing the kit. The preview follows the cabinet orientation and highlights obstructed space. Leave enough floor space to stand back and see the whole front. Breaking any loaded cell dismantles the cabinet and refunds one kit in survival.
 
+![A placed Advanced Reactor Control Board with the remote emergency station, monitor and rod panel](screenshots/advanced-control-room.png)
+
 ## Link equipment
 
 1. Hold the board kit and sneak-use the reactor housing, a hatch or the front controller. The action bar reports the reactor address.
@@ -47,21 +49,27 @@ Use **Main** for the state, output, demand, water, fuel work and startup control
 
 The output gauge reports the rate of spending the active fictional charge as a percentage of its grade's maximum work rate. The turbine's native tools report delivered electrical power. Inserting a rod bank to 100% closes that bank completely. 0% is fully raised. Actual positions move by at most five percentage points per server step. **Hold** stops each bank where it is. The four bank indicators use actual positions, and the master indicator shows their average. Unavailable instruments park their display or show an offline label.
 
+![Rods tab with four actual positions and five target sliders](screenshots/advanced-rod-banks.png)
+
 ## Manual and automatic operation
 
 Load a valid fuel assembly through **FUEL RODS IN**. Wait for enough water and make space in the spent output. The board shows **Standby** when it can accept Start. Select **Manual**, adjust the banks, then press **Start**. Raise them evenly for predictable operation. Request and limit cap the output the rod positions allow. The two inventory switches govern loading and spent extraction through the reactor's menu and sided automation. Closing fuel loading leaves any already paid charge available. The waste switch leaves pending and stored spent assemblies intact.
 
 Select **Auto**, set the requested output and output limit, and press **Start**. Auto moves the four banks together. It reduces the requested rate when the native water reserve approaches its start threshold or pressure rises in the steam outlet. A blocked spent inventory ends active advanced work. Low coolant trips advanced operation. Read the last stop reason and restore the supply or open output space before starting again. Select **Manual** to take over the current banks, or press **Stop** to end generation. Fuel depletion ends that charge and delivers one spent assembly when there is room.
 
-Compact consoles and the reactor menu still provide Start and Stop. A reactor from an existing V3 save begins with automatic selected and valid default settings. Moving its paid charge into a new world or reloading chunks requires a deliberate Start.
+Compact consoles and the reactor menu still provide Start and Stop. A reactor from an existing V3 save begins with automatic selected and valid default settings. A world restart or reactor chunk reload preserves the paid charge and requires a deliberate Start.
 
 ### Wired auxiliary controls
 
 The brass socket at the back of the board's bottom center cell is a variable redstone output. Route it to an ELN **Redstone-to-Voltage Converter**, then run an ELN signal cable to the pin on a compatible device such as a control valve actuator. The **Auxiliary** slider in Manual sets the redstone signal from 0 to 15. Read the actual signal below the slider. Stop, Auto, AZ-5 and a lost link clear the signal. After loading a save, change the slider to re-enable the saved setting. Keep mandatory coolant feeds available through shutdown.
 
+![Overview while the automatic controller delivers the requested game output](screenshots/advanced-automatic.png)
+
 ## AZ-5, alarms and faults
 
 **Stop** cancels work, requests full insertion and enters cooldown. **AZ-5** immediately cancels new work, commands full insertion and latches an emergency shutdown. The native vessel can still provide steam from accounted heat during cooldown. Neither Start nor Auto will bypass the latch. To reset an eligible trip, wait for cooldown and full insertion, restore water and press **Fault reset**. Start again explicitly. Disconnecting or restarting the server leaves the latch and paid charge intact.
+
+![Emergency latch showing zero actual output and a retained paid charge](screenshots/advanced-emergency.png)
 
 The optional existing **nuclear.hazards.enabled** setting adds fictional instability when manual operation holds a large difference across banks while producing substantial paid output. The stability meter can fall into warning and critical warning. Continuing can trip and permanently damage the chassis. Replace a permanently failed chassis. **failureMarkers** enables the existing optional bounded contamination marker when hazards are enabled. The default leaves these additional fictional consequences disabled. The existing dosimeter, vest and waste locker retain their earlier functions.
 

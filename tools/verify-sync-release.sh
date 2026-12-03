@@ -280,6 +280,13 @@ for log in archive unit-results dedicated-advanced-count dedicated-gate packaged
     hazards-disabled-count hazards-markers-disabled-count hazards-both-disabled-count; do
     [[ ! -f "$run_dir/$log.log" ]] || cat "$run_dir/$log.log" >> "$summary"
 done
+if [[ "$profile" == nuclear-controls-v4 && -f "$run_dir/native-advanced.exit" ]]; then
+    printf 'Native evidence %s\n' "$run_dir/native-advanced" >> "$summary"
+    grep -E '^Native turbine produced|^V3 world reactor' "$run_dir/native-advanced.log" >> "$summary" || true
+    if [[ -f "$run_dir/native-advanced/operating-tick-rate.txt" ]]; then
+        cat "$run_dir/native-advanced/operating-tick-rate.txt" >> "$summary"
+    fi
+fi
 if (( ${#failed[@]} )); then
     printf 'Release gates failed or could not run: %s\n' "${failed[*]}" >> "$summary"
     cat "$summary"

@@ -72,8 +72,33 @@ def bound_device(window, name, pos, facing="west", offset=(-2.45, 0), linked=Tru
 def physical(name, window, actor=builder):
     y, z = CONTROLS[name]
     point = (BOARD[0] + .105, BOARD[1] + y / 16, BOARD[2] + z / 16)
-    feet = (BOARD[0] - 2.45, BOARD[1], point[2] + (-.35 if actor == builder else .55))
-    use(actor, window, feet, point, ["4", "USE"])
+    feet = (BOARD[0] - 2.45, BOARD[1], point[2] + .55)
+    position(actor, feet, point)
+    keys(window, ["4"])
+    keys(window, ["USE"])
+
+
+def wait_cooled(child):
+    """Advance the native idle plant until the existing rearm temperature is reached."""
+    command = data(plant.reactor, "reactor_vessel.shellTc")
+    deadline = time.monotonic() + 145
+    sprint = False
+    try:
+        while child.poll() is None and time.monotonic() < deadline:
+            reading = rcon(command)
+            match = re.search(r": (-?[0-9.]+(?:[eE][+-]?\d+)?)f\s*$", reading)
+            assert match, reading
+            # The saved reading is relative to ELN's 293.15 K reference. Rearm is 333.15 K.
+            if float(match[1]) <= 39.5:
+                return
+            if not sprint:
+                rcon("tick sprint 9000")
+                sprint = True
+            time.sleep(4)
+        raise AssertionError("The idle native plant did not reach its rearm temperature")
+    finally:
+        if sprint and child.poll() is None:
+            rcon("tick sprint stop")
 
 
 def probe_legacy(child):
@@ -129,41 +154,60 @@ def native_room(child, a, b, installed=False):
 
     position(builder, (1192.2, 96, 1205.8), (1196.15, 96.95, 1204.45))
     capture(builder, a, "operator-room")
-    physical("stop", a)
-    assert targets() == [100, 100, 100, 100]
-    physical("manual", a)
-    assert value("manual") == 1
-    physical("a_up", a)
-    assert targets() == [90, 100, 100, 100]
-    physical("master_up", a)
-    assert targets() == [80, 90, 90, 90]
-    for _ in range(4):
-        physical("master_up", a)
-    assert targets() == [40, 50, 50, 50]
-    physical("menu", a)
-    capture(builder, a, "manual-overview")
-    capture(builder, a, "manual-rods-page", ["CLICK:220,99,left"])
-    keys(a, ["CLICK:555,176,left"])
-    assert targets()[0] != 40 and targets()[1:] == [50, 50, 50]
-    capture(builder, a, "manual-adjusted-bank")
-    keys(a, ["{ESC}"])
+    if installed and value("emergency") == 1:
+        physical("menu", b, observer)
+        capture(observer, b, "observer-emergency-overview")
+        keys(b, ["{ESC}"])
+        verify_reset_remote(child, a, value("generated_work"))
+        return
+    loaded = "eln:nuclear_fuel_assembly" in rcon(data(plant.reactor, "fuel"))
+    if not installed or targets() != [47, 50, 50, 50] or not loaded:
+        if not installed or targets() != [40, 50, 50, 50]:
+            physical("stop", a)
+            assert targets() == [100, 100, 100, 100]
+            physical("manual", a)
+            assert value("manual") == 1
+            physical("a_up", a)
+            assert targets() == [90, 100, 100, 100]
+            physical("master_up", a)
+            assert targets() == [80, 90, 90, 90]
+            for _ in range(4):
+                physical("master_up", a)
+            assert targets() == [40, 50, 50, 50]
+        physical("menu", a)
+        capture(builder, a, "manual-overview")
+        keys(a, ["CLICK:263,95,left"])
+        capture(builder, a, "manual-rods-page")
+        keys(a, ["CLICK:555,176,left"])
+        changed = targets()
+        assert changed[0] != 40 and changed[1:] == [50, 50, 50], changed
+        capture(builder, a, "manual-adjusted-bank")
+        keys(a, ["{ESC}"])
 
-    stock(builder, 6, "eln:nuclear_fuel_assembly")
-    use(builder, a, (1200.5, 96, 1197.5), (1203.0, 97.5, 1197.5), ["4", "USE"])
-    capture(builder, a, "advanced-fuel-loading", ["CLICK:468,412,shiftleft"])
-    keys(a, ["{ESC}"])
-    assert "eln:nuclear_fuel_assembly" in rcon(data(plant.reactor, "fuel"))
+        stock(builder, 6, "eln:nuclear_fuel_assembly")
+        use(builder, a, (1200.5, 96, 1197.5), (1203.0, 97.5, 1197.5), ["4", "USE"])
+        capture(builder, a, "advanced-fuel-loading", ["CLICK:468,412,shiftleft"])
+        keys(a, ["{ESC}"])
+        assert "eln:nuclear_fuel_assembly" in rcon(data(plant.reactor, "fuel"))
+    wait_cooled(child)
     physical("start", b, observer)
     capture(observer, b, "unauthorized-board-start")
     assert '"RUNNING"' not in rcon(data(plant.reactor, "nuclear"))
+    rcon(f"tp {observer} 1194 96 1207")
     physical("start", a)
-    wait_for(child, data(plant.reactor, "nuclear.state"), '"RUNNING"', 8)
+    try:
+        wait_for(child, data(plant.reactor, "nuclear.state"), '"RUNNING"', 5)
+    except RuntimeError:
+        capture(builder, a, "authorized-start-diagnostic")
+        rcon(data(plant.reactor, "reactor_vessel"))
+        raise
     physical("auto", a)
     assert value("manual") == 0 and value("advanced_automatic") == 1
     before = value("generated_work")
     wait_for(child, data(plant.reactor, "nuclear.state"), '"RUNNING"', 8)
     physical("menu", a)
     capture(builder, a, "automatic-overview")
+    rcon(f"tp {builder} 1192.8 96 1205.5")
     physical("menu", b, observer)
     capture(observer, b, "observer-automatic-overview")
     assert value("generated_work") > before
@@ -179,13 +223,20 @@ def native_room(child, a, b, installed=False):
     capture(builder, a, "emergency-shutdown-overview")
     keys(a, ["{ESC}"])
 
-    # Cool using the native plant. Repeated clicks are explicit attempts, never an automatic reset.
-    for _ in range(18):
+    verify_reset_remote(child, a, paid)
+
+
+def verify_reset_remote(child, a, paid):
+    wait_cooled(child)
+    for _ in range(3):
         physical("reset", a)
         if not value("emergency"):
             break
-        time.sleep(3)
+        time.sleep(2)
     else:
+        physical("menu", a)
+        capture(builder, a, "reset-diagnostic")
+        rcon(data(plant.reactor, "nuclear"))
         raise AssertionError("The main-board reset never became eligible")
     assert value("generated_work") == paid
     physical("start", a)
