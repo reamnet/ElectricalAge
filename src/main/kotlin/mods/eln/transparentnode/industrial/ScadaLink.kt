@@ -31,7 +31,7 @@ object ScadaLink {
     }
     fun target(owner: ScadaElement, address: Long): TransparentNodeElement? = (targetNode(owner, address) as? TransparentNode)?.element
 
-    private fun device(owner: ScadaElement, address: Long, circuit: Int): Any? = when (val node = targetNode(owner, address)) {
+    internal fun device(owner: ScadaElement, address: Long, circuit: Int): Any? = when (val node = targetNode(owner, address)) {
         is TransparentNode -> node.element
         is SixNode -> if (circuit in node.sideElementList.indices) node.getElement(circuit) else null
         else -> null

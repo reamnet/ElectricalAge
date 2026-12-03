@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer
 import java.io.*
 
 class ScadaElement(node:TransparentNode,d:TransparentNodeDescriptor):TransparentNodeElement(node,d) {
+    val automation = ScadaAutomation(this)
     val signal=NbtElectricalGateInput("industrialControl")
     val tripSignal=NbtElectricalGateOutput("industrialTrip")
     private val tripSource=NbtElectricalGateOutputProcess("industrialTrip",tripSignal)
@@ -37,8 +38,8 @@ class ScadaElement(node:TransparentNode,d:TransparentNodeDescriptor):Transparent
     override fun multiMeterString(side:Direction)=Utils.plotUIP(unit.input.u,unit.resistor.current)
     override fun thermoMeterString(side:Direction):String?=null
     override fun getWaila()=linkedMapOf(tr("Supply") to Utils.plotVolt("",unit.input.u),tr("Power") to Utils.plotPower("",unit.resistor.p),tr("Selected target") to (unit.selected+1).toString(),tr("Status") to if(unit.canCommand)tr("Remote control ready") else tr("Remote control unavailable"))
-    override fun writeToNBT(t:CompoundTag) { super.writeToNBT(t);unit.write(t) }
-    override fun readFromNBT(t:CompoundTag) { super.readFromNBT(t);unit.read(t) }
+    override fun writeToNBT(t:CompoundTag) { super.writeToNBT(t);unit.write(t);automation.write(t) }
+    override fun readFromNBT(t:CompoundTag) { super.readFromNBT(t);unit.read(t);automation.read(t) }
     override fun getItemStackNBT()=CompoundTag().also(unit::write)
     override fun readItemStackNBT(t:CompoundTag?) { if(t!=null)unit.read(t) }
     override fun networkSerialize(s:DataOutputStream) { super.networkSerialize(s);ScadaDisplay().apply { capture(unit);write(s) } }

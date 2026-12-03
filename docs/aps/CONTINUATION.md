@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 3
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The exporter checkpoint is `b818c3f20`.
+- **Completed functionality.** The optional CC: Tweaked `eln` peripheral reads native measurements. An operator can grant or revoke a particular computer the currently bound Console contact. The console still requires power and the grant owner must be online in the same dimension with operator permission. The grant stays with the installed console.
+- **Source reuse decisions.** Kept the donor dynamic peripheral methods and main-thread dispatch. Used the fork's voxel slots, typed SCADA snapshots, target references and local interlocks. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** Four cases passed with CC: Tweaked 1.122.0 actually loaded and four passed without it. The CC case verified published capabilities, typed values, wrong ID and absent owner rejection, an authorized powered contact, lockout, persistence and revocation. Logs are `/tmp/eln-aps02-cc-check2.log` and `/tmp/eln-aps02-cc-absent.log`.
+- **Pending functionality.** Circuit highlights and port overlays, voltage-drop diagnostics, breaker schedules, bulk settings, alert notifications, placement previews, GuideME content and configurable in-game hazards. Desktop FE and ComputerCraft checks remain pending.
+- **Known failures and limits.** CC: Tweaked 1.122.0 is a pre-release for Minecraft 26.3. The runtime test exercised the registered peripheral API and server grant logic. Direct Lua interaction on the desktop is pending.
+- **Uncommitted work and active processes.** The SCADA, FE and CC code is committed. The optional dependency test processes have exited. Gameplay captures remain under `/tmp/eln-aps02-smoke/`.
+- **Exact next action.** Integrate diagnostics on the native voxel cable readings and port geometry, then add the donor schedule, alerts and safe bulk settings to the installed equipment. Finish with focused integration tests and desktop checks.
+
 ## APS-02 checkpoint 2
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The SCADA implementation is `ac25bb72a`.

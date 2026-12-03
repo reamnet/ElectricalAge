@@ -408,6 +408,11 @@ public class Eln {
             e.put(mods.eln.registry.ElnRegistry.REPLICATOR.get(), mods.eln.entity.ReplicatorEntity.createAttributes().build()));
         // FE on EA's energy items (batteries, tools, lamps)
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, mods.eln.item.electricalitem.ItemEnergyCapability::register);
+        if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
+            modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class,
+                mods.eln.integration.cc.ComputerCraftIntegration::register);
+            mods.eln.transparentnode.industrial.AutomationCommands.register();
+        }
         // FE out of a device's face (the exporters' back face; 1.12: CapabilityEnergy.ENERGY on the entity): the
         // element's handler, null on the client, for the null side and while burnt (TransparentNode.getEnergyHandler)
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->

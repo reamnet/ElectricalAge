@@ -38,3 +38,9 @@ The monitor marks alarms in red. Switching respects the equipment's local interl
 ## Supply a Forge Energy device
 
 Wire Electrical Age power into the front of an existing exporter. Connect the Forge Energy receiver to its back. The input slider caps the electrical draw. The exporter builds a small reserve to start a receiver and then follows the amount that the receiver actually takes. The menu shows input watts, receiver demand and the reserve in FE.
+
+## ComputerCraft peripherals
+
+With CC: Tweaked 1.122.0 installed, connect a computer or wired modem to an Electrical Age device. The `eln` peripheral exposes `getParts()`, `getInfo([slot])`, `getValues([slot])` and `getActions([slot])`. Whole-block equipment uses `block`. Wall slots use their face names. Off-center voxel equipment uses names such as `slot_6`.
+
+To allow switching, bind a supported circuit in a powered Grid Control Console. An operator within eight blocks can run `/eln automation grant <x> <y> <z> <computer id>`. The grant applies to that circuit and computer. While the grant owner is online in the same dimension with operator permission, the computer can run `call("setClosed", true)` to close the contact or pass `false` to open it. Local locks and trips remain authoritative. `/eln automation revoke <x> <y> <z>` removes the grant.
