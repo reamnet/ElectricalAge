@@ -28,7 +28,7 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == FUEL && fuelGrade(stack) > 0;
+        return slot == FUEL && owner.fuelLoading() && fuelGrade(stack) > 0;
     }
 
     @Override
@@ -41,7 +41,7 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
 
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return owner.canAutomate() && slot == SPENT && stack.is(NuclearReactorContent.SPENT_ASSEMBLY.get());
+        return owner.canAutomate() && owner.wasteExtraction() && slot == SPENT && stack.is(NuclearReactorContent.SPENT_ASSEMBLY.get());
     }
 
     @Override
@@ -90,6 +90,12 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
                 return current() ? super.extract(slot, resource, amount, transaction) : 0;
             }
         };
+    }
+
+    boolean hasSpentRoom() {
+        ItemStack output = getItem(SPENT);
+        return output.isEmpty() || ItemStack.isSameItemSameComponents(output, NuclearReactorContent.SPENT_ASSEMBLY.toStack())
+            && output.getCount() < getMaxStackSize(output);
     }
 
     boolean acceptSpent() {

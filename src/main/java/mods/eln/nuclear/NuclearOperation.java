@@ -1,0 +1,247 @@
+package mods.eln.nuclear;
+
+import net.minecraft.nbt.CompoundTag;
+
+import java.util.Arrays;
+
+/** Server-owned operator settings. All output and risk values are fictional game percentages. */
+final class NuclearOperation {
+    static final int BANKS = 4;
+    static final int FULL = 100;
+    private static final int STEP = 5;
+    private static final int SHUTDOWN_TICKS = 12;
+
+    enum Mode { OFF, STANDBY, MANUAL, AUTOMATIC, NORMAL_SHUTDOWN, EMERGENCY_SHUTDOWN, COOLDOWN, FAULTED }
+    enum Trip { NONE, EMERGENCY_BUTTON, COOLANT, SPENT_OUTPUT, CHARGE_COMPLETE, INSTABILITY }
+    enum Alarm { LOW_WATER, NO_FUEL, SPENT_BLOCKED, WARNING, CRITICAL, EMERGENCY, FAULT }
+
+    private final int[] positions = new int[BANKS];
+    private final int[] targets = new int[BANKS];
+    private Mode selected = Mode.AUTOMATIC;
+    private boolean advancedAutomatic;
+    private int demand = FULL;
+    private int limit = FULL;
+    private int risk;
+    private boolean emergency;
+    private boolean fuelLoading = true;
+    private boolean wasteExtraction = true;
+    private Trip trip = Trip.NONE;
+    private long stoppingUntil;
+    private int acknowledged;
+    private int workPerTick;
+    private long generatedWork;
+
+    NuclearOperation() {
+        insertAll();
+        Arrays.fill(positions, FULL);
+    }
+
+    boolean select(Mode requested) {
+        if (emergency || requested != Mode.MANUAL && requested != Mode.AUTOMATIC) return false;
+        selected = requested;
+        if (requested == Mode.AUTOMATIC) advancedAutomatic = true;
+        return true;
+    }
+
+    void started() {
+        acknowledged = 0;
+        trip = Trip.NONE;
+    }
+
+    void stop(long now) {
+        insertAll();
+        stoppingUntil = now + SHUTDOWN_TICKS;
+        workPerTick = 0;
+    }
+
+    void suspend() {
+        insertAll();
+        workPerTick = 0;
+        stoppingUntil = 0;
+    }
+
+    void emergency(Trip cause) {
+        if (!emergency) trip = cause;
+        emergency = true;
+        suspend();
+    }
+
+    boolean reset(boolean eligible) {
+        if (!emergency || !eligible) return false;
+        emergency = false;
+        risk = 0;
+        acknowledged = 0;
+        trip = Trip.NONE;
+        return true;
+    }
+
+    void tick(boolean running, boolean hazardsEnabled, double waterHeadroom, double steamBar) {
+        if (running && selected == Mode.AUTOMATIC) {
+            int output = Math.min(demand, limit);
+            if (advancedAutomatic) {
+                // The automatic position changes continuously with native supplies. The existing interlocks can still stop work.
+                output = Math.min(output, (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL));
+                output = Math.min(output, (int) Math.clamp((14 - steamBar) * 25, 0, FULL));
+            }
+            Arrays.fill(targets, FULL - output);
+        }
+        for (int bank = 0; bank < BANKS; bank++) {
+            positions[bank] += Math.clamp(targets[bank] - positions[bank], -STEP, STEP);
+        }
+        int smallest = Arrays.stream(positions).min().orElse(FULL);
+        int largest = Arrays.stream(positions).max().orElse(FULL);
+        boolean uneven = running && selected == Mode.MANUAL && outputPercent() >= 35 && largest - smallest >= 65;
+        risk = Math.clamp(risk + (uneven && hazardsEnabled ? 1 : -2), 0, FULL);
+    }
+
+    int outputPercent() {
+        int rods = FULL - Arrays.stream(positions).sum() / BANKS;
+        return selected == Mode.AUTOMATIC ? rods : Math.min(rods, Math.min(demand, limit));
+    }
+
+    boolean target(int bank, int value) {
+        if (!manual() || !validBank(bank) || !percent(value)) return false;
+        if (bank == BANKS) Arrays.fill(targets, value);
+        else targets[bank] = value;
+        return true;
+    }
+
+    boolean nudge(int bank, int amount) {
+        if (!manual() || !validBank(bank) || Math.abs((long) amount) > FULL) return false;
+        for (int index = 0; index < BANKS; index++) {
+            if (bank == BANKS || bank == index) targets[index] = Math.clamp(targets[index] + amount, 0, FULL);
+        }
+        return true;
+    }
+
+    boolean hold() {
+        if (!manual()) return false;
+        System.arraycopy(positions, 0, targets, 0, BANKS);
+        return true;
+    }
+
+    private boolean manual() { return selected == Mode.MANUAL && !emergency; }
+    private static boolean validBank(int bank) { return bank >= 0 && bank <= BANKS; }
+    static boolean percent(int value) { return value >= 0 && value <= FULL; }
+    private void insertAll() { Arrays.fill(targets, FULL); }
+
+    boolean demand(int value) {
+        if (emergency || !percent(value)) return false;
+        demand = value;
+        return true;
+    }
+
+    boolean limit(int value) {
+        if (emergency || !percent(value)) return false;
+        limit = value;
+        return true;
+    }
+
+    boolean toggleFuel() {
+        if (emergency) return false;
+        fuelLoading = !fuelLoading;
+        return true;
+    }
+
+    boolean toggleWaste() {
+        if (emergency) return false;
+        wasteExtraction = !wasteExtraction;
+        return true;
+    }
+
+    void ended(Trip reason) {
+        if (!emergency) trip = reason;
+        insertAll();
+    }
+
+    void recordWork(int spent) {
+        workPerTick = spent;
+        generatedWork += Math.min(spent, Long.MAX_VALUE - generatedWork);
+    }
+
+    int alarms(boolean water, boolean fuel, boolean waste, boolean fault) {
+        int bits = (!water ? bit(Alarm.LOW_WATER) : 0) | (!fuel ? bit(Alarm.NO_FUEL) : 0)
+            | (!waste ? bit(Alarm.SPENT_BLOCKED) : 0) | (emergency ? bit(Alarm.EMERGENCY) : 0)
+            | (fault ? bit(Alarm.FAULT) : 0);
+        if (risk >= 35) bits |= bit(Alarm.WARNING);
+        if (risk >= 70) bits |= bit(Alarm.CRITICAL);
+        acknowledged &= bits;
+        return bits;
+    }
+
+    static int bit(Alarm alarm) { return 1 << alarm.ordinal(); }
+    void acknowledge(int alarms) { acknowledged = alarms; }
+
+    Mode mode(NuclearReactorState state, boolean ready, long now) {
+        if (state == NuclearReactorState.FAILED) return Mode.FAULTED;
+        if (emergency) return Mode.EMERGENCY_SHUTDOWN;
+        if (state == NuclearReactorState.RUNNING) return selected;
+        if (now < stoppingUntil) return Mode.NORMAL_SHUTDOWN;
+        if (state == NuclearReactorState.COOLDOWN) return Mode.COOLDOWN;
+        if (state == NuclearReactorState.DAMAGED) return Mode.FAULTED;
+        return ready ? Mode.STANDBY : Mode.OFF;
+    }
+
+    boolean advanced() { return advancedAutomatic || selected == Mode.MANUAL; }
+    boolean emergency() { return emergency; }
+    boolean fuelLoading() { return fuelLoading; }
+    boolean wasteExtraction() { return wasteExtraction; }
+    int risk() { return risk; }
+    int demand() { return demand; }
+    int limit() { return limit; }
+    Mode selected() { return selected; }
+    Trip trip() { return trip; }
+    int acknowledged() { return acknowledged; }
+    int workPerTick() { return workPerTick; }
+    long generatedWork() { return generatedWork; }
+    int positions() { return pack(positions); }
+    int targets() { return pack(targets); }
+    static int bank(int packed, int bank) { return (packed >>> (7 * bank)) & 127; }
+
+    private static int pack(int[] values) {
+        int packed = 0;
+        for (int bank = 0; bank < BANKS; bank++) packed |= values[bank] << (7 * bank);
+        return packed;
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("positions", positions());
+        tag.putInt("targets", targets());
+        tag.putInt("demand", demand);
+        tag.putInt("limit", limit);
+        tag.putInt("risk", risk);
+        tag.putBoolean("manual", selected == Mode.MANUAL);
+        tag.putBoolean("advanced_automatic", advancedAutomatic);
+        tag.putBoolean("emergency", emergency);
+        tag.putBoolean("fuel_loading", fuelLoading);
+        tag.putBoolean("waste_extraction", wasteExtraction);
+        tag.putString("trip", trip.name());
+        tag.putLong("generated_work", generatedWork);
+        return tag;
+    }
+
+    static NuclearOperation load(CompoundTag tag) {
+        NuclearOperation state = new NuclearOperation();
+        if (tag == null) return state;
+        int positions = tag.getIntOr("positions", state.positions());
+        int targets = tag.getIntOr("targets", state.targets());
+        for (int bank = 0; bank < BANKS; bank++) {
+            state.positions[bank] = Math.min(FULL, bank(positions, bank));
+            state.targets[bank] = Math.min(FULL, bank(targets, bank));
+        }
+        state.demand = Math.clamp(tag.getIntOr("demand", FULL), 0, FULL);
+        state.limit = Math.clamp(tag.getIntOr("limit", FULL), 0, FULL);
+        state.risk = Math.clamp(tag.getIntOr("risk", 0), 0, FULL);
+        state.selected = tag.getBooleanOr("manual", false) ? Mode.MANUAL : Mode.AUTOMATIC;
+        state.advancedAutomatic = tag.getBooleanOr("advanced_automatic", false);
+        state.emergency = tag.getBooleanOr("emergency", false);
+        if (state.emergency) state.insertAll();
+        state.fuelLoading = tag.getBooleanOr("fuel_loading", true);
+        state.wasteExtraction = tag.getBooleanOr("waste_extraction", true);
+        state.generatedWork = Math.max(0, tag.getLongOr("generated_work", 0));
+        String trip = tag.getStringOr("trip", "");
+        for (Trip cause : Trip.values()) if (cause.name().equals(trip)) state.trip = cause;
+        return state;
+    }
+}

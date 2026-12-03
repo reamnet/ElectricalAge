@@ -1,0 +1,69 @@
+package mods.eln.nuclear;
+
+import net.minecraft.nbt.CompoundTag;
+
+/** Quantized operator readings, sampled on the server from the reactor and its native fluid device. */
+record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, NuclearOperation.Mode selected,
+                              NuclearOperation.Trip trip, int demand, int limit, int work, int maximumWork,
+                              int positions, int targets, int grade, int charge, int water, int temperature,
+                              int pressure, int steam, int coolant, int stability, int alarms, int acknowledged,
+                              int flags, long totalWork) {
+    static final int FUEL_LOADING = 1;
+    static final int WASTE_EXTRACTION = 2;
+    static final int FUEL_PRESENT = 4;
+    static final int WASTE_ROOM = 8;
+    static final int WATER_READY = 16;
+    static final int READY = 32;
+    static final int CAN_RESET = 64;
+    static final int EMERGENCY = 128;
+    static final int STEAM_FLOWING = 256;
+    static final NuclearInstrumentation OFFLINE = read(new CompoundTag());
+
+    boolean has(int flag) { return (flags & flag) != 0; }
+    int output() { return maximumWork == 0 ? 0 : work * 100 / maximumWork; }
+    int position(int bank) { return NuclearOperation.bank(positions, bank); }
+    int target(int bank) { return NuclearOperation.bank(targets, bank); }
+
+    CompoundTag write() {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean("available", available);
+        tag.putInt("mode", mode.ordinal());
+        tag.putInt("selected", selected.ordinal());
+        tag.putInt("trip", trip.ordinal());
+        tag.putInt("demand", demand);
+        tag.putInt("limit", limit);
+        tag.putInt("work", work);
+        tag.putInt("maximum_work", maximumWork);
+        tag.putInt("positions", positions);
+        tag.putInt("targets", targets);
+        tag.putInt("grade", grade);
+        tag.putInt("charge", charge);
+        tag.putInt("water", water);
+        tag.putInt("temperature", temperature);
+        tag.putInt("pressure", pressure);
+        tag.putInt("steam", steam);
+        tag.putInt("coolant", coolant);
+        tag.putInt("stability", stability);
+        tag.putInt("alarms", alarms);
+        tag.putInt("acknowledged", acknowledged);
+        tag.putInt("flags", flags);
+        tag.putLong("total_work", totalWork);
+        return tag;
+    }
+
+    static NuclearInstrumentation read(CompoundTag tag) {
+        return new NuclearInstrumentation(tag.getBooleanOr("available", false),
+            at(NuclearOperation.Mode.values(), tag, "mode"), at(NuclearOperation.Mode.values(), tag, "selected"),
+            at(NuclearOperation.Trip.values(), tag, "trip"),
+            tag.getIntOr("demand", 0), tag.getIntOr("limit", 0), tag.getIntOr("work", 0),
+            tag.getIntOr("maximum_work", 0), tag.getIntOr("positions", 0), tag.getIntOr("targets", 0),
+            tag.getIntOr("grade", 0), tag.getIntOr("charge", 0), tag.getIntOr("water", 0),
+            tag.getIntOr("temperature", 0), tag.getIntOr("pressure", 0), tag.getIntOr("steam", 0),
+            tag.getIntOr("coolant", 0), tag.getIntOr("stability", 0), tag.getIntOr("alarms", 0),
+            tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getLongOr("total_work", 0));
+    }
+
+    private static <T> T at(T[] values, CompoundTag tag, String key) {
+        return values[Math.clamp(tag.getIntOr(key, 0), 0, values.length - 1)];
+    }
+}

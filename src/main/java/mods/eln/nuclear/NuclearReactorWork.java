@@ -20,6 +20,7 @@ public final class NuclearReactorWork {
     private int damage;
     private boolean pendingSpent;
     private boolean running;
+    private int fractionalWork;
 
     public NuclearReactorState state() {
         if (damage == MAX_DAMAGE) return NuclearReactorState.FAILED;
@@ -59,10 +60,17 @@ public final class NuclearReactorWork {
 
     public enum Start { REJECTED, RESUMED, CONSUME_ASSEMBLY }
 
-    public void stop() { running = false; }
+    public void stop() {
+        running = false;
+        fractionalWork = 0;
+    }
 
     /** Credits integer heat work only while fully loaded. No ticks are made up after suspension. */
     public int step(boolean available, double water) {
+        return step(available, water, NuclearOperation.FULL);
+    }
+
+    int step(boolean available, double water, int outputPercent) {
         if (!available) {
             stop();
             return 0;
@@ -71,7 +79,9 @@ public final class NuclearReactorWork {
         int grade = charge == null ? NuclearGrade.BASE : charge.grade();
         boolean dry = !Double.isFinite(water) || water < minimumWater(grade);
         if (running) {
-            int spent = Math.min(grade * 4, charge.remainingWork());
+            int budget = grade * 4 * Math.clamp(outputPercent, 0, NuclearOperation.FULL) + fractionalWork;
+            int spent = Math.min(budget / NuclearOperation.FULL, charge.remainingWork());
+            fractionalWork = budget % NuclearOperation.FULL;
             int retained = Math.min(Math.min(grade, spent), MAX_RESIDUAL - residual);
             int remaining = charge.remainingWork() - spent;
             heat = spent - retained;
@@ -93,6 +103,17 @@ public final class NuclearReactorWork {
             if (heat > 0 && dry) hurt(grade);
         }
         return heat;
+    }
+
+    void failFromInstability() {
+        damage = MAX_DAMAGE;
+        stop();
+    }
+
+    boolean repair() {
+        if (damage == MAX_DAMAGE || residual != 0 || running) return false;
+        damage = 0;
+        return true;
     }
 
     private void hurt(int grade) {

@@ -28,6 +28,7 @@ final class NuclearReactorFluid {
     private final FluidNode dome;
     private final FluidDevice.Link steamCheck;
     private double steamRate;
+    private double coolantRate;
 
     NuclearReactorFluid(int y) {
         vessel = new FluidNode(VESSEL_VOLUME, y, 2.5, false);
@@ -51,6 +52,8 @@ final class NuclearReactorFluid {
     double water() { return Math.clamp(vessel.mLiquid() / RATED_WATER_KG, 0, 1); }
     double shellKelvin() { return shell.Tc + PhysicalConstant.Tref; }
     double steamRate() { return steamRate; }
+    double steamBar() { return dome.pressureAt(1) / 100_000; }
+    double coolantRate() { return coolantRate; }
 
     boolean fillWaterBucket() {
         double kg = 1000 * EaUnits.KG_PER_MB_WATER;
@@ -61,10 +64,11 @@ final class NuclearReactorFluid {
 
     private double waterRoom() { return Math.max(0, RATED_WATER_KG - vessel.mWater); }
 
-    void beforeStep() {
+    void beforeStep(double dt) {
         // The intake stub may see a mixed network. Transfer only its measured liquid water and the exact enthalpy removed.
         double energy = feed.energy;
         double water = EaUnits.drainLiquid(feed, Math.min(MAX_INTAKE_KG, waterRoom()));
+        coolantRate = dt > 0 ? water / dt : 0;
         if (water > 0) {
             vessel.mWater += water;
             vessel.energy += energy - feed.energy;

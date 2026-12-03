@@ -69,12 +69,15 @@ public final class NuclearReactorMenu extends AbstractContainerMenu {
         addSlot(new Slot(contents, NuclearReactorInventory.FUEL, 18, 84) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return (viewOwner == null || viewOwner.canAutomate()) && NuclearReactorInventory.fuelGrade(stack) > 0;
+                return (viewOwner == null || viewOwner.canAutomate() && viewOwner.fuelLoading()) && NuclearReactorInventory.fuelGrade(stack) > 0;
             }
         });
         addSlot(new Slot(contents, NuclearReactorInventory.SPENT, 62, 84) {
             @Override
             public boolean mayPlace(ItemStack stack) { return false; }
+
+            @Override
+            public boolean mayPickup(Player player) { return viewOwner == null || viewOwner.wasteExtraction(); }
         });
         addStandardInventorySlots(player, 18, 118);
     }
@@ -182,7 +185,7 @@ public final class NuclearReactorMenu extends AbstractContainerMenu {
     public ItemStack quickMoveStack(Player player, int index) {
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (!slot.hasItem() || !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         if (index >= DEVICE_SLOTS && !slots.get(NuclearReactorInventory.FUEL).mayPlace(stack)) return ItemStack.EMPTY;
         ItemStack original = stack.copy();

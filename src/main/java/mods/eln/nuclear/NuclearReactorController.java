@@ -45,6 +45,10 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearReactorBinding binding;
     private UUID owner;
     private NuclearReactorWork work = new NuclearReactorWork();
+    private NuclearOperation operation = new NuclearOperation();
+    private NuclearInstrumentation instruments = NuclearInstrumentation.OFFLINE;
+    private int sampledWork;
+    private int sampledTicks;
     private boolean formed;
     private boolean connected;
     private boolean removing;
@@ -65,6 +69,9 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     public NuclearReactorBinding binding() { return binding; }
     public NuclearReactorInventory inventory() { return inventory; }
     public NuclearReactorStatus status() { return published; }
+    NuclearInstrumentation instruments() { return instruments; }
+    boolean fuelLoading() { return operation.fuelLoading(); }
+    boolean wasteExtraction() { return operation.wasteExtraction(); }
 
     void form(NuclearReactorBinding identity, UUID placer) {
         if (formed || binding != null) throw new IllegalStateException("Controller already bound");
@@ -191,6 +198,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     void suspend() {
         var wasRunning = work.state() == NuclearReactorState.RUNNING;
         work.stop();
+        operation.suspend();
         detach();
         if (wasRunning) markOperatingStateDirty();
         publish();
@@ -240,23 +248,89 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     }
 
     boolean apply(NuclearReactorControls.Action action) {
+        return apply(action == NuclearReactorControls.Action.START ? NuclearOperatorCommand.START
+            : NuclearOperatorCommand.STOP, 0, false);
+    }
+
+    boolean apply(NuclearOperatorCommand command, int value, boolean advanced) {
+        if (!command.valid(value)) return false;
         validateStructure();
-        if (!connected) return false;
-        if (action == NuclearReactorControls.Action.STOP) {
-            if (work.state() == NuclearReactorState.RUNNING && level instanceof ServerLevel server)
-                stoppingUntil = server.getGameTime() + 12;
-            work.stop();
-        } else {
-            var fuel = inventory.getItem(NuclearReactorInventory.FUEL);
-            switch (work.start(NuclearReactorInventory.fuelGrade(fuel), fluid.water(), fluid.shellKelvin() <= NuclearReactorFluid.REARM_K)) {
-                case REJECTED -> { return false; }
-                case RESUMED -> { }
-                case CONSUME_ASSEMBLY -> inventory.removeItem(NuclearReactorInventory.FUEL, 1);
+        if (!connected || !(level instanceof ServerLevel server) || !server.getServer().isSameThread()) return false;
+        long tick = server.getGameTime();
+        boolean accepted = switch (command) {
+            case START -> start(advanced);
+            case STOP -> {
+                if (work.state() == NuclearReactorState.RUNNING) {
+                    stoppingUntil = tick + 12;
+                    operation.stop(tick);
+                }
+                work.stop();
+                yield true;
             }
+            case MANUAL -> operation.select(NuclearOperation.Mode.MANUAL);
+            case AUTOMATIC -> operation.select(NuclearOperation.Mode.AUTOMATIC);
+            case DEMAND -> operation.demand(value);
+            case LIMIT -> operation.limit(value);
+            case TOGGLE_FUEL -> operation.toggleFuel();
+            case TOGGLE_WASTE -> operation.toggleWaste();
+            case BANK_A, BANK_B, BANK_C, BANK_D, MASTER -> operation.target(command.bank(), value);
+            case HOLD -> operation.hold();
+            case AZ5 -> {
+                work.stop();
+                operation.emergency(NuclearOperation.Trip.EMERGENCY_BUTTON);
+                yield true;
+            }
+            case RESET -> {
+                if (!canReset() || !work.repair()) yield false;
+                if (operation.emergency()) operation.reset(true);
+                yield true;
+            }
+            case ACKNOWLEDGE -> {
+                operation.acknowledge(currentAlarms());
+                yield true;
+            }
+            case LAMP_TEST -> false;
+        };
+        if (accepted) {
+            setChanged();
+            publish(tick, true);
         }
-        setChanged();
-        publish();
+        return accepted;
+    }
+
+    private boolean start(boolean advanced) {
+        if (operation.emergency() || (advanced || operation.advanced()) && !inventory.hasSpentRoom()) return false;
+        switch (work.start(inputGrade(), fluid.water(), cooled())) {
+            case REJECTED -> { return false; }
+            case RESUMED -> { }
+            case CONSUME_ASSEMBLY -> inventory.removeItem(NuclearReactorInventory.FUEL, 1);
+        }
+        if (advanced && operation.selected() == NuclearOperation.Mode.AUTOMATIC)
+            operation.select(NuclearOperation.Mode.AUTOMATIC);
+        operation.started();
         return true;
+    }
+
+    private int inputGrade() {
+        return fuelLoading() ? NuclearReactorInventory.fuelGrade(inventory.getItem(NuclearReactorInventory.FUEL)) : 0;
+    }
+
+    private int activeGrade() {
+        return work.charge().map(NuclearActiveCharge::grade).orElseGet(this::inputGrade);
+    }
+
+    private boolean cooled() { return fluid.shellKelvin() <= NuclearReactorFluid.REARM_K; }
+
+    private boolean canReset() {
+        return (operation.emergency() || work.damage() > 0) && !hasFailed() && work.residualWork() == 0 && cooled()
+            && work.state() != NuclearReactorState.RUNNING && waterReady() && operation.risk() < 35
+            && operation.positions() == (100 | 100 << 7 | 100 << 14 | 100 << 21);
+    }
+
+    private boolean waterReady() { return fluid.water() >= NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, activeGrade())); }
+
+    private int currentAlarms() {
+        return operation.alarms(waterReady(), activeGrade() > 0, !work.pendingSpent() && inventory.hasSpentRoom(), work.damage() > 0);
     }
 
     @Override
@@ -296,12 +370,36 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     @Override
     public void beforeFluidStep(double dt) {
-        fluid.beforeStep();
+        fluid.beforeStep(dt);
         var prior = work.state();
-        fluid.exchangeHeat(work.step(true, fluid.water()));
-        if (prior != NuclearReactorState.FAILED && work.state() == NuclearReactorState.FAILED
-            && level instanceof ServerLevel server) {
-            NuclearHazards.recordFailure(server, binding, ElnConfig.nuclearHazards());
+        var hazards = ElnConfig.nuclearHazards();
+        int grade = activeGrade();
+        int remaining = work.remainingWork();
+        boolean running = prior == NuclearReactorState.RUNNING;
+        double headroom = fluid.water() - NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade));
+        operation.tick(running, hazards.enabled(), headroom, fluid.steamBar());
+        if (running && operation.advanced()) {
+            if (operation.risk() == NuclearOperation.FULL) {
+                operation.emergency(NuclearOperation.Trip.INSTABILITY);
+                work.failFromInstability();
+            } else if (headroom < 0) {
+                operation.emergency(NuclearOperation.Trip.COOLANT);
+                work.stop();
+            } else if (!inventory.hasSpentRoom()) {
+                operation.ended(NuclearOperation.Trip.SPENT_OUTPUT);
+                work.stop();
+            }
+        }
+        fluid.exchangeHeat(work.step(true, fluid.water(), operation.outputPercent()));
+        if (running && work.state() != NuclearReactorState.RUNNING && !operation.emergency()) {
+            operation.ended(work.pendingSpent() ? NuclearOperation.Trip.CHARGE_COMPLETE : NuclearOperation.Trip.COOLANT);
+        }
+        int spent = remaining - work.remainingWork();
+        operation.recordWork(spent);
+        sampledWork += spent;
+        sampledTicks++;
+        if (prior != NuclearReactorState.FAILED && hasFailed() && level instanceof ServerLevel server) {
+            NuclearHazards.recordFailure(server, binding, hazards);
         }
         if (work.pendingSpent() && inventory.acceptSpent()) work.acknowledgeSpent();
     }
@@ -333,26 +431,63 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     private void publish() {
         if (!(level instanceof ServerLevel server)) return;
+        publish(server.getGameTime(), false);
+    }
+
+    private void publish(long tick, boolean command) {
+        if (!(level instanceof ServerLevel server)) return;
         var live = new NuclearReactorStatus(formed, connected, work.state(), work.remainingWork(),
             Math.clamp(fluid.shellKelvin(), 0, NuclearReactorStatus.MAX_SHELL_K), fluid.water(), fluid.steamRate(), work.damage());
-        long tick = server.getGameTime();
         boolean sample = live.available() && (lastTelemetry == Long.MIN_VALUE || tick - lastTelemetry >= NuclearReactorStatus.TELEMETRY_INTERVAL);
         var displayNow = operatingDisplay(tick);
         boolean displayChanged = displayNow != display;
         display = displayNow;
-        if (!sample && !displayChanged && published.sameFlags(live)) return;
+        if (!sample && !command && !displayChanged && published.sameFlags(live)) return;
         if (sample) lastTelemetry = tick;
         var next = sample ? live : published.withFlags(live);
-        if (displayChanged || !next.equals(published)) {
+        var nextInstruments = connected ? sampleInstruments(tick, sample) : NuclearInstrumentation.OFFLINE;
+        if (displayChanged || !next.equals(published) || !nextInstruments.equals(instruments)) {
             published = next;
+            instruments = nextInstruments;
             server.getChunkSource().blockChanged(worldPosition);
         }
+    }
+
+    private NuclearInstrumentation sampleInstruments(long tick, boolean sample) {
+        int grade = activeGrade();
+        boolean ready = !operation.emergency() && inventory.hasSpentRoom() && work.canStart(inputGrade(), fluid.water(), cooled());
+        int flags = (fuelLoading() ? NuclearInstrumentation.FUEL_LOADING : 0)
+            | (wasteExtraction() ? NuclearInstrumentation.WASTE_EXTRACTION : 0)
+            | (inputGrade() > 0 ? NuclearInstrumentation.FUEL_PRESENT : 0)
+            | (inventory.hasSpentRoom() ? NuclearInstrumentation.WASTE_ROOM : 0)
+            | (waterReady() ? NuclearInstrumentation.WATER_READY : 0)
+            | (ready ? NuclearInstrumentation.READY : 0) | (canReset() ? NuclearInstrumentation.CAN_RESET : 0)
+            | (operation.emergency() ? NuclearInstrumentation.EMERGENCY : 0)
+            | (fluid.steamRate() > 0 ? NuclearInstrumentation.STEAM_FLOWING : 0);
+        int alarms = currentAlarms();
+        boolean running = work.state() == NuclearReactorState.RUNNING;
+        int centiWork = running ? instruments.work() : 0;
+        if (sample) {
+            if (running && sampledTicks > 0) centiWork = sampledWork * 100 / sampledTicks;
+            sampledWork = 0;
+            sampledTicks = 0;
+        }
+        return new NuclearInstrumentation(true, operation.mode(work.state(), ready, tick), operation.selected(), operation.trip(),
+            operation.demand(), operation.limit(), centiWork, grade * 400, operation.positions(), operation.targets(), grade,
+            work.remainingWork(), quantize(fluid.water(), 100), quantize(fluid.shellKelvin(), 1),
+            quantize(fluid.steamBar(), 100), quantize(fluid.steamRate(), 100), quantize(fluid.coolantRate(), 1000),
+            100 - operation.risk(), alarms, operation.acknowledged(), flags, operation.generatedWork());
+    }
+
+    private static int quantize(double value, int scale) {
+        return (int) Math.round(Math.clamp(value * scale, 0, Integer.MAX_VALUE));
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putString("display_state", display.key());
+        tag.put("operator_readings", instruments.write());
         NuclearReactorStatus.CODEC.encodeStart(NbtOps.INSTANCE, published).result()
             .ifPresent(encoded -> tag.put("status", encoded));
         return tag;
@@ -369,6 +504,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     @Override
     public void handleUpdateTag(ValueInput input) {
         display = NuclearDisplayState.read(input.getStringOr("display_state", "unavailable"));
+        instruments = NuclearInstrumentation.read(input.read("operator_readings", CompoundTag.CODEC).orElseGet(CompoundTag::new));
         published = input.read("status", NuclearReactorStatus.CODEC)
             .orElseGet(() -> NuclearReactorStatus.unavailable(false, NuclearReactorState.OFF));
     }
@@ -382,6 +518,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             NuclearReactorBinding.CODEC.encodeStart(NbtOps.INSTANCE, binding).result()
                 .ifPresent(tag -> saved.put("binding", tag));
         }
+        output.store("operator", CompoundTag.CODEC, operation.save());
         output.store("nuclear", CompoundTag.CODEC, saved);
         if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
         output.store("fuel", ItemStack.OPTIONAL_CODEC, inventory.getItem(NuclearReactorInventory.FUEL));
@@ -394,6 +531,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         super.loadAdditional(input);
         CompoundTag saved = input.read("nuclear", CompoundTag.CODEC).orElse(null);
         work = NuclearReactorWork.load(saved);
+        operation = NuclearOperation.load(input.read("operator", CompoundTag.CODEC).orElse(null));
         var address = saved == null ? null : saved.get("binding");
         binding = address == null ? null : NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, address).result()
             .filter(b -> worldPosition.equals(b.position())).orElse(null);
