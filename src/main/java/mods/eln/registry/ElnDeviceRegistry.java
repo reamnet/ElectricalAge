@@ -96,6 +96,10 @@ public final class ElnDeviceRegistry {
 
         sharedItem.addElement(mods.eln.item.wiresnips.WireSnipsDescriptor.ID, new mods.eln.item.wiresnips.WireSnipsDescriptor(TR_NAME(Type.NONE, "Wire Snips")));
         mods.eln.sixnode.sign.WarningSigns.register();
+        sharedItem.addElement(900, new mods.eln.item.LockoutPadlockDescriptor(TR_NAME(Type.NONE, "Lockout Padlock")));
+        sharedItem.addElement(902, new mods.eln.utility.HookStickDescriptor(TR_NAME(Type.NONE, "Hook Stick")));
+        sixNodeItem.addDescriptor(5120, new mods.eln.sixnode.protection.OvercurrentRelayDescriptor(
+            TR_NAME(Type.NONE, "Overcurrent Protection Relay"), java.util.Objects.requireNonNull(obj.getObj("ProtectionRelay"))));
         // resistors (96): Wp9aContent.registerPassiveComponent, with the rest of that group
         transparentNodeItem.addDescriptor(4480,new mods.eln.transparentnode.fabricator.FabricatorDescriptor(TR_NAME(Type.NONE,"Fabricator")));
         String[] fabricationParts={"Silicon Wafer","Transistor","NTC Thermistor","Nibble Memory Chip","Arithmetic Logic Unit"};

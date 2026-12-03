@@ -11,6 +11,7 @@ final class ClientScreens {
     }
 
     static void registerAll() {
+        ElnScreens.register(mods.eln.sixnode.protection.OvercurrentRelayDescriptor.class, mods.eln.sixnode.protection.OvercurrentRelayScreen::new);
         ElnScreens.register(mods.eln.nuclear.CentrifugeDescriptor.class, mods.eln.nuclear.CentrifugeScreen::new);
         ElnScreens.register(mods.eln.nuclear.RodFormerDescriptor.class, mods.eln.nuclear.RodFormerScreen::new);
         ElnScreens.register(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerScreen::new);

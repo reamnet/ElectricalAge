@@ -1,6 +1,10 @@
 package mods.eln.transparentnode.standby
 
 import mods.eln.i18n.I18N.tr
+import mods.eln.item.Lockable
+import mods.eln.item.Lockout
+import mods.eln.gui.ElnNodeMenu
+import net.minecraft.server.level.ServerPlayer
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
@@ -37,7 +41,8 @@ abstract class BackupElement(node: TransparentNode,descriptor: TransparentNodeDe
     open fun readConfigTool(compound: CompoundTag,invoker: Player) { settings(compound);needPublish() }
 }
 
-class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor) {
+class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor), Lockable {
+    override val lockout = Lockout()
     val unit=AtsUnit(this) { closed ->
         if(serverWorld()!=null)play(mods.eln.sound.SoundCommand(
             if(closed)"eln:circuit_breaker_close" else "eln:circuit_breaker_open")
@@ -54,6 +59,22 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
     }
     private fun withdraw() { serverWorld()?.let { StandbyLink.remove(it,this) } }
     init { slowProcessList.add(IProcess { serverWorld()?.let { StandbyLink.update(it,this,unit.channel,it.gameTime,unit.control.request && unit.enabled) } }) }
+    override fun lockoutChanged() {
+        unit.setLocked(lockout.isLocked)
+        withdraw()
+        needPublish()
+    }
+    override fun onBlockActivated(player: Player, side: Direction, vx: Float, vy: Float, vz: Float) =
+        Lockout.tryUse(this, coordonate(), player)
+    override fun writeToNBT(nbt: CompoundTag) {
+        super.writeToNBT(nbt)
+        lockout.writeToNBT(nbt)
+    }
+    override fun readFromNBT(nbt: CompoundTag) {
+        super.readFromNBT(nbt)
+        lockout.readFromNBT(nbt)
+        unit.setLocked(lockout.isLocked)
+    }
     private val cabinet get()=transparentNodeDescriptor as BackupDescriptor
     override fun onNeighborBlockChange() { super.onNeighborBlockChange();cabinet.checkWallSupport(this) }
     override fun getElectricalLoad(side: Direction,lrdu: LRDU)=if(!cabinet.acceptsCable(front,side,lrdu))null else when(side) {
@@ -65,6 +86,12 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
     override fun disconnectJob() { withdraw();unit.reset(false);super.disconnectJob() }
     override fun settings(nbt: CompoundTag) { withdraw();unit.read(nbt);lastReset="";resetCount=0 }
     override fun writeSettings(nbt: CompoundTag)=unit.write(nbt)
+    override fun networkUnserialize(stream: DataInputStream, player: ServerPlayer): Byte {
+        val menu = player.containerMenu as? ElnNodeMenu ?: return 0
+        if (menu.kind != ElnNodeMenu.TRANSPARENT || menu.pos != coordonate().pos() || !menu.stillValid(player) ||
+            !player.mayBuild() || !player.level().mayInteract(player, menu.pos)) return 0
+        return networkUnserialize(stream)
+    }
     override fun networkUnserialize(stream: DataInputStream): Byte {
         val id=super.networkUnserialize(stream)
         try {
@@ -72,7 +99,23 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
                 80 -> { if(unit.setVoltage(stream.readDouble()))withdraw() }
                 81 -> { withdraw();unit.channel=StandbyLink.channel(stream.readUTF());unit.reset();lastReset="";resetCount=0 }
                 82 -> { withdraw();unit.setEnabled(!unit.enabled) }
-                83 -> serverWorld()?.let { resetLinkedGenerators(it,it.gameTime) }
+                83 -> if (!lockout.isLocked) serverWorld()?.let { resetLinkedGenerators(it,it.gameTime) }
+                84 -> {
+                    withdraw()
+                    unit.setMode(TransferMode.entries[(unit.control.mode.ordinal + 1) % TransferMode.entries.size])
+                }
+                85 -> {
+                    val setting = stream.readUnsignedByte()
+                    val value = stream.readDouble()
+                    val control = unit.control
+                    val changed = when (setting) {
+                        0 -> unit.configure(value, control.transferDelay, control.retransferDelay)
+                        1 -> unit.configure(control.tolerance, value, control.retransferDelay)
+                        2 -> unit.configure(control.tolerance, control.transferDelay, value)
+                        else -> false
+                    }
+                    if (changed) withdraw()
+                }
             }
         } catch(_: IOException) {}
         needPublish();return id
@@ -83,11 +126,15 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
             target=unit.nominal;channel=unit.channel;status=unit.status;mode=if(unit.enabled)0 else 2
             mains=unit.mains.u;backup=unit.backup.u;output=unit.output.u;watts=unit.watts;request=unit.control.request
             resetResult=lastReset;resetCount=this@AtsElement.resetCount
+            transferMode=unit.control.mode.ordinal; tolerance=unit.control.tolerance
+            transferDelay=unit.control.transferDelay; retransferDelay=unit.control.retransferDelay
             connections=node!!.lrduCubeMask.getTranslate(cabinet.connectionPlane(front))
         }.write(stream)
     }
     override fun multiMeterString(side: Direction)=tr("Mains: %1$; generator: %2$; output: %3$",Utils.plotVolt("",unit.mains.u),Utils.plotVolt("",unit.backup.u),Utils.plotVolt("",unit.output.u))
-    override fun getWaila()=linkedMapOf(tr("Transfer switch") to backupStatus(unit.status),tr("Output voltage") to Utils.plotVolt("",unit.output.u),tr("Wireless channel") to unit.channel)
+    override fun getWaila()=linkedMapOf(tr("Transfer switch") to backupStatus(unit.status),tr("Output voltage") to Utils.plotVolt("",unit.output.u),tr("Wireless channel") to unit.channel).also {
+        if (lockout.isLocked) it[tr("Lockout")] = lockout.describe()
+    }
 }
 
 class StandbyGeneratorElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor),GeneratorPeer {

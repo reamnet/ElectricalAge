@@ -33,6 +33,8 @@ class DistributionPoleUnit(val kind: DistributionKind,states: MutableList<State>
     val recloser=RecloserControl()
     var phase=0;private set
     var gangClosed=true;private set
+    var padlocked = false
+        private set
     var fuseAmps=100.0;private set
     var regulatorTarget=12470.0;private set
     var regulatorAutomatic=true;private set
@@ -71,6 +73,7 @@ class DistributionPoleUnit(val kind: DistributionKind,states: MutableList<State>
         for(i in contacts.indices) {
             val contact=contacts[i];val was=contact.closed
             contact.closed=when {
+                padlocked -> false
                 kind.pedestal->fuses[0].closed
                 kind.singlePhaseTap->i==phase && fuses[kind.tapFuseIndex].closed
                 kind.transformer->i==phase && fuses[0].closed && transformer!!.available
@@ -88,7 +91,22 @@ class DistributionPoleUnit(val kind: DistributionKind,states: MutableList<State>
         transformer?.let { it.tap.enabled=it.available && fuses[0].closed }
     }
     fun selectPhase(value: Int): Boolean { if(!(kind.singlePhaseTap || kind.transformer) || value !in lines.indices)return false;phase=value;applyContacts();return true }
-    fun operateFuse(index: Int): Boolean { val changed=fuses.getOrNull(index)?.operate()==true;if(changed)applyContacts();return changed }
+    fun operateFuse(index: Int): Boolean {
+        if (padlocked) return false
+        val changed = fuses.getOrNull(index)?.operate() == true
+        if (changed) applyContacts()
+        return changed
+    }
+    fun setPadlocked(locked: Boolean) {
+        if (padlocked == locked) return
+        padlocked = locked
+        if (locked) {
+            if (kind.recloser) recloser.setManual(false)
+            if (kind.cutout) fuses.filter { it.closed }.forEach { it.operate() }
+            gangClosed = false
+        }
+        applyContacts()
+    }
     fun configureRecloser(pickup: Double,delay: Double,failures: Int): Boolean {
         if(!pickup.isFinite() || pickup !in 1.0..2000.0 || !delay.isFinite() || delay !in 1.0..60.0 || failures !in 1..5)return false
         recloser.pickupAmps=pickup;recloser.retrySeconds=delay;recloser.maxFailures=failures;return true
@@ -98,11 +116,12 @@ class DistributionPoleUnit(val kind: DistributionKind,states: MutableList<State>
         regulatorTarget=target;regulatorAutomatic=automatic;return true
     }
     fun switch(closed: Boolean): Boolean {
+        if (closed && padlocked) return false
         when { kind.recloser->{ if(closed && (recloser.locked || !recloser.closed && !recloser.manualOff))return false;if(recloser.closed!=closed)recloser.operate() }
             kind==DistributionKind.AIR_BREAK_THREE->gangClosed=closed;else->return false }
         applyContacts();return true
     }
-    fun resetRecloser() { recloser.reset();applyContacts() }
+    fun resetRecloser() { if (!padlocked) { recloser.reset();applyContacts() } }
     fun setFuseAmps(amps: Double): Boolean { if(!amps.isFinite() || amps !in 1.0..2000.0)return false;fuseAmps=amps;return true }
     fun step(dt: Double) {
         if(!dt.isFinite() || dt<=0)return

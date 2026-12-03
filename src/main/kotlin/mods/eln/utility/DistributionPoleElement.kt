@@ -2,7 +2,10 @@ package mods.eln.utility
 
 import mods.eln.Eln
 import mods.eln.gridnode.*
+import mods.eln.generic.GenericItemUsingDamageDescriptor
 import mods.eln.i18n.I18N.tr
+import mods.eln.item.Lockable
+import mods.eln.item.Lockout
 import mods.eln.misc.*
 import mods.eln.node.NodeBase
 import mods.eln.node.NodePeriodicPublishProcess
@@ -17,9 +20,11 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
 import java.io.*
 
-class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor): GridElement(node,d,64) {
+class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor): GridElement(node,d,64), Lockable {
     val kind=(d as DistributionPoleDescriptor).kind
     val unit=DistributionPoleUnit(kind,electricalLoadList,electricalComponentList,electricalProcessList)
+    override val lockout = Lockout()
+    val faultIndicator = if (kind.faultIndicator) FaultIndicator() else null
     val arrester=mods.eln.transparentnode.industrial.PoleSurgeUpgrade(this,unit.lines,!kind.lvOnly && !kind.underground)
     val hardware=object: TransparentNodeElementInventory(if(kind.twinLight)2 else if(kind.transformer)1 else 0,1,this) {
         override fun getAccessibleSlotsFromSide(side: Int)=if(kind.twinLight)intArrayOf(0,1) else if(kind.transformer)intArrayOf(0) else intArrayOf()
@@ -34,6 +39,17 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     override fun inventoryChange(inventory: Container?) { installTransformer();needPublish() }
     var terminal=if(kind.lvOnly)50 else 32;private set
     init { unit.wiredSplitAllowed={gridLinkList.isEmpty() && gridLinksBooting.isEmpty()};unit.transformer?.let { thermalLoadList.add(it.thermal) };unit.changed={ event->needPublish();play(mods.eln.sound.SoundCommand("eln:$event").smallRange().mulVolume(.5)) };slowProcessList.add(NodePeriodicPublishProcess(node,1.0,.5));slowProcessList.add(IProcess { refreshLight() }) }
+    init {
+        faultIndicator?.let { indicator -> electricalProcessList.add(IProcess { dt ->
+            val amps = gridLinkList.maxOfOrNull(GridLink::peakCurrent) ?: 0.0
+            val volts = unit.services.maxOf { kotlin.math.abs(it.u) }
+            if (indicator.step(dt, amps, volts)) needPublish()
+        }) }
+    }
+    override fun lockoutChanged() {
+        unit.setPadlocked(lockout.isLocked)
+        needPublish()
+    }
     private fun refreshLight() {
         val lamp=unit.lamp ?: return
         if(!lamp.installed)return
@@ -208,6 +224,17 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
         val changed=unit.selectPhase(value);if(changed)needPublish();return changed
     }
     override fun onBlockActivated(p: Player,side: Direction,x: Float,y: Float,z: Float): Boolean {
+        if ((kind.recloser || kind.cutout || kind == DistributionKind.AIR_BREAK_THREE) && Lockout.tryUse(this, coordonate(), p)) return true
+        val hook = GenericItemUsingDamageDescriptor.getDescriptor(p.mainHandItem) as? HookStickDescriptor
+        if (kind.cutout && hook != null) {
+            val selected = if (y >= 1) aimedSingleTerminal(Vec3(x - .5, y - .5, z - .5)) else terminal
+            return hook.use(this, p, (selected - 36).coerceIn(0, unit.fuses.lastIndex))
+        }
+        if (faultIndicator != null && p.mainHandItem.isEmpty && p.isShiftKeyDown && p.mayBuild() &&
+            p.level().mayInteract(p, coordonate().pos())) {
+            if (faultIndicator.reset()) needPublish()
+            return true
+        }
         if(arrester.interact(p))return true
         if(!kind.light && !kind.underground && UtilityItems.part(p.mainHandItem)==3) {
             if(unit.lamp?.install()==true) { if(!p.isCreative)p.mainHandItem.shrink(1);p.inventory.setChanged();needPublish() };return true
@@ -217,7 +244,7 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
             inventoryChange(hardware);p.inventory.setChanged();return true
         }
         if(PoleHardware.extract(p,unit.fuses)) { unit.applyContacts();needPublish();return true }
-        if(UtilityItems.isFuse(p.mainHandItem)) {
+        if(!lockout.isLocked && UtilityItems.isFuse(p.mainHandItem)) {
             val f=unit.fuses.firstOrNull { !it.hasCartridge || it.blown }
             if(f!=null && f.insertCartridge(p.mainHandItem)) { if(!p.isCreative)p.mainHandItem.shrink(1);unit.applyContacts();p.inventory.setChanged();needPublish();return true }
         }
@@ -230,10 +257,23 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     }.joinToString("\n")
     override fun thermoMeterString(side: Direction): String?=unit.transformer?.let { Utils.plotCelsius("",it.thermal.Tc) }
     override fun getWaila()=linkedMapOf(tr("Cable terminal") to tr("Terminal %1$",terminal),tr("Protection") to when { unit.recloser.locked->tr("Recloser locked out");unit.fuses.any { it.blown }->tr("Fuse blown");else->tr("Ready") }).apply { if(arrester.fitted)put(tr("Surge capacity remaining"),tr("%1$ kJ",(arrester.remaining/1000).toInt()));unit.transformer?.let { put(tr("Transformer rating"),Utils.plotPower("",it.ratedWatts.toDouble()));put(tr("Transformer status"),poleTransformerStatus(it.status));put(tr("Temperature"),Utils.plotCelsius("",it.thermal.Tc)) } }
+        .also { readings ->
+            if (lockout.isLocked) readings[tr("Lockout")] = lockout.describe()
+            faultIndicator?.let { readings[tr("Fault indicator")] = if (it.faultSeen)
+                tr("Fault passed: %1$", mods.eln.api.Meters.amps(it.faultCurrent)) else tr("Normal") }
+        }
     private fun settings(t: CompoundTag) { unit.write(t);t.putInt("utilityTerminal",terminal) }
     private fun readSettings(t: CompoundTag) { val settings=TwinPoleMigration.settings(kind,t);unit.read(settings);terminal=settings.getIntOr("utilityTerminal",if(kind.lvOnly)50 else 32).takeIf { it in terminals() } ?: terminals().first() }
-    override fun writeToNBT(t: CompoundTag) { super.writeToNBT(t);settings(t);arrester.write(t) }
-    override fun readFromNBT(t: CompoundTag) { super.readFromNBT(t);arrester.read(t);recoverTwinHardware(t);if(kind.transformer)PoleHardware.migrate(hardware,t.getIntOr("mainsRatedWatts",10000));readSettings(t);installTransformer() }
+    override fun writeToNBT(t: CompoundTag) {
+        super.writeToNBT(t); settings(t); arrester.write(t)
+        lockout.writeToNBT(t); faultIndicator?.write(t)
+    }
+    override fun readFromNBT(t: CompoundTag) {
+        super.readFromNBT(t); arrester.read(t); recoverTwinHardware(t)
+        if (kind.transformer) PoleHardware.migrate(hardware,t.getIntOr("mainsRatedWatts",10000))
+        readSettings(t); installTransformer()
+        lockout.readFromNBT(t); unit.setPadlocked(lockout.isLocked); faultIndicator?.read(t)
+    }
     override fun getItemStackNBT()=CompoundTag().also { settings(it);if(!kind.light)it.getCompoundOrEmpty("poleStreetlightAttachment").putBoolean("installed",false) }
     override fun onBreakElement() { arrester.drop();if(unit.lamp?.remove()==true)node.dropItem(Eln.findItemStack(UtilityItems.STREETLIGHT_NAME,1));super.onBreakElement() }
     override fun readItemStackNBT(t: CompoundTag?) { if(t!=null) { recoverTwinHardware(t);readSettings(t) } }

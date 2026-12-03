@@ -131,6 +131,18 @@
   "kind": "ore",
   "name": "deepslate_lead_ore"
  },
+ "eln:shared_item@902": {
+  "descriptor": "HookStickDescriptor",
+  "display": "Hook Stick",
+  "kind": "shared_item",
+  "name": "hook_stick"
+ },
+ "eln:shared_item@900": {
+  "descriptor": "LockoutPadlockDescriptor",
+  "display": "Lockout Padlock",
+  "kind": "shared_item",
+  "name": "lockout_padlock"
+ },
  "eln:shared_item@10": {
   "descriptor": "GenericItemUsingDamageDescriptorWithComment",
   "display": "Cinnabar Dust",
@@ -935,6 +947,12 @@
   "kind": "shared_item_stack_one",
   "name": "big_fuel_burner"
  },
+ "eln:six_node@5120": {
+  "descriptor": "OvercurrentRelayDescriptor",
+  "display": "Overcurrent Protection Relay",
+  "kind": "six_node",
+  "name": "overcurrent_protection_relay"
+ },
  "eln:six_node@5440": {
   "descriptor": "WarningSignDescriptor",
   "display": "High Voltage Sign",
@@ -1720,6 +1738,12 @@
   "display": "Advanced MPPT Charge Controller",
   "kind": "six_node",
   "name": "advanced_mppt_charge_controller"
+ },
+ "eln:transparent_node@7885": {
+  "descriptor": "DistributionPoleDescriptor",
+  "display": "Fault Indicator Pole",
+  "kind": "transparent_node",
+  "name": "fault_indicator_pole"
  },
  "eln:transparent_node@1024": {
   "descriptor": "BatteryDescriptor",

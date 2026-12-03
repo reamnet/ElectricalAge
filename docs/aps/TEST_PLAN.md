@@ -6,6 +6,8 @@ Setup verifies branch and source pins, the donor release tag and detached checko
 
 APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests using `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'`. The new cases cover paid span selection and removal, sneak cutting, retained poles, single refunds, sign mounting and save round trips.
 
+Checkpoint 2 passed `runClientData`, `:test --tests '*ForkPatchStandbyTest'`, and 62 cases through `runGameTestServer '-PelnGameTests=aps_*,forkpatch_standby*,forkpatch_distribution*'`. New cases exercise normal relay load, instantaneous protection, deliberate trip reset, rated fuse replacement, multiple lock owners and fault indication.
+
 For each implementation checkpoint, select checks for the changed behavior and nearby regressions. Reuse relevant donor tests and add a destination GameTest for each device change. Record the exact commands, test IDs, results and evidence in the checkpoint entry. Follow the [repository test conventions](../testing.md).
 
 | Area | Checks to select where applicable |

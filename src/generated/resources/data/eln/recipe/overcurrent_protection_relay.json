@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:electrical_breaker",
+    "C": "#c:circuits/basic",
+    "P": "eln:electrical_probe_chip"
+  },
+  "pattern": [
+    " P ",
+    "CBC"
+  ],
+  "result": {
+    "id": "eln:overcurrent_protection_relay"
+  }
+}

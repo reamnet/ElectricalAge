@@ -1,5 +1,15 @@
 # Advanced Power Systems V1 continuation
 
+## APS-01 checkpoint 2
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Checkpoint 1 is `c180367fcf15437bef74411923c5fd66033749f9`.
+- **Completed functionality.** Added the Overcurrent Protection Relay, padlock, Hook Stick and the 120/240 V Fault Indicator Pole. Existing ATS units now have manual source modes and configurable settings. Existing recloser and fuse cutout poles honor worker locks. Hook Stick refits those cutouts with their existing paid rated cartridges.
+- **Source reuse decisions.** Reused the donor IEC trip curves, relay state transitions, lock ownership, cutout interaction and fault indication rules. Applied them to native transfer contacts, ATS control, pole variants and span data. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** `runClientData`, focused `:test --tests '*ForkPatchStandbyTest'` and 62 focused native GameTests passed with two Gradle workers. The live relay supplied 95.984 W into the normal 48 V fixture. It opened on the 470.59 A fault and rejected an ordinary close after tripping. The cutout case consumed one paid fuse and verified two independently owned locks. The indicator case exercised latching, reset and native save round trip. Logs are `/tmp/eln-aps01-checkpoint2-{datagen,junit,gametest}.log`.
+- **Pending functionality.** Oscilloscope, panel meters, camera, Label Gun, Grid Map and shared telemetry and authorized control interfaces. Interactive native client verification is still pending.
+- **Uncommitted work and active processes.** The second group is committed and its verification has exited. The next instrument group has drafts at `/tmp/eln-aps01-instruments/`.
+- **Exact next action.** Integrate the prepared donor scope and panel meter ports. Connect the Label Gun, Grid Map and camera to native node and packet paths, then exercise those instruments and the shared telemetry and authorization checks.
+
 ## APS-01 checkpoint 1
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the hash of this record with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The parent setup checkpoint was `16ed4ce669bf02ceb9370c7293f90a27d63fbf61`.

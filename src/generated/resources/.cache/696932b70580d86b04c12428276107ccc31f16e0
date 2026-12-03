@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T14:08:50.940448754	eln-global/EA models
+// 26.3	2026-12-03T14:15:20.066772798	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -130,6 +130,7 @@ f129897addd25f967e19a97a4f915b341261ab7a assets/eln/blockstates/cinnabar_ore.jso
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/extra_large_standby_gasoline_generator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/extreme_standby_gasoline_generator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fabricator.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fault_indicator_pole.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fire_alarm_bell.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fire_alarm_control_panel.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fire_alarm_heat_detector.json
@@ -847,6 +848,7 @@ aa476875e0da4c7350716d63bcec9beac434d557 assets/eln/items/extra_large_standby_ga
 3c2a945a3a953b795e92bf51017e863fb6231773 assets/eln/items/fabric_shade_wall_sconce.json
 c6669cdedad562704c28b6088ec2033eff3eda21 assets/eln/items/fabricator.json
 33ba2ebe0b92001716aeee68db4dcacaf11f90f7 assets/eln/items/fast_electrical_drill.json
+b33e217e86013f026c3e745b8dc8c0d1306cc8a6 assets/eln/items/fault_indicator_pole.json
 d579fd2af476ff519ec84e7e704251ce31b104ab assets/eln/items/ferrite_ingot.json
 f231450e1ec972989bf51336e77fc68029b7f993 assets/eln/items/field_bus_cable.json
 b647cda3f89e87d1116bb28f10823e716c556ece assets/eln/items/fire_alarm_bell.json
@@ -915,6 +917,7 @@ dbadde2aaf16a92fc3972d7e6b3f4254c6eddab9 assets/eln/items/high_voltage_relay.jso
 fdc0519a3c692f0ed8b88d174090d38b9fdbdf67 assets/eln/items/high_voltage_sign.json
 708ff0dd266dc1a3551cf58ca59388a08b0b704c assets/eln/items/high_voltage_switch.json
 9f3279317196f8b9c96729a73711a9ffec59c4e4 assets/eln/items/holiday_candle.json
+46a52801f357f718d944b444ee4a5d63f578e977 assets/eln/items/hook_stick.json
 fe6861234b6ada4846124c96dd42c3f49fafea13 assets/eln/items/hot_blade_set.json
 6d537a4d5a16421e71e67fd4946258ec089ba6dc assets/eln/items/hot_water.json
 5e647356c6ba13a6bac7340d7ce4599d9637f29b assets/eln/items/household_desk_lamp.json
@@ -976,6 +979,7 @@ edbc1a43feef945d7b84553101df30c79c4b81fd assets/eln/items/life_oriented_battery.
 01449019e198fcd11c3f4da0336ce1b711f3690e assets/eln/items/lime_brush.json
 4680b1683f534de42e44cbb51444371bd520820a assets/eln/items/linear_pool_wall_light.json
 38e5e27559cc3252a321275232e583cabd49fd98 assets/eln/items/linear_servo_drive.json
+66a18efc5cff551afb49492d188e7642a71de4a9 assets/eln/items/lockout_padlock.json
 642c2dd7b54bb4eae712795210555aeac8cdb85a assets/eln/items/lockout_sign.json
 e87eedd22db0873881c0383bd256ceecbbfab2da assets/eln/items/long_suspended_lamp_socket.json
 783eb32f2e98c723697061c1a08840a6b3eedf07 assets/eln/items/louvered_walkway_bollard.json
@@ -1057,6 +1061,7 @@ d25eaf195029d4df16516d52362921fa466b2aa2 assets/eln/items/orange_brush.json
 ff6e2b28162f15aa2036f97affcfd80a1465b7d9 assets/eln/items/ore_scanner.json
 0abd0880cab8c1c0d06a8467f69b8e7869493304 assets/eln/items/oscillator_chip.json
 eba6822988dd9cb0d61f51184440c26a07a56170 assets/eln/items/outdoor_motion_floodlight.json
+70d2fffa3c9c236fed62e7dbb3d1b4f4cee66787 assets/eln/items/overcurrent_protection_relay.json
 840fff65d2be229035a0323dc778fae5c4cf478a assets/eln/items/overhead_cable.json
 04338be264fc7b5eba16459d6f6c81bf9cb3b8dd assets/eln/items/overheating_protection.json
 86ba1733a87a139e0d3cc0aa08e3246568b27871 assets/eln/items/overvoltage_protection.json
@@ -2058,6 +2063,8 @@ a25d1f43de95a2951b8f08cf60ca245f99d02b64 assets/eln/models/item/fabric_shade_wal
 fd55625e22d95f9aa7d788b84214ba12a53659c4 assets/eln/models/item/fabricator.json
 942272edbe95f79deef540c6b09adda400f91580 assets/eln/models/item/fabricator_3d.json
 37a1c402bfab093031ed4dd591bd46c078560c92 assets/eln/models/item/fast_electrical_drill.json
+e8d7245db447967b67ddd0776744e82815f0c28f assets/eln/models/item/fault_indicator_pole.json
+fb5f3b7764e23dd01d1f656b0bbaa8ec97f4e535 assets/eln/models/item/fault_indicator_pole_3d.json
 501c2a5d165ccbd6a0f21052851864ca2a57e5dd assets/eln/models/item/ferrite_ingot.json
 716169343d99761dcaf4103e0bfbf7bd523dc4dd assets/eln/models/item/field_bus_cable.json
 396af802143d060b46ddb32665e2cbda433905f9 assets/eln/models/item/fire_alarm_bell_3d.json
@@ -2164,6 +2171,7 @@ df8c41e2efd55b09fb2eddf78a4b7e44a400a327 assets/eln/models/item/high_voltage_cab
 963df94f4392406c16274a50d911f23d746d9929 assets/eln/models/item/high_voltage_switch_3d.json
 620fc1481a36fbf9a10bd38a93da150ebd5dd371 assets/eln/models/item/holiday_candle.json
 6efc80b243d47b550edeb2fc2332ffc55d92d6a0 assets/eln/models/item/holiday_candle_3d.json
+1321cd0f4c91690f9c96358bc0cd69aa028a30e5 assets/eln/models/item/hook_stick.json
 236d08a251463f97c43a7951f317e6c51f7fda75 assets/eln/models/item/hot_blade_set.json
 94418fa54be87e3af494efe7d82ea50865b8db15 assets/eln/models/item/hot_water.json
 43c60205e0a620abc44ac66b49c78e0b0c06b063 assets/eln/models/item/household_desk_lamp.json
@@ -2256,6 +2264,7 @@ b004cfc4b3ae9291e3ea38251762cb41df4f380a assets/eln/models/item/lime_brush.json
 9636342be52fbea3a32a120cdf49afaa40d13059 assets/eln/models/item/linear_pool_wall_light_3d.json
 477c71ff8df107981e80fefd15f58c618343ce71 assets/eln/models/item/linear_servo_drive.json
 08a28619fa336225496a02533d62e4a1ebbf1350 assets/eln/models/item/linear_servo_drive_3d.json
+581d646cfb91667bb025696f7a2f5e03ff776270 assets/eln/models/item/lockout_padlock.json
 7a3bdc44bb289270902d55a10d1a7d6e61464aca assets/eln/models/item/lockout_sign.json
 da7a94e2c56a2fae0fc116f04cac0517df9c7315 assets/eln/models/item/lockout_sign_3d.json
 01fe5ba813de73b4135f9b78c02ede0e0e034775 assets/eln/models/item/long_suspended_lamp_socket.json
@@ -2398,6 +2407,8 @@ f8814ca76c3ee546f3f1a6c7cd450ba56ea724cc assets/eln/models/item/oscillator_chip.
 093ba150329fe8920bc80d923e5e66fb215c5847 assets/eln/models/item/oscillator_chip_3d.json
 70fb0c19791ff4c84152596ac4dd296c0736e00e assets/eln/models/item/outdoor_motion_floodlight.json
 e4b1048020903264693d35d9e59cab41fea532d9 assets/eln/models/item/outdoor_motion_floodlight_3d.json
+439efe4791920315f81d166561211f7fbafe83f8 assets/eln/models/item/overcurrent_protection_relay.json
+1bc653095774fb3fc8d7abbc098c3ef452bde3f9 assets/eln/models/item/overcurrent_protection_relay_3d.json
 9bac3e5603deed90e7380083b3f2cb51241cd88e assets/eln/models/item/overhead_cable.json
 38d29b330dc4f5ebe08958cb9de5ec48e1a730a5 assets/eln/models/item/overheating_protection.json
 360f8f7eebc88bf2e1cf58b7695fcc64adca36a4 assets/eln/models/item/overvoltage_protection.json

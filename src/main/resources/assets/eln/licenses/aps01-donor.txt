@@ -9,6 +9,9 @@ under Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported.
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 The warning sign OBJ and atlas are unchanged. The MTL has only a trailing blank line removed.
 The four donor block pictograms are copied unchanged under their new inventory texture paths.
+This attribution and license also apply to the protection relay and pole fault indicator models and textures,
+and to the Lockout Padlock and Hook Stick icons. Inventory textures use new paths and model text assets have
+trailing whitespace removed.
 
 Ported and adapted source is covered by the GNU Lesser General Public License, version 3.
 The source repository's docs/aps/CODE_REUSE.md records the source files and modifications.

@@ -29,6 +29,7 @@ class GridLink : INBTTReady {
     fun isConnected() = connected
     fun cableStack() = cable.copy()
     fun rs() = rs
+    fun peakCurrent(): Double = connections.maxOfOrNull { kotlin.math.abs(it.current) } ?: 0.0
     constructor(a: Coordonate,b: Coordonate,sideA: Direction,sideB: Direction,cable: ItemStack,rs: Double):this(a,b,sideA.int,sideB.int,cable,rs)
     constructor(a: Coordonate,b: Coordonate,from: Int,to: Int,cable: ItemStack,rs: Double) {
         this.a=a;this.b=b;this.from=from;this.to=to;this.cable=cable.copy();this.rs=rs

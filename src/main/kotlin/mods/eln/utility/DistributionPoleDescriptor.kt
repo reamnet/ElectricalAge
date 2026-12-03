@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player
 class DistributionPoleDescriptor(val kind: DistributionKind): GridDescriptor(kind.title,requireNotNull(Eln.obj.getObj("distributionpole")),DistributionPoleElement::class.java,DistributionPoleRender::class.java,"textures/wire.png",ElnDeviceRegistry.veryHighVoltageCableDescriptor) {
     private val model=requireNotNull(Eln.obj.getObj("distributionpole"))
     private val twinFixture by lazy { requireNotNull(Eln.obj.getObj("utilitytwinled")) }
+    private val indicator by lazy { requireNotNull(Eln.obj.getObj("PoleFaultIndicator")) }
     init {
         ghostGroup=GhostGroup().apply {
             for(y in 1..if(kind.underground) { if(kind.light)5 else 1 } else 7)addElement(0,y,0,Eln.ghostBlock,if(kind.underground) { if(y==1)GhostBlock.tCube else GhostBlock.tClearance } else GhostBlock.tSelectableClearance)
@@ -34,6 +35,15 @@ class DistributionPoleDescriptor(val kind: DistributionKind): GridDescriptor(kin
             GL11.glDisable(GL11.GL_TEXTURE_2D)
             fun p(name: String,r: Float,g: Float,b: Float) { GL11.glColor3f(r,g,b);model.getPart(name)?.drawNoBind() }
             p("main",.39f,.27f,.14f)
+            if (kind.faultIndicator) {
+                GL11.glEnable(GL11.GL_TEXTURE_2D)
+                GL11.glColor3f(1f, 1f, 1f)
+                indicator.getPart("body")?.draw()
+                indicator.getPart("lens")?.draw()
+                if (d?.faultSeen == true && System.currentTimeMillis() / 400 % 2 == 0L)
+                    UtilsClient.drawLight(indicator.getPart("lamp"))
+                GL11.glDisable(GL11.GL_TEXTURE_2D)
+            }
             val base = PoleSpanAlignment.frontAngle(front)
             GL11.glPushMatrix()
             try {
@@ -97,6 +107,7 @@ class DistributionPoleDescriptor(val kind: DistributionKind): GridDescriptor(kin
     }
     override fun addInformation(stack: ItemStack?,player: Player?,list: MutableList<String>,advanced: Boolean) {
         list.add(if(kind.lvOnly)tr("120/240 V secondary circuits only; no high-voltage transformer") else tr("Independent primary conductors; select a phase or three-phase bundle in the menu"))
+        if (kind.faultIndicator) list.add(tr("Flashes after fault current passes. Sneak-use with an empty hand to reset."))
         if(!kind.lvOnly && !kind.underground)list.add(tr("Accepts a paid removable Pole Surge Arrester; consumed capacity stays with the kit"))
         if(kind.cutout || kind.singlePhaseTap)list.add(tr("Physical fuse cartridges protect the load terminal; open contacts isolate the circuit"))
         if(kind.transformer)list.add(tr("Install a physical transformer; one selected primary phase supplies shared 120/240 V service"))

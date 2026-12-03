@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "N": "minecraft:iron_nugget",
+    "R": "minecraft:red_dye"
+  },
+  "pattern": [
+    " N ",
+    "N N",
+    "IRI"
+  ],
+  "result": {
+    "id": "eln:lockout_padlock"
+  }
+}

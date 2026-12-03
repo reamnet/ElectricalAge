@@ -227,6 +227,7 @@ pipemixer/pipemixer.obj
 plantcondenser/plantcondenser.obj
 platemachinea/platemachinea.obj
 platemachineb/platemachineb.obj
+polefaultindicator/polefaultindicator.obj
 polegear/polegear.obj
 poletransformer/poletransformer.obj
 polymeriser/polymeriser.obj
@@ -244,6 +245,7 @@ powerpole/transformer.obj
 powerpole/utilitypole.obj
 powersocket/powersocket.obj
 programmableups/programmableups.obj
+protectionrelay/protectionrelay.obj
 proximitysensor/proximitysensor.obj
 pv_combiner/pv_combiner.obj
 quadparkinglight/quadparkinglight.obj

@@ -35,7 +35,9 @@ enum class DistributionKind(val title: String,val phases: Int=3,val transformer:
     TWIN_SECONDARY_LIGHT(I18N.TR_NAME(I18N.Type.NONE,"Utility Pole Twin LED Street Light"),light=true,lvOnly=true),
     FEEDER_SINGLE(I18N.TR_NAME(I18N.Type.NONE,"Single Phase Underground Feeder Pole"),1,cutout=true),
     FEEDER_LIGHT_SINGLE(I18N.TR_NAME(I18N.Type.NONE,"Single Phase Underground Feeder Pole with Secondary Fed Street Light"),1,light=true,cutout=true),
-    UNDERGROUND_SECONDARY_TRANSFORMER_SINGLE(I18N.TR_NAME(I18N.Type.NONE,"Single Phase Transformer Pole with Underground Service Riser"),1,transformer=true);
+    UNDERGROUND_SECONDARY_TRANSFORMER_SINGLE(I18N.TR_NAME(I18N.Type.NONE,"Single Phase Transformer Pole with Underground Service Riser"),1,transformer=true),
+    FAULT_INDICATOR(I18N.TR_NAME(I18N.Type.NONE,"Fault Indicator Pole"),lvOnly=true);
+    val faultIndicator get() = this == FAULT_INDICATOR
     val singlePrimaryRiser get()=this==FEEDER_SINGLE || this==FEEDER_LIGHT_SINGLE
     val primaryRiser get()=singlePrimaryRiser || this==FEEDER_THREE
     val buriedSecondary get()=this==UNDERGROUND_SECONDARY_TRANSFORMER_SINGLE

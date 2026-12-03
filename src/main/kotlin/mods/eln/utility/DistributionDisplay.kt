@@ -9,12 +9,14 @@ class DistributionDisplay {
     var failures=0;var maxFailures=3;var remaining=0.0;var pickup=100.0;var delay=3.0;var target=12470.0
     var line=doubleArrayOf();var output=doubleArrayOf();var service=DoubleArray(3);var ratios=doubleArrayOf()
     var fuseClosed=booleanArrayOf();var fuseBlown=booleanArrayOf()
+    var faultSeen=false
     fun capture(e: DistributionPoleElement) {
         arresterFitted=e.arrester.fitted;arresterRemaining=e.arrester.remaining
         val u=e.unit;u.lamp?.let { lampInstalled=it.installed;lampSupply=it.supply;lampSelected=it.selected;lampVolts=it.volts;lampOn=it.enabled;lampAuto=it.automatic;light=it.light;lampWatts=it.watts;yaw=it.yaw;pitch=it.pitch;heightStep=it.heightStep };u.transformer?.let { transformerRating=it.ratedWatts;transformerVoltage=it.outputVoltage;transformerEnabled=it.enabled;transformerStatus=it.status;transformerTemperature=it.thermal.Tc };terminal=e.terminal;phase=u.phase;closed=u.recloser.closed;locked=u.recloser.locked;gang=u.gangClosed;automatic=u.regulatorAutomatic
         failures=u.recloser.failures;maxFailures=u.recloser.maxFailures;remaining=u.recloser.remaining;pickup=u.recloser.pickupAmps;delay=u.recloser.retrySeconds;target=u.regulatorTarget
         line=if(e.kind.lvOnly)doubleArrayOf() else u.lines.map { it.u }.toDoubleArray();output=if(e.kind.lvOnly)doubleArrayOf() else u.outs.map { it.u }.toDoubleArray();service=u.services.map { it.u }.toDoubleArray();ratios=u.regulatorTaps.map { it.ratio }.toDoubleArray()
         fuseClosed=u.fuses.map { it.closed }.toBooleanArray();fuseBlown=u.fuses.map { it.blown }.toBooleanArray()
+        faultSeen=e.faultIndicator?.faultSeen==true
     }
     fun write(s: DataOutputStream) {
         s.writeBoolean(arresterFitted);s.writeDouble(arresterRemaining)
@@ -24,6 +26,7 @@ class DistributionDisplay {
         for(v in doubleArrayOf(remaining,pickup,delay,target))s.writeDouble(v)
         for(a in arrayOf(line,output,service,ratios)) { s.writeInt(a.size);a.forEach(s::writeDouble) }
         s.writeInt(fuseClosed.size);for(i in fuseClosed.indices) { s.writeBoolean(fuseClosed[i]);s.writeBoolean(fuseBlown[i]) }
+        s.writeBoolean(faultSeen)
     }
     fun read(s: DataInputStream) {
         arresterFitted=s.readBoolean();arresterRemaining=s.readDouble()
@@ -35,5 +38,6 @@ class DistributionDisplay {
         fun values()=DoubleArray(count()) { s.readDouble() }
         line=values();output=values();service=values();ratios=values();val n=count();fuseClosed=BooleanArray(n);fuseBlown=BooleanArray(n)
         for(i in 0 until n) { fuseClosed[i]=s.readBoolean();fuseBlown[i]=s.readBoolean() }
+        faultSeen=s.readBoolean()
     }
 }

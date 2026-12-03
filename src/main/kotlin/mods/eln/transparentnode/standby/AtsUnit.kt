@@ -25,9 +25,12 @@ class AtsUnit(
     var enabled=true
         private set
     var channel=""
+    var locked = false
+        private set
     val watts get()=(output.u*(mainContact.current+backupContact.current)).coerceAtLeast(0.0)
     val status get()=when {
-        !enabled -> "OFF"
+        locked -> "LOCKED_OUT"
+        !enabled || control.mode == TransferMode.OFF -> "OFF"
         control.selected==TransferFeed.MAINS -> "MAINS"
         control.selected==TransferFeed.GENERATOR -> "GENERATOR"
         control.backupFault -> "BACKUP_FEED_FAULT"
@@ -44,7 +47,7 @@ class AtsUnit(
         if(it.linked>0)control.resetBackupFault()
     }
     fun tick(seconds: Double) {
-        val selected=control.step(seconds,mains.u,backup.u,nominal,enabled)
+        val selected=control.step(seconds,mains.u,backup.u,nominal,enabled && !locked)
         contacts(selected==TransferFeed.MAINS,selected==TransferFeed.GENERATOR)
     }
     private fun contacts(main: Boolean, backup: Boolean, audible: Boolean=true) {
@@ -66,12 +69,30 @@ class AtsUnit(
         nominal=value;reset();return true
     }
     fun setEnabled(value: Boolean) { enabled=value;reset() }
+    fun setLocked(value: Boolean) { if (locked != value) { locked = value; reset() } }
+    fun setMode(value: TransferMode) {
+        if (control.mode == value) return
+        reset()
+        control.setMode(value)
+    }
+    fun configure(tolerance: Double, transferDelay: Double, retransferDelay: Double): Boolean {
+        if (!control.configure(tolerance, transferDelay, retransferDelay)) return false
+        reset()
+        return true
+    }
     fun read(nbt: CompoundTag) {
         reset(false);nominal=nbt.getDoubleOr("atsVoltage", 0.0).takeIf(TransferControl::validVoltage) ?: 240.0
         enabled=!nbt.contains("atsEnabled") || nbt.getBooleanOr("atsEnabled", false)
         channel=StandbyLink.channel(nbt.getStringOr("standbyChannel", ""))
+        control.setMode(TransferMode.entries.getOrElse(nbt.getIntOr("atsMode", 0)) { TransferMode.AUTO })
+        if (!control.configure(nbt.getDoubleOr("atsTolerance", .1), nbt.getDoubleOr("atsTransferDelay", 1.0),
+            nbt.getDoubleOr("atsRetransferDelay", 5.0))) control.configure(.1, 1.0, 5.0)
     }
     fun write(nbt: CompoundTag) {
         nbt.putDouble("atsVoltage",nominal);nbt.putBoolean("atsEnabled",enabled);nbt.putString("standbyChannel",channel)
+        nbt.putInt("atsMode", control.mode.ordinal)
+        nbt.putDouble("atsTolerance", control.tolerance)
+        nbt.putDouble("atsTransferDelay", control.transferDelay)
+        nbt.putDouble("atsRetransferDelay", control.retransferDelay)
     }
 }

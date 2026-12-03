@@ -42,6 +42,11 @@ class BackupRender(entity: TransparentNodeEntity,descriptor: TransparentNodeDesc
         val buffer=ByteArrayOutputStream()
         DataOutputStream(buffer).use { preparePacketForServer(it);it.writeByte(80);it.writeDouble(value) };sendPacketToServer(buffer)
     }
+    fun setTransferSetting(setting: Int, value: Double) {
+        val buffer = ByteArrayOutputStream()
+        DataOutputStream(buffer).use { preparePacketForServer(it); it.writeByte(85); it.writeByte(setting); it.writeDouble(value) }
+        sendPacketToServer(buffer)
+    }
     fun setChannel(value: String) {
         val buffer=ByteArrayOutputStream()
         DataOutputStream(buffer).use { preparePacketForServer(it);it.writeByte(81);it.writeUTF(StandbyLink.channel(value)) };sendPacketToServer(buffer)

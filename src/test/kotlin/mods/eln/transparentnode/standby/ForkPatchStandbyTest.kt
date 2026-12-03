@@ -121,6 +121,28 @@ class ForkPatchStandbyTest {
         repeat(4) { control.step(.05,240.0,240.0,240.0);assertEquals(TransferFeed.OPEN,control.selected) }
         control.step(.06,240.0,240.0,240.0);assertEquals(TransferFeed.MAINS,control.selected)
     }
+    @Test fun requestedBackupWaitsForRatedVoltageAndPadlockOpensBothContacts() {
+        val unit=ats().unit
+        assertTrue(unit.configure(.12,.7,3.0))
+        unit.setMode(TransferMode.BACKUP)
+        unit.mains.state=240.0;unit.backup.state=120.0
+        repeat(30) { unit.tick(.05) }
+        assertTrue(unit.control.request)
+        assertFalse(unit.mainContact.closed || unit.backupContact.closed)
+        unit.backup.state=240.0
+        repeat(30) { unit.tick(.05) }
+        assertTrue(unit.backupContact.closed && !unit.mainContact.closed)
+        unit.setLocked(true)
+        assertFalse(unit.mainContact.closed || unit.backupContact.closed || unit.control.request)
+        val saved=CompoundTag().also(unit::write)
+        val restored=ats().unit
+        restored.read(saved)
+        assertEquals(TransferMode.BACKUP,restored.control.mode)
+        assertEquals(.12,restored.control.tolerance)
+        assertEquals(.7,restored.control.transferDelay)
+        assertEquals(3.0,restored.control.retransferDelay)
+        assertFalse(restored.mainContact.closed || restored.backupContact.closed)
+    }
     @Test fun wrongVoltageNeverReachesTheLoadAndDisabledAtsOpensBothContacts() {
         val c=Circuit();c.source.enabled=false;c.g.unit.setVoltage(850.0);c.run(180)
         assertTrue(c.a.unit.control.request);assertEquals(TransferFeed.OPEN,c.a.unit.control.selected)

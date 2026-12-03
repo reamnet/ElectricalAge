@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "minecraft:stick",
+    "W": "#c:rubbers"
+  },
+  "pattern": [
+    "  W",
+    " S ",
+    "S  "
+  ],
+  "result": {
+    "id": "eln:hook_stick"
+  }
+}

@@ -21,7 +21,7 @@ public final class BackupScreen extends ElnScreen {
         super.init();
         button(8,92,304,()->{
             int mode=render.getDisplay().getMode();
-            if(!generator)return mode==0?tr("Automatic: On"):tr("Automatic: Off");
+            if(!generator)return mode==0?tr("Transfer switch enabled"):tr("Transfer switch disabled");
             return switch(mode) { case 0 -> tr("Mode: Auto"); case 1 -> tr("Mode: Manual run"); default -> tr("Mode: Off"); };
         },()->render.clientSendId((byte)82));
         field(8,122,128,()->Double.toString(render.getDisplay().getTarget()),text->{
@@ -31,7 +31,25 @@ public final class BackupScreen extends ElnScreen {
         button(232,118,80,()->tr("240 V"),()->render.setVoltage(240));
         field(8,152,304,()->render.getDisplay().getChannel(),render::setChannel,
             tr("Wireless start channel (case-sensitive); blank disables remote starting"));
-        button(8,178,304,()->generator?tr("Reset protection"):tr("Reset linked generator"),()->render.clientSendId((byte)83));
+        button(8,178,generator ? 304 : 148,()->generator?tr("Reset protection"):tr("Reset linked generator"),()->render.clientSendId((byte)83));
+        if (!generator) {
+            button(164,178,148,()->switch (render.getDisplay().getTransferMode()) {
+                case 1 -> tr("Mode: Mains");
+                case 2 -> tr("Mode: Backup");
+                case 3 -> tr("Mode: Off");
+                default -> tr("Mode: Auto");
+            },()->render.clientSendId((byte)84));
+            field(8,232,96,()->Double.toString(render.getDisplay().getTolerance() * 100.0),
+                text -> transferSetting(0,text,.01),tr("Voltage tolerance (%)"));
+            field(112,232,96,()->Double.toString(render.getDisplay().getTransferDelay()),
+                text -> transferSetting(1,text,1),tr("Transfer delay (s)"));
+            field(216,232,96,()->Double.toString(render.getDisplay().getRetransferDelay()),
+                text -> transferSetting(2,text,1),tr("Return delay (s)"));
+        }
+    }
+    private void transferSetting(int setting, String input, double scale) {
+        try { render.setTransferSetting(setting, Double.parseDouble(input) * scale); }
+        catch (NumberFormatException ignored) { }
     }
     @Override protected void extractDevice(GuiGraphicsExtractor g,int mx,int my,float delta) {
         BackupDisplay d=render.getDisplay();
@@ -51,6 +69,11 @@ public final class BackupScreen extends ElnScreen {
             case "MISSING" -> tr("No linked generator loaded");
             default -> tr("Set a sync channel first");
         });
-        label(g,8,240,tr("Wireless control; electrical power still needs cables."));
+        if (generator) label(g,8,240,tr("Wireless control; electrical power still needs cables."));
+        else {
+            label(g,8,248,tr("Tolerance (%)"));
+            label(g,112,248,tr("Transfer (s)"));
+            label(g,216,248,tr("Return (s)"));
+        }
     }
 }

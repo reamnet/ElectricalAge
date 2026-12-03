@@ -2050,6 +2050,11 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeProtection() {
+        addRecipe(findItemStack("Overcurrent Protection Relay"), " P ", "CBC",
+            'P', findItemStack("Electrical Probe Chip"), 'C', dictCheapChip, 'B', findItemStack("Electrical Breaker"));
+        addRecipe(findItemStack("Lockout Padlock"), " N ", "N N", "IRI",
+            'N', Items.IRON_NUGGET, 'I', Items.IRON_INGOT, 'R', Items.DYE.red());
+        addRecipe(findItemStack("Hook Stick"), "  W", " S ", "S  ", 'W', "itemRubber", 'S', Items.STICK);
         var dyes = new net.minecraft.world.item.Item[]{Items.DYE.yellow(), Items.DYE.orange(), Items.DYE.white(), Items.DYE.red()};
         for (var sign : mods.eln.sixnode.sign.WarningSigns.values()) {
             addRecipe(findItemStack(sign.getTitle(), 4), "D", "I", 'D', dyes[sign.ordinal()], 'I', "plateIron");

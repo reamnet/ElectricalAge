@@ -21,6 +21,9 @@ class TransferContact(a: State,b: State) : Bipole(a,b) {
 
 enum class TransferFeed { OPEN, MAINS, GENERATOR }
 
+/** Operating modes adapted from the donor TransferSwitchLogic. */
+enum class TransferMode { AUTO, MAINS, BACKUP, OFF }
+
 /** Physical-time debounce and break-before-make; no timers run during solver retries. */
 class TransferControl {
     var selected=TransferFeed.OPEN
@@ -29,6 +32,14 @@ class TransferControl {
         private set
     var backupFault=false
         private set
+    var mode = TransferMode.AUTO
+        private set
+    var tolerance = .1
+        private set
+    var transferDelay = 1.0
+        private set
+    var retransferDelay = 5.0
+        private set
     private var pending=TransferFeed.OPEN
     private var breakTime=0.0
     private var failed=0.0
@@ -36,24 +47,45 @@ class TransferControl {
     private var backupStable=0.0
     private var backupStopped=0.0
     fun reset() { selected=TransferFeed.OPEN;pending=TransferFeed.OPEN;request=false;backupFault=false;breakTime=0.0;failed=0.0;recovered=0.0;backupStable=0.0;backupStopped=0.0 }
+    fun setMode(value: TransferMode) {
+        if (mode == value) return
+        mode = value
+        reset()
+    }
+
+    fun configure(window: Double, failDelay: Double, recoverDelay: Double): Boolean {
+        if (window !in .05..0.20 || failDelay !in .25..30.0 || recoverDelay !in .25..120.0) return false
+        tolerance = window
+        transferDelay = failDelay
+        retransferDelay = recoverDelay
+        return true
+    }
+
     fun resetBackupFault() { if(backupFault) { backupFault=false;backupStable=0.0;backupStopped=0.0 } }
     fun step(seconds: Double,mains: Double,backup: Double,nominal: Double,enabled: Boolean=true): TransferFeed {
         if(!seconds.isFinite() || seconds<=0)return selected
-        if(!enabled || !validVoltage(nominal)) { reset();return selected }
-        fun valid(v: Double,low: Double,high: Double)=v.isFinite() && v/nominal in low..high
-        val mainGood=valid(mains,if(selected==TransferFeed.MAINS).8 else .9,if(selected==TransferFeed.MAINS)1.2 else 1.1)
-        val backupGood=valid(backup,.85,1.15)
+        if(!enabled || mode == TransferMode.OFF || !validVoltage(nominal)) { reset();return selected }
+        fun valid(volts: Double, window: Double) = volts.isFinite() && volts / nominal in (1.0 - window)..(1.0 + window)
+        val mainGood = valid(mains, tolerance * if (selected == TransferFeed.MAINS) 2.0 else 1.0)
+        val backupGood = valid(backup, tolerance * 1.5)
         if(selected==TransferFeed.GENERATOR && !backupGood)backupFault=true
         backupStopped=if(backup.isFinite() && backup<nominal*.1)backupStopped+seconds else 0.0
         if(backupStopped>=1.0)backupFault=false
         failed=if(mainGood)0.0 else failed+seconds
         recovered=if(mainGood)recovered+seconds else 0.0
         backupStable=if(backupGood)backupStable+seconds else 0.0
-        if(failed>=1.0)request=true
-        if(recovered>=5.0) { request=false;backupFault=false }
-        val desired=when {
+        when (mode) {
+            TransferMode.AUTO -> {
+                if (failed >= transferDelay) request = true
+                if (recovered >= retransferDelay) { request = false; backupFault = false }
+            }
+            TransferMode.MAINS -> request = false
+            TransferMode.BACKUP -> request = true
+            TransferMode.OFF -> return TransferFeed.OPEN
+        }
+        val desired = when {
             mainGood && !request -> TransferFeed.MAINS
-            request && backupStable>=1.0 && !backupFault -> TransferFeed.GENERATOR
+            request && backupStable >= 1.0 && !backupFault -> TransferFeed.GENERATOR
             else -> TransferFeed.OPEN
         }
         if(selected!=TransferFeed.OPEN && selected!=desired)selected=TransferFeed.OPEN
