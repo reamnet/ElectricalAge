@@ -32,6 +32,7 @@ ORIENTATIONS = [
 ]
 CONTROLS = {
     "start": (8, -13), "stop": (8, -9), "manual": (8, -5), "auto": (8, -1),
+    "demand_down": (12, -13),
     "a_up": (16, 1.4), "master_up": (8, 3), "az5": (13, 25),
     "reset": (8, 19), "menu": (16, -2),
 }
@@ -189,6 +190,11 @@ def native_room(child, a, b, installed=False):
         capture(builder, a, "advanced-fuel-loading", ["CLICK:468,412,shiftleft"])
         keys(a, ["{ESC}"])
         assert "eln:nuclear_fuel_assembly" in rcon(data(plant.reactor, "fuel"))
+    for _ in range(4):
+        if value("demand") <= 60:
+            break
+        physical("demand_down", a)
+    assert value("demand") == 60
     wait_cooled(child)
     physical("start", b, observer)
     capture(observer, b, "unauthorized-board-start")
@@ -214,6 +220,8 @@ def native_room(child, a, b, installed=False):
     (run / "operating-tick-rate.txt").write_text(rcon("tick query"), encoding="utf-8")
     keys(b, ["{ESC}"])
     keys(a, ["{ESC}"])
+    position(builder, (1192.75, 96, 1201.85), (1196.1, 97.05, 1203.65))
+    capture(builder, a, "automatic-world-gauges")
     physical("az5", a)
     assert value("emergency") == 1 and targets() == [100, 100, 100, 100]
     paid = value("generated_work")
