@@ -37,7 +37,7 @@ def take_spent(window):
     keys(window, ["{ESC}"])
 
 
-def run_reactor():
+def run_reactor(control_room=None):
     install(server)
     child = launch(server, ["net.neoforged.fml.startup.Server", "--nogui"], "2G", 3)
     try:
@@ -208,6 +208,8 @@ def run_reactor():
         print(f"Native turbine produced {generated:.3f} W", flush=True)
         keys(a, ["{ESC}"])
         take_spent(a)
+        if control_room is not None:
+            control_room(child, a, b)
         rcon("save-all flush")
     finally:
         for client in children:

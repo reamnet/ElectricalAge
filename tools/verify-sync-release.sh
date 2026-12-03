@@ -10,12 +10,19 @@ if [[ ${1:-} == --gameplay-v4 ]]; then
     profile=gameplay-v4
     expected_branch=feature/gameplay-refinement-v4
     shift
+elif [[ ${1:-} == --nuclear-controls-v4 ]]; then
+    profile=nuclear-controls-v4
+    expected_branch=feature/nuclear-advanced-controls-v4
+    shift
 fi
 if (( $# )); then
-    printf 'Usage: %s [--gameplay-v4]\n' "$0" >&2
+    printf 'Usage: %s [--gameplay-v4 | --nuclear-controls-v4]\n' "$0" >&2
     exit 2
 fi
 integration_commit=6afbfdea2424a187f7b22e3ab32badb27dff1daa
+gameplay_commit=14d4a27bb90ad94f8625d6ca9baef963a599c071
+gameplay_hash=d651763bafd78c126a86707f7392b50898aecab6b1238378ca73394bd1d3b0cf
+gameplay_archive="${ELN_GAMEPLAY_BASELINE_ARCHIVE:-$(dirname "$checkout")/ElectricalAge-gameplay-refinement-v4/.gradle/eln-gameplay-v4/run.14d4a27bb90a.p20gXa/eln-26.3-0.1.0-port.jar}"
 cutoff=dc48f79343f609e4225c2624e5d84e020abed884
 baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
 baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
@@ -36,13 +43,18 @@ if [[ "$(git branch --show-current)" != "$expected_branch" ]] ||
     printf 'Use the clean %s branch.\n' "$expected_branch" >&2
     exit 2
 fi
-if [[ "$profile" == gameplay-v4 ]] && ! git merge-base --is-ancestor "$integration_commit" "$source_commit"; then
+if [[ "$profile" != integration ]] && ! git merge-base --is-ancestor "$integration_commit" "$source_commit"; then
     printf 'The branch must descend from qualified integration %s.\n' "$integration_commit" >&2
     exit 2
 fi
 
+if [[ "$profile" == nuclear-controls-v4 ]] && ! git merge-base --is-ancestor "$gameplay_commit" "$source_commit"; then
+    printf 'The branch must descend from qualified Gameplay V4 %s.\n' "$gameplay_commit" >&2
+    exit 2
+fi
 results="$checkout/.gradle/eln-release"
 if [[ "$profile" == gameplay-v4 ]]; then results="$checkout/.gradle/eln-gameplay-v4"; fi
+if [[ "$profile" == nuclear-controls-v4 ]]; then results="$checkout/.gradle/eln-nuclear-controls-v4"; fi
 mkdir -p "$results"
 exec 9>"$results/qualification.lock"
 flock -n 9 || { printf 'A release verification is already running.\n' >&2; exit 2; }
@@ -58,6 +70,9 @@ failed=()
 printf 'Release verification (%s)\nSource %s\nUpstream cutoff %s\nRun %s\n' "$profile" "$source_commit" "$cutoff" "$run_dir" | tee "$summary"
 if [[ "$profile" == gameplay-v4 ]]; then
     printf 'Qualified integration baseline %s\n' "$integration_commit" >> "$summary"
+fi
+if [[ "$profile" == nuclear-controls-v4 ]]; then
+    printf 'Qualified Gameplay V4 baseline %s\n' "$gameplay_commit" >> "$summary"
 fi
 grep -E '^(minecraft_version|neo_version)=' gradle.properties >> "$summary"
 java -version >> "$summary" 2>&1
@@ -88,6 +103,10 @@ validate_baseline() {
     [[ "$ref" == "$baseline_commit" ]] || return 1
     printf '%s  %s\n' "$baseline_hash" "$stage08/$jar_name" "$baseline_hash" \
         "$evidence/previous-production/$jar_name" | sha256sum --check -
+}
+validate_gameplay_baseline() {
+    [[ "$(git rev-parse refs/heads/feature/gameplay-refinement-v4)" == "$gameplay_commit" ]] || return 1
+    printf '%s  %s\n' "$gameplay_hash" "$gameplay_archive" | sha256sum --check -
 }
 snapshot_generated() {
     find src/generated/resources -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
@@ -164,12 +183,15 @@ v4_native() {
 # Run the established helpers in a private output directory. Stage 08 inputs stay read-only.
 cp -- "$evidence/"{test-package.py,native-smoke.py,gate-full-gametest.py} "$run_dir/"
 required stage08-baseline validate_baseline
+if [[ "$profile" == nuclear-controls-v4 ]]; then required gameplay-v4-baseline validate_gameplay_baseline; fi
 required clean-build "${gradle[@]}" -PtestHeap=3g :clean :build :cad:test --rerun :fluidcore:test --rerun
 if [[ $(cat "$run_dir/clean-build.exit") == 0 ]]; then
     required unit-results unit_totals
     if [[ -f "build/libs/$jar_name" ]]; then
         cp -- "build/libs/$jar_name" "$artifact"
-        if [[ "$profile" == gameplay-v4 ]]; then
+        if [[ "$profile" == nuclear-controls-v4 ]]; then
+            required archive python3 "$checkout/tools/verify-nuclear-controls-archive.py" "$artifact" "$gameplay_archive"
+        elif [[ "$profile" == gameplay-v4 ]]; then
             required archive python3 "$checkout/tools/verify-gameplay-v4-archive.py" "$artifact" "$qualified_integration"
         else
             required archive python3 "$evidence/inspect-archive.py" "$artifact"
@@ -183,23 +205,39 @@ else
     skip archive 'clean build failed'
 fi
 
+if [[ "$profile" == nuclear-controls-v4 ]]; then
+    required dedicated-advanced "${gradle[@]}" runGameTestServer '-PelnGameTests=nuclear_operator*'
+    required dedicated-advanced-count exact_games dedicated-advanced 7
+fi
 stage dedicated-full "${gradle[@]}" runGameTestServer || true
 required dedicated-gate full_gate dedicated dedicated-full
 
 if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
     nuclear_selection="$(cat "$stage08/nuclear-selection.txt")"
     nuclear_count=65
-    if [[ "$profile" == gameplay-v4 ]]; then
+    if [[ "$profile" != integration ]]; then
         nuclear_selection+=",nuclear_reactor_sided_item_ports,nuclear_reactor_unprimed_native_pump_fill"
         nuclear_count=67
+    fi
+    hazard_selection=nuclear_hazard_adapter
+    hazard_count=2
+    if [[ "$profile" == nuclear-controls-v4 ]]; then
+        nuclear_selection+=",nuclear_operator*"
+        nuclear_count=73
+        hazard_selection+=",nuclear_operator_hazards"
+        hazard_count=3
     fi
     required packaged-nuclear python3 "$run_dir/test-package.py" final-nuclear "$artifact" "$nuclear_selection"
     required packaged-nuclear-count exact_games packaged-nuclear "$nuclear_count"
     for setting in hazards-enabled hazards-disabled hazards-markers-disabled hazards-both-disabled; do
-        required "$setting" python3 "$run_dir/test-package.py" "final-$setting" "$artifact" nuclear_hazard_adapter
-        required "$setting-count" exact_games "$setting" 2
+        required "$setting" python3 "$run_dir/test-package.py" "final-$setting" "$artifact" "$hazard_selection"
+        required "$setting-count" exact_games "$setting" "$hazard_count"
     done
-    required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
+    if [[ "$profile" == nuclear-controls-v4 ]]; then
+        required native-advanced v4_native native-nuclear-controls.py native-advanced native-reactor-v4.py
+    else
+        required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
+    fi
     if [[ "$profile" == gameplay-v4 ]]; then
         required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg native_awg_devices.py
         required v4-native-outlets v4_native native-outlet-smoke.py native-v4-outlets
@@ -236,8 +274,9 @@ else
 fi
 required source-after-qualification source_still_clean
 required stage08-baseline-after validate_baseline
+if [[ "$profile" == nuclear-controls-v4 ]]; then required gameplay-v4-baseline-after validate_gameplay_baseline; fi
 
-for log in archive unit-results dedicated-gate packaged-gate packaged-nuclear-count hazards-enabled-count \
+for log in archive unit-results dedicated-advanced-count dedicated-gate packaged-gate packaged-nuclear-count hazards-enabled-count \
     hazards-disabled-count hazards-markers-disabled-count hazards-both-disabled-count; do
     [[ ! -f "$run_dir/$log.log" ]] || cat "$run_dir/$log.log" >> "$summary"
 done
