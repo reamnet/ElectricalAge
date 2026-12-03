@@ -2,7 +2,13 @@ package mods.eln.transparentnode.industrial
 
 import mods.eln.i18n.I18N.tr
 import mods.eln.misc.Coordonate
+import mods.eln.node.DeviceTelemetry
 import mods.eln.node.NodeManager
+import mods.eln.node.RemoteSwitch
+import mods.eln.node.TelemetryDevice
+import mods.eln.node.six.SixNode
+import mods.eln.node.six.SixNodeElement
+import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeElement
 import mods.eln.transparentnode.switchgear.SwitchgearElement
 import mods.eln.utility.*
@@ -10,31 +16,47 @@ import net.minecraft.core.BlockPos
 
 /** Resolve each operation afresh. No stale node cache, chunk requests or cross-world lookup. */
 object ScadaLink {
-    fun target(owner:ScadaElement,address:Long):TransparentNodeElement? {
+    private fun targetNode(owner: ScadaElement, address: Long): mods.eln.node.NodeBase? {
         if(address==Long.MIN_VALUE)return null
         val c=owner.node?.coordonate ?: return null
         val at=BlockPos.of(address)
         if(at.distSqr(c.pos())>256.0*256)return null
         val world=c.world() as? net.minecraft.server.level.ServerLevel ?: return null
         if(world.chunkSource.getChunkNow(at.x shr 4,at.z shr 4)==null)return null
-        return NodeManager.instance?.getTransparentNodeFromCoordinate(Coordonate(at,world))
+        return NodeManager.instance?.getNodeFromCoordonate(Coordonate(at,world))
     }
+    fun target(owner: ScadaElement, address: Long): TransparentNodeElement? = (targetNode(owner, address) as? TransparentNode)?.element
+
+    private fun device(owner: ScadaElement, address: Long, circuit: Int): Any? = when (val node = targetNode(owner, address)) {
+        is TransparentNode -> node.element
+        is SixNode -> if (circuit in node.sideElementList.indices) node.getElement(circuit) else null
+        else -> null
+    }
+
+    fun telemetry(owner: ScadaElement, address: Long, circuit: Int): DeviceTelemetry? =
+        (device(owner, address, circuit) as? TelemetryDevice)?.telemetry()
+
     fun read(owner:ScadaElement,address:Long,circuit:Int):String {
-        val e=target(owner,address) ?: return tr("Target unavailable or chunk unloaded")
+        val e=device(owner,address,circuit) ?: return tr("Target unavailable or chunk unloaded")
         if(e is BreakerPanelElement) {
             val b=e.branches.getOrNull(circuit) ?: return tr("Circuit unavailable")
             return tr("Circuit %1$: %2$ V / %3$ A\nBreaker: %4$ A; %5$",circuit+1,b.load.u.toInt(),String.format(java.util.Locale.ROOT,"%.2f",b.contact.current),b.rating.toInt(),if(b.breaker.tripped)tr("Tripped") else if(b.breaker.enabled)tr("Enabled") else tr("Disabled"))
         }
-        val lines=e.waila.entries.take(4).joinToString("\n") { "${it.key}: ${it.value}" }
-        return tr("%1$\n%2$",e.descriptor.name,lines)
+        val (name, readings) = when (e) {
+            is TransparentNodeElement -> e.label.ifEmpty { e.descriptor.name } to e.waila
+            is SixNodeElement -> e.label.ifEmpty { e.sixNodeElementDescriptor.name } to e.waila.orEmpty()
+            else -> return tr("Target unavailable or chunk unloaded")
+        }
+        val lines=readings.entries.take(4).joinToString("\n") { "${it.key}: ${it.value}" }
+        return tr("%1$\n%2$",name,lines)
     }
     fun command(owner:ScadaElement,address:Long,circuit:Int,closed:Boolean):Boolean {
         if(!owner.unit.canCommand)return false
-        val e=target(owner,address) ?: return false
+        val e=device(owner,address,circuit) ?: return false
         val accepted=when(e) {
+            is RemoteSwitch -> e.setRemoteClosed(closed)
             is BreakerPanelElement->e.remoteCircuit(circuit,closed)
             is HouseServiceElement->e.setRemoteDisconnect(!closed)
-            is DistributionPoleElement->e.unit.switch(closed)
             is mods.eln.utility.modular.ModularDisconnectElement->e.setClosed(closed)
             is mods.eln.utility.modular.ModularRecloserElement->e.setClosed(closed)
             is SwitchgearElement->{e.unit.setEnabled(closed);true}
@@ -48,7 +70,10 @@ object ScadaLink {
             is SurgeArresterElement->{e.unit.setEnabled(closed);true}
             else->false
         }
-        if(accepted)e.needPublish()
+        if (accepted) when (e) {
+            is TransparentNodeElement -> e.needPublish()
+            is SixNodeElement -> e.needPublish()
+        }
         return accepted
     }
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:medium_voltage_cable",
+    "G": "minecraft:glass_pane",
+    "I": "#eln:high_quality_plates/iron",
+    "M": "eln:multimeter"
+  },
+  "pattern": [
+    " G ",
+    "IMI",
+    "C C"
+  ],
+  "result": {
+    "id": "eln:panel_ammeter"
+  }
+}

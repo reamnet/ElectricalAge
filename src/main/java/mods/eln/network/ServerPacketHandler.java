@@ -49,6 +49,10 @@ public final class ServerPacketHandler {
                 return;
             }
             if (type == Eln.packetAwgPlacementMode) return;   // (retired opcode)
+            if (type == Eln.packetLabelGunText) {
+                mods.eln.item.LabelGunDescriptor.receive(stream, player);
+                return;
+            }
             if (type == Eln.packetRouteClick) {
                 mods.eln.node.voxel.RouteSync.receiveClick(player, stream);
                 return;

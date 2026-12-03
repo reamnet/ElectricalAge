@@ -2055,6 +2055,16 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Lockout Padlock"), " N ", "N N", "IRI",
             'N', Items.IRON_NUGGET, 'I', Items.IRON_INGOT, 'R', Items.DYE.red());
         addRecipe(findItemStack("Hook Stick"), "  W", " S ", "S  ", 'W', "itemRubber", 'S', Items.STICK);
+        addRecipe(findItemStack("Oscilloscope"), "GGG", "PCP", "III",
+            'G', Items.GLASS_PANE, 'P', findItemStack("Electrical Probe Chip"), 'C', dictAdvancedChip, 'I', "plateIron");
+        addRecipe(findItemStack("Panel Voltmeter"), " G ", "IMI", " C ",
+            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Low Voltage Cable"));
+        addRecipe(findItemStack("Panel Ammeter"), " G ", "IMI", "C C",
+            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Medium Voltage Cable"));
+        addRecipe(findItemStack("Label Gun"), "IP ", "ICI", " I ", 'I', Items.IRON_INGOT, 'P', Items.PAPER, 'C', dictCheapChip);
+        addRecipe(findItemStack("Grid Map"), "C", "M", "I", 'C', dictCheapChip, 'M', net.minecraft.world.item.Items.MAP, 'I', "ingotCopper");
+        addRecipe(findItemStack("Thermal Camera"), "RAR", "RTR", "RCR", 'A', net.minecraft.world.item.Items.AMETHYST_SHARD,
+            'T', findItemStack("Thermal Probe Chip"), 'C', dictCheapChip, 'R', "itemRubber");
         var dyes = new net.minecraft.world.item.Item[]{Items.DYE.yellow(), Items.DYE.orange(), Items.DYE.white(), Items.DYE.red()};
         for (var sign : mods.eln.sixnode.sign.WarningSigns.values()) {
             addRecipe(findItemStack(sign.getTitle(), 4), "D", "I", 'D', dyes[sign.ordinal()], 'I', "plateIron");

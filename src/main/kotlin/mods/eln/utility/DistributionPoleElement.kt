@@ -7,8 +7,11 @@ import mods.eln.i18n.I18N.tr
 import mods.eln.item.Lockable
 import mods.eln.item.Lockout
 import mods.eln.misc.*
+import mods.eln.node.DeviceTelemetry
 import mods.eln.node.NodeBase
 import mods.eln.node.NodePeriodicPublishProcess
+import mods.eln.node.RemoteSwitch
+import mods.eln.node.TelemetryDevice
 import mods.eln.node.transparent.*
 import mods.eln.sim.ElectricalLoad
 import mods.eln.sim.IProcess
@@ -20,7 +23,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
 import java.io.*
 
-class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor): GridElement(node,d,64), Lockable {
+class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor): GridElement(node,d,64), Lockable, TelemetryDevice, RemoteSwitch {
     val kind=(d as DistributionPoleDescriptor).kind
     val unit=DistributionPoleUnit(kind,electricalLoadList,electricalComponentList,electricalProcessList)
     override val lockout = Lockout()
@@ -49,6 +52,23 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     override fun lockoutChanged() {
         unit.setPadlocked(lockout.isLocked)
         needPublish()
+    }
+    override fun setRemoteClosed(closed: Boolean) = unit.switch(closed)
+
+    override fun telemetry(): DeviceTelemetry {
+        val state = when {
+            lockout.isLocked -> "padlocked"
+            unit.recloser.locked -> "locked_out"
+            unit.fuses.any { it.blown } -> "fuse_blown"
+            faultIndicator?.faultSeen == true -> "fault_indicated"
+            kind.recloser && !unit.recloser.closed -> "open"
+            kind.cutout && unit.fuses.none { it.closed } -> "open"
+            else -> "ready"
+        }
+        val amps = gridLinkList.maxOfOrNull(GridLink::peakCurrent) ?: 0.0
+        return DeviceTelemetry(label.ifEmpty { descriptor.name },
+            mapOf("span_peak_a" to amps, "fault_a" to (faultIndicator?.faultCurrent ?: 0.0)), state,
+            unit.recloser.locked || unit.fuses.any { it.blown } || faultIndicator?.faultSeen == true)
     }
     private fun refreshLight() {
         val lamp=unit.lamp ?: return

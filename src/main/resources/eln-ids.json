@@ -131,6 +131,24 @@
   "kind": "ore",
   "name": "deepslate_lead_ore"
  },
+ "eln:shared_item@899": {
+  "descriptor": "ThermalCameraDescriptor",
+  "display": "Thermal Camera",
+  "kind": "shared_item",
+  "name": "thermal_camera"
+ },
+ "eln:shared_item@908": {
+  "descriptor": "LabelGunDescriptor",
+  "display": "Label Gun",
+  "kind": "shared_item",
+  "name": "label_gun"
+ },
+ "eln:shared_item@906": {
+  "descriptor": "GridMapDescriptor",
+  "display": "Grid Map",
+  "kind": "shared_item",
+  "name": "grid_map"
+ },
  "eln:shared_item@902": {
   "descriptor": "HookStickDescriptor",
   "display": "Hook Stick",
@@ -946,6 +964,24 @@
   "display": "Big Fuel Burner",
   "kind": "shared_item_stack_one",
   "name": "big_fuel_burner"
+ },
+ "eln:six_node@5505": {
+  "descriptor": "PanelMeterDescriptor",
+  "display": "Panel Ammeter",
+  "kind": "six_node",
+  "name": "panel_ammeter"
+ },
+ "eln:six_node@5504": {
+  "descriptor": "PanelMeterDescriptor",
+  "display": "Panel Voltmeter",
+  "kind": "six_node",
+  "name": "panel_voltmeter"
+ },
+ "eln:six_node@5248": {
+  "descriptor": "OscilloscopeDescriptor",
+  "display": "Oscilloscope",
+  "kind": "six_node",
+  "name": "oscilloscope"
  },
  "eln:six_node@5120": {
   "descriptor": "OvercurrentRelayDescriptor",

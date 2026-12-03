@@ -100,6 +100,15 @@ public final class ElnDeviceRegistry {
         sharedItem.addElement(902, new mods.eln.utility.HookStickDescriptor(TR_NAME(Type.NONE, "Hook Stick")));
         sixNodeItem.addDescriptor(5120, new mods.eln.sixnode.protection.OvercurrentRelayDescriptor(
             TR_NAME(Type.NONE, "Overcurrent Protection Relay"), java.util.Objects.requireNonNull(obj.getObj("ProtectionRelay"))));
+        sixNodeItem.addDescriptor(5248, new mods.eln.sixnode.oscilloscope.OscilloscopeDescriptor(
+            TR_NAME(Type.NONE, "Oscilloscope"), java.util.Objects.requireNonNull(obj.getObj("Oscilloscope"))));
+        sixNodeItem.addDescriptor(5504, new mods.eln.sixnode.panelmeter.PanelMeterDescriptor(
+            TR_NAME(Type.NONE, "Panel Voltmeter"), java.util.Objects.requireNonNull(obj.getObj("PanelVoltmeter")), false));
+        sixNodeItem.addDescriptor(5505, new mods.eln.sixnode.panelmeter.PanelMeterDescriptor(
+            TR_NAME(Type.NONE, "Panel Ammeter"), java.util.Objects.requireNonNull(obj.getObj("PanelAmmeter")), true));
+        sharedItem.addElement(906, new mods.eln.item.GridMapDescriptor(TR_NAME(Type.NONE, "Grid Map")));
+        sharedItem.addElement(908, new mods.eln.item.LabelGunDescriptor(TR_NAME(Type.NONE, "Label Gun")));
+        sharedItem.addElement(899, new mods.eln.item.ThermalCameraDescriptor(TR_NAME(Type.NONE, "Thermal Camera")));
         // resistors (96): Wp9aContent.registerPassiveComponent, with the rest of that group
         transparentNodeItem.addDescriptor(4480,new mods.eln.transparentnode.fabricator.FabricatorDescriptor(TR_NAME(Type.NONE,"Fabricator")));
         String[] fabricationParts={"Silicon Wafer","Transistor","NTC Thermistor","Nibble Memory Chip","Arithmetic Logic Unit"};

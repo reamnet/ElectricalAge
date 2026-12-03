@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-01 checkpoint 3
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The protection checkpoint is `e514e76f09b5f2fa88b8c1f50fbf6512c51c4d4d`.
+- **Completed functionality.** Added the two-channel Oscilloscope, panel voltmeter and ammeter, Thermal Camera, Label Gun, Grid Map and typed device snapshots and contact controls for the existing Grid Control Console. Audited 989 preserved lookup entries and 14 new entries across APS-01. The dev JAR exists and `mctest doctor` passed all hard checks.
+- **Source reuse decisions.** Retained the donor scope trace and drawing math, panel meter movement, thermal sampling and palette, survey projection, and label cost and editing flow. Used the native voxel pick, paid span records, menu authorization and node save hooks. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** `runClientData`, 31 focused JUnit tests and 87 native GameTests passed. The last build produced `build/libs/eln-26.3-0.1.0-port.jar`. Logs at `/tmp/eln-aps01-checkpoint3-datagen.log` and `/tmp/eln-aps01-focused-final.log`. All 14 new item and recipe definitions parsed, and the packaged identifiers match the source registry.
+- **Pending functionality.** APS-01 implementation is present. Finish the dedicated RCON and native client smoke run, and record the result. APS-02 requires a separate assignment.
+- **Known failures and limits.** The current focused suite is green. Desktop controls and rendered client assets still need the smoke run. Optional companion integrations have no new APS dependencies.
+- **Uncommitted work and active processes.** All tracked implementation is committed. The managed dev server is starting under `mctest`, with logs in `tools/mctest/.state/logs/server.log`. Local runtime state is ignored by Git.
+- **Exact next action.** Wait for RCON readiness on localhost. Join a local dev client in the disposable `aps01-native-dev` world and inspect the mounted equipment and item screens. Stop APS dev processes after the checks and record their outcome.
+
 ## APS-01 checkpoint 2
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Checkpoint 1 is `c180367fcf15437bef74411923c5fd66033749f9`.

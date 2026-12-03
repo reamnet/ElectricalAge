@@ -114,6 +114,8 @@ public abstract class NodeBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (mods.eln.generic.GenericItemUsingDamageDescriptor.getDescriptor(stack) instanceof mods.eln.item.LabelGunDescriptor)
+            return stack.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
         if (mods.eln.misc.Utils.getItemObject(stack) instanceof mods.eln.transparentnode.cord.CordDescriptor)
             return mods.eln.transparentnode.cord.CordInteraction.use(stack, player, level, hit);
         if (stack.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem item

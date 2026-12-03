@@ -113,6 +113,8 @@ public class GhostBlock extends Block {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (mods.eln.generic.GenericItemUsingDamageDescriptor.getDescriptor(stack) instanceof mods.eln.item.LabelGunDescriptor)
+            return stack.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
         if (stack.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem item
             && item.descriptor instanceof mods.eln.utility.modular.BusbarDescriptor
             && (level.isClientSide() || owner(level, pos) instanceof mods.eln.utility.modular.RigidEquipment))

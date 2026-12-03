@@ -17,3 +17,12 @@ For equipment available in the current baseline, see [voxel wiring](../voxel-cab
 - Use the Hook Stick at a cutout pole. On a multi-phase pole, select the output in the pole menu or aim at the cutout. An intact cartridge can open and close repeatedly. A blown or missing fuse takes a rated spare from your inventory. Its actual rating becomes the circuit's fuse rating.
 - Use the Fault Indicator Pole on the 120/240 V secondary. It flashes after current above 40 A passes it and shows the peak in inspection. Sneak-use with an empty hand to clear it, or wait for more than 30 seconds of healthy voltage.
 - The ATS menu retains the enable control and adds Auto, Mains, Backup and Off selections. Manual modes verify input voltage. Tolerance, transfer delay and return delay apply to its voltage and timing conditions. The output opens before a different feed connects.
+
+## Diagnose a network
+
+- Attach an Oscilloscope to two voltage points. Front is the yellow channel and back is the blue channel. The screen on the case shows the latest trace. Use the menu to change the time base, hold a trace or clear it. Use a current probe's output to plot current.
+- Attach the Panel Voltmeter to the line at its front. Wire the Panel Ammeter in series between its front and back. Use either meter with an empty hand to change full scale.
+- Hold the Thermal Camera in the main hand. Color markers indicate the visible hot loads around you, with the current temperature scale at the right.
+- Right-click in air with a Label Gun to edit its text, then use it on a machine or voxel-mounted device. A changed nonempty label costs one paper. Save empty text and use the gun again to remove a label for free.
+- Right-click in air with a Grid Map for a north-up survey of nearby loaded poles, leads and grid equipment. Hover a point for its name. Faults on supported protection devices are marked on the map.
+- Use the existing Grid Control Console to read compatible devices and to operate supported contacts. For a transparent device, use its block coordinate. For a mounted device, use its block coordinate and the element slot plus one in the circuit field. Console power, range, the player's interaction permissions, and the device's local locks and trips still apply.

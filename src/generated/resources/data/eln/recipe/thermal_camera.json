@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "#c:circuits/basic",
+    "R": "#c:rubbers",
+    "T": "eln:thermal_probe_chip"
+  },
+  "pattern": [
+    "RAR",
+    "RTR",
+    "RCR"
+  ],
+  "result": {
+    "id": "eln:thermal_camera"
+  }
+}

@@ -13,8 +13,12 @@ import mods.eln.misc.RcInterpolator
 import mods.eln.misc.UtilsClient
 import mods.eln.misc.VoltageLevelColor
 import mods.eln.network.ClientValues
+import mods.eln.node.DeviceControl
+import mods.eln.node.DeviceTelemetry
 import mods.eln.node.NodeBase
 import mods.eln.node.NodePeriodicPublishProcess
+import mods.eln.node.RemoteSwitch
+import mods.eln.node.TelemetryDevice
 import mods.eln.node.six.SixNode
 import mods.eln.node.six.SixNodeDescriptor
 import mods.eln.node.six.SixNodeElement
@@ -57,6 +61,8 @@ class OvercurrentRelayDescriptor(name: String, model: Obj3D) :
 
     override fun hasItemDraw() = true
     override fun drawItem(entity: Boolean) = draw(0f, OvercurrentRelayLogic.State.OPEN)
+    override fun getFrontFromPlace(side: Direction, player: Player): LRDU =
+        if (side.isY) super.getFrontFromPlace(side, player).inverse() else LRDU.Left
 
     override fun addInformation(stack: ItemStack?, player: Player?, lines: MutableList<String>, advanced: Boolean) {
         super.addInformation(stack, player, lines, advanced)
@@ -80,7 +86,7 @@ class OvercurrentRelayDescriptor(name: String, model: Obj3D) :
 }
 
 class OvercurrentRelayElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) :
-    SixNodeElement(node, side, descriptor), Lockable {
+    SixNodeElement(node, side, descriptor), Lockable, TelemetryDevice, RemoteSwitch {
     val supply = NbtElectricalLoad("aLoad").apply { rs = .001 }
     val output = NbtElectricalLoad("bLoad").apply { rs = .001 }
     val contact = TransferContact(supply, output)
@@ -148,6 +154,14 @@ class OvercurrentRelayElement(node: SixNode, side: Direction, descriptor: SixNod
         return true
     }
 
+    override fun setRemoteClosed(closed: Boolean) = operate(closed)
+
+    override fun telemetry() = DeviceTelemetry(label.ifEmpty { sixNodeElementDescriptor.name },
+        mapOf("supply_v" to supply.u, "load_v" to output.u, "current_a" to contact.current,
+            "pickup_a" to logic.effectivePickup, "trip_a" to logic.lastTripCurrent),
+        if (lockout.isLocked) "padlocked" else logic.state.name.lowercase(java.util.Locale.ROOT),
+        logic.state == OvercurrentRelayLogic.State.LOCKED_OUT)
+
     private fun applyState(audible: Boolean = true) {
         val closed = logic.closed && !lockout.isLocked && !isBurnt
         if (closed != contact.closed) {
@@ -166,9 +180,7 @@ class OvercurrentRelayElement(node: SixNode, side: Direction, descriptor: SixNod
     }
 
     override fun networkUnserialize(stream: DataInputStream, player: ServerPlayer) {
-        val menu = player.containerMenu as? ElnNodeMenu ?: return
-        if (menu.kind != ElnNodeMenu.SIX || menu.slot != slot || menu.pos != coordonate.pos() ||
-            !menu.stillValid(player) || !player.mayBuild() || !player.level().mayInteract(player, menu.pos)) return
+        if (!DeviceControl.authorizedMenu(player, coordonate.pos(), ElnNodeMenu.SIX, slot)) return
         when (stream.readByte()) {
             SET_PICKUP -> logic.pickup = ClientValues.clamp(stream.readDouble(), 0.0, MAX_PICKUP, logic.pickup)
             SET_TMS -> logic.tms = ClientValues.clamp(stream.readDouble(), .01, 10.0, logic.tms)

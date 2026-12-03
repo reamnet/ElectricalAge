@@ -30,6 +30,7 @@ public final class ElnClient {
             if (e.getConfig().getSpec() == ElnClientConfig.SPEC) ElnClientConfig.refresh();
         });
         ElnNet.clientHandler = ClientPacketHandler::packetRx;
+        mods.eln.item.LabelGunDescriptor.openEditor = LabelGunScreen::open;
         mods.eln.sound.SoundCommand.clientPlayer = mods.eln.sound.SoundClient::play;
         UtilsClient.hooks = new ClientHooks();
         ClientRenders.registerAll();
@@ -104,6 +105,9 @@ public final class ElnClient {
             mods.eln.nuclear.NuclearBoardRenderer::tooltip));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "battery_belt"), BeltHud::render));
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
+            net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "thermal_camera"),
+            ThermalCameraHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "bike_speedometer"), BikeHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(

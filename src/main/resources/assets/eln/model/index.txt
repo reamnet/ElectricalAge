@@ -215,7 +215,10 @@ offshoreplatformfloodlight/offshoreplatformfloodlight.obj
 offshoresealedlinearlight/offshoresealedlinearlight.obj
 oilpump200v/oilpump200v.obj
 oilpump50v/oilpump50v.obj
+oscilloscope/oscilloscope.obj
 outdoormotionlight/outdoormotionlight.obj
+panelammeter/panelammeter.obj
+panelvoltmeter/panelvoltmeter.obj
 partyfestoonlights/partyfestoonlights.obj
 partywashlight/partywashlight.obj
 passivethermaldissipatora/passivethermaldissipatora.obj

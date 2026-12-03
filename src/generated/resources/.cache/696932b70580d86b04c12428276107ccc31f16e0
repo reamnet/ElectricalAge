@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T14:15:20.066772798	eln-global/EA models
+// 26.3	2026-12-03T14:29:27.091501127	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -897,6 +897,7 @@ c7f9e26b775d9707b8295727599f3db0ec172123 assets/eln/items/gooseneck_service_mast
 69b0f5a9932f8a27ea63cded262a9a9976c7c64c assets/eln/items/green_brush.json
 4937b4b4455242cc01b9bb1be054731de9dbcdfb assets/eln/items/grid_control_console.json
 6e367824aa17e8887524d33bd569590a63008de3 assets/eln/items/grid_dc_dc_converter.json
+4966787ab3c50f8a231bef4e5c7eaf8967289a49 assets/eln/items/grid_map.json
 68db4992640bbf3df85227400237375dfe6c8c0a assets/eln/items/ground_cable.json
 41e6028f57fb9ed410d3febd88e02e7d077822fc assets/eln/items/ground_radar.json
 483a333c37843157650878d295a7659df6ce2a0e assets/eln/items/ground_radar_with_goggles.json
@@ -948,6 +949,7 @@ a84b6e1aad54e302866e173ea4b81ba05d0d31fd assets/eln/items/jack_o_lantern_table_l
 22ac598464e4198151e2bdfb0fd34766e3d90ee3 assets/eln/items/jk_flip_flop_chip.json
 f5a23da41bb10218fa75a13c9fcfb768fca462f4 assets/eln/items/joint.json
 ddfd8ed2bdcafbca54e67237e525a57e085c7254 assets/eln/items/joint_hub.json
+27e2bf485af480e16ef42dca6c670a217606e9d2 assets/eln/items/label_gun.json
 0b6f63ff3cbf9b2b6b0389e6517efaa92b52a17e assets/eln/items/lamp_socket_a.json
 0c5e2a5faa4966c9f5a8e8b9fda01ab0c3320b8f assets/eln/items/lamp_socket_b_projector.json
 28f6934cae6c4f86b2c92c45be482ffeb7bc5f67 assets/eln/items/lamp_supply.json
@@ -1060,6 +1062,7 @@ d6071747e1f5701df3e94acfe7366c8fbb29f339 assets/eln/items/one_way_dc_dc_converte
 d25eaf195029d4df16516d52362921fa466b2aa2 assets/eln/items/orange_brush.json
 ff6e2b28162f15aa2036f97affcfd80a1465b7d9 assets/eln/items/ore_scanner.json
 0abd0880cab8c1c0d06a8467f69b8e7869493304 assets/eln/items/oscillator_chip.json
+ab03cb8d4734a4e59a6f9da2450912ba2763fb73 assets/eln/items/oscilloscope.json
 eba6822988dd9cb0d61f51184440c26a07a56170 assets/eln/items/outdoor_motion_floodlight.json
 70d2fffa3c9c236fed62e7dbb3d1b4f4cee66787 assets/eln/items/overcurrent_protection_relay.json
 840fff65d2be229035a0323dc778fae5c4cf478a assets/eln/items/overhead_cable.json
@@ -1067,6 +1070,8 @@ eba6822988dd9cb0d61f51184440c26a07a56170 assets/eln/items/outdoor_motion_floodli
 86ba1733a87a139e0d3cc0aa08e3246568b27871 assets/eln/items/overvoltage_protection.json
 407c6db679e71e358a47e632471ab280482bf4f5 assets/eln/items/pad_mounted_neighbourhood_transformer.json
 7cfae86b3a9e4fa357ad809ae260c10b26d25135 assets/eln/items/pal_chip.json
+f08da34a08e6274309730ba8bceefa36a3ac6f52 assets/eln/items/panel_ammeter.json
+bc604d8a3db84cfaf3e9de475e18a433b50c63f6 assets/eln/items/panel_voltmeter.json
 f8a91d5dd19809b23e77b66163a5e9e400aa9761 assets/eln/items/patio_electric_grill.json
 68ce6c2f2024ecc7e7d9e9e38402b08bd3303a85 assets/eln/items/patio_festoon_party_lights.json
 0f02a092e70e85b3657bef77f92fd664ad0f65fa assets/eln/items/pid_regulator.json
@@ -1249,6 +1254,7 @@ c00c0ed0502b6a8590774c02010e13a6ecda75c1 assets/eln/items/synthetic_diamond.json
 b6fae14a356abf7cfb2ae7b357383d868f0fd0ee assets/eln/items/tank_loading_station.json
 1bf70c62c91067ceee759276f1a4bedb9e7e8129 assets/eln/items/temperature_probe.json
 b292e3ad6284dc0949c5f85db800cd543536cb3a assets/eln/items/terrain_bike.json
+6df32503f3dbf678bbc7c7ee3cfa28a81da54412 assets/eln/items/thermal_camera.json
 502e5782092cd0d55a104d7273809ad50bcd254a assets/eln/items/thermal_insulation.json
 7c92ab5bcf807ac9217ebcbdc0245aeae0426cb4 assets/eln/items/thermal_probe.json
 117fd989121769ffbe4789c1f11d3fc8c84416c1 assets/eln/items/thermal_probe_chip.json
@@ -2137,6 +2143,7 @@ f7d7b0915063be54ce1e56e3bbebdf8d27e71cae assets/eln/models/item/green_brush.json
 6f187fa2d3839502a0a5d5cfc611debdeef3caec assets/eln/models/item/grid_control_console.json
 2a9487fdd4cf462ada1f2dda96e6109ffaecb9ec assets/eln/models/item/grid_control_console_3d.json
 795071f114d0d555df28d84204390a61f7c8bb2d assets/eln/models/item/grid_dc_dc_converter_3d.json
+c3fd7a66d72f3d261cd329bb3c552bd49aaf7f65 assets/eln/models/item/grid_map.json
 201074a4b4e260eea17fddafbfd0f08a956cf1e8 assets/eln/models/item/ground_cable.json
 a0e6960f2918d98c9b1da2063338ad1ac5d76860 assets/eln/models/item/ground_radar.json
 c65a7d817e8877dcb45f754c010190559979e769 assets/eln/models/item/ground_radar_3d.json
@@ -2216,6 +2223,7 @@ cbea44e4b7bd2d1574780c49e7921f3b9dcfa444 assets/eln/models/item/jk_flip_flop_chi
 4a9ef57c21767c4215892d56e0985b7cf2cee097 assets/eln/models/item/joint_3d.json
 80fd4abff9a790453ecc2313826ce25a23014f8d assets/eln/models/item/joint_hub.json
 db602ce851bdcf18db23474753a26b3c5c050e2f assets/eln/models/item/joint_hub_3d.json
+cc6d8f4c3154c4bbc81777d86793c0e8a036363e assets/eln/models/item/label_gun.json
 be92b588694a1831458f619fe18db2291aacfe6f assets/eln/models/item/lamp_socket_a.json
 5a36cf37ced59ce09d16b97909f1482449ad1466 assets/eln/models/item/lamp_socket_a_3d.json
 bfae8aad220de2dc9babe6f6b39356717e184bc3 assets/eln/models/item/lamp_socket_b_projector.json
@@ -2405,6 +2413,8 @@ abac5c1fa4aedfa77e71f9bc29ce77e4630d9780 assets/eln/models/item/opamp.json
 46f94ce091c873a96d6c5ae732551412ce1b42a2 assets/eln/models/item/ore_scanner.json
 f8814ca76c3ee546f3f1a6c7cd450ba56ea724cc assets/eln/models/item/oscillator_chip.json
 093ba150329fe8920bc80d923e5e66fb215c5847 assets/eln/models/item/oscillator_chip_3d.json
+8deabcb888af0215e17c70734887e20c1ab143f6 assets/eln/models/item/oscilloscope.json
+60c265d1c6e735355e90d52ed5e8c806d6cddd20 assets/eln/models/item/oscilloscope_3d.json
 70fb0c19791ff4c84152596ac4dd296c0736e00e assets/eln/models/item/outdoor_motion_floodlight.json
 e4b1048020903264693d35d9e59cab41fea532d9 assets/eln/models/item/outdoor_motion_floodlight_3d.json
 439efe4791920315f81d166561211f7fbafe83f8 assets/eln/models/item/overcurrent_protection_relay.json
@@ -2416,6 +2426,10 @@ e4b1048020903264693d35d9e59cab41fea532d9 assets/eln/models/item/outdoor_motion_f
 20f43a6435b9a1e764f400bb6c4428ee83f8f248 assets/eln/models/item/pad_mounted_neighbourhood_transformer_3d.json
 7ce45e2a6432df25284680b690fcfbe49294f0ae assets/eln/models/item/pal_chip.json
 4a5e7bc56cea7f0c4ff866883ada32ea6277cf08 assets/eln/models/item/pal_chip_3d.json
+51b7d40ecb030d1b04ceab174c35e1c43399b011 assets/eln/models/item/panel_ammeter.json
+12e4bf13809b10f88c19d40721820a5b680de08e assets/eln/models/item/panel_ammeter_3d.json
+afd0ce27f26db98d5f4f07dc450444997cfea469 assets/eln/models/item/panel_voltmeter.json
+fbd44c06ba46fde20aedffa714e064fe73678442 assets/eln/models/item/panel_voltmeter_3d.json
 dd44d453ef3d82832c3d61b1ae566d9a53deb3f7 assets/eln/models/item/patio_electric_grill_3d.json
 6709fea97564e0df33be10185ba1c6f4ec9cafbb assets/eln/models/item/patio_festoon_party_lights.json
 ed194828537d16d5877790a694e9c020f21da450 assets/eln/models/item/patio_festoon_party_lights_3d.json
@@ -2694,6 +2708,7 @@ c3173e38c8e4722655a90913516f33ad8d548657 assets/eln/models/item/synthetic_diamon
 d15b6d8068b73c686f4741b62cfbacee54f5f3d0 assets/eln/models/item/tank_loading_station.json
 96b2f9c7c5944bbae61b7464eaa0be666cbcd126 assets/eln/models/item/temperature_probe.json
 16651a5d4d24d00cff8f9af2775aa5439683b63e assets/eln/models/item/terrain_bike.json
+cbae01838dd3a5f5687edd2a7474295fbd01d39a assets/eln/models/item/thermal_camera.json
 9f9a1bd7c1c2283619e182ca539bd3cacf4f5de1 assets/eln/models/item/thermal_insulation.json
 b0ba486bf09a61b33b9a09c1d5646c2fa2aa10b9 assets/eln/models/item/thermal_probe.json
 868883a0ee34d233d4b8a1529eefba79dfdffb0a assets/eln/models/item/thermal_probe_chip.json

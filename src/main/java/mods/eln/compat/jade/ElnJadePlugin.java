@@ -145,6 +145,9 @@ public class ElnJadePlugin implements IWailaPlugin {
                 return;   // (a device mid-change: no lines this time)
             }
             String title = owner != null ? owner.node.pickItem(null, acc.getLevel()).getHoverName().getString() : null;
+            Object device = owner != null ? owner : burnable(acc);
+            if (device instanceof mods.eln.node.transparent.TransparentNodeElement e && !e.label.isEmpty()) title = e.label;
+            if (device instanceof mods.eln.node.six.SixNodeElement e && !e.label.isEmpty()) title = e.label;
             // (burnt: only cause + repair in headline; dead-device lines in details)
             ProbeLines p = VoxelProbe.lines(m, owner != null ? owner : burnable(acc), HEADLINE);
             VoxelProbe.put(tag, title, p, (owner != null ? !owner.thermalLoadList.isEmpty() : hasHeat(acc)) ? ambient : null);

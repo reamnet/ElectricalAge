@@ -42,6 +42,8 @@ public final class ClientPacketHandler {
                     case Eln.packetToolbagRadial -> ToolbagRadial.open(stream);
                     case Eln.packetRoutePlan -> RouteClient.readPlan(stream);
                     case Eln.packetRouteAim -> RouteClient.readAim(stream);
+                    case Eln.packetGridSurvey -> mc.gui.setScreen(new GridMapScreen(mods.eln.item.GridMap.read(stream)));
+                    case Eln.packetThermalImage -> ThermalCameraHud.receive(stream);
                     default -> {
                     }
                 }

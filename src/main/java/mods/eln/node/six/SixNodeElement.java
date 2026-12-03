@@ -61,6 +61,7 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
     /** The cable-stub mask of an element in a slot past the six faces (the faces' are in sixNode.lrduElementMask). */
     public final mods.eln.misc.LRDUMask slotMask = new mods.eln.misc.LRDUMask();
     public SixNodeDescriptor sixNodeElementDescriptor;
+    public String label = "";
 
     public int isProvidingWeakPower() {
         return 0;
@@ -328,6 +329,7 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
 
     public void readFromNBT(CompoundTag nbt) {
         mods.eln.transparentnode.cord.CordSupport.read(this, nbt);
+        label = mods.eln.item.LabelGunDescriptor.clean(nbt.getStringOr("apsLabel", ""));
         front = front.readFromNBT(nbt, "sixFront");
         burnt = nbt.contains("burnt") ? FailureCause.fromOrdinal(nbt.getByteOr("burnt", (byte) 0) - 1) : null;
         burntKind = burnt != null ? Failure.Kind.fromOrdinal(nbt.getByteOr("burntKind", (byte) 0)) : null;
@@ -344,6 +346,7 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
 
     public void writeToNBT(CompoundTag nbt) {
         mods.eln.transparentnode.cord.CordSupport.write(this, nbt);
+        if (!label.isEmpty()) nbt.putString("apsLabel", label);
         front.writeToNBT(nbt, "sixFront");
         if (burnt != null) {
             nbt.putByte("burnt", (byte) (burnt.ordinal() + 1));

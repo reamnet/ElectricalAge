@@ -101,6 +101,8 @@ public final class ClientRenders {
         ElnRenders.six(mods.eln.sixnode.tutorialsign.TutorialSignDescriptor.class, mods.eln.sixnode.tutorialsign.TutorialSignRender::new);
         ElnRenders.six(mods.eln.sixnode.sign.WarningSignDescriptor.class, mods.eln.sixnode.sign.WarningSignRender::new);
         ElnRenders.six(mods.eln.sixnode.protection.OvercurrentRelayDescriptor.class, mods.eln.sixnode.protection.OvercurrentRelayRender::new);
+        ElnRenders.six(mods.eln.sixnode.panelmeter.PanelMeterDescriptor.class, mods.eln.sixnode.panelmeter.PanelMeterRender::new);
+        ElnRenders.six(mods.eln.sixnode.oscilloscope.OscilloscopeDescriptor.class, mods.eln.sixnode.oscilloscope.OscilloscopeRender::new);
         ElnRenders.six(mods.eln.sixnode.wirelesssignal.repeater.WirelessSignalRepeaterDescriptor.class, mods.eln.sixnode.wirelesssignal.repeater.WirelessSignalRepeaterRender::new);
         ElnRenders.six(mods.eln.sixnode.wirelesssignal.rx.WirelessSignalRxDescriptor.class, mods.eln.sixnode.wirelesssignal.rx.WirelessSignalRxRender::new);
         ElnRenders.six(mods.eln.sixnode.wirelesssignal.source.WirelessSignalSourceDescriptor.class, mods.eln.sixnode.wirelesssignal.source.WirelessSignalSourceRender::new);

@@ -1689,7 +1689,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public String nameOf(Aimed a) {
         int el = a.element(), pi = a.part();
-        if (el >= 0 && sideElementList[el] != null) return sideElementList[el].sixNodeElementDescriptor.name;
+        if (el >= 0 && sideElementList[el] != null) {
+            var element = sideElementList[el];
+            return element.label.isEmpty() ? element.sixNodeElementDescriptor.name : element.label;
+        }
         if (pi < 0) return null;
         VoxelPart part = parts.get(pi);
         if (part instanceof CablePart c) {

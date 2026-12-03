@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:circuits/basic",
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    "IP ",
+    "ICI",
+    " I "
+  ],
+  "result": {
+    "id": "eln:label_gun"
+  }
+}

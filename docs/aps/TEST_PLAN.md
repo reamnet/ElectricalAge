@@ -8,6 +8,8 @@ APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests u
 
 Checkpoint 2 passed `runClientData`, `:test --tests '*ForkPatchStandbyTest'`, and 62 cases through `runGameTestServer '-PelnGameTests=aps_*,forkpatch_standby*,forkpatch_distribution*'`. New cases exercise normal relay load, instantaneous protection, deliberate trip reset, rated fuse replacement, multiple lock owners and fault indication.
 
+Checkpoint 3 passed `runClientData` and 87 cases through `runGameTestServer '-PelnGameTests=aps_*,forkpatch_scada*,forkpatch_wire_snips*,forkpatch_standby*,forkpatch_distribution*,grid_distribution_*'`. The instrument case recorded 42 V and −15 V on independent scope channels, a 230 V meter reading and 5.99925 A through the series shunt. Additional cases cover held-item label input and exact paper cost, native map edges, thermal load and palette readings, typed telemetry, unloaded and out-of-range lookup, and refusal of commands without an active console menu or after a protective trip.
+
 For each implementation checkpoint, select checks for the changed behavior and nearby regressions. Reuse relevant donor tests and add a destination GameTest for each device change. Record the exact commands, test IDs, results and evidence in the checkpoint entry. Follow the [repository test conventions](../testing.md).
 
 | Area | Checks to select where applicable |

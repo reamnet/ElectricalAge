@@ -8,8 +8,12 @@ import net.minecraft.server.level.ServerPlayer
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
+import mods.eln.node.DeviceControl
+import mods.eln.node.DeviceTelemetry
 import mods.eln.node.NodeBase
 import mods.eln.node.NodePeriodicPublishProcess
+import mods.eln.node.RemoteSwitch
+import mods.eln.node.TelemetryDevice
 import mods.eln.node.transparent.*
 import mods.eln.sim.IProcess
 import net.minecraft.nbt.CompoundTag
@@ -41,7 +45,7 @@ abstract class BackupElement(node: TransparentNode,descriptor: TransparentNodeDe
     open fun readConfigTool(compound: CompoundTag,invoker: Player) { settings(compound);needPublish() }
 }
 
-class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor), Lockable {
+class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor), Lockable, TelemetryDevice, RemoteSwitch {
     override val lockout = Lockout()
     val unit=AtsUnit(this) { closed ->
         if(serverWorld()!=null)play(mods.eln.sound.SoundCommand(
@@ -64,6 +68,14 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
         withdraw()
         needPublish()
     }
+    override fun setRemoteClosed(closed: Boolean): Boolean {
+        if (closed && (lockout.isLocked || unit.control.mode == TransferMode.OFF || unit.control.backupFault)) return false
+        if (unit.enabled != closed) { withdraw(); unit.setEnabled(closed) }
+        return true
+    }
+    override fun telemetry() = DeviceTelemetry(label.ifEmpty { descriptor.name },
+        mapOf("mains_v" to unit.mains.u, "backup_v" to unit.backup.u, "output_v" to unit.output.u, "power_w" to unit.watts),
+        unit.status.lowercase(java.util.Locale.ROOT), unit.control.backupFault)
     override fun onBlockActivated(player: Player, side: Direction, vx: Float, vy: Float, vz: Float) =
         Lockout.tryUse(this, coordonate(), player)
     override fun writeToNBT(nbt: CompoundTag) {
@@ -87,9 +99,7 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
     override fun settings(nbt: CompoundTag) { withdraw();unit.read(nbt);lastReset="";resetCount=0 }
     override fun writeSettings(nbt: CompoundTag)=unit.write(nbt)
     override fun networkUnserialize(stream: DataInputStream, player: ServerPlayer): Byte {
-        val menu = player.containerMenu as? ElnNodeMenu ?: return 0
-        if (menu.kind != ElnNodeMenu.TRANSPARENT || menu.pos != coordonate().pos() || !menu.stillValid(player) ||
-            !player.mayBuild() || !player.level().mayInteract(player, menu.pos)) return 0
+        if (!DeviceControl.authorizedMenu(player, coordonate().pos(), ElnNodeMenu.TRANSPARENT)) return 0
         return networkUnserialize(stream)
     }
     override fun networkUnserialize(stream: DataInputStream): Byte {

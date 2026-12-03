@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T14:15:20.090561098	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T14:29:27.115102927	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -393,6 +393,7 @@ a0d612bd4f26061b5e9c15aa0f3000b426037fd0 data/eln/advancement/recipes/misc/green
 4912d0ae23059ed314d5fc16b66d11420275a5d9 data/eln/advancement/recipes/misc/grid_dc_dc_converter.json
 be2ada6ea5588090b3a08be7af2149dceb1d2063 data/eln/advancement/recipes/misc/grid_dc_dc_converter_2.json
 301649c9346a236bc25ecf5030e90d46dea5b19d data/eln/advancement/recipes/misc/grid_dc_dc_converter_3.json
+a8c5509c9d4e44582de375cec54226b61684df81 data/eln/advancement/recipes/misc/grid_map.json
 c14117c6913e1bb9562e34acda9dbe02383521d8 data/eln/advancement/recipes/misc/ground_cable.json
 e02791c49c652461277186857f6beb565e8a8337 data/eln/advancement/recipes/misc/ground_radar.json
 4a1bc83efa49d4fa3d2696afbf50639f16eabe54 data/eln/advancement/recipes/misc/gumdrop_sidewalk_light.json
@@ -436,6 +437,7 @@ f8baf5f303d6915265cdf1416225d07e0b15a17c data/eln/advancement/recipes/misc/iron_
 74456d14bc1de3c51ca612ecc6e5b67ec8d20996 data/eln/advancement/recipes/misc/jk_flip_flop_chip.json
 898d97ed54ccf9a038e21587c74511817611f4ce data/eln/advancement/recipes/misc/joint.json
 ff770d82fed48e779e22e4fd14615d03adb00d06 data/eln/advancement/recipes/misc/joint_hub.json
+ac20b68e35d4edae2db145daba1cb1b2fefe3ff7 data/eln/advancement/recipes/misc/label_gun.json
 98ccd2883edccbf205091375f1c9f06feecdd1de data/eln/advancement/recipes/misc/lamp_socket_a.json
 32b3c166b438a27868bd920fddcaf86fe9cb6dd9 data/eln/advancement/recipes/misc/lamp_socket_b_projector.json
 7e78cc35fd761625e94b932f241f2759655eefdd data/eln/advancement/recipes/misc/lamp_supply.json
@@ -532,12 +534,15 @@ e9eeca192eb95735c2f4a6834cba0908177c3a9d data/eln/advancement/recipes/misc/one_w
 731b6736dd1887792d873dc219ef131c6d05f0d2 data/eln/advancement/recipes/misc/orange_brush.json
 a7ec87d7df2857bee7cb762f948868f4ec098ff8 data/eln/advancement/recipes/misc/ore_scanner.json
 38840c5ea81f12776779a2a4e6dacb2ab1f39239 data/eln/advancement/recipes/misc/oscillator_chip.json
+91b1726f3e5ec87984be4f92d9f47312695856c7 data/eln/advancement/recipes/misc/oscilloscope.json
 7f7f45549c23f9ca460033c51d7edc473b9ec12b data/eln/advancement/recipes/misc/outdoor_motion_floodlight.json
 4ddb0c8cc4dc64f5685ca4054f128afeeeece1d0 data/eln/advancement/recipes/misc/overcurrent_protection_relay.json
 662173c0c43e92196811a30940e8cb0aaadf9fb9 data/eln/advancement/recipes/misc/overheating_protection.json
 f040a0f74d9a8ed301c5e1180778e4413fd87668 data/eln/advancement/recipes/misc/overvoltage_protection.json
 c5a247c7eda09b0ba52771500a3dd665134a5401 data/eln/advancement/recipes/misc/pad_mounted_neighbourhood_transformer.json
 33fede72ebcfffbf0ab2ef073240b9cb4538478c data/eln/advancement/recipes/misc/pal_chip.json
+783b614e23ac1d8a4ed56d7556ba8835c44800b4 data/eln/advancement/recipes/misc/panel_ammeter.json
+95287d210eb967d5253bc6bc9f8a315779694e78 data/eln/advancement/recipes/misc/panel_voltmeter.json
 50758d7a6f3bbd3b880ce84f553c45b1205af284 data/eln/advancement/recipes/misc/patio_electric_grill.json
 c7c4258a8d88a6c8120b16b43aa0010519b297a6 data/eln/advancement/recipes/misc/patio_festoon_party_lights.json
 b4965ce3977f71a9aa0d7f115ad9fc6106661373 data/eln/advancement/recipes/misc/pid_regulator.json
@@ -694,6 +699,7 @@ cd249cd9cc2d5f0682bd91cba7bbc7732797f160 data/eln/advancement/recipes/misc/tacho
 ad5b3fddf48414439ada82e4e6b7873ea2fcf5bb data/eln/advancement/recipes/misc/tank_loading_station.json
 95fdaa08550153fb31f584f8fdcd9049735ac618 data/eln/advancement/recipes/misc/temperature_probe.json
 f0253581b66ab9981d592b8d55f9b07f10edd060 data/eln/advancement/recipes/misc/terrain_bike.json
+666d6f249bcefe88cd985faf16ca07c81f9ca13d data/eln/advancement/recipes/misc/thermal_camera.json
 ee029a2dfa893a338f3cd2f42471b733e9d1d11b data/eln/advancement/recipes/misc/thermal_insulation.json
 9253dccd7f4ce64a9976935afcd7517c0272b991 data/eln/advancement/recipes/misc/thermal_probe.json
 9d3765bd3897d1b047fc5101220c3bb2eaa7c83f data/eln/advancement/recipes/misc/thermal_probe_chip.json
@@ -1201,6 +1207,7 @@ bd492d0545722a403a6c6ae1819af4aebe66c96c data/eln/recipe/graphite_rod_3.json
 36f1348c5f9caf3d3c8c8905d2e584468689d8cf data/eln/recipe/grid_dc_dc_converter.json
 5f99aa37555ae882c18b655b6346e7ab688387b9 data/eln/recipe/grid_dc_dc_converter_2.json
 5f99aa37555ae882c18b655b6346e7ab688387b9 data/eln/recipe/grid_dc_dc_converter_3.json
+2c6acabcc7c66b1c3275377dbf7e9232871ed9f5 data/eln/recipe/grid_map.json
 15ba4c1dcda12e30a0ba2f80409862bb6d81569f data/eln/recipe/ground_cable.json
 03c536e3f0650ca8531a325f8134fa0af7692e3b data/eln/recipe/ground_radar.json
 c2370d5cb194599f13d75751dc7f4989e7791681 data/eln/recipe/gumdrop_sidewalk_light.json
@@ -1244,6 +1251,7 @@ ea42d036d4911bc6d7b3539c2c241dae7182251f data/eln/recipe/janet_rom_chip.json
 06a223dc3fee3d2f1bc82751b232279336ff98fb data/eln/recipe/jk_flip_flop_chip.json
 e6776792e8a688b133e4ee88f8ec981d5c41d46e data/eln/recipe/joint.json
 01f5a5ba283195a3c2b59c8d98912eb14fa609dd data/eln/recipe/joint_hub.json
+214f4654e39ac35a2f84183bba25c615e311bdc5 data/eln/recipe/label_gun.json
 d7f8bdad98b05b6430a6362df244cd3a333ca6a5 data/eln/recipe/lamp_socket_a.json
 b90ec63e04d89ed1c2d7121a7a74ae912a6cc9f5 data/eln/recipe/lamp_socket_b_projector.json
 31b32598f2a28b91bcfd9dfec823966fb62504df data/eln/recipe/lamp_supply.json
@@ -1340,12 +1348,15 @@ bcdcbf934fd4b7b23ee8fe88e4155c314bf61ba7 data/eln/recipe/one_way_buck_vdc_dc_con
 2cb83a0b4c0ba61a881abc66ffbefb56dc290593 data/eln/recipe/orange_brush.json
 6b119addbc0e95c1e03b96c03a5a0db4d489bcea data/eln/recipe/ore_scanner.json
 bf528ceabda211c42878a565139d3114c1da1119 data/eln/recipe/oscillator_chip.json
+bfddea123817d3f7066c53ea9a47227b7a9d9565 data/eln/recipe/oscilloscope.json
 0889e4c3f37b31c48539f2d09cb44df2b1e5e853 data/eln/recipe/outdoor_motion_floodlight.json
 9f986a9117b97a4d73b45ed81542ea3f94f20fe3 data/eln/recipe/overcurrent_protection_relay.json
 2d1ebbe73bf6967dbe4db0863c30f8ca1543b616 data/eln/recipe/overheating_protection.json
 64627eb832e80100e8183290402ef92c2aa081e3 data/eln/recipe/overvoltage_protection.json
 9b7769ed3cd8a3cb1b64494f08067fed4d70f811 data/eln/recipe/pad_mounted_neighbourhood_transformer.json
 93b891c67b99090f4e687a2ab2eb61a71c09e438 data/eln/recipe/pal_chip.json
+e79f8843085e33f286f63e1724e5db555c7f5ab5 data/eln/recipe/panel_ammeter.json
+8f22ee570fd8ce0887a56708fef4f40177ef2d8b data/eln/recipe/panel_voltmeter.json
 79a4a7891cd525beb8d25d9139b7156bae58a0ba data/eln/recipe/patio_electric_grill.json
 ba4826ce90753fe8e070911ee8325672a4579f62 data/eln/recipe/patio_festoon_party_lights.json
 c5b8082a0f4371b3a9d0d19015a5cb184cc23fcd data/eln/recipe/pid_regulator.json
@@ -1502,6 +1513,7 @@ bc6f705dcd98d0320791535c98937a868e5c2998 data/eln/recipe/tachometer.json
 c5ce51228e50dcfd3ab98f7d4bfcec8241104603 data/eln/recipe/tank_loading_station.json
 d3c9be2a659332bf91a00ce7d8970f72a6fbd853 data/eln/recipe/temperature_probe.json
 cc117cbb2a25ed6e3bfaafad358dcf90f9253c06 data/eln/recipe/terrain_bike.json
+3f8df895222fb8220615a0df95e353e49a557808 data/eln/recipe/thermal_camera.json
 ad1c5258b30328edec6333acc45bcc1cba8d78e1 data/eln/recipe/thermal_insulation.json
 25bac59779dd19b1f79d0fc284cb4c789d4ad34f data/eln/recipe/thermal_probe.json
 611bff93cd14943556a294d4ab261bbb895db3fc data/eln/recipe/thermal_probe_chip.json

@@ -111,6 +111,7 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
 
     public TransparentNode node;
     public Direction front;
+    public String label = "";
     public boolean grounded = true;
 
 
@@ -419,6 +420,7 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
 
     public void readFromNBT(CompoundTag nbt) {
         mods.eln.transparentnode.cord.CordSupport.read(this, nbt);
+        label = mods.eln.item.LabelGunDescriptor.clean(nbt.getStringOr("apsLabel", ""));
         Container inv = getInventory();
         if (inv != null) {
             Utils.readFromNBT(nbt, "inv", inv);
@@ -437,6 +439,7 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
 
     public void writeToNBT(CompoundTag nbt) {
         mods.eln.transparentnode.cord.CordSupport.write(this, nbt);
+        if (!label.isEmpty()) nbt.putString("apsLabel", label);
         if (burnt != null) {
             nbt.putByte("burnt", (byte) (burnt.ordinal() + 1));
             nbt.putByte("burntKind", (byte) burntKind.ordinal());

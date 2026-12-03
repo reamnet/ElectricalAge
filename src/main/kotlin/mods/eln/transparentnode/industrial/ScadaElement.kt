@@ -1,12 +1,14 @@
 package mods.eln.transparentnode.industrial
 
 import mods.eln.i18n.I18N.tr
+import mods.eln.gui.ElnNodeMenu
 import mods.eln.misc.*
 import mods.eln.node.*
 import mods.eln.node.transparent.*
 import mods.eln.sim.nbt.*
 import mods.eln.sim.mna.component.Resistor
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.server.level.ServerPlayer
 import java.io.*
 
 class ScadaElement(node:TransparentNode,d:TransparentNodeDescriptor):TransparentNodeElement(node,d) {
@@ -40,5 +42,15 @@ class ScadaElement(node:TransparentNode,d:TransparentNodeDescriptor):Transparent
     override fun getItemStackNBT()=CompoundTag().also(unit::write)
     override fun readItemStackNBT(t:CompoundTag?) { if(t!=null)unit.read(t) }
     override fun networkSerialize(s:DataOutputStream) { super.networkSerialize(s);ScadaDisplay().apply { capture(unit);write(s) } }
+    override fun networkUnserialize(s: DataInputStream, player: ServerPlayer): Byte {
+        if (!DeviceControl.authorizedMenu(player, coordonate().pos(), ElnNodeMenu.TRANSPARENT)) return 0
+        val id = super.networkUnserialize(s)
+        if (id.toInt() == 85) {
+            val target = unit.targets[unit.selected]
+            if (target != Long.MIN_VALUE && !player.level().mayInteract(player, net.minecraft.core.BlockPos.of(target))) return id
+        }
+        if (unit.packet(id, s)) needPublish()
+        return id
+    }
     override fun networkUnserialize(s:DataInputStream):Byte { val id=super.networkUnserialize(s);if(unit.packet(id,s))needPublish();return id }
 }

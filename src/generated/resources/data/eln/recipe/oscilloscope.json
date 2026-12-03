@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:circuits/advanced",
+    "G": "minecraft:glass_pane",
+    "I": "#eln:high_quality_plates/iron",
+    "P": "eln:electrical_probe_chip"
+  },
+  "pattern": [
+    "GGG",
+    "PCP",
+    "III"
+  ],
+  "result": {
+    "id": "eln:oscilloscope"
+  }
+}

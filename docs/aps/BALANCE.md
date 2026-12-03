@@ -1,6 +1,6 @@
 # Advanced Power Systems V1 balance
 
-No APS ratings or recipes have been selected. Compare each assigned device against the destination equipment it would complement before selecting ratings and progression. Keep measured output and nominal ratings distinct when evaluating a loaded network.
+Compare each APS device against the destination equipment it complements. Keep measured output and nominal ratings distinct when evaluating a loaded network.
 
 ## Destination reference points
 
@@ -20,5 +20,7 @@ No APS ratings or recipes have been selected. Compare each assigned device again
 | Automatic Transfer Switch | Adjustable tolerance and delay, selectable forced feed. | Native ATS has generator requests, voltage windows, source stabilization and physical break-before-make. | Keep defaults and source validation. Accept 5–20% tolerance, 0.25–30 s failure delay and 0.25–120 s return delay. | Both contacts open during transfer and padlock. Existing generation and fuel checks passed. |
 | Fault Indicator Pole | 20 A reference, catches over 40 A, reports the peak and resets after 30 healthy seconds. Donor nominal line is 12.8 kV. | Native 120/240 V secondary poles and insulated service spans. | Keep pickup and reset timing on native service spans. Add a lamp and probe chip to a secondary pole. | Read-only measurement. No electrical load or generation is added. |
 | Cutout field service | One generic fuse is consumed to restore a blown cutout. | Native cutouts accept existing cartridges rated from 1–200 A. | Keep the existing choices and costs. Hook Stick costs rubber and two sticks. | A replacement consumes one actual cartridge in survival. Cycling an intact cartridge is free. |
+| Oscilloscope and panel meters | Two scope taps and a 120-point trace. Panel meter ranges include 12.8 kV and 1,000 A. | Existing probe chips, multimeter and functional data loggers. | Scope retains 6–300 s trace windows. The voltmeter's scales are 48–3,200 V. The ammeter has a 1 mΩ shunt and 5–200 A scales. | Scope and voltage meter are high-impedance taps. Ammeter measurement uses a physical series resistor with passive loss. |
+| Field diagnostics | Donor camera searches 24 blocks. Grid Map surveys within 512 blocks. Label Gun uses paper. | Native probes, paid overhead records and player items. | Same ranges, bounded to 64 visible thermal samples and 256 loaded grid points. A new nonempty label uses one paper. | All three are observational or cosmetic. They neither add power nor consume conductor stock. |
 
 Record input work, useful output, stored energy and losses as applicable. Verify conservation through startup, steady running, faults, interruptions and reload. Apply the voltage qualification requirements in the [development rules](DEVELOPMENT_RULES.md).

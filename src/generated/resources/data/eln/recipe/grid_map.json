@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:tag_empty",
+        "tag": "c:ingots/copper"
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:circuits/basic",
+    "I": "#c:ingots/copper",
+    "M": "minecraft:map"
+  },
+  "pattern": [
+    "C",
+    "M",
+    "I"
+  ],
+  "result": {
+    "id": "eln:grid_map"
+  }
+}
