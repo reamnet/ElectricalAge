@@ -48,7 +48,7 @@ class NuclearOperationTest {
         assertTrue(controls.select(NuclearOperation.Mode.MANUAL));
         assertTrue(controls.target(NuclearOperation.BANKS, 0));
         tick(controls, 20, true, false);
-        controls.emergency(NuclearOperation.Trip.EMERGENCY_BUTTON);
+        controls.emergency(NuclearOperation.Trip.EMERGENCY_BUTTON, 0);
         assertFalse(controls.select(NuclearOperation.Mode.AUTOMATIC));
         assertFalse(controls.target(0, 0));
         assertFalse(controls.reset(false));

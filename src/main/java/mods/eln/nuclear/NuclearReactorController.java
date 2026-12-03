@@ -49,6 +49,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearInstrumentation instruments = NuclearInstrumentation.OFFLINE;
     private int sampledWork;
     private int sampledTicks;
+    private final long[] hatchUntil = new long[2];
+    private int hatchMotion;
     private boolean formed;
     private boolean connected;
     private boolean removing;
@@ -239,6 +241,15 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
     }
 
+    void operateHatch(int slot) {
+        if (level instanceof ServerLevel server && connected && slot >= 0 && slot < hatchUntil.length) {
+            hatchUntil[slot] = server.getGameTime() + 15;
+            publish(server.getGameTime(), true);
+        }
+    }
+
+    boolean hatchInUse(int slot) { return (hatchMotion & 1 << slot) != 0; }
+
     boolean fillWaterBucket(BlockPos position, net.minecraft.core.Direction face) {
         var inlet = footprint.waterInlet();
         if (!connected || !inlet.position().equals(position) || inlet.outward().toEnumFacing() != face) return false;
@@ -262,8 +273,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             case STOP -> {
                 if (work.state() == NuclearReactorState.RUNNING) {
                     stoppingUntil = tick + 12;
-                    operation.stop(tick);
                 }
+                operation.stop(tick);
                 work.stop();
                 yield true;
             }
@@ -271,13 +282,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             case AUTOMATIC -> operation.select(NuclearOperation.Mode.AUTOMATIC);
             case DEMAND -> operation.demand(value);
             case LIMIT -> operation.limit(value);
+            case AUXILIARY -> operation.auxiliary(value);
             case TOGGLE_FUEL -> operation.toggleFuel();
             case TOGGLE_WASTE -> operation.toggleWaste();
             case BANK_A, BANK_B, BANK_C, BANK_D, MASTER -> operation.target(command.bank(), value);
             case HOLD -> operation.hold();
             case AZ5 -> {
                 work.stop();
-                operation.emergency(NuclearOperation.Trip.EMERGENCY_BUTTON);
+                operation.emergency(NuclearOperation.Trip.EMERGENCY_BUTTON, tick);
                 yield true;
             }
             case RESET -> {
@@ -296,6 +308,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             publish(tick, true);
         }
         return accepted;
+    }
+
+    boolean nudgeBankGroup(int delta) {
+        validateStructure();
+        if (!canAutomate() || !operation.nudge(NuclearOperation.BANKS, delta)) return false;
+        setChanged();
+        publish(level.getGameTime(), true);
+        return true;
     }
 
     private boolean start(boolean advanced) {
@@ -324,7 +344,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private boolean canReset() {
         return (operation.emergency() || work.damage() > 0) && !hasFailed() && work.residualWork() == 0 && cooled()
             && work.state() != NuclearReactorState.RUNNING && waterReady() && operation.risk() < 35
-            && operation.positions() == (100 | 100 << 7 | 100 << 14 | 100 << 21);
+            && level != null && operation.settled(level.getGameTime());
     }
 
     private boolean waterReady() { return fluid.water() >= NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, activeGrade())); }
@@ -380,10 +400,10 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         operation.tick(running, hazards.enabled(), headroom, fluid.steamBar());
         if (running && operation.advanced()) {
             if (operation.risk() == NuclearOperation.FULL) {
-                operation.emergency(NuclearOperation.Trip.INSTABILITY);
+                operation.emergency(NuclearOperation.Trip.INSTABILITY, level.getGameTime());
                 work.failFromInstability();
             } else if (headroom < 0) {
-                operation.emergency(NuclearOperation.Trip.COOLANT);
+                operation.emergency(NuclearOperation.Trip.COOLANT, level.getGameTime());
                 work.stop();
             } else if (!inventory.hasSpentRoom()) {
                 operation.ended(NuclearOperation.Trip.SPENT_OUTPUT);
@@ -416,14 +436,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearDisplayState operatingDisplay(long tick) {
         if (!formed) return NuclearDisplayState.UNFORMED;
         if (!connected) return NuclearDisplayState.UNAVAILABLE;
+        if (operation.emergency()) return NuclearDisplayState.EMERGENCY;
         return switch (work.state()) {
             case FAILED, DAMAGED -> NuclearDisplayState.FAULT;
             case RUNNING -> NuclearDisplayState.RUNNING;
             case COOLDOWN -> tick < stoppingUntil ? NuclearDisplayState.STOPPING : NuclearDisplayState.COOLDOWN;
             case OFF -> {
                 if (work.pendingSpent()) yield NuclearDisplayState.BLOCKED;
-                int grade = NuclearReactorInventory.fuelGrade(inventory.getItem(NuclearReactorInventory.FUEL));
-                yield work.canStart(grade, fluid.water(), fluid.shellKelvin() <= NuclearReactorFluid.REARM_K)
+                yield work.canStart(inputGrade(), fluid.water(), cooled())
                     ? NuclearDisplayState.READY : NuclearDisplayState.OFF;
             }
         };
@@ -442,11 +462,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         var displayNow = operatingDisplay(tick);
         boolean displayChanged = displayNow != display;
         display = displayNow;
-        if (!sample && !command && !displayChanged && published.sameFlags(live)) return;
+        int activeHatches = connected ? (tick < hatchUntil[0] ? 1 : 0) | (tick < hatchUntil[1] ? 2 : 0) : 0;
+        boolean hatchChanged = hatchMotion != activeHatches;
+        hatchMotion = activeHatches;
+        if (!sample && !command && !displayChanged && !hatchChanged && published.sameFlags(live)) return;
         if (sample) lastTelemetry = tick;
         var next = sample ? live : published.withFlags(live);
         var nextInstruments = connected ? sampleInstruments(tick, sample) : NuclearInstrumentation.OFFLINE;
-        if (displayChanged || !next.equals(published) || !nextInstruments.equals(instruments)) {
+        if (displayChanged || hatchChanged || !next.equals(published) || !nextInstruments.equals(instruments)) {
             published = next;
             instruments = nextInstruments;
             server.getChunkSource().blockChanged(worldPosition);
@@ -476,7 +499,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             operation.demand(), operation.limit(), centiWork, grade * 400, operation.positions(), operation.targets(), grade,
             work.remainingWork(), quantize(fluid.water(), 100), quantize(fluid.shellKelvin(), 1),
             quantize(fluid.steamBar(), 100), quantize(fluid.steamRate(), 100), quantize(fluid.coolantRate(), 1000),
-            100 - operation.risk(), alarms, operation.acknowledged(), flags, operation.generatedWork());
+            100 - operation.risk(), alarms, operation.acknowledged(), flags, operation.auxiliary(), operation.auxiliarySignal(),
+            operation.generatedWork());
     }
 
     private static int quantize(double value, int scale) {
@@ -487,9 +511,13 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putString("display_state", display.key());
-        tag.put("operator_readings", instruments.write());
-        NuclearReactorStatus.CODEC.encodeStart(NbtOps.INSTANCE, published).result()
-            .ifPresent(encoded -> tag.put("status", encoded));
+        NuclearReactorStatus.CODEC.encodeStart(NbtOps.INSTANCE, published).result().ifPresent(encoded -> {
+            if (encoded instanceof CompoundTag status) {
+                status.put("operator_readings", instruments.write());
+                status.putInt("hatches", hatchMotion);
+            }
+            tag.put("status", encoded);
+        });
         return tag;
     }
 
@@ -504,7 +532,10 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     @Override
     public void handleUpdateTag(ValueInput input) {
         display = NuclearDisplayState.read(input.getStringOr("display_state", "unavailable"));
-        instruments = NuclearInstrumentation.read(input.read("operator_readings", CompoundTag.CODEC).orElseGet(CompoundTag::new));
+        var wireStatus = input.read("status", CompoundTag.CODEC).orElseGet(CompoundTag::new);
+        instruments = wireStatus.getCompound("operator_readings").map(NuclearInstrumentation::read)
+            .orElse(NuclearInstrumentation.OFFLINE);
+        hatchMotion = wireStatus.getIntOr("hatches", 0);
         published = input.read("status", NuclearReactorStatus.CODEC)
             .orElseGet(() -> NuclearReactorStatus.unavailable(false, NuclearReactorState.OFF));
     }

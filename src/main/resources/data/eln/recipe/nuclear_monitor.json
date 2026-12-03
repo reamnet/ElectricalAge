@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "B": "eln:nuclear_annunciator",
+    "P": "eln:iron_plate"
+  },
+  "pattern": [
+    "GGG",
+    "RBR",
+    "PPP"
+  ],
+  "result": {
+    "id": "eln:nuclear_monitor",
+    "count": 1
+  }
+}

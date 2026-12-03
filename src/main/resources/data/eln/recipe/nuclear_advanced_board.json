@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "eln:alloy_plate",
+    "G": "minecraft:glass_pane",
+    "C": "eln:nuclear_control_panel",
+    "A": "eln:advanced_machine_block",
+    "I": "eln:iron_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "PGP",
+    "CAC",
+    "IRI"
+  ],
+  "result": {
+    "id": "eln:nuclear_advanced_board",
+    "count": 1
+  }
+}

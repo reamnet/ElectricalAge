@@ -66,7 +66,7 @@ public final class NuclearReactorScreen extends AbstractContainerScreen<NuclearR
     private void refreshButtons() {
         var status = menu.status();
         stop.active = menu.mayControl() && status.available();
-        start.active = stop.active && (status.state() == NuclearReactorState.OFF || status.state() == NuclearReactorState.DAMAGED);
+        start.active = stop.active && menu.display() != NuclearDisplayState.EMERGENCY && (status.state() == NuclearReactorState.OFF || status.state() == NuclearReactorState.DAMAGED);
     }
 
     @Override

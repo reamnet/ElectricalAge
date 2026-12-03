@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "T": "minecraft:redstone_torch",
+    "P": "eln:iron_plate",
+    "B": "eln:nuclear_annunciator",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "RTR",
+    "PBP",
+    " I "
+  ],
+  "result": {
+    "id": "eln:nuclear_alarm_panel",
+    "count": 1
+  }
+}

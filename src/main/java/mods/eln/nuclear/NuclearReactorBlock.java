@@ -81,9 +81,13 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
                 NuclearReactorMenu.open(sender, pos, reactor.binding(), NuclearReactorControls.LOCAL);
         } else if (entity instanceof NuclearReactorFragment fragment) {
             var owner = fragment.loadedOwner();
-            if (owner == null || owner.footprint().itemSlot(pos, hit.getDirection()) < 0) return InteractionResult.PASS;
-            if (player instanceof ServerPlayer sender)
-                NuclearReactorMenu.open(sender, owner.getBlockPos(), owner.binding(), NuclearReactorControls.LOCAL);
+            if (owner == null) return InteractionResult.PASS;
+            int slot = owner.footprint().itemSlot(pos, hit.getDirection());
+            if (slot < 0) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer sender
+                && NuclearReactorMenu.open(sender, owner.getBlockPos(), owner.binding(), NuclearReactorControls.LOCAL).isPresent()) {
+                owner.operateHatch(slot);
+            }
         } else return InteractionResult.PASS;
         return InteractionResult.SUCCESS;
     }

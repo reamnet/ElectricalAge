@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /** Player-facing operating indication. The saved work state and public telemetry stay stable. */
 enum NuclearDisplayState {
-    UNFORMED, UNAVAILABLE, OFF, READY, RUNNING, STOPPING, COOLDOWN, BLOCKED, FAULT;
+    UNFORMED, UNAVAILABLE, OFF, READY, RUNNING, STOPPING, COOLDOWN, BLOCKED, FAULT, EMERGENCY;
 
     String key() { return name().toLowerCase(Locale.ROOT); }
 

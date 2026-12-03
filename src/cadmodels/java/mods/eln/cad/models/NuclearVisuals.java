@@ -10,6 +10,17 @@ final class NuclearVisuals {
     private NuclearVisuals() { }
     private static final Map<Character, String> GLYPHS = Map.ofEntries(
         Map.entry('A', "010 101 111 101 101"),
+        Map.entry('B', "110 101 110 101 110"),
+        Map.entry('G', "111 100 101 101 111"),
+        Map.entry('H', "101 101 111 101 101"),
+        Map.entry('Q', "111 101 101 111 001"),
+        Map.entry('V', "101 101 101 101 010"),
+        Map.entry('X', "101 101 010 101 101"),
+        Map.entry('Y', "101 101 010 010 010"),
+        Map.entry('Z', "111 001 010 100 111"),
+        Map.entry('5', "111 100 111 001 111"),
+        Map.entry('+', "000 010 111 010 000"),
+        Map.entry('-', "000 000 111 000 000"),
         Map.entry('C', "111 100 100 100 111"),
         Map.entry('D', "110 101 101 101 110"),
         Map.entry('E', "111 100 110 100 111"),
@@ -40,6 +51,7 @@ final class NuclearVisuals {
                     double v = top - row * px;
                     Mesh pixel = switch (face) {
                         case 'w' -> box(plane, v - px, u, plane + .01, v, u + px, "white", "w");
+                        case 'e' -> box(plane - .01, v - px, -u - px, plane, v, -u, "white", "e");
                         case 'n' -> box(-u - px, v - px, plane, -u, v, plane + .01, "white", "n");
                         case 'u' -> box(v - px, plane - .01, u, v, plane, u + px, "white", "u");
                         default -> throw new IllegalArgumentException("Unsupported label face " + face);

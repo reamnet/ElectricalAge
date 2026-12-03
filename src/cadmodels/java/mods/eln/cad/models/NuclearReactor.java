@@ -36,7 +36,6 @@ public final class NuclearReactor {
         m.add(box(.33, 19, 2, 1.39, 28.8, 14, "castiron"));
         m.add(box(.25, 20.7, 3.5, .62, 27.1, 12.5, "darksteel"));
         m.add(box(.16, 22.25, 4.2, .32, 26.4, 11.8, "glass"));
-        for (double z : new double[]{5.1, 6.7, 8.3, 9.9}) m.add(box(.10, 23, z, .19, 23.45, z + 1, "paint_green"));
         m.add(box(.28, 7.7, 1.7, 1.48, 12.3, 14.3, "castiron"));
         m.add(box(.20, 12.25, 2.5, .37, 12.87, 13.5, "brass"));
 
@@ -66,6 +65,16 @@ public final class NuclearReactor {
 
         NodeModel model = new NodeModel("nuclearreactor", OilKit.PAINT_200V);
         model.part("main", m);
+        for (int bank = 0; bank < 4; bank++) {
+            double z = 5.1 + 1.6 * bank;
+            model.part("rod_" + bank, List.of(box(.06, 25.7, z, .19, 26.15, z + 1, "paint_green")));
+        }
+        for (int hatch = 0; hatch < 2; hatch++) {
+            double z = hatch == 0 ? -8 : 24;
+            model.part("hatch_" + hatch, List.of(box(.01, 23.02, z - 2.10, .10, 23.75, z + 2.10, "steel")));
+            model.origin("hatch_" + hatch, .05, 23.385, z);
+        }
+        model.part("emergency", List.of(box(.13, 13.22, 7.10, .79, 14.34, 8.9, "red").free("status lens")));
         NuclearVisuals.indicators(model, .24);
         return List.of(model);
     }
@@ -74,7 +83,6 @@ public final class NuclearReactor {
         m.add(box(.25, 18.15, z - 5.95, 1.44, 29.05, z + 5.95, "castiron"));
         m.add(box(.13, 19.08, z - 4.92, .39, 26.65, z + 4.92, accent));
         m.add(box(.08, 22.72, z - 2.4, .20, 24.13, z + 2.4, "rubber"));
-        m.add(box(.01, 23.02, z - 2.10, .10, 23.75, z + 2.10, "steel"));
         for (double y : new double[]{19, 27.9}) for (double dz : new double[]{-5.25, 5.25}) {
             m.add(prism('x', y, z + dz, .34, .11, .49, "brass", 6));
         }

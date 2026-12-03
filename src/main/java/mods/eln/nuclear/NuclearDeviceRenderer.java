@@ -2,6 +2,8 @@ package mods.eln.nuclear;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import mods.eln.anim.Led;
+import mods.eln.anim.Travel;
+import mods.eln.client.FrameTime;
 import mods.eln.client.render.GlSubmit;
 import mods.eln.gl.GL11;
 import mods.eln.gl.GlFrame;
@@ -32,6 +34,7 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
         boolean linked;
         Mesh mesh;
         NuclearPanelAnimation animation;
+        ReactorMotion reactorMotion;
     }
 
     private static final class Motion {
@@ -43,6 +46,26 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             float dt = previous == 0 ? 0 : (now - previous) / 1_000_000_000f;
             previous = now;
             animation.refresh(dt, panel.pressed(Action.START, now), panel.pressed(Action.STOP, now));
+        }
+    }
+
+    private static final class ReactorMotion {
+        final Travel[] rods = new Travel[4];
+        final Travel[] hatches = { Travel.smooth(.12), Travel.smooth(.12) };
+
+        ReactorMotion() {
+            for (int i = 0; i < rods.length; i++) rods[i] = Travel.smooth(.15).set(1);
+        }
+
+        void update(NuclearReactorController owner) {
+            var telemetry = owner.instruments();
+            for (int bank = 0; bank < rods.length; bank++) {
+                rods[bank].target(telemetry.available() ? telemetry.position(bank) / 100.0 : 1)
+                    .step(FrameTime.get());
+            }
+            for (int slot = 0; slot < hatches.length; slot++) {
+                hatches[slot].to(owner.hatchInUse(slot)).step(FrameTime.get());
+            }
         }
     }
 
@@ -74,17 +97,28 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
                 Led.draw(link, linked);
                 return;
             }
-            for (var entry : lights.entrySet()) Led.draw(entry.getValue(), entry.getKey() == display);
+            var lit = display == NuclearDisplayState.EMERGENCY ? NuclearDisplayState.FAULT : display;
+            for (var entry : lights.entrySet()) Led.draw(entry.getValue(), entry.getKey() == lit);
         }
     }
 
     private final Mesh reactor, console, annunciator;
+    private final Obj3DPart[] indicators = new Obj3DPart[4];
+    private final Obj3DPart emergency;
+    private final Obj3DPart[] handles = new Obj3DPart[2];
+    private final WeakHashMap<NuclearReactorController, ReactorMotion> reactorMotions = new WeakHashMap<>();
     private final WeakHashMap<NuclearPanelEntity, Motion> motions = new WeakHashMap<>();
 
     public NuclearDeviceRenderer(boolean housing) {
         reactor = housing ? Mesh.load("nuclearreactor", false) : null;
         console = housing ? null : Mesh.load("nuclearcontrolpanel", true);
         annunciator = housing ? null : Mesh.load("nuclearannunciator", false);
+        var hull = housing ? NuclearGeometry.model("nuclearreactor") : null;
+        if (hull != null) {
+            for (int i = 0; i < indicators.length; i++) indicators[i] = hull.getPart("rod_" + i);
+            for (int i = 0; i < handles.length; i++) handles[i] = hull.getPart("hatch_" + i);
+        }
+        emergency = hull == null ? null : hull.getPart("emergency");
     }
 
     @Override
@@ -101,10 +135,13 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             state.lightCoords = LightCoordsUtil.max(state.lightCoords, LightCoordsUtil.getLightCoords(level, exposed));
         }
         state.animation = null;
+        state.reactorMotion = null;
         state.linked = false;
         if (entity instanceof NuclearReactorController owner) {
             state.display = owner.display();
             state.mesh = reactor;
+            state.reactorMotion = reactorMotions.computeIfAbsent(owner, ignored -> new ReactorMotion());
+            state.reactorMotion.update(owner);
         } else if (entity instanceof NuclearPanelEntity panel) {
             state.display = panel.display();
             state.linked = panel.link() == NuclearPanelEntity.Link.LINKED;
@@ -125,6 +162,15 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             state.front.glRotateXnRef();
             UtilsClient.glDefaultColor();
             state.mesh.draw(state.display, state.linked, state.animation);
+            if (state.reactorMotion != null) {
+                for (int bank = 0; bank < indicators.length; bank++) {
+                    state.reactorMotion.rods[bank].slide(indicators[bank], 0, -.185f, 0);
+                }
+                for (int slot = 0; slot < handles.length; slot++) {
+                    state.reactorMotion.hatches[slot].rotate(handles[slot], 0, slot == 0 ? -27 : 27, 1, 0, 0);
+                }
+                Led.draw(emergency, state.display == NuclearDisplayState.EMERGENCY);
+            }
         } finally {
             GlFrame.close();
         }

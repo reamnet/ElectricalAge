@@ -1,5 +1,7 @@
 # Nuclear Expansion V3 player guide
 
+The [Advanced Reactor Control Board guide](ADVANCED_CONTROLS.md) covers V4 operation and distributed instruments.
+
 This expansion adds fictional fuels, powered processing, a steam-producing multiblock and equipment for Electrical Age on Minecraft 26.3. All fuel grades, work, exposure and failure markers are Minecraft game mechanics.
 
 ## Install

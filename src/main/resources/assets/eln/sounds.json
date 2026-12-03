@@ -1,4 +1,20 @@
 {
+    "nuclear_control_click": {
+        "subtitle": "subtitles.eln.nuclear_control_click",
+        "sounds": [
+            {
+                "name": "eln:nuclear_control_click"
+            }
+        ]
+    },
+    "nuclear_control_alarm": {
+        "subtitle": "subtitles.eln.nuclear_control_alarm",
+        "sounds": [
+            {
+                "name": "eln:nuclear_control_alarm"
+            }
+        ]
+    },
     "click": {
         "subtitle": "subtitles.eln.click",
         "category": "block",

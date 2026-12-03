@@ -414,6 +414,12 @@ substation_stock/substation_stock.obj
 nuclearrodformer/nuclearrodformer.obj
 
 nuclearreactor/nuclearreactor.obj
+nuclear_advanced_board/nuclear_advanced_board.obj
+nuclear_alarm_panel/nuclear_alarm_panel.obj
+nuclear_emergency_station/nuclear_emergency_station.obj
+nuclear_monitor/nuclear_monitor.obj
+nuclear_power_meter/nuclear_power_meter.obj
+nuclear_rod_panel/nuclear_rod_panel.obj
 nuclearcontrolpanel/nuclearcontrolpanel.obj
 nuclearannunciator/nuclearannunciator.obj
 nuclearwastelocker/nuclearwastelocker.obj

@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 
 /** Sneak-use at the owning controller copies its address into the panel before placement. */
 public final class NuclearPanelItem extends BlockItem {
-    private static final String TARGET = "reactor_target";
+    static final String TARGET = "reactor_target";
 
     NuclearPanelItem(NuclearPanelBlock block, Properties properties) {
         super(block, properties.useBlockDescriptionPrefix());

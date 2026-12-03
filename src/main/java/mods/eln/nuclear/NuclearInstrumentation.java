@@ -7,7 +7,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
                               NuclearOperation.Trip trip, int demand, int limit, int work, int maximumWork,
                               int positions, int targets, int grade, int charge, int water, int temperature,
                               int pressure, int steam, int coolant, int stability, int alarms, int acknowledged,
-                              int flags, long totalWork) {
+                              int flags, int auxiliary, int auxiliarySignal, long totalWork) {
     static final int FUEL_LOADING = 1;
     static final int WASTE_EXTRACTION = 2;
     static final int FUEL_PRESENT = 4;
@@ -47,6 +47,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
         tag.putInt("alarms", alarms);
         tag.putInt("acknowledged", acknowledged);
         tag.putInt("flags", flags);
+        tag.putInt("auxiliary", auxiliary);
+        tag.putInt("auxiliary_signal", auxiliarySignal);
         tag.putLong("total_work", totalWork);
         return tag;
     }
@@ -60,7 +62,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
             tag.getIntOr("grade", 0), tag.getIntOr("charge", 0), tag.getIntOr("water", 0),
             tag.getIntOr("temperature", 0), tag.getIntOr("pressure", 0), tag.getIntOr("steam", 0),
             tag.getIntOr("coolant", 0), tag.getIntOr("stability", 0), tag.getIntOr("alarms", 0),
-            tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getLongOr("total_work", 0));
+            tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getIntOr("auxiliary", 0),
+            tag.getIntOr("auxiliary_signal", 0), tag.getLongOr("total_work", 0));
     }
 
     private static <T> T at(T[] values, CompoundTag tag, String key) {

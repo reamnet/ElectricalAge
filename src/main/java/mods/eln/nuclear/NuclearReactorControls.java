@@ -71,11 +71,17 @@ public final class NuclearReactorControls {
     }
 
     private static boolean apply(ServerPlayer player, NuclearReactorController controller, Action action) {
+        return tryOperatorAction(player, action == Action.START ? NuclearOperatorCommand.START : NuclearOperatorCommand.STOP)
+            && controller.apply(action);
+    }
+
+    static boolean tryOperatorAction(ServerPlayer player, NuclearOperatorCommand command) {
+        if (command == NuclearOperatorCommand.AZ5) return true;
         int tick = player.level().getServer().getTickCount();
         Integer last = LAST_ACTION.get(player);
         if (last != null && tick - last < ACTION_INTERVAL) return false;
         LAST_ACTION.put(player, tick);
-        return controller.apply(action);
+        return true;
     }
 
     public record Request(int containerId, UUID session, int action) implements CustomPacketPayload {

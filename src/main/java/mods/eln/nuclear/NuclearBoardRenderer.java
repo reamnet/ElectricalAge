@@ -1,0 +1,259 @@
+package mods.eln.nuclear;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import mods.eln.anim.Led;
+import mods.eln.anim.Travel;
+import mods.eln.client.FrameTime;
+import mods.eln.client.render.GlSubmit;
+import mods.eln.gl.GL11;
+import mods.eln.gl.GlFrame;
+import mods.eln.misc.Direction;
+import mods.eln.misc.Obj3D;
+import mods.eln.misc.UtilsClient;
+import mods.eln.nuclear.layout.BoardLayout;
+import mods.eln.nuclear.layout.BoardLayout.Control;
+import mods.eln.nuclear.layout.BoardLayout.Gauge;
+import mods.eln.nuclear.layout.BoardLayout.Lamp;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+import java.util.EnumMap;
+import java.util.WeakHashMap;
+
+public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBoardEntity, NuclearBoardRenderer.State> {
+    public static final class State extends BlockEntityRenderState {
+        Direction front;
+        NuclearBoardContent.Device device;
+        NuclearInstrumentation readings;
+        Motion motion;
+        boolean test;
+        boolean root;
+    }
+
+    private static final class Motion {
+        final Travel[] rods = new Travel[BoardLayout.MASTER + 1];
+        final Travel[] toggles = {Travel.smooth(.07), Travel.smooth(.07)};
+        final EnumMap<Gauge, Travel> needles = new EnumMap<>(Gauge.class);
+        final Travel push = Travel.smooth(.055);
+        int serial;
+        int pressed = -1;
+        float duration;
+        boolean primed;
+
+        Motion() {
+            for (int i = 0; i < rods.length; i++) rods[i] = Travel.smooth(.14);
+            for (Gauge gauge : Gauge.values()) needles.put(gauge, Travel.smooth(.18));
+        }
+
+        void update(NuclearBoardEntity board, NuclearInstrumentation readings) {
+            float dt = FrameTime.get();
+            if (board.pressSerial() != serial) {
+                serial = board.pressSerial();
+                pressed = board.pressed();
+                duration = primed ? .19f : 0;
+            }
+            duration = Math.max(0, duration - dt);
+            push.to(duration > 0).step(dt);
+            int sum = 0;
+            for (int bank = 0; bank < BoardLayout.MASTER; bank++) {
+                int value = readings.position(bank);
+                sum += value;
+                move(rods[bank], value / 100.0, dt);
+            }
+            move(rods[BoardLayout.MASTER], sum / 400.0, dt);
+            move(toggles[0], readings.has(NuclearInstrumentation.FUEL_LOADING) ? 1 : 0, dt);
+            move(toggles[1], readings.has(NuclearInstrumentation.WASTE_EXTRACTION) ? 1 : 0, dt);
+            for (var gauge : Gauge.values()) move(needles.get(gauge), gaugeValue(gauge, readings), dt);
+            primed = readings.available();
+        }
+
+        private void move(Travel travel, double target, float dt) {
+            travel.target(Math.clamp(target, 0, 1));
+            if (primed) travel.step(dt);
+            else travel.snap();
+        }
+    }
+
+    private static final EnumMap<NuclearBoardContent.Device, Obj3D> MODELS = new EnumMap<>(NuclearBoardContent.Device.class);
+    private final WeakHashMap<NuclearBoardEntity, Motion> motions = new WeakHashMap<>();
+
+    private static Obj3D model(NuclearBoardContent.Device device) {
+        return MODELS.computeIfAbsent(device, key -> NuclearGeometry.model(key.id));
+    }
+
+    @Override
+    public State createRenderState() { return new State(); }
+
+    @Override
+    public void extractRenderState(NuclearBoardEntity board, State state, float partialTicks, Vec3 position,
+                                   ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+        BlockEntityRenderer.super.extractRenderState(board, state, partialTicks, position, breakProgress);
+        state.root = board.root();
+        if (!state.root) return;
+        state.front = board.front();
+        state.device = board.device();
+        state.test = board.lampTest();
+        state.readings = board.instruments();
+        state.motion = motions.computeIfAbsent(board, ignored -> new Motion());
+        state.motion.update(board, state.readings);
+        if (board.getLevel() != null) {
+            state.lightCoords = LightCoordsUtil.max(state.lightCoords,
+                LightCoordsUtil.getLightCoords(board.getLevel(), board.getBlockPos().relative(state.front.toEnumFacing())));
+        }
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (!state.root) return;
+        var frame = GlSubmit.openBlock(pose);
+        try {
+            GL11.glTranslatef(.5f, .5f, .5f);
+            state.front.glRotateXnRef();
+            UtilsClient.glDefaultColor();
+            draw(state.device, state.readings, state.motion, state.test);
+        } finally {
+            GlFrame.close();
+        }
+        GlSubmit.submit(frame, pose, collector, state.lightCoords);
+    }
+
+    private static void draw(NuclearBoardContent.Device device, NuclearInstrumentation state, Motion motion, boolean test) {
+        var mesh = model(device);
+        mesh.getPart("main").draw();
+        for (Control control : Control.values()) {
+            var part = mesh.getPart(control.part());
+            if (part == null) continue;
+            if (motion != null && control.toggle()) motion.toggles[control == Control.FUEL ? 0 : 1].rotate(part, -26, 26, 0, 0, 1);
+            else if (motion != null && motion.pressed == control.ordinal()) motion.push.slide(part, .024f, 0, 0);
+            else part.draw();
+        }
+        for (var lamp : Lamp.values()) {
+            var part = mesh.getPart(lamp.part());
+            if (part != null) Led.draw(part, test || lit(lamp, state));
+        }
+        if (device.board() || device == NuclearBoardContent.Device.POWER) {
+            if (state.available() && motion != null) {
+                for (var gauge : Gauge.values()) motion.needles.get(gauge).rotate(mesh.getPart(gauge.part()), -96, 96, 1, 0, 0);
+            }
+        }
+        if (state.available() && motion != null && (device.board() || device == NuclearBoardContent.Device.RODS)) {
+            float travel = (float) BoardLayout.ROD_TRAVEL / 16;
+            for (int bank = 0; bank <= BoardLayout.MASTER; bank++) {
+                var part = mesh.getPart("rod_" + bank);
+                if (part == null) continue;
+                GL11.glPushMatrix();
+                GL11.glTranslatef(0, travel / 2, 0);
+                motion.rods[bank].slide(part, 0, -travel, 0);
+                GL11.glPopMatrix();
+            }
+        }
+        if (device == NuclearBoardContent.Device.MONITOR) {
+            panelText(2.70, 11.9, 3.65, state.available()
+                ? state.mode().name().replace('_', ' ') : "OFFLINE", .009f, 0xacecb4);
+            if (state.available()) panelText(2.70, 8.9, 3.65, "OUT " + state.output() + "%  H2O " + state.water() + "%", .009f, 0xacecb4);
+        } else if (!state.available() && (device.board() || device == NuclearBoardContent.Device.RODS
+            || device == NuclearBoardContent.Device.POWER)) {
+            panelText(device.board() ? 2.5 : 2.25, device.board() ? 24 : 7, device.board() ? 3 : 4.1,
+                "OFFLINE", device.board() ? .018f : .012f, 0xffc37f);
+        }
+    }
+
+    private static void panelText(double x, double y, double z, String text, float scale, int color) {
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) (x / 16 - .5), (float) (y / 16 - .5), (float) (z / 16 - .5));
+        GL11.glRotatef(-90, 0, 1, 0);
+        GL11.glScalef(scale, -scale, scale);
+        GlFrame.current().text(text, 0, 0, 0xff000000 | color);
+        GL11.glPopMatrix();
+    }
+
+    private static boolean lit(Lamp lamp, NuclearInstrumentation state) {
+        if (!state.available()) return false;
+        boolean moving = state.positions() != state.targets();
+        return switch (lamp) {
+            case AUTO -> state.mode() == NuclearOperation.Mode.AUTOMATIC;
+            case STATE -> state.mode() == NuclearOperation.Mode.AUTOMATIC || state.mode() == NuclearOperation.Mode.MANUAL;
+            case LINK -> true;
+            case MOVING -> moving;
+            case STATIONARY -> !moving;
+            case COOLDOWN -> state.mode() == NuclearOperation.Mode.COOLDOWN || state.mode() == NuclearOperation.Mode.NORMAL_SHUTDOWN;
+            case WATER -> state.has(NuclearInstrumentation.WATER_READY);
+            case STEAM -> state.has(NuclearInstrumentation.STEAM_FLOWING);
+            case FUEL -> state.has(NuclearInstrumentation.FUEL_PRESENT) || state.charge() > 0;
+            case WASTE -> state.has(NuclearInstrumentation.WASTE_ROOM);
+            case EMERGENCY -> state.has(NuclearInstrumentation.EMERGENCY);
+            case CRITICAL -> (state.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0;
+            case FAULT -> (state.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.FAULT)) != 0;
+        };
+    }
+
+    private static double gaugeValue(Gauge gauge, NuclearInstrumentation state) {
+        return switch (gauge) {
+            case OUTPUT -> state.output() / 100.0;
+            case DEMAND -> state.demand() / 100.0;
+            case WATER -> state.water() / 100.0;
+            case TEMPERATURE -> (state.temperature() - 270) / 450.0;
+            case PRESSURE -> state.pressure() / 1500.0;
+            case STEAM -> state.steam() / 4000.0;
+            case FUEL -> state.grade() == 0 ? 0 : state.charge() / (double) (state.grade() * NuclearReactorWork.WORK_PER_GRADE);
+            case STABILITY -> state.stability() / 100.0;
+        };
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(NuclearBoardEntity entity) {
+        return NuclearBoardGeometry.bounds(entity.getBlockPos(), entity.front(), entity.root() && entity.device().board());
+    }
+
+    public static void preview(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent event) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+            || !(mc.player.getMainHandItem().getItem() instanceof NuclearBoardItem kit) || !kit.device.board()
+            || mc.player.isShiftKeyDown() && mc.level.getBlockEntity(hit.getBlockPos()) instanceof NuclearReactorController) return;
+        var origin = hit.getBlockPos().relative(hit.getDirection());
+        var front = Direction.fromIntMinecraftSide(mc.player.getDirection().getOpposite().get3DDataValue());
+        boolean valid = true;
+        for (int cell : NuclearBoardItem.cells(kit.device)) {
+            var pos = NuclearBoardGeometry.at(origin, front, cell);
+            valid &= mc.level.getBlockState(pos).isAir() && (cell >= 3 || NuclearBoardItem.supported(mc.level, pos));
+        }
+        int ghost = valid ? 0x88ffffff : 0x88ff6050;
+        event.addCustomRenderer((state, collector, pose, level) -> {
+            var camera = level.cameraRenderState.pos;
+            pose.pushPose();
+            pose.translate(origin.getX() - camera.x, origin.getY() - camera.y, origin.getZ() - camera.z);
+            GlFrame frame = GlSubmit.open(pose);
+            try {
+                frame.ghost = ghost;
+                GL11.glTranslatef(.5f, .5f, .5f);
+                front.glRotateXnRef();
+                draw(kit.device, NuclearInstrumentation.OFFLINE, null, false);
+            } finally {
+                GlFrame.close();
+            }
+            GlSubmit.submit(frame, pose, collector, LightCoordsUtil.FULL_BRIGHT);
+            pose.popPose();
+            return false;
+        });
+    }
+
+    public static void tooltip(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker delta) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.gui.screen() != null ||
+            !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) return;
+        var state = mc.level.getBlockState(hit.getBlockPos());
+        if (!(state.getBlock() instanceof NuclearBoardBlock block)) return;
+        var control = NuclearBoardBlock.control(state, hit);
+        var label = net.minecraft.network.chat.Component.translatable(control == null ? "block.eln." + block.device.id
+            : "eln.nuclear.board.physical." + control.name().toLowerCase(java.util.Locale.ROOT));
+        int x = (g.guiWidth() - mc.font.width(label)) / 2;
+        g.text(mc.font, label, x, g.guiHeight() / 2 + 11, 0xffe8ded0, true);
+    }
+}

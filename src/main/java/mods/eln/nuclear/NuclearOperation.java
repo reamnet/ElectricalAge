@@ -9,6 +9,7 @@ final class NuclearOperation {
     static final int BANKS = 4;
     static final int FULL = 100;
     private static final int STEP = 5;
+    private static final int INSERTED = FULL | FULL << 7 | FULL << 14 | FULL << 21;
     private static final int SHUTDOWN_TICKS = 12;
 
     enum Mode { OFF, STANDBY, MANUAL, AUTOMATIC, NORMAL_SHUTDOWN, EMERGENCY_SHUTDOWN, COOLDOWN, FAULTED }
@@ -21,14 +22,16 @@ final class NuclearOperation {
     private boolean advancedAutomatic;
     private int demand = FULL;
     private int limit = FULL;
+    private int auxiliary;
+    private boolean auxiliaryArmed;
     private int risk;
     private boolean emergency;
     private boolean fuelLoading = true;
     private boolean wasteExtraction = true;
     private Trip trip = Trip.NONE;
     private long stoppingUntil;
+    private long resetAfter;
     private int acknowledged;
-    private int workPerTick;
     private long generatedWork;
 
     NuclearOperation() {
@@ -39,7 +42,10 @@ final class NuclearOperation {
     boolean select(Mode requested) {
         if (emergency || requested != Mode.MANUAL && requested != Mode.AUTOMATIC) return false;
         selected = requested;
-        if (requested == Mode.AUTOMATIC) advancedAutomatic = true;
+        if (requested == Mode.AUTOMATIC) {
+            advancedAutomatic = true;
+            auxiliaryArmed = false;
+        }
         return true;
     }
 
@@ -50,19 +56,22 @@ final class NuclearOperation {
 
     void stop(long now) {
         insertAll();
+        auxiliaryArmed = false;
         stoppingUntil = now + SHUTDOWN_TICKS;
-        workPerTick = 0;
     }
 
     void suspend() {
-        insertAll();
-        workPerTick = 0;
         stoppingUntil = 0;
+        auxiliaryArmed = false;
     }
 
-    void emergency(Trip cause) {
-        if (!emergency) trip = cause;
+    void emergency(Trip cause, long tick) {
+        if (!emergency) {
+            trip = cause;
+            resetAfter = tick + 20;
+        }
         emergency = true;
+        insertAll();
         suspend();
     }
 
@@ -85,18 +94,23 @@ final class NuclearOperation {
             }
             Arrays.fill(targets, FULL - output);
         }
+        int smallest = FULL;
+        int largest = 0;
         for (int bank = 0; bank < BANKS; bank++) {
             positions[bank] += Math.clamp(targets[bank] - positions[bank], -STEP, STEP);
+            smallest = Math.min(smallest, positions[bank]);
+            largest = Math.max(largest, positions[bank]);
         }
-        int smallest = Arrays.stream(positions).min().orElse(FULL);
-        int largest = Arrays.stream(positions).max().orElse(FULL);
-        boolean uneven = running && selected == Mode.MANUAL && outputPercent() >= 35 && largest - smallest >= 65;
-        risk = Math.clamp(risk + (uneven && hazardsEnabled ? 1 : -2), 0, FULL);
+        boolean uneven = hazardsEnabled && running && selected == Mode.MANUAL && largest - smallest >= 65
+            && outputPercent() >= 35;
+        risk = Math.clamp(risk + (uneven ? 1 : -2), 0, FULL);
     }
 
     int outputPercent() {
-        int rods = FULL - Arrays.stream(positions).sum() / BANKS;
-        return selected == Mode.AUTOMATIC ? rods : Math.min(rods, Math.min(demand, limit));
+        int sum = 0;
+        for (int position : positions) sum += position;
+        int rods = FULL - sum / BANKS;
+        return Math.min(rods, selected == Mode.AUTOMATIC ? limit : Math.min(demand, limit));
     }
 
     boolean target(int bank, int value) {
@@ -137,6 +151,16 @@ final class NuclearOperation {
         return true;
     }
 
+    boolean auxiliary(int value) {
+        if (!manual() || !percent(value)) return false;
+        auxiliary = value;
+        auxiliaryArmed = true;
+        return true;
+    }
+
+    int auxiliary() { return auxiliary; }
+    int auxiliarySignal() { return auxiliaryArmed && manual() ? (auxiliary * 15 + 50) / 100 : 0; }
+
     boolean toggleFuel() {
         if (emergency) return false;
         fuelLoading = !fuelLoading;
@@ -151,11 +175,11 @@ final class NuclearOperation {
 
     void ended(Trip reason) {
         if (!emergency) trip = reason;
+        auxiliaryArmed = false;
         insertAll();
     }
 
     void recordWork(int spent) {
-        workPerTick = spent;
         generatedWork += Math.min(spent, Long.MAX_VALUE - generatedWork);
     }
 
@@ -184,6 +208,7 @@ final class NuclearOperation {
 
     boolean advanced() { return advancedAutomatic || selected == Mode.MANUAL; }
     boolean emergency() { return emergency; }
+    boolean settled(long tick) { return tick >= resetAfter && positions() == INSERTED; }
     boolean fuelLoading() { return fuelLoading; }
     boolean wasteExtraction() { return wasteExtraction; }
     int risk() { return risk; }
@@ -192,7 +217,6 @@ final class NuclearOperation {
     Mode selected() { return selected; }
     Trip trip() { return trip; }
     int acknowledged() { return acknowledged; }
-    int workPerTick() { return workPerTick; }
     long generatedWork() { return generatedWork; }
     int positions() { return pack(positions); }
     int targets() { return pack(targets); }
@@ -210,6 +234,7 @@ final class NuclearOperation {
         tag.putInt("targets", targets());
         tag.putInt("demand", demand);
         tag.putInt("limit", limit);
+        tag.putInt("auxiliary", auxiliary);
         tag.putInt("risk", risk);
         tag.putBoolean("manual", selected == Mode.MANUAL);
         tag.putBoolean("advanced_automatic", advancedAutomatic);
@@ -232,6 +257,7 @@ final class NuclearOperation {
         }
         state.demand = Math.clamp(tag.getIntOr("demand", FULL), 0, FULL);
         state.limit = Math.clamp(tag.getIntOr("limit", FULL), 0, FULL);
+        state.auxiliary = Math.clamp(tag.getIntOr("auxiliary", 0), 0, FULL);
         state.risk = Math.clamp(tag.getIntOr("risk", 0), 0, FULL);
         state.selected = tag.getBooleanOr("manual", false) ? Mode.MANUAL : Mode.AUTOMATIC;
         state.advancedAutomatic = tag.getBooleanOr("advanced_automatic", false);

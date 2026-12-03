@@ -71,9 +71,11 @@ public final class NuclearReactorContent {
         output.accept(KIT.get());
         output.accept(CONTROL_PANEL_ITEM.get());
         output.accept(ANNUNCIATOR_ITEM.get());
+        NuclearBoardContent.addCreativeItems(output);
     }
 
     static void register(IEventBus bus) {
+        NuclearBoardContent.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);

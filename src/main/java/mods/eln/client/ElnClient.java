@@ -64,6 +64,8 @@ public final class ElnClient {
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.GAS, mods.eln.oil.Butadiene.GAS_FLOWING);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
+            e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearBoardContent.ENTITY.get(),
+                ctx -> new mods.eln.nuclear.NuclearBoardRenderer());
             e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearReactorContent.CONTROLLER_TYPE.get(),
                 ctx -> new mods.eln.nuclear.NuclearDeviceRenderer<>(true));
             e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearReactorContent.PANEL_TYPE.get(),
@@ -97,6 +99,9 @@ public final class ElnClient {
             e -> e.registerModel(mods.eln.client.render.VoxelModel.ID, mods.eln.client.render.VoxelModel.Unbaked.CODEC));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent.class,
             e -> e.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "lit"), mods.eln.client.render.LitProperty.MAP_CODEC));
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
+            net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "nuclear_control_hint"),
+            mods.eln.nuclear.NuclearBoardRenderer::tooltip));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "battery_belt"), BeltHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
@@ -180,6 +185,8 @@ public final class ElnClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.KitOutline::onExtract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.VoxelOutline::onExtract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.DevicePreviewRender::onExtract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class,
+            mods.eln.nuclear.NuclearBoardRenderer::preview);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.LevelEvent.Unload.class,
             e -> { if (e.getLevel().isClientSide()) mods.eln.client.render.KitOutline.clear(); });
         ClientScreens.registerAll();
@@ -195,6 +202,7 @@ public final class ElnClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered.class, ClientKeys::beforeClick);
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent.class,
             e -> {
+                e.register(mods.eln.nuclear.NuclearBoardContent.MENU.get(), mods.eln.nuclear.NuclearBoardScreen::new);
                 e.register(mods.eln.nuclear.NuclearReactorContent.MENU.get(), mods.eln.nuclear.NuclearReactorScreen::new);
                 e.register(mods.eln.nuclear.hazard.NuclearWasteLockerContent.MENU.get(),
                     mods.eln.nuclear.NuclearWasteLockerScreen::new);

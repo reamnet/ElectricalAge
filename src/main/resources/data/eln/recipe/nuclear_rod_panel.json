@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "eln:iron_plate",
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "B": "eln:nuclear_control_panel"
+  },
+  "pattern": [
+    "PGP",
+    "IRI",
+    "PBP"
+  ],
+  "result": {
+    "id": "eln:nuclear_rod_panel",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "eln:iron_plate",
+    "G": "minecraft:glass_pane",
+    "B": "eln:nuclear_annunciator",
+    "I": "minecraft:comparator"
+  },
+  "pattern": [
+    " P ",
+    "GBG",
+    " I "
+  ],
+  "result": {
+    "id": "eln:nuclear_power_meter",
+    "count": 1
+  }
+}

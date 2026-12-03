@@ -57,7 +57,7 @@ dependencies {
 // The task fails the build if a model breaks the checker; it is cached on the library's and the models' code.
 sourceSets {
     cadmodels {
-        java { srcDir 'src/cadmodels/java' }
+        java { srcDirs 'src/cadmodels/java', 'src/nuclearLayout/java' }
     }
 }
 dependencies {
@@ -75,6 +75,7 @@ def generateCadModels = tasks.register('generateCadModels', JavaExec) {
     doFirst { delete out }
 }
 sourceSets.main.resources.srcDir(generateCadModels)
+sourceSets.main.java.srcDir('src/nuclearLayout/java')
 
 neoForge {
     version = project.neo_version
