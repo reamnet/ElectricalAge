@@ -46,6 +46,15 @@ public final class NuclearReactorFootprint {
 
     public Port waterInlet() { return new Port(at(1, 0, -1), front.left()); }
     public Port steamOutlet() { return new Port(at(1, 2, 0), Direction.YP); }
+    public Port fuelInput() { return new Port(at(0, 1, -1), front); }
+    public Port spentOutput() { return new Port(at(0, 1, 1), front); }
+
+    int itemSlot(BlockPos pos, net.minecraft.core.Direction face) {
+        if (face != front.toEnumFacing()) return -1;
+        if (pos.equals(fuelInput().position())) return NuclearReactorInventory.FUEL;
+        if (pos.equals(spentOutput().position())) return NuclearReactorInventory.SPENT;
+        return -1;
+    }
 
     /** A known broken cell takes precedence over a different cell that is temporarily unloaded. */
     public Recognition recognize(Function<BlockPos, CellState> probe) {

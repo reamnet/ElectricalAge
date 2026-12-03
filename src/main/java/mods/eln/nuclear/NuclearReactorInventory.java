@@ -4,7 +4,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+
+import java.util.function.BooleanSupplier;
 
 /** The controller's two slots, shared by its menu and sided item capability. */
 public final class NuclearReactorInventory extends SimpleContainer implements WorldlyContainer {
@@ -47,7 +51,45 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
     }
 
     WorldlyContainerWrapper automation(Direction side) {
-        return new WorldlyContainerWrapper(this, side);
+        return automation(side, () -> true);
+    }
+
+    WorldlyContainerWrapper automation(Direction side, BooleanSupplier validAttachment) {
+        return new WorldlyContainerWrapper(this, side) {
+            private boolean current() {
+                return owner.canAutomate() && validAttachment.getAsBoolean();
+            }
+
+            @Override
+            public ItemResource getResource(int slot) {
+                return current() ? super.getResource(slot) : ItemResource.EMPTY;
+            }
+
+            @Override
+            public long getAmountAsLong(int slot) {
+                return current() ? super.getAmountAsLong(slot) : 0;
+            }
+
+            @Override
+            public long getCapacityAsLong(int slot, ItemResource resource) {
+                return current() ? super.getCapacityAsLong(slot, resource) : 0;
+            }
+
+            @Override
+            public boolean isValid(int slot, ItemResource resource) {
+                return current() && super.isValid(slot, resource);
+            }
+
+            @Override
+            public int insert(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+                return current() ? super.insert(slot, resource, amount, transaction) : 0;
+            }
+
+            @Override
+            public int extract(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+                return current() ? super.extract(slot, resource, amount, transaction) : 0;
+            }
+        };
     }
 
     boolean acceptSpent() {

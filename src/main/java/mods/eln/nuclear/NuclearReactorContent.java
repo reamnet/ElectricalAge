@@ -78,10 +78,13 @@ public final class NuclearReactorContent {
         ITEMS.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
-        bus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(
-            Capabilities.Item.BLOCK, CONTROLLER_TYPE.get(),
-            (controller, side) -> side == null || !(controller.getLevel() instanceof ServerLevel)
-                ? null : controller.inventory().automation(side)));
+        bus.addListener(RegisterCapabilitiesEvent.class, event -> {
+            // Preserve existing automation at the original controller address.
+            event.registerBlockEntity(Capabilities.Item.BLOCK, CONTROLLER_TYPE.get(),
+                (controller, side) -> side == null || !(controller.getLevel() instanceof ServerLevel)
+                    ? null : controller.inventory().automation(side));
+            event.registerBlockEntity(Capabilities.Item.BLOCK, FRAGMENT_TYPE.get(), NuclearReactorFragment::automation);
+        });
         bus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar(BuildInfo.channelVersion("1"))
             .playToServer(NuclearReactorControls.Request.TYPE, NuclearReactorControls.Request.CODEC,
                 (request, context) -> NuclearReactorControls.handle((ServerPlayer) context.player(), request)));

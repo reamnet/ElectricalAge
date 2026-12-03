@@ -75,10 +75,16 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!controller || !(level.getBlockEntity(pos) instanceof NuclearReactorController reactor)) return InteractionResult.PASS;
-        if (player instanceof ServerPlayer sender && reactor.binding() != null) {
-            NuclearReactorMenu.open(sender, pos, reactor.binding(), NuclearReactorControls.LOCAL);
-        }
+        var entity = level.getBlockEntity(pos);
+        if (controller && entity instanceof NuclearReactorController reactor) {
+            if (player instanceof ServerPlayer sender && reactor.binding() != null)
+                NuclearReactorMenu.open(sender, pos, reactor.binding(), NuclearReactorControls.LOCAL);
+        } else if (entity instanceof NuclearReactorFragment fragment) {
+            var owner = fragment.loadedOwner();
+            if (owner == null || owner.footprint().itemSlot(pos, hit.getDirection()) < 0) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer sender)
+                NuclearReactorMenu.open(sender, owner.getBlockPos(), owner.binding(), NuclearReactorControls.LOCAL);
+        } else return InteractionResult.PASS;
         return InteractionResult.SUCCESS;
     }
 

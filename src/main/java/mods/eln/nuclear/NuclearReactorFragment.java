@@ -4,6 +4,7 @@ import mods.eln.fluid.GhostPortHost;
 import mods.eln.sim.fluid.FluidDevice.FluidPort;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.Connection;
@@ -13,6 +14,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.List;
 
@@ -100,6 +104,21 @@ public final class NuclearReactorFragment extends BlockEntity implements GhostPo
             var controller = NuclearReactorController.resolve(server, binding);
             if (controller != null) controller.suspend();
         }
+    }
+
+    NuclearReactorController loadedOwner() {
+        if (!(level instanceof ServerLevel server) || isRemoved()
+            || NuclearReactorController.loadedEntity(server, worldPosition) != this) return null;
+        var owner = NuclearReactorController.resolve(server, binding);
+        return owner != null && owner.claims(worldPosition) ? owner : null;
+    }
+
+    ResourceHandler<ItemResource> automation(Direction side) {
+        var owner = loadedOwner();
+        if (owner == null || !owner.canAutomate()) return null;
+        int slot = owner.footprint().itemSlot(worldPosition, side);
+        return slot < 0 ? null : RangedResourceHandler.ofSingleIndex(
+            owner.inventory().automation(side, () -> loadedOwner() == owner), slot);
     }
 
     @Override

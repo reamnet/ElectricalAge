@@ -176,6 +176,9 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     private void publishPorts() {
         if (level instanceof ServerLevel server) {
+            for (var port : List.of(footprint.fuelInput(), footprint.spentOutput())) {
+                if (isLoaded(server, port.position())) server.invalidateCapabilities(port.position());
+            }
             for (var port : ports) {
                 var pos = BlockPos.of(port.pos());
                 if (isLoaded(server, pos)) server.getChunkSource().blockChanged(pos);
@@ -216,7 +219,10 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         }
     }
 
-    boolean canAutomate() { return !isRemoved() && connected; }
+    boolean canAutomate() {
+        return connected && !isRemoved() && level instanceof ServerLevel server
+            && server.getServer().isSameThread() && resolve(server, binding) == this;
+    }
 
     boolean authorized(ServerPlayer player) {
         return level == player.level() && !player.isSpectator() && (player.getUUID().equals(owner)

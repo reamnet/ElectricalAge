@@ -5,10 +5,14 @@ import mods.eln.misc.Coordonate;
 import mods.eln.misc.Direction;
 import mods.eln.node.NodeManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,10 +23,19 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Places one kit through the normal item-use multiblock snapshot and permission path. */
 public final class NuclearReactorItem extends Item {
     NuclearReactorItem(Properties properties) { super(properties); }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("eln.nuclear.kit.foundation"));
+        tooltip.accept(Component.translatable("eln.nuclear.kit.fluid"));
+        tooltip.accept(Component.translatable("eln.nuclear.kit.fuel"));
+    }
 
     @Override
     public InteractionResult useOn(UseOnContext context) {

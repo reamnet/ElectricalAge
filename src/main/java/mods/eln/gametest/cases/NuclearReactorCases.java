@@ -115,12 +115,14 @@ public final class NuclearReactorCases {
         cases.add(new UnloadedLookup());
         cases.add(new FragmentOrphanCleanup());
         cases.add(new AutomationGrades());
+        cases.add(new DedicatedItemPorts());
         cases.add(new AutomationRollback());
         cases.add(new ControlAuthorization());
         cases.add(new ControlAccess());
         cases.add(new ActionCodec());
         cases.add(new WaterFace());
         cases.add(new NativeWaterFilter());
+        cases.add(new UnprimedNativeFeed());
         cases.add(new HazardAdapter());
     }
 
@@ -171,6 +173,15 @@ public final class NuclearReactorCases {
                 }), front.name());
             checkPort(ctx, footprint.waterInlet());
             checkPort(ctx, footprint.steamOutlet());
+            for (var port : List.of(footprint.fuelInput(), footprint.spentOutput())) {
+                var face = port.outward().toEnumFacing();
+                var handler = ctx.level().getCapability(Capabilities.Item.BLOCK, port.position(), face);
+                ctx.check("item capability rotates with its labeled exterior face",
+                    handler != null && handler.size() == 1
+                        && ctx.level().getCapability(Capabilities.Item.BLOCK, port.position(), face.getOpposite()) == null
+                        && ctx.level().isEmptyBlock(port.position().relative(face)),
+                    port.toString());
+            }
             ctx.check("owner and ordinary fragments have no pipe ports",
                 FluidPlacement.portsAt(ctx.level(), origin).isEmpty()
                     && FluidPlacement.portsAt(ctx.level(), footprint.at(2, 2, 1)).isEmpty(), "");
@@ -1324,6 +1335,64 @@ public final class NuclearReactorCases {
         }
     }
 
+    private static final class DedicatedItemPorts implements Fixture {
+        private NuclearReactorController reactor;
+
+        @Override public String id() { return "nuclear_reactor_sided_item_ports"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            tryPlace(ctx, origin(ctx), 180, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var fuelPort = reactor.footprint().fuelInput();
+            var wastePort = reactor.footprint().spentOutput();
+            var side = fuelPort.outward().toEnumFacing();
+            var input = Objects.requireNonNull(level.getCapability(Capabilities.Item.BLOCK, fuelPort.position(), side));
+            var output = Objects.requireNonNull(level.getCapability(Capabilities.Item.BLOCK, wastePort.position(), side));
+            var assembly = ItemResource.of(NuclearContent.FUEL_ASSEMBLY.toStack());
+            var rod = ItemResource.of(NuclearContent.FUEL_ROD.toStack());
+            var spent = ItemResource.of(NuclearReactorContent.SPENT_ASSEMBLY.toStack());
+            try (var transaction = Transaction.openRoot()) {
+                ctx.check("the faces each expose one dedicated slot and reject incorrect item placement",
+                    input.size() == 1 && output.size() == 1 && input.insert(0, rod, 1, transaction) == 0
+                        && output.insert(0, assembly, 1, transaction) == 0
+                        && output.insert(0, spent, 1, transaction) == 0, "");
+                ctx.check("assembly insertion uses the actual fuel slot", input.insert(0, assembly, 1, transaction) == 1, "");
+            }
+            ctx.check("aborted assembly insertion restores the shared inventory",
+                reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty(), "");
+            try (var transaction = Transaction.openRoot()) {
+                ctx.check("a player or automation can pay one valid assembly into the fuel port",
+                    input.insert(0, assembly, 1, transaction) == 1, "");
+                transaction.commit();
+            }
+            try (var transaction = Transaction.openRoot()) {
+                ctx.check("automation cannot extract the paid assembly from either face",
+                    input.extract(0, assembly, 1, transaction) == 0 && output.extract(0, assembly, 1, transaction) == 0, "");
+            }
+            reactor.inventory().setItem(NuclearReactorInventory.SPENT, NuclearReactorContent.SPENT_ASSEMBLY.toStack());
+            try (var transaction = Transaction.openRoot()) {
+                ctx.check("only the waste face extracts a spent assembly",
+                    input.extract(0, spent, 1, transaction) == 0 && output.extract(0, spent, 1, transaction) == 1, "");
+                transaction.commit();
+            }
+            ctx.check("committed extraction updates the controller inventory exactly once",
+                reactor.inventory().getItem(NuclearReactorInventory.SPENT).isEmpty(), "");
+            level.removeBlock(fuelPort.position(), false);
+            try (var transaction = Transaction.openRoot()) {
+                ctx.check("removed or invalidated port handles cannot see or mutate the reactor inventory",
+                    input.getResource(0).isEmpty() && output.getResource(0).isEmpty()
+                        && input.insert(0, assembly, 1, transaction) == 0 && output.extract(0, spent, 1, transaction) == 0, "");
+            }
+            level.removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
     private static final class AutomationGrades implements Fixture {
         private NuclearReactorController reactor;
 
@@ -1815,6 +1884,54 @@ public final class NuclearReactorCases {
             return NuclearReactorStatus.CODEC.parse(NbtOps.INSTANCE, wire.get("status")).result()
                 .map(NuclearReactorStatus::water)
                 .orElseThrow(() -> new IllegalStateException("no public status on " + reactor.getBlockPos()));
+        }
+    }
+
+    private static final class UnprimedNativeFeed implements Fixture {
+        private NuclearReactorController reactor;
+        private SubmersiblePumpElement pump;
+
+        @Override public String id() { return "nuclear_reactor_unprimed_native_pump_fill"; }
+        @Override public int ticks() { return 900; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            var intake = reactor.footprint().waterInlet();
+            var face = intake.outward().toEnumFacing();
+            var intakeHit = Vec3.atCenterOf(intake.position()).relative(face, 0.5);
+            var pumpPos = intake.position().relative(face).east();
+            var layout = new Wp10aCases.Layout(ctx, width());
+            pump = PipeCases.pumpInWater(ctx, layout, 6, 1);
+            ctx.check("pump is installed on the intended feed line", pump.coordonate().pos().equals(pumpPos), pumpPos.toString());
+            layout.used.add(intake.position().relative(face));
+            layout.feed(pumpPos, pump.front.left());
+
+            ctx.after(4, () -> {
+                ctx.check("new reactor starts genuinely empty", reactor.status().water() == 0, reactor.status().toString());
+                var kit = mods.eln.node.voxel.PipeKitItem.kit(1, 16 * 24);
+                var material = mods.eln.node.voxel.KitSupply.of(kit);
+                try {
+                    ctx.kitClick(player, material, pumpPos, UP, Vec3.atCenterOf(pumpPos).relative(UP, 0.5), false);
+                    ctx.kitClick(player, material, intake.position(), face, intakeHit, false);
+                    boolean routed = !mods.eln.node.voxel.PipePlacer.active(player.getUUID());
+                    var partners = FluidPlacement.partners(ctx.level(), reactor.fluidPorts().getFirst());
+                    ctx.check("native pipe kit clicks terminate on the rotated intake and couple to it", routed && !partners.isEmpty(), partners.toString());
+                } finally {
+                    mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+                }
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            var status = reactor.status();
+            ctx.check("the installed pump raises the initially dry reactor above the grade-one start threshold",
+                pump.submerged && pump.motor.getP() > 50 && status.water() >= 0.15,
+                status + " pump=" + pump.getWaila());
+            ctx.level().removeBlock(reactor.getBlockPos(), false);
         }
     }
 

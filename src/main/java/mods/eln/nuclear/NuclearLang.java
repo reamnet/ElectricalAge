@@ -61,6 +61,9 @@ public final class NuclearLang {
         Map.entry("block.eln.nuclear_reactor", "Reactor Controller"),
         Map.entry("block.eln.nuclear_reactor_fragment", "Reactor Housing"),
         Map.entry("item.eln.nuclear_reactor", "Reactor Kit"),
+        Map.entry("eln.nuclear.kit.foundation", "Clear a 3 × 3 × 3 space above a solid 3 × 3 foundation. Place at the front bottom center."),
+        Map.entry("eln.nuclear.kit.fluid", "Connect native EA pipes at WATER IN on the side and STEAM OUT on top."),
+        Map.entry("eln.nuclear.kit.fuel", "FUEL RODS IN takes Reactor Fuel Assemblies. Collect Spent Reactor Assemblies at WASTE FUEL OUT."),
         Map.entry("item.eln.nuclear_spent_assembly", "Spent Reactor Assembly"));
 
     private NuclearLang() {
