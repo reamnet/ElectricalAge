@@ -38,7 +38,7 @@ settings = {
     "server-ip": "127.0.0.1", "server-port": str(port), "rcon.port": str(rcon_port),
     "enable-rcon": "true", "rcon.password": password, "online-mode": "false",
     "level-name": "world", "view-distance": "4", "simulation-distance": "3",
-    "enforce-secure-profile": "false", "spawn-protection": "0", "white-list": "false",
+    "difficulty": "peaceful", "enforce-secure-profile": "false", "spawn-protection": "0", "white-list": "false",
 }
 (server / "server.properties").write_text("".join(f"{key}={value}\n" for key,value in settings.items()))
 
@@ -77,7 +77,7 @@ def stop_server(process, name):
 def wait_for(process, command, wanted, limit):
     until = time.monotonic() + limit
     while time.monotonic() <= until:
-        if process.poll() is not None:
+        if process is not None and process.poll() is not None:
             raise RuntimeError(f"Process exited with {process.returncode}, wanted {wanted}")
         try:
             value=tool.rcon_exec(command, timeout=2)
@@ -171,6 +171,7 @@ def stock(name, slot, item):
 
 def check_block(pos, expected):
     command = f"execute if block {packed(pos)} {expected}"
+    wait_for(None, command, "Test passed", 8)
     assert "Test passed" in rcon(command), command
 
 

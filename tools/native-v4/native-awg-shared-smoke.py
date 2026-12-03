@@ -79,7 +79,7 @@ def extend_orientation_matrix(name, window, observer):
         dx,dy,dz = target[0]-feet[0], target[1]-feet[1]-1.62,target[2]-feet[2]
         yaw = math.degrees(math.atan2(-dx,dz))
         pitch = math.degrees(math.atan2(-dy,math.hypot(dx,dz)))
-        rcon(f"tp {name} {feet[0]} {feet[1]} {feet[2]} {yaw} {pitch}")
+        rcon(f"tp {name} {feet[0]:.4f} {feet[1]:.4f} {feet[2]:.4f} {yaw:.4f} {pitch:.4f}")
 
     options = (
         ("standard-wall-horizontal", "cable_kit_lv", (1054.5,97.5,1027), (1057.5,97.5,1027),
@@ -117,15 +117,17 @@ def extend_orientation_matrix(name, window, observer):
         assert ("kitLen: 48" if item == "cable_kit_lv" else "9.125d") in stock, stock
         checked.append((inspect, witness))
     if os.environ.get("ELN_NATIVE_V4_CORNERS") == "1":
-        def route(label, item, start, end, first, last, expected):
+        def route(label, item, start, end, first, last, expected, witness="  cable {"):
             data = "kitLen:256" if item == "cable_kit_lv" else f'utilityLengthMeters:16.0d,utilityLengthUid:"{label}"'
             rcon(f"item replace entity {name} hotbar.8 with eln:{item}[minecraft:custom_data={{{data}}}]")
             point(start, first)
             keys(window, ["9", "USE"])
             point(end, last)
             capture(name, window, label + "-preview")
-            keys(window, ["USE", "USE"])
-            time.sleep(3)
+            keys(window, ["USE"])
+            time.sleep(2)
+            keys(window, ["USE"])
+            wait_for(child, expected, witness, 20)
             answer = rcon(expected)
             assert "  cable {" in answer and "j:[[" in answer, answer
             checked.append((expected, "  cable {"))
@@ -159,12 +161,12 @@ def extend_orientation_matrix(name, window, observer):
             rcon(f"setblock 1075 94 {z} minecraft:stone")
         disjoint = route("copper-crossing-ceiling", "copper_18_awg_cable_300v",
               (1076.5,97,1036.5), (1076.5,97,1042.5),
-              (1075.5,95,1036.5), (1075.5,95,1042.5), crossing)
+              (1075.5,95,1036.5), (1075.5,95,1042.5), crossing, "wire:")
         assert disjoint.count("  cable {") == 2 and "[I;2," not in disjoint, disjoint
         assert "face:0" in disjoint and "face:1" in disjoint, disjoint
         splice = route("copper-intentional-splice", "copper_18_awg_cable_300v",
               (1074.5,96.035,1039.5), (1074.5,96,1042.5),
-              (1074.5,96,1038), (1074.5,96,1041), "elnlab inspect 1074 96 1039")
+              (1074.5,96,1038), (1074.5,96,1041), "elnlab inspect 1074 96 1039", "[I;2,")
         assert "[I;2," in splice, splice
 
         stock = 'eln:copper_10_awg_cable_600v[minecraft:custom_data={utilityLengthMeters:0.5d,utilityLengthUid:"refused"}]'
@@ -199,6 +201,7 @@ child = launch(server, ["net.neoforged.fml.startup.Server", "--nogui"], "2G", 3)
 placement_error = None
 try:
     wait_for(child, "list", "players online", 120)
+    rcon("difficulty peaceful")
     rcon("forceload add 986 990 1011 1000")
     pairs = [
         ("data get block 1001 91 990 waste.stack", "soak-gamma"),

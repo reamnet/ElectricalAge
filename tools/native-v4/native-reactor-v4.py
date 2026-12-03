@@ -181,12 +181,18 @@ def run_reactor():
             rcon(f"gamemode survival {observer}")
             stock(observer, 4, "minecraft:air")
             use(observer, b, (1196.5,96,1198.3125), (1199.06,96.4375,1198.3125), ["4", "USE"])
+            capture(observer, b, "unauthorized-console-start")
             assert 'RUNNING' not in rcon(f"data get block {packed(reactor)} nuclear")
             assert "eln:nuclear_fuel_assembly" in rcon(f"data get block {packed(reactor)} fuel")
-        use(builder, a, (1196.5, 96, 1198.3125), (1199.06,96.4375,1198.3125), ["4", "USE"])
-        assert 'RUNNING' in rcon(f"data get block {packed(reactor)} nuclear")
-        position(builder, (1200.5, 96, 1198.5), hit(reactor, dx=-1))
-        capture(builder, a, "plant-running", ["USE"])
+            rcon(f"tp {observer} 1197 96 1202")
+        position(builder, (1196.5, 96, 1198.3125), (1199.06,96.4375,1198.3125))
+        capture(builder, a, "linked-console-before-start", ["4"])
+        keys(a, ["USE"])
+        state = f"data get block {packed(reactor)} nuclear"
+        wait_for(child, state, '"RUNNING"', 8)
+        rcon(state)
+        use(builder, a, (1200.5, 96, 1197.5), (1203.0,97.5,1197.5), ["4", "USE"])
+        capture(builder, a, "plant-running")
         samples = []
         for _ in range(14):
             turbine_report = json.loads(rcon(f"eln describe {packed(turbine)} json"))

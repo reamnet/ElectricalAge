@@ -19,6 +19,12 @@ def breaker_panel(name, window):
     rcon(f"item replace entity {name} hotbar.8 with eln:twelve_circuit_american_breaker_panel")
     rcon(f"tp {name} 1071.5 96 1014.5 0 12")
     capture(name, window, "breaker-held", ["9"])
+    keys(window, ["q"])
+    drop = 'execute positioned 1071.5 96 1014.5 if entity @e[type=minecraft:item,distance=..6]'
+    wait_for(child, drop, "Test passed", 10)
+    rcon(f"tp {name} 1071.5 96 1014.1 0 37")
+    capture(name, window, "breaker-dropped")
+    rcon(f"item replace entity {name} hotbar.8 with eln:twelve_circuit_american_breaker_panel")
     capture(name, window, "breaker-inventory", ["e"])
     keys(window, ["{ESC}"])
     rcon(f"gamemode creative {name}")
@@ -29,10 +35,6 @@ def breaker_panel(name, window):
     keys(window, ["CLICK:737,452,left", "^a", "{BACKSPACE}"])
     keys(window, ["{ESC}"])
     rcon(f"gamemode survival {name}")
-    keys(window, ["q"])
-    rcon(f"execute if entity @e[type=minecraft:item,distance=..6] run list")
-    rcon(f"tp {name} 1071.5 96 1014.1 0 37")
-    capture(name, window, "breaker-dropped")
 
 def place_surface_outlets(name, window, observer, observer_window):
     rcon("forceload add 1068 1008 1122 1026")
@@ -126,14 +128,17 @@ try:
             capture(name, window, "locker", ["9", "USE"])
     if os.environ.get("ELN_NATIVE_CABLES") == "1":
         try:
-            if not icon_only:
-                keys(a, ["{ESC}"])
-            breaker_panel("Stage08A", a)
             if icon_only:
+                stock_position = "1071.5 96 1014.5 0 12"
+                rcon("forceload add 1068 1008 1122 1026")
+                rcon("fill 1068 95 1008 1122 95 1026 minecraft:stone")
+                rcon(f"tp Stage08A {stock_position}")
                 rcon("item replace entity Stage08A hotbar.8 with eln:200_v_workshop_cord")
                 capture("Stage08A", a, "held-workshop-plug", ["9"])
             else:
+                keys(a, ["{ESC}"])
                 pairs.extend(place_surface_outlets("Stage08A", a, "Stage08C", b))
+            breaker_panel("Stage08A", a)
         except (AssertionError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             placement_error = error
             traceback.print_exc()
