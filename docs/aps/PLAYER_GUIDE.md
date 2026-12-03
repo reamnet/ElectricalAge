@@ -44,3 +44,9 @@ Wire Electrical Age power into the front of an existing exporter. Connect the Fo
 With CC: Tweaked 1.122.0 installed, connect a computer or wired modem to an Electrical Age device. The `eln` peripheral exposes `getParts()`, `getInfo([slot])`, `getValues([slot])` and `getActions([slot])`. Whole-block equipment uses `block`. Wall slots use their face names. Off-center voxel equipment uses names such as `slot_6`.
 
 To allow switching, bind a supported circuit in a powered Grid Control Console. An operator within eight blocks can run `/eln automation grant <x> <y> <z> <computer id>`. The grant applies to that circuit and computer. While the grant owner is online in the same dimension with operator permission, the computer can run `call("setClosed", true)` to close the contact or pass `false` to open it. Local locks and trips remain authoritative. `/eln automation revoke <x> <y> <z>` removes the grant.
+
+## Trace cables and preview placement
+
+Sneak-use an electrical cable with an empty hand to outline its connected conductors for six seconds. A multimeter reads the voltage drop across a selected AWG segment. The SCADA Linker can collect that segment by its saved part ID. CC: Tweaked identifies the same part as `wire_<id>`.
+
+While routing wire, a cyan marker shows the aimed device terminal. Holding a multiblock machine shows its footprint in green when it fits and red when a placement check fails. The Electrical Engineer's Ledger includes a SCADA and field diagnostics page when GuideME is installed.

@@ -83,6 +83,7 @@ class UtilityCableElement(node: SixNode,side: Direction,d: SixNodeDescriptor): S
             info[tr("Conductor colors")]=tr(descriptor.colorPalettes[paletteIndex].displayName)
             conductorLoads.forEachIndexed { i,l->info[tr("Core %1$",i+1)]=Utils.plotUIP(l.u,l.i) }
         }
+        mods.eln.integration.VoltageDrop.estimate(electricalLoad)?.let { info[tr("Voltage drop")] = it }
         return info
     }
     override fun networkSerialize(out: DataOutputStream) { super.networkSerialize(out);out.writeByte(color shl 4);out.writeFloat(thermalLoad.absoluteCelsius.toFloat());out.writeByte(paletteIndex) }

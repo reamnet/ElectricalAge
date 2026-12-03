@@ -63,14 +63,54 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
         return player == null || world.mayInteract(player, pos) && player.mayUseItemAt(pos, direction.toEnumFacing(), stack);
     }
 
+    private record Placement(Coordonate location, Direction front) {}
+
+    private Placement placement(Player player, Level world, BlockPos pos, Direction direction) {
+        Direction front = descriptor.getFrontFromPlace(direction, player);
+        int[] delta = {descriptor.getSpawnDeltaX(), descriptor.getSpawnDeltaY(), descriptor.getSpawnDeltaZ()};
+        front.rotateFromXN(delta);
+        BlockPos at = pos.offset(delta[0], delta[1], delta[2]);
+        return new Placement(new Coordonate(at, world), front);
+    }
+
+    public record Footprint(java.util.List<BlockPos> cells, String refusal) {}
+
+    /** Preview uses the placed orientation, footprint and existing build checks. */
+    public Footprint footprint(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (descriptor instanceof mods.eln.transparentnode.festive.FairyLightsDescriptor
+            || descriptor instanceof mods.eln.utility.modular.BusbarDescriptor) return null;
+        var world = player.level();
+        var clicked = hit.getDirection();
+        var side = Direction.fromEnumFacing(clicked).getInverse();
+        var planned = placement(player, world, hit.getBlockPos().relative(clicked), side);
+        var at = planned.location().pos();
+        if (world.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) == null) return null;
+        var front = descriptor.mountingFront(world, at, planned.front());
+        var ghosts = descriptor.getGhostGroupAt(planned.location(), front);
+        if (ghosts == null) return null;
+        var cells = new java.util.LinkedHashSet<BlockPos>();
+        cells.add(at);
+        cells.addAll(ghosts.positions(planned.location()));
+        if (cells.size() < 2) return null;
+        String refusal = null;
+        for (BlockPos part : cells) {
+            if (world.getChunkSource().getChunkNow(part.getX() >> 4, part.getZ() >> 4) == null
+                || !mayBuild(player, world, part, side, player.getMainHandItem())) {
+                refusal = mods.eln.i18n.I18N.tr("Part of the footprint is outside an accessible loaded area.");
+                break;
+            }
+        }
+        if (refusal == null && !world.getBlockState(at).canBeReplaced()) refusal = mods.eln.i18n.I18N.tr("The device position is occupied.");
+        if (refusal == null) refusal = descriptor.checkCanPlace(planned.location(), front);
+        return new Footprint(java.util.List.copyOf(cells), refusal);
+    }
+
     /** 1.12 placeBlockAt; returns the node, or null if it can't be placed. */
     public TransparentNode placeAt(ItemStack stack, Player player, Level world, BlockPos pos, Direction direction) {
-        Direction front = descriptor.getFrontFromPlace(direction, player);
-        int[] v = new int[]{descriptor.getSpawnDeltaX(), descriptor.getSpawnDeltaY(), descriptor.getSpawnDeltaZ()};
-        front.rotateFromXN(v);
-        BlockPos at = pos.offset(v[0], v[1], v[2]);
+        var planned = placement(player, world, pos, direction);
+        BlockPos at = planned.location().pos();
         if (!world.getBlockState(at).canBeReplaced()) return null;
-        front = descriptor.mountingFront(world, at, front);
+        Direction front = descriptor.mountingFront(world, at, planned.front());
         // (where the block can't go, refused before the node exists: past the build height a node was made, holding what
         // the item carried, with no block, and the item was used up)
         if (world.isOutsideBuildHeight(at)) {
@@ -78,7 +118,7 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
             return null;
         }
         if (!mayBuild(player, world, at, direction, stack)) return null;
-        Coordonate coord = new Coordonate(at, world);
+        Coordonate coord = planned.location();
         // (and its ghosts' cells: checkCanPlace sees their room and the build height, not the player's rights)
         GhostGroup ghostgroup = descriptor.getGhostGroupAt(coord, front);
         if (ghostgroup != null) for (BlockPos g : ghostgroup.positions(coord)) if (!mayBuild(player, world, g, direction, stack)) return null;

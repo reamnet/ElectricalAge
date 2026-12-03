@@ -10,6 +10,8 @@ import mods.eln.node.six.SixNode
 import mods.eln.node.six.SixNodeElement
 import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeElement
+import mods.eln.node.voxel.AwgCablePart
+import mods.eln.node.voxel.VoxelNode
 import mods.eln.nuclear.NuclearReactorBinding
 import mods.eln.oil.CompactTurbineElement
 import mods.eln.sixnode.electricalbreaker.ElectricalBreakerElement
@@ -40,13 +42,14 @@ import kotlin.math.abs
 
 /** Donor DeviceRef, using 26.3's element slot and the native reactor binding for protected instruments. */
 data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val slot: Int,
-                     val deviceId: Int, val reactor: NuclearReactorBinding? = null) {
+                     val deviceId: Int, val reactor: NuclearReactorBinding? = null, val cablePart: Int = -1) {
     val pos get() = BlockPos(x, y, z)
 
     fun write() = CompoundTag().apply {
         putInt("x", x); putInt("y", y); putInt("z", z); putInt("dim", dimension)
         putInt("slot", slot); putInt("device", deviceId)
         reactor?.let { store("reactor", NuclearReactorBinding.CODEC, it) }
+        if (cablePart >= 0) putInt("cablePart", cablePart)
     }
 
     fun loaded(world: ServerLevel): Boolean =
@@ -55,7 +58,9 @@ data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val
 
     fun element(world: ServerLevel): Any? {
         if (reactor != null || Dimensions.id(world) != dimension) return null
-        val candidate = when (val node = ScadaLink.loadedNode(world, pos)) {
+        val node = ScadaLink.loadedNode(world, pos)
+        if (slot == AWG) return ((node as? VoxelNode)?.partById(cablePart) as? AwgCablePart)?.takeIf { it.wireId() == deviceId }
+        val candidate = when (node) {
             is SixNode -> if (slot in node.sideElementList.indices) node.getElement(slot) else null
             is TransparentNode -> if (slot == TRANSPARENT) node.element else null
             else -> null
@@ -66,14 +71,17 @@ data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val
     companion object {
         private const val TRANSPARENT = -1
         private const val REACTOR = -2
+        private const val AWG = -3
 
         fun read(t: CompoundTag): DeviceRef? {
-            val slot = t.getIntOr("slot", -3)
+            val slot = t.getIntOr("slot", Int.MIN_VALUE)
             val reactor = t.get("reactor")?.let { NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, it).result().orElse(null) }
             val id = t.getIntOr("device", -1)
-            if (slot < REACTOR || (slot == REACTOR) != (reactor != null) || (reactor == null && id < 0)) return null
+            val cablePart = t.getIntOr("cablePart", -1)
+            if (slot < AWG || (slot == AWG) != (cablePart >= 0) ||
+                (slot == REACTOR) != (reactor != null) || (reactor == null && id < 0)) return null
             val ref = DeviceRef(t.getIntOr("x", 0), t.getIntOr("y", 0), t.getIntOr("z", 0),
-                t.getIntOr("dim", Int.MIN_VALUE), slot, id, reactor)
+                t.getIntOr("dim", Int.MIN_VALUE), slot, id, reactor, cablePart)
             return ref.takeIf { reactor == null || reactor.position() == ref.pos }
         }
 
@@ -89,6 +97,10 @@ data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val
 
         fun reactor(binding: NuclearReactorBinding, level: ServerLevel): DeviceRef = binding.position().let {
             DeviceRef(it.x, it.y, it.z, Dimensions.id(level), REACTOR, -1, binding)
+        }
+
+        fun cable(node: VoxelNode, cable: AwgCablePart): DeviceRef? = node.coordonate?.let {
+            cable.id.takeIf { it >= 0 }?.let { id -> DeviceRef(it.x, it.y, it.z, it.dimention, AWG, cable.wireId(), cablePart = id) }
         }
     }
 }
@@ -112,6 +124,7 @@ object ScadaDevices {
         val (kind, label) = when (element) {
             is SixNodeElement -> element.sixNodeElementDescriptor.name to element.label
             is TransparentNodeElement -> element.descriptor.name to element.label
+            is AwgCablePart -> element.telemetry().name to ""
             else -> return tr("Device")
         }
         return if (label.isEmpty()) kind else "$label ($kind)"
@@ -137,6 +150,7 @@ object ScadaDevices {
                     key.endsWith("_v") -> "${key.dropLast(2).replace('_', ' ')}: ${Meters.volts(value)}"
                     key.endsWith("_a") -> "${key.dropLast(2).replace('_', ' ')}: ${Meters.amps(value)}"
                     key.endsWith("_w") -> "${key.dropLast(2).replace('_', ' ')}: ${Utils.plotPower("", value).trim()}"
+                    key.endsWith("_c") -> "${key.dropLast(2).replace('_', ' ')}: ${Meters.celsius(value)}"
                     else -> "${key.replace('_', ' ')}: ${Meters.number(value)}"
                 }
             }

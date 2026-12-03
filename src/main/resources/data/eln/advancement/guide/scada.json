@@ -1,0 +1,32 @@
+{
+  "parent": "eln:guide/multimeter",
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "eln:scada_monitor"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "eln:scada_monitor"
+    },
+    "title": {
+      "text": "Control Room"
+    },
+    "description": {
+      "text": "Craft a SCADA Monitor to link and watch your equipment."
+    },
+    "announce_to_chat": false
+  },
+  "requirements": [
+    [
+      "has"
+    ]
+  ]
+}

@@ -28,6 +28,7 @@ import java.util.UUID;
  * (wrenchPressed), and the click places it as shown.
  */
 public final class DevicePreview {
+    public static final int MAX_FOOTPRINT = 512;
     private DevicePreview() {
     }
 
@@ -68,6 +69,26 @@ public final class DevicePreview {
     /** The preview for the device in p's main hand, turned `turn` quarters clockwise from the player's facing. */
     static Shown compute(ServerPlayer p, int turn) {
         if (!(p.level() instanceof ServerLevel level)) return Shown.NONE;
+        if (p.getMainHandItem().getItem() instanceof mods.eln.node.transparent.TransparentNodeItem item
+            && p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            var preview = item.footprint(p, hit);
+            if (preview == null || preview.cells().size() > MAX_FOOTPRINT) return Shown.NONE;
+            boolean ok = preview.refusal() == null;
+            int id = item.descriptor.parentItemDamage;
+            String key = id + "|" + preview.cells() + "|" + preview.refusal();
+            var packet = new ByteArrayOutputStream();
+            try (var out = new DataOutputStream(packet)) {
+                out.writeByte(Eln.packetDevicePreview);
+                out.writeByte(ok ? 3 : 4);
+                out.writeShort(id);
+                out.writeShort(preview.cells().size());
+                for (BlockPos pos : preview.cells()) out.writeLong(pos.asLong());
+                out.writeUTF(ok ? "" : preview.refusal());
+            } catch (IOException error) {
+                throw new java.io.UncheckedIOException(error);
+            }
+            return new Shown(key, packet.toByteArray(), null, ok);
+        }
         if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
             && p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var face = bh.getDirection();

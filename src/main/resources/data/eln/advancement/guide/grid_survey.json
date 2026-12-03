@@ -1,0 +1,32 @@
+{
+  "parent": "eln:guide/scada",
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "eln:grid_map"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "eln:grid_map"
+    },
+    "title": {
+      "text": "Grid Survey"
+    },
+    "description": {
+      "text": "Craft a Grid Map to locate loaded overhead equipment."
+    },
+    "announce_to_chat": false
+  },
+  "requirements": [
+    [
+      "has"
+    ]
+  ]
+}

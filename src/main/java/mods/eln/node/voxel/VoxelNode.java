@@ -852,6 +852,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return null;
     }
 
+    public AwgCablePart awgAt(int part) {
+        return part >= 0 && part < parts.size() && parts.get(part) instanceof AwgCablePart cable ? cable : null;
+    }
+
     private void changed() {
         ensureIds();
         vents = null;
@@ -1729,6 +1733,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         Aimed a = aimed(eyeOf(player), new net.minecraft.world.phys.Vec3(coordonate.x + (double) vx, coordonate.y + (double) vy, coordonate.z + (double) vz));
         int el = a.element(), pi = a.part();
         if (el >= 0) return onSlotActivated(player, el, vx, vy, vz);
+        if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && pi >= 0) {
+            var awg = awgAt(pi);
+            var cable = conductorOf(pi);
+            var seed = awg != null ? awg.diagnosticTerminal() : cable == null ? null : cable.load;
+            if (seed != null && player instanceof net.minecraft.server.level.ServerPlayer server) {
+                CircuitHighlight.show(server, coordonate.pos(), seed);
+                return true;
+            }
+        }
         if (pi >= 0 && parts.get(pi) instanceof CablePart c && c.spec != null && recolour(player, pi, c)) return true;
         // the wrench on a fitting turns its head (as TransparentNode's wrench, before the empty hand's use; a pipe tool
         // in hand, a valve or kit, is used on the block by the item itself, not here)
@@ -4311,6 +4324,19 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     public java.util.LinkedHashMap<String, String> getWaila(boolean details, int hit) {
         var out = mods.eln.compat.jade.ProbeLines.of();
         VoxelPart aimed = hit >= 0 && hit < parts.size() ? parts.get(hit) : null;
+        if (aimed instanceof AwgCablePart awg) {
+            var data = awg.telemetry();
+            out.headline(mods.eln.i18n.I18N.tr("Cable"), data.getName());
+            if (data.getAlarm()) out.headline(mods.eln.i18n.I18N.tr("Cable fault"), data.getState().replace('_', ' '));
+            var readings = data.getReadings();
+            if (!readings.isEmpty()) {
+                out.headline(mods.eln.i18n.I18N.tr("Voltage"), mods.eln.api.Meters.volts(readings.get("start_v")));
+                out.headline(mods.eln.i18n.I18N.tr("Current"), mods.eln.api.Meters.amps(readings.get("current_a")));
+                out.headline(mods.eln.i18n.I18N.tr("Segment drop"), mods.eln.api.Meters.volts(readings.get("voltage_drop_v")));
+                out.detail(mods.eln.i18n.I18N.tr("Temperature"), mods.eln.api.Meters.celsius(readings.get("temperature_c")));
+            }
+            return out;
+        }
         PipePart pipe = pipeOf(hit);
         if (pipe == null && !(aimed instanceof CablePart))
             for (VoxelPart p : parts) if (p instanceof PipePart pp && pp.fluid != null && (pipe == null || pp.burst)) pipe = pp;
@@ -4382,6 +4408,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     String tVal = mods.eln.misc.Utils.plotCelsius("", k.thermal.Tc);
                     if (k.thermal.Tc >= 70.0) out.headline(tKey, tVal);
                     else if (details) out.detail(tKey, tVal);
+                }
+                if (!k.d.signalWire && (details || only != null)) {
+                    String drop = mods.eln.integration.VoltageDrop.estimate(k.load);
+                    if (drop != null) out.detail(only != null ? mods.eln.i18n.I18N.tr("Voltage drop") : key + " voltage drop", drop);
                 }
             }
             return out;

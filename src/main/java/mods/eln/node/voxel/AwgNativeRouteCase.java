@@ -101,6 +101,15 @@ public final class AwgNativeRouteCase implements TestCase {
             !CablePlacer.active(player.getUUID()) && wire.getRemainingLengthMeters(spool) == 3.125
                 && AwgCablePart.at(ctx.level(), junction).size() == 3,
             "spool: " + wire.getRemainingLengthMeters(spool));
+        var cable = AwgCablePart.at(ctx.level(), start.above()).getFirst();
+        var traced = CircuitHighlight.trace(player, start.above(), cable.diagnosticTerminal());
+        ctx.check("circuit trace follows the actual AWG joints through the bend and branch",
+            traced.contains(pivot.above()) && traced.contains(branchStart.above()) && !traced.contains(ctx.at(8, 1, 8)), traced.toString());
+        var voxel = (VoxelNode) ((VoxelNodeEntity) ctx.level().getBlockEntity(start.above())).getNode();
+        var ref = mods.eln.sixnode.scada.DeviceRef.Companion.cable(voxel, cable);
+        ctx.check("a native AWG link round trips by part ID and addresses measured voltage drop",
+            ref != null && ref.equals(mods.eln.sixnode.scada.DeviceRef.Companion.read(ref.write()))
+                && ref.element(ctx.level()) == cable && cable.telemetry().getReadings().containsKey("voltage_drop_v"), "");
         var legacyHit = Vec3.atLowerCornerOf(junction).add(.5, 1.0 / 16, .5);
         player.snapTo(legacyHit.x, legacyHit.y, legacyHit.z, 0, 90);
         spool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,

@@ -36,10 +36,18 @@ class ScadaLinkerDescriptor(name: String) : GenericItemUsingDamageDescriptor(nam
             player.sendOverlayMessage(Component.literal(tr("%1$ devices added to the monitor.", accepted.size)))
             return true
         }
-        val ref = if (element != null && ScadaDevices.supported(element)) DeviceRef.of(element)
-            else NuclearScadaTelemetry.capture(player, pos)?.let { DeviceRef.reactor(it, world) }
+        val ref = when {
+            element is EquipmentPick.LocatedAwg -> DeviceRef.cable(element.node, element.cable)
+            element != null && ScadaDevices.supported(element) -> DeviceRef.of(element)
+            else -> NuclearScadaTelemetry.capture(player, pos)?.let { DeviceRef.reactor(it, world) }
+        }
         if (ref == null || !world.mayInteract(player, ref.pos)) return false
-        collect(stack, player, ref, if (element == null) tr("Nuclear Reactor") else ScadaDevices.name(element))
+        val name = when (element) {
+            null -> tr("Nuclear Reactor")
+            is EquipmentPick.LocatedAwg -> ScadaDevices.name(element.cable)
+            else -> ScadaDevices.name(element)
+        }
+        collect(stack, player, ref, name)
         return true
     }
 

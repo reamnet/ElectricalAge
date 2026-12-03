@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 4
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The CC: Tweaked checkpoint is `125ef3fc7`.
+- **Completed functionality.** Added the six-second circuit outline, terminal marker, multiblock placement footprint, AWG segment measurements and SCADA part links, conventional cable drop estimates, optional Ledger content and guide advancements.
+- **Source reuse decisions.** Retained the donor trigger, fade and diagnostic formulas. Traced actual conductor joints through the official voxel and overhead systems. Native click geometry and placement checks supply the overlays. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** All 19 focused native GameTests passed in `/tmp/eln-aps02-field-check1.log`. The native AWG branch test confirmed the trace follows its bend and junction and that a saved part reference carries measured drop. The final integrated check will include the added CC: Tweaked AWG slots and preview cases.
+- **Pending functionality.** Breaker scheduling, bulk settings, alert subscriptions, contact arc effects, and native inspection of the final phase features.
+- **Known failures and limits.** Field overlays have passed compile and headless topology checks. Desktop inspection is pending.
+- **Uncommitted work and active processes.** Tracked field work is preserved in this checkpoint. The focused run exited. The breaker schedule and bulk settings drafts are under `/tmp/eln-aps02-automation/`.
+- **Exact next action.** Integrate the per-branch schedule with the native panel, apply validated bulk settings through manual SCADA links, and add monitor subscriptions and configured contact effects. Verify before booting the final client.
+
 ## APS-02 checkpoint 3
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The exporter checkpoint is `b818c3f20`.

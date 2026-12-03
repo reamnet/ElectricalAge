@@ -745,6 +745,7 @@ public class SixNode extends Node {
         SixNodeElement element = getElement(slot);
         if (element == null)
             return false;
+        if (mods.eln.node.voxel.CircuitHighlight.cableClick(entityPlayer, element)) return true;
         // Burnt: a meter reads it, anything else repairs it or says what it needs; no GUI, no use (Baughn).
         if (element.isBurnt()) return meterUseSlot(entityPlayer, slot) || Repair.onActivated(element, entityPlayer) || true;
         if (element.onBlockActivated(entityPlayer, element.side, vx, vy, vz))

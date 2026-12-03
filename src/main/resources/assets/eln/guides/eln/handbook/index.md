@@ -1,7 +1,7 @@
 # Electrical Engineer's Ledger
 
-The pages of this ledger haven't been written yet.
+Read [SCADA, circuit tracing and Forge Energy](scada.md).
 
-Electrical Age's own handbook is still to come. A modpack can fill this book: put pages in
+A modpack can extend this book. Put pages in
 `assets/<your namespace>/guides/eln/handbook/` and call `mods.eln.handbook.Handbook.setStartPage` from your mod's
 constructor to open the book on your own contents page.

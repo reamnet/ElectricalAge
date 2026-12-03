@@ -13,6 +13,8 @@ import mods.eln.node.NodeBlockEntity
 import mods.eln.node.TelemetryDevice
 import mods.eln.node.six.SixNode
 import mods.eln.node.transparent.TransparentNode
+import mods.eln.node.voxel.AwgCablePart
+import mods.eln.node.voxel.VoxelNode
 import mods.eln.registry.ElnRegistry
 import mods.eln.sixnode.electricalcable.UtilityCableElement
 import mods.eln.sixnode.scada.ScadaDevices
@@ -61,10 +63,14 @@ internal class NodePeripheral(private val entity: NodeBlockEntity) : IDynamicPer
         if (entity.isRemoved || level.chunkSource.getChunkNow(pos.x shr 4, pos.z shr 4)?.getBlockEntity(pos) !== entity)
             return emptyMap()
         return when (val node = entity.node) {
-            is SixNode -> node.sideElementList.mapIndexedNotNull { index, element ->
-                val name = if (index < 6) Direction.fromInt(index).toEnumFacing().name.lowercase() else "slot_$index"
-                if (element != null && ScadaDevices.supported(element)) name to element else null
-            }.toMap()
+            is SixNode -> buildMap {
+                node.sideElementList.forEachIndexed { index, element ->
+                    if (element == null || !ScadaDevices.supported(element)) return@forEachIndexed
+                    val name = if (index < 6) Direction.fromInt(index).toEnumFacing().name.lowercase() else "slot_$index"
+                    put(name, element)
+                }
+                if (node is VoxelNode) AwgCablePart.at(level, pos).filter { it.id >= 0 }.forEach { put("wire_${it.id}", it) }
+            }
             is TransparentNode -> node.element?.takeIf { it is ScadaElement || ScadaDevices.supported(it) }
                 ?.let { mapOf("block" to it) }.orEmpty()
             else -> emptyMap()

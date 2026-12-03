@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /** Controlled surface-mounted straight runs of the existing utility wire spools. */
-public final class AwgCablePart extends VoxelPart {
+public final class AwgCablePart extends VoxelPart implements mods.eln.node.TelemetryDevice {
     static final String KIND = "awg_cable";
     private static final int LEGACY_WIRE_ID = 2200;
     private static final int MAX_ROUTE_BLOCKS = 64;
@@ -1011,11 +1011,28 @@ public final class AwgCablePart extends VoxelPart {
 
     public AwgCableRun activeRun() { return run; }
 
+    public int wireId() { return wire.parentItemDamage; }
+
+    ElectricalLoad diagnosticTerminal() { return from == null ? null : from.load; }
+
+    @Override public mods.eln.node.DeviceTelemetry telemetry() {
+        var live = run;
+        if (live == null || from == null || to == null)
+            return new mods.eln.node.DeviceTelemetry(wire.name, Map.of(), outerJoint == null ? "offline" : "corner", false);
+        String state = live.getConductorMelted() ? "conductor_melted" : live.getInsulationFailed() ? "insulation_failed" : "ready";
+        return new mods.eln.node.DeviceTelemetry(wire.name, Map.of(
+            "start_v", from.load.getU(), "end_v", to.load.getU(), "voltage_drop_v", Math.abs(live.getVoltageDrop()),
+            "current_a", live.getCurrentAmps(), "temperature_c", live.getTemperatureCelsius()),
+            state, live.getConductorMelted() || live.getInsulationFailed());
+    }
+
     /** Native tool readings use the selected conductor's endpoint voltage and independent current. */
     String multiMeterString() {
         if (from == null) return "";
         double current = run != null ? run.getCurrentAmps() : outerJoint == null ? 0 : outerJoint.getCurrent();
-        return mods.eln.misc.Utils.plotUIP(from.load.getU(), current);
+        String result = mods.eln.misc.Utils.plotUIP(from.load.getU(), current);
+        return run == null ? result : result + "\n" + mods.eln.i18n.I18N.tr("Segment drop: %1$",
+            mods.eln.api.Meters.volts(Math.abs(run.getVoltageDrop())));
     }
 
     String thermoMeterString() {
