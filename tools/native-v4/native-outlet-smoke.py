@@ -20,13 +20,13 @@ def breaker_panel(name, window):
     rcon(f"tp {name} 1071.5 96 1014.5 0 12")
     capture(name, window, "breaker-held", ["9"])
     capture(name, window, "breaker-inventory", ["e"])
-    capture(name, window, "breaker-jei", [
-        "CLICK:730,452,left", "^a", "twelve circuit american breaker panel"])
-    keys(window, ["CLICK:730,452,left", "^a", "{BACKSPACE}"])
     keys(window, ["{ESC}"])
     rcon(f"gamemode creative {name}")
     capture(name, window, "breaker-creative", [
         "e", "CLICK:601,82,left", "twelve circuit"])
+    capture(name, window, "breaker-jei", [
+        "CLICK:469,125,left", "^a", "{BACKSPACE}", "CLICK:737,452,left", "twelve circuit"])
+    keys(window, ["CLICK:737,452,left", "^a", "{BACKSPACE}"])
     keys(window, ["{ESC}"])
     rcon(f"gamemode survival {name}")
     keys(window, ["q"])
@@ -113,20 +113,23 @@ try:
     start_client("Stage08A")
     time.sleep(4)
     a, = minecraft_windows() - windows_before
-    start_client("Stage08C")
-    time.sleep(4)
-    b, = minecraft_windows() - windows_before - {a}
-    assert all(name in rcon("list") for name in ("Stage08A","Stage08C"))
-    rcon("tp Stage08A 998.5 91 990.15 -82.2 23.5")
-    rcon("tp Stage08C 998.5 91 990.85 -97.8 23.5")
-    for name, window in (("Stage08A", a), ("Stage08C", b)):
-        rcon(f"item replace entity {name} hotbar.8 with minecraft:air")
-        capture(name, window, "locker", ["9", "USE"])
+    icon_only = os.environ.get("ELN_NATIVE_V4_ICON_ONLY") == "1"
+    if not icon_only:
+        start_client("Stage08C")
+        time.sleep(4)
+        b, = minecraft_windows() - windows_before - {a}
+        assert all(name in rcon("list") for name in ("Stage08A","Stage08C"))
+        rcon("tp Stage08A 998.5 91 990.15 -82.2 23.5")
+        rcon("tp Stage08C 998.5 91 990.85 -97.8 23.5")
+        for name, window in (("Stage08A", a), ("Stage08C", b)):
+            rcon(f"item replace entity {name} hotbar.8 with minecraft:air")
+            capture(name, window, "locker", ["9", "USE"])
     if os.environ.get("ELN_NATIVE_CABLES") == "1":
         try:
-            keys(a, ["{ESC}"])
+            if not icon_only:
+                keys(a, ["{ESC}"])
             breaker_panel("Stage08A", a)
-            if os.environ.get("ELN_NATIVE_V4_ICON_ONLY") == "1":
+            if icon_only:
                 rcon("item replace entity Stage08A hotbar.8 with eln:200_v_workshop_cord")
                 capture("Stage08A", a, "held-workshop-plug", ["9"])
             else:
