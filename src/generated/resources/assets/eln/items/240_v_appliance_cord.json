@@ -12,7 +12,7 @@
       {
         "model": {
           "type": "minecraft:special",
-          "base": "eln:item/240_v_appliance_cord",
+          "base": "eln:item/240_v_appliance_cord_3d",
           "model": {
             "type": "eln:device",
             "context": "entity"
@@ -27,7 +27,7 @@
     ],
     "fallback": {
       "type": "minecraft:special",
-      "base": "eln:item/240_v_appliance_cord",
+      "base": "eln:item/240_v_appliance_cord_3d",
       "model": {
         "type": "eln:device",
         "context": "hand"

@@ -10,6 +10,7 @@ import net.minecraft.world.phys.*
 
 class CordDescriptor(name: String,val rating: CordRating): GenericItemUsingDamageDescriptor(name,"flexibleappliancecord") {
     override fun hasItemDraw()=true
+    override fun itemDrawParent() = "eln:item/device_transparent"
     override fun drawItem(stack: ItemStack,entity: Boolean) {
         mods.eln.gl.GL11.glPushMatrix()
         try { mods.eln.gl.GL11.glRotatef(155f,0f,1f,0f);mods.eln.gl.GL11.glScalef(2f,2f,2f);mods.eln.gl.GL11.glTranslatef(0f,.1f,.32f);CordGeometry.plug(rating) }finally { mods.eln.gl.GL11.glPopMatrix() }
