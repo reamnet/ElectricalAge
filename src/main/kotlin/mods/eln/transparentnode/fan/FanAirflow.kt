@@ -66,8 +66,9 @@ internal object FanAirflow {
     private fun obstructed(world: ServerLevel, entity: LivingEntity, start: Vec3, end: Vec3): Boolean {
         val collision = CollisionContext.of(entity)
         return BlockGetter.traverseBlocks<Boolean, CollisionContext>(start, end, collision, { context, pos ->
-            if (!world.hasChunkAt(pos)) true
-            else if (world.getBlockState(pos).getCollisionShape(world, pos, context).clip(start, end, pos) != null) true
+            val chunk = world.chunkSource.getChunkNow(pos.x shr 4, pos.z shr 4)
+            if (chunk == null) true
+            else if (chunk.getBlockState(pos).getCollisionShape(world, pos, context).clip(start, end, pos) != null) true
             else null
         }, { false })
     }
