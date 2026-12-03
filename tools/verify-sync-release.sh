@@ -20,7 +20,7 @@ cutoff=dc48f79343f609e4225c2624e5d84e020abed884
 baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
 baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
 evidence="$(dirname "$checkout")/eln-sync-20261202"
-v4_evidence="${ELN_V4_ACCEPTANCE_DIR:-$(dirname "$checkout")/gameplay-refinement-v4-evidence}"
+v4_drivers="${ELN_V4_ACCEPTANCE_DIR:-$checkout/tools/native-v4}"
 baseline_archive="$(dirname "$checkout")/ElectricalAge-sync-nuclear-final/.gradle/eln-release/run.6afbfdea2424.HVp0NV/eln-26.3-0.1.0-port.jar"
 qualified_integration="${ELN_V4_BASELINE_ARCHIVE:-$baseline_archive}"
 original="$(dirname "$checkout")/ElectricalAge-nuclear"
@@ -140,7 +140,8 @@ PY
 exact_games() {
     local label="$1" count="$2" log="$run_dir/$1.log"
     grep -qE "=+ $count GAME TESTS COMPLETE" "$log" &&
-        grep -qF "All $count required tests passed" "$log"
+        grep -qF "All $count required tests passed" "$log" || return
+    printf '%s passed %s required GameTests\n' "$label" "$count"
 }
 source_still_clean() {
     [[ "$(git rev-parse HEAD)" == "$source_commit" && -z "$(git status --porcelain=v1)" ]]
@@ -150,11 +151,13 @@ v4_native() {
     local helper="$1" scenario="$2"
     shift 2
     local file
-    for file in "$helper" "$@"; do
-        [[ -r "$v4_evidence/$file" ]] || { printf 'Missing native acceptance driver %s\n' "$v4_evidence/$file"; return 2; }
-        cp -- "$v4_evidence/$file" "$run_dir/$file"
+    for file in native_session.py "$helper" "$@"; do
+        [[ -r "$v4_drivers/$file" ]] || { printf 'Missing native acceptance driver %s\n' "$v4_drivers/$file"; return 2; }
+        cp -- "$v4_drivers/$file" "$run_dir/$file"
     done
-    env -u ELN_V4_RESUME_WORLD ELN_NATIVE_CABLES=1 ELN_NATIVE_V4_ORIENTATIONS=1 \
+    env -u ELN_V4_RESUME_WORLD -u ELN_NATIVE_V4_ICON_ONLY \
+        ELN_NATIVE_CABLES=1 ELN_NATIVE_V4_ORIENTATIONS=1 ELN_NATIVE_V4_CORNERS=1 ELN_NATIVE_V4_DEVICES=1 \
+        ELN_NATIVE_OUTPUT_ROOT="$run_dir" ELN_NUCLEAR_FIXTURES="$original" \
         python3 "$run_dir/$helper" "$artifact" "$scenario"
 }
 
@@ -198,9 +201,9 @@ if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
     done
     required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
     if [[ "$profile" == gameplay-v4 ]]; then
-        required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg
+        required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg native_awg_devices.py
         required v4-native-outlets v4_native native-outlet-smoke.py native-v4-outlets
-        required v4-native-fans v4_native native-fan-v4.py native-v4-fans native-reactor-v4.py
+        required v4-native-fans v4_native native-fan-v4.py native-v4-fans
         required v4-native-reactor v4_native native-reactor-v4.py native-v4-reactor
     fi
     stage packaged-full python3 "$run_dir/test-package.py" final-packaged-full "$artifact" || true
@@ -234,7 +237,8 @@ fi
 required source-after-qualification source_still_clean
 required stage08-baseline-after validate_baseline
 
-for log in archive unit-results dedicated-gate packaged-gate; do
+for log in archive unit-results dedicated-gate packaged-gate packaged-nuclear-count hazards-enabled-count \
+    hazards-disabled-count hazards-markers-disabled-count hazards-both-disabled-count; do
     [[ ! -f "$run_dir/$log.log" ]] || cat "$run_dir/$log.log" >> "$summary"
 done
 if (( ${#failed[@]} )); then

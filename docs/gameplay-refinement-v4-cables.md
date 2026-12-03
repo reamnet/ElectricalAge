@@ -19,6 +19,8 @@ The official reference is [`dc48f79343f609e4225c2624e5d84e020abed884`](https://g
 
 Multicore jackets share the route and geometry. Native conductors expose one load per core, and the common connector matches the core colors. A cable kit and an AWG spool can deliberately join through the same native join rules. Device endpoints continue through the existing terminal and pin interfaces.
 
+Grid equipment still uses the existing overhead-span system through `GridElement`. To feed a modular busbar from a voxel run, connect the run to a cable-feed insulator and span overhead to another feed insulator mounted on the bar. The mounted insulator carries power into the existing rigid busbar connections.
+
 ## Removed player paths and compatibility code
 
 | Implementation | Disposition |
