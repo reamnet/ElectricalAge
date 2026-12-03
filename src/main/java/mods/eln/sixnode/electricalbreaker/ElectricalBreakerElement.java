@@ -41,6 +41,7 @@ public class ElectricalBreakerElement extends SixNodeElement {
     public float voltageMax = (float) Eln.LVU, voltageMin = 0;   // (1.12: SVU, which was also its 50 V tier; the 48 V tier now)
 
     boolean switchState = false;
+    private boolean remoteTripLatched;
     /**
      * The current it trips at, A (Baughn 2026-11-06: a UI, for cables of any cross-section); 0: its contacts', 1.05 x
      * their cable's nominal current.
@@ -103,6 +104,7 @@ public class ElectricalBreakerElement extends SixNodeElement {
         byte value = nbt.getByteOr("front", (byte) 0);
         front = LRDU.fromInt((value >> 0) & 0x3);
         switchState = nbt.getBooleanOr("switchState", false);
+        remoteTripLatched = nbt.getBooleanOr("remoteTripLatched", false);
         voltageMax = ClientValues.finite(nbt.getFloatOr("voltageMax", 0f), (float) Eln.LVU);
         voltageMin = ClientValues.finite(nbt.getFloatOr("voltageMin", 0f), 0f);
         tripAmps = nbt.getFloatOr("tripAmps", 0f);
@@ -117,6 +119,7 @@ public class ElectricalBreakerElement extends SixNodeElement {
         super.writeToNBT(nbt);
         nbt.putByte("front", (byte) (front.toInt() << 0));
         nbt.putBoolean("switchState", switchState);
+        if (remoteTripLatched) nbt.putBoolean("remoteTripLatched", true);
         nbt.putFloat("voltageMax", voltageMax);
         nbt.putFloat("voltageMin", voltageMin);
         nbt.putFloat("tripAmps", tripAmps);
@@ -191,6 +194,20 @@ public class ElectricalBreakerElement extends SixNodeElement {
         return switchState;
     }
 
+    public boolean getRemoteTripLatched() { return remoteTripLatched; }
+
+    void trip() {
+        if (!switchState) return;
+        remoteTripLatched = true;
+        setSwitchState(false);
+    }
+
+    public boolean setRemoteClosed(boolean closed) {
+        if (isBurnt() || closed && remoteTripLatched) return false;
+        setSwitchState(closed);
+        return true;
+    }
+
     @Override
     public void initialize() {
         computeElectricalLoad();
@@ -227,6 +244,7 @@ public class ElectricalBreakerElement extends SixNodeElement {
                     needPublish();
                     break;
                 case toogleSwitchId:
+                    remoteTripLatched = false;
                     setSwitchState(!getSwitchState());
                     needPublish();
                     break;

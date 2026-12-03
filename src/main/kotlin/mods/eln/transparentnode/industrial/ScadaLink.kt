@@ -13,6 +13,7 @@ import mods.eln.node.transparent.TransparentNodeElement
 import mods.eln.transparentnode.switchgear.SwitchgearElement
 import mods.eln.utility.*
 import net.minecraft.core.BlockPos
+import net.minecraft.server.level.ServerLevel
 
 /** Resolve each operation afresh. No stale node cache, chunk requests or cross-world lookup. */
 object ScadaLink {
@@ -21,9 +22,12 @@ object ScadaLink {
         val c=owner.node?.coordonate ?: return null
         val at=BlockPos.of(address)
         if(at.distSqr(c.pos())>256.0*256)return null
-        val world=c.world() as? net.minecraft.server.level.ServerLevel ?: return null
-        if(world.chunkSource.getChunkNow(at.x shr 4,at.z shr 4)==null)return null
-        return NodeManager.instance?.getNodeFromCoordonate(Coordonate(at,world))
+        val world=c.world() as? ServerLevel ?: return null
+        return loadedNode(world, at)
+    }
+    fun loadedNode(world: ServerLevel, at: BlockPos): mods.eln.node.NodeBase? {
+        if (!world.isInWorldBounds(at) || world.chunkSource.getChunkNow(at.x shr 4, at.z shr 4) == null) return null
+        return NodeManager.instance?.getNodeFromCoordonate(Coordonate(at, world))
     }
     fun target(owner: ScadaElement, address: Long): TransparentNodeElement? = (targetNode(owner, address) as? TransparentNode)?.element
 
@@ -53,7 +57,14 @@ object ScadaLink {
     fun command(owner:ScadaElement,address:Long,circuit:Int,closed:Boolean):Boolean {
         if(!owner.unit.canCommand)return false
         val e=device(owner,address,circuit) ?: return false
+        return commandDevice(e, circuit, closed)
+    }
+
+    /** The caller has resolved a loaded target and authorized the operator. Local protection is still authoritative. */
+    internal fun commandDevice(e: Any, circuit: Int, closed: Boolean): Boolean {
         val accepted=when(e) {
+            is mods.eln.sixnode.electricalbreaker.ElectricalBreakerElement -> e.setRemoteClosed(closed)
+            is DistributionPoleElement -> if (e.kind.cutout) e.setRemoteFuseClosed(circuit, closed) else e.setRemoteClosed(closed)
             is RemoteSwitch -> e.setRemoteClosed(closed)
             is BreakerPanelElement->e.remoteCircuit(circuit,closed)
             is HouseServiceElement->e.setRemoteDisconnect(!closed)

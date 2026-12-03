@@ -37,3 +37,12 @@ The lookup audit against `16ed4ce66` preserved all 989 existing destination entr
 APS-01 is complete. The [test plan](TEST_PLAN.md) records the focused unit and native GameTests and the live NeoForge client checks. The [player guide](PLAYER_GUIDE.md) covers operation and installation.
 
 The [development rules](DEVELOPMENT_RULES.md) define system preservation, voltage scope and optional integration requirements for future entries.
+
+## APS-02 SCADA, automation and interoperability
+
+| Priority | Feature | Destination and donor scope |
+| --- | --- | --- |
+| 1 | SCADA Monitor, Linker and Transmitter | Donor six-node lookups `5376` and `5377` and shared-item lookup `905`. Extend the native Grid Control Console's loaded lookup and switching, APS device telemetry and equipment labels. Keep the donor 16-device limit and channel discovery. Use the existing reactor identity, instrument readings and operator checks for private read-only telemetry. |
+| 2 | Demand-responsive FE export | Adapt donor `FeExportControl` to the existing native Machine API exporter and transactional NeoForge energy handler. Retain registry IDs, saved factor and buffer, and conversion units. |
+| 3 | Optional CC: Tweaked | The upstream 26.3 release exists. Verify the NeoForge artifact against `26.3.0.75-beta` before claiming compatibility. Reuse the donor main-thread peripheral contract and the same equipment actions and measurements as SCADA. |
+| 4 | Field and automation improvements | Compare circuit tracing, terminals, voltage drop, diagnostics, alarm events, scheduling, bulk controls, previews, GuideME, advancements and hazard feedback individually with the official voxel tools. |

@@ -74,7 +74,7 @@ public final class ElnNet {
     public static void sendToPlayer(ServerPlayer player, ByteArrayOutputStream bos) {
         Data d = new Data(bos.toByteArray());
         // only to clients that have EA's channel (a vanilla client or a test's mock player would refuse it)
-        if (player.connection == null || !player.connection.hasChannel(d)) return;
+        if (player.connection == null || player.connection.getConnection().channel() == null || !player.connection.hasChannel(d)) return;
         PacketDistributor.sendToPlayer(player, d);
     }
 

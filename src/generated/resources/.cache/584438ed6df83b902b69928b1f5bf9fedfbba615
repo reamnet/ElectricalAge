@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T14:29:27.115102927	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T15:11:54.150266195	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -598,6 +598,9 @@ fa7e9849eed788365c53811a51f106357bd0485d data/eln/advancement/recipes/misc/rubbe
 6214583645baaf33bb5455b94eeb05ea8992f193 data/eln/advancement/recipes/misc/rubber_wood.json
 3035d2a5768664db42bda9a3adfa8e5291311744 data/eln/advancement/recipes/misc/rugged_outdoor_canopy_light.json
 c3b894f60c00346800570928b4de8ca5e9c8114d data/eln/advancement/recipes/misc/sample_and_hold.json
+be6f740dd5775772428a879cdec87b562fec7af5 data/eln/advancement/recipes/misc/scada_linker.json
+a36ffecd42d9cf1c45012845dc25b5fc9f5a5474 data/eln/advancement/recipes/misc/scada_monitor.json
+7b8f26d6115b549d344b842adcf553d2844c8959 data/eln/advancement/recipes/misc/scada_transmitter.json
 b24b6bafabb4fecdf57c23a1499fe7ee2dadba82 data/eln/advancement/recipes/misc/scanner.json
 967dfd8caa482125fd9e966799de55343c3b1b79 data/eln/advancement/recipes/misc/schmitt_trigger_chip.json
 fad549b494b884027c37c9ce86bef8d20daf92ee data/eln/advancement/recipes/misc/sconce_lamp_socket.json
@@ -1412,6 +1415,9 @@ c233d82f6bf419078b27ca968c520f5628ae8079 data/eln/recipe/round_recessed_ceiling_
 777a1ab338e960595d36d2deb1d76f28adbca4ea data/eln/recipe/rubber_wood.json
 2777a0456545d4716a9b2b558127a9c0c951be67 data/eln/recipe/rugged_outdoor_canopy_light.json
 adad48cd9d9f462c2e3a5dcf4cf01bdfc515cb0e data/eln/recipe/sample_and_hold.json
+5c5ae7d4ec4825c9881d41e6773099e5dc209a44 data/eln/recipe/scada_linker.json
+7a874948f627c7f06993e7ca21a1bd053377aa51 data/eln/recipe/scada_monitor.json
+1c2a0474d9793a76ff2c1cacc349f76d1d3605ab data/eln/recipe/scada_transmitter.json
 7e1409acba56e3791f862ac41f87c67789397242 data/eln/recipe/scanner.json
 2f85d1235efcb5debc796eb156537d8cab3ba3a8 data/eln/recipe/schmitt_trigger_chip.json
 5ef7603dd6104268396da90edac572c5080fc2ea data/eln/recipe/sconce_lamp_socket.json

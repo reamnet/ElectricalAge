@@ -46,7 +46,7 @@ public class ElectricalBreakerCutProcess implements IProcess, INBTTReady {
         //Utils.println(T);
 
         if (U >= breaker.voltageMax || U < breaker.voltageMin || T > Tmax) {
-            breaker.setSwitchState(false);
+            breaker.trip();
         }
     }
 

@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 1
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-01 ended at `cd4687884`.
+- **Completed functionality.** Added the donor's 16-device SCADA Monitor, SCADA Linker, SCADA Transmitter, wireless telemetry, alarm rows, and authorized remote contacts. The existing Console shares loaded target lookup and local switching. Reactor readouts use native binding, operator and range checks and go only to authorized viewers.
+- **Source reuse decisions.** Ported the donor linker, radio discovery, offline display, paged monitor controls, recipes, models and art. The 26.3 slot and menu APIs replace face-only references and public telemetry publication. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** `runClientData` generated three items, recipes and unlocks. All 17 cases in `runGameTestServer '-PelnGameTests=aps02_scada*,forkpatch_scada*,aps_console*'` passed. The monitor case tests manual and radio links, snapshot serialization, authorized switching, worker lock, trip, channel loss and save round trip. The reactor case tests owner and bystander access, stale identity and range. Logs are `/tmp/eln-aps02-scada-check{2,5}.log`.
+- **Pending functionality.** Complete native SCADA inspection, FE interoperability, ComputerCraft and remaining field and automation improvements.
+- **Known failures and limits.** Native desktop inspection is pending. CC: Tweaked 1.122.0 declares NeoForge `[26.3.0.45-beta,26.4)`. Its adapter and gameplay checks are pending.
+- **Uncommitted work and active processes.** The SCADA group is committed. The GameTest process has exited. FE controller and test drafts are under `/tmp/eln-aps02-fe/`.
+- **Exact next action.** Launch the loopback NeoForge server and client without CC: Tweaked, mount the monitor and transmitter, link a relay and operate it from the screen. Capture the graphical results, stop both game processes and integrate the prepared FE controller on the existing exporter.
+
 ## APS-01 complete
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The final gameplay source is `d0c50c6d65704f30c9fa080daad828fe404c6b02`.

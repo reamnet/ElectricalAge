@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T14:29:27.091501127	eln-global/EA models
+// 26.3	2026-12-03T15:11:54.108385195	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -1150,6 +1150,9 @@ bf27dade280a10d80ba2d244cd6621c759d5c30c assets/eln/items/rubber.json
 104ca7767cd81b2f137b12cbbce56b52c2905d35 assets/eln/items/rubber_compound.json
 77b6a97914b3d2243d6dca4c5ed65403fdf07218 assets/eln/items/rugged_outdoor_canopy_light.json
 999359534e5986f23569008f04a7154b94d28941 assets/eln/items/sample_and_hold.json
+6c683d4fad744d282a6ab19016e286861e87938f assets/eln/items/scada_linker.json
+c77f1c0493556de706b4410742b85968296895da assets/eln/items/scada_monitor.json
+28c6421429029bbba2e122203e52813b34c2eba4 assets/eln/items/scada_transmitter.json
 e70961ae2b17b7bbac994416af77d22b445aa1a2 assets/eln/items/scanner.json
 b4ae54de8e8ed458de4a0bd10b994b75d6b22af2 assets/eln/items/schmitt_trigger_chip.json
 f0c58d7b21d2f01e8c8e999f63ab1c66971088f6 assets/eln/items/sconce_lamp_socket.json
@@ -2540,6 +2543,11 @@ febfb974c021cff697c7f21cca0887f5c5277898 assets/eln/models/item/rubber_compound.
 1a17dc076b0f3c7b0e767cf7a46aaba99419e6e1 assets/eln/models/item/rugged_outdoor_canopy_light_3d.json
 5d4213e2101ee2179b85276b726c3a1e647788a1 assets/eln/models/item/sample_and_hold.json
 829ad732a04d486d13fa62550e8ece6476691363 assets/eln/models/item/sample_and_hold_3d.json
+73515bc0e15c9725e7f970c5dc8f7e777303b424 assets/eln/models/item/scada_linker.json
+b0f0406bcc3666ad6f1b9868f5810259c68a7d67 assets/eln/models/item/scada_monitor.json
+1224fab6fd2a1210d493c1e2fedaf3e931976007 assets/eln/models/item/scada_monitor_3d.json
+46e8e71433933df6e7f55db6de2ba07950130298 assets/eln/models/item/scada_transmitter.json
+1fe85edf0d521255fe9a7de6ea54a1fa3281d10e assets/eln/models/item/scada_transmitter_3d.json
 b5cdc554d39bcbbda5121f766131a37c3a756d4c assets/eln/models/item/scanner.json
 a55fe12754098bf1293f72cb8f522d2507b6f158 assets/eln/models/item/schmitt_trigger_chip.json
 fa0e5c7b415d28e32dfe4429f52f234c3d0ac208 assets/eln/models/item/schmitt_trigger_chip_3d.json

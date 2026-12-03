@@ -38,6 +38,31 @@ public final class NuclearOperatorCases {
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Controls());
         cases.add(new Hazards());
+        cases.add(new ScadaTelemetry());
+    }
+
+    private static final class ScadaTelemetry extends Plant {
+        @Override public String id() { return "aps02_scada_reactor_private_telemetry"; }
+
+        @Override public void build(TestContext ctx) {
+            install(ctx);
+            BlockPos reactorPos = reactor.getBlockPos();
+            NuclearReactorBinding binding = NuclearScadaTelemetry.capture(player, reactorPos);
+            ctx.check("SCADA captures the installed reactor identity", reactor.binding().equals(binding), "");
+            ctx.check("the operator reads the existing nuclear instrument snapshot",
+                NuclearScadaTelemetry.read(player, boardPos, binding) != null, "");
+            ServerPlayer bystander = new mods.eln.gametest.cases.TransportTestPlayer(ctx.level(),
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "scada-bystander"));
+            ctx.check("an unauthorized operator cannot collect or read reactor data",
+                NuclearScadaTelemetry.capture(bystander, reactorPos) == null &&
+                    NuclearScadaTelemetry.read(bystander, boardPos, binding) == null, "");
+            var stale = new NuclearReactorBinding(binding.dimension(), binding.position(), UUID.randomUUID());
+            ctx.check("nuclear telemetry rejects replaced identity and out-of-range access",
+                NuclearScadaTelemetry.read(player, boardPos, stale) == null &&
+                    NuclearScadaTelemetry.read(player, reactorPos.offset(65, 0, 0), binding) == null, "");
+        }
+
+        @Override public void measure(TestContext ctx) { }
     }
 
     private record Formation(Direction front, float yaw) implements TestCase {

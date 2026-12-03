@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#c:circuits/advanced",
+    "G": "minecraft:glass_pane",
+    "I": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "GGG",
+    "GAG",
+    "III"
+  ],
+  "result": {
+    "id": "eln:scada_monitor"
+  }
+}

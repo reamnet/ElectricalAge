@@ -4,17 +4,10 @@ import mods.eln.generic.GenericItemUsingDamageDescriptor
 import mods.eln.generic.ItemNbt
 import mods.eln.ghost.GhostBlock
 import mods.eln.i18n.I18N.tr
-import mods.eln.misc.Coordonate
 import mods.eln.network.ClientValues
 import mods.eln.node.NodeBlock
-import mods.eln.node.NodeManager
-import mods.eln.node.six.SixNode
-import mods.eln.node.six.SixNodeBlock
 import mods.eln.node.six.SixNodeElement
-import mods.eln.node.six.SixNodeEntity
-import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeElement
-import mods.eln.node.voxel.VoxelNode
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -23,8 +16,6 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
-import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.Vec3
 import java.io.DataInputStream
 import java.util.function.Consumer
 
@@ -48,19 +39,7 @@ class LabelGunDescriptor(name: String) : GenericItemUsingDamageDescriptor(name, 
         if (block !is NodeBlock && block !is GhostBlock) return false
         if (world !is ServerLevel) return true
         if (!player.mayBuild() || player.isSpectator || !world.mayInteract(player, pos)) return true
-        val element = if (block is GhostBlock) GhostBlock.owner(world, pos) else {
-            when (val node = NodeManager.instance.getNodeFromCoordonate(Coordonate(pos, world))) {
-                is VoxelNode -> node.aimed(VoxelNode.eyeOf(player), Vec3(x.toDouble() + vx, y.toDouble() + vy, z.toDouble() + vz))
-                    .element().takeIf { it >= 0 }?.let(node::getElement)
-                is SixNode -> (world.getBlockEntity(pos) as? SixNodeEntity)?.let { entity ->
-                    val point = Vec3(x.toDouble() + vx, y.toDouble() + vy, z.toDouble() + vz)
-                    val hit = BlockHitResult(point, net.minecraft.core.Direction.from3DDataValue(side), pos, false)
-                    SixNodeBlock.sideAt(entity, pos, hit)?.let(node::getElement)
-                }
-                is TransparentNode -> node.element
-                else -> null
-            }
-        }
+        val element = EquipmentPick.at(world, player, pos, side, vx, vy, vz)
         val owner = when (element) {
             is TransparentNodeElement -> element.coordonate().pos()
             is SixNodeElement -> element.coordonate.pos()

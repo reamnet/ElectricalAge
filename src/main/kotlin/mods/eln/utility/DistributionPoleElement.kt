@@ -55,6 +55,13 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     }
     override fun setRemoteClosed(closed: Boolean) = unit.switch(closed)
 
+    fun setRemoteFuseClosed(index: Int, closed: Boolean): Boolean {
+        if (!kind.cutout || lockout.isLocked) return false
+        val fuse = unit.fuses.getOrNull(index) ?: return false
+        if (fuse.blown || !fuse.hasCartridge) return false
+        return fuse.closed == closed || unit.operateFuse(index)
+    }
+
     override fun telemetry(): DeviceTelemetry {
         val state = when {
             lockout.isLocked -> "padlocked"

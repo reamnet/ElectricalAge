@@ -109,6 +109,11 @@ public final class ElnDeviceRegistry {
         sharedItem.addElement(906, new mods.eln.item.GridMapDescriptor(TR_NAME(Type.NONE, "Grid Map")));
         sharedItem.addElement(908, new mods.eln.item.LabelGunDescriptor(TR_NAME(Type.NONE, "Label Gun")));
         sharedItem.addElement(899, new mods.eln.item.ThermalCameraDescriptor(TR_NAME(Type.NONE, "Thermal Camera")));
+        sharedItem.addElement(905, new mods.eln.sixnode.scada.ScadaLinkerDescriptor(TR_NAME(Type.NONE, "SCADA Linker")));
+        sixNodeItem.addDescriptor(5376, new mods.eln.sixnode.scada.ScadaMonitorDescriptor(
+            TR_NAME(Type.NONE, "SCADA Monitor"), java.util.Objects.requireNonNull(obj.getObj("scadamonitor"))));
+        sixNodeItem.addDescriptor(5377, new mods.eln.sixnode.scada.ScadaTransmitterDescriptor(
+            TR_NAME(Type.NONE, "SCADA Transmitter"), java.util.Objects.requireNonNull(obj.getObj("scadatransmitter"))));
         // resistors (96): Wp9aContent.registerPassiveComponent, with the rest of that group
         transparentNodeItem.addDescriptor(4480,new mods.eln.transparentnode.fabricator.FabricatorDescriptor(TR_NAME(Type.NONE,"Fabricator")));
         String[] fabricationParts={"Silicon Wafer","Transistor","NTC Thermistor","Nibble Memory Chip","Arithmetic Logic Unit"};

@@ -26,3 +26,11 @@ For equipment available in the current baseline, see [voxel wiring](../voxel-cab
 - Right-click in air with a Label Gun to edit its text, then use it on a machine or voxel-mounted device. A changed nonempty label costs one paper. Save empty text and use the gun again to remove a label for free.
 - Right-click in air with a Grid Map for a north-up survey of nearby loaded poles, leads and grid equipment. Hover a point for its name. Faults on supported protection devices are marked on the map.
 - Use the existing Grid Control Console to read compatible devices and to operate supported contacts. For a transparent device, use its block coordinate. For a mounted device, use its block coordinate and the element slot plus one in the circuit field. Console power, range, the player's interaction permissions, and the device's local locks and trips still apply.
+
+## Set up a SCADA station
+
+Mount a SCADA Monitor in the control room. Use a SCADA Linker on equipment, then use it on the monitor to transfer the links. Each monitor can show 16 devices. Use the arrows to change pages, the ellipsis to see more readings, and the arrow beside a switch to select a different contact. The × button removes a manual link. Labels made with the Label Gun appear with the device name.
+
+Place a SCADA Transmitter within two blocks of the equipment to publish up to eight devices. Set its channel to match the monitor, within 256 blocks in the same dimension. Channel names are case-sensitive. Blank disables wireless discovery. A lost sender's devices appear offline for five minutes. Manual links stay in the list while equipment is unloaded or missing.
+
+The monitor marks alarms in red. Switching respects the equipment's local interlocks and the player's access permissions. A cutout needs an intact cartridge, and a tripped relay or breaker needs its local reset. An authorized reactor operator can link a formed reactor within 64 blocks to see its instrument readings. Reactor links offer read-only status to authorized viewers.

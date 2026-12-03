@@ -143,6 +143,12 @@
   "kind": "shared_item",
   "name": "label_gun"
  },
+ "eln:shared_item@905": {
+  "descriptor": "ScadaLinkerDescriptor",
+  "display": "SCADA Linker",
+  "kind": "shared_item",
+  "name": "scada_linker"
+ },
  "eln:shared_item@906": {
   "descriptor": "GridMapDescriptor",
   "display": "Grid Map",
@@ -988,6 +994,18 @@
   "display": "Overcurrent Protection Relay",
   "kind": "six_node",
   "name": "overcurrent_protection_relay"
+ },
+ "eln:six_node@5376": {
+  "descriptor": "ScadaMonitorDescriptor",
+  "display": "SCADA Monitor",
+  "kind": "six_node",
+  "name": "scada_monitor"
+ },
+ "eln:six_node@5377": {
+  "descriptor": "ScadaTransmitterDescriptor",
+  "display": "SCADA Transmitter",
+  "kind": "six_node",
+  "name": "scada_transmitter"
  },
  "eln:six_node@5440": {
   "descriptor": "WarningSignDescriptor",

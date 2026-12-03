@@ -62,6 +62,8 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        if (mods.eln.generic.GenericItemUsingDamageDescriptor.getDescriptor(stack) instanceof mods.eln.sixnode.scada.ScadaLinkerDescriptor)
+            return stack.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
         if (controller || !stack.is(Items.WATER_BUCKET)) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (!(level instanceof ServerLevel server) || !server.mayInteract(player, pos)) return InteractionResult.PASS;
         if (!(NuclearReactorController.loadedEntity(server, pos) instanceof NuclearReactorFragment part)) {

@@ -44,6 +44,10 @@ public final class ClientPacketHandler {
                     case Eln.packetRouteAim -> RouteClient.readAim(stream);
                     case Eln.packetGridSurvey -> mc.gui.setScreen(new GridMapScreen(mods.eln.item.GridMap.read(stream)));
                     case Eln.packetThermalImage -> ThermalCameraHud.receive(stream);
+                    case Eln.packetScadaView -> {
+                        if (mc.gui.screen() instanceof mods.eln.sixnode.scada.ScadaScreen screen)
+                            screen.accept(stream.readInt(), mods.eln.sixnode.scada.MonitorView.read(stream));
+                    }
                     default -> {
                     }
                 }

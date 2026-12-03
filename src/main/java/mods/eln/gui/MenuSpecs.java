@@ -112,6 +112,8 @@ public final class MenuSpecs {
             descriptor(0, 132, 8, 1, FerromagneticCoreDescriptor.class, MEDIUM, tr("Ferromagnetic core slot"))).panel(176, 112, 8, 30));
         put(mods.eln.sixnode.protection.OvercurrentRelayDescriptor.class, d -> MenuSpec.SCREEN_ONLY);
         put(mods.eln.sixnode.oscilloscope.OscilloscopeDescriptor.class, d -> MenuSpec.SCREEN_ONLY);
+        put(mods.eln.sixnode.scada.ScadaMonitorDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(328, 236, 0, 0));
+        put(mods.eln.sixnode.scada.ScadaTransmitterDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(230, 76, 0, 0));
         put(mods.eln.sixnode.powersocket.PowerSocketDescriptor.class, d -> MenuSpec.of().panel(176, 144, 8, 60));
         put(mods.eln.sixnode.resistor.ResistorDescriptor.class, d -> resistor());
         // the thermal probe: built-in Copper Thermal Cable; the temperature probe: an optional mode slot

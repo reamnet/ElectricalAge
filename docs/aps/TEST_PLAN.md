@@ -2,6 +2,8 @@
 
 ## Checkpoint verification
 
+APS-02 SCADA passed data generation and 17 focused native GameTests, including the linker's click path, manual and radio references, monitor packets, stale menu commands, lockout, trip alarms, radio loss, persistence and private reactor readings. The developer logs are `/tmp/eln-aps02-scada-check2.log` for datagen and `/tmp/eln-aps02-scada-check5.log` for the final focused run.
+
 Setup verifies branch and source pins, the donor release tag and detached checkout, and the SHA-256 of the existing Nuclear Advanced Controls V4 production archive. The results and local environment findings are in [Continuation](CONTINUATION.md).
 
 APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests using `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'`. The new cases cover paid span selection and removal, sneak cutting, retained poles, single refunds, sign mounting and save round trips.

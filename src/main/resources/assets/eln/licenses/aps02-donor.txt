@@ -1,0 +1,11 @@
+Electrical Age APS-02 donor assets
+Source: GrumpyDrago/ElectricalAge1.21.1neoforge-port
+Release v2.0.0-testing.16, commit aac66a367484d6a838f48b823bd08ae30142146d
+https://github.com/GrumpyDrago/ElectricalAge1.21.1neoforge-port/tree/aac66a367484d6a838f48b823bd08ae30142146d
+
+The SCADA Monitor and Transmitter OBJ meshes, MTL materials, model metadata
+and texture atlases, and the Monitor, Transmitter and Linker inventory images,
+are credited to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+The port trims trailing whitespace from model text and uses native paths
+for the inventory images. The image content is unchanged.

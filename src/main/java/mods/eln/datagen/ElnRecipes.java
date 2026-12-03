@@ -2065,6 +2065,11 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Grid Map"), "C", "M", "I", 'C', dictCheapChip, 'M', net.minecraft.world.item.Items.MAP, 'I', "ingotCopper");
         addRecipe(findItemStack("Thermal Camera"), "RAR", "RTR", "RCR", 'A', net.minecraft.world.item.Items.AMETHYST_SHARD,
             'T', findItemStack("Thermal Probe Chip"), 'C', dictCheapChip, 'R', "itemRubber");
+        addRecipe(findItemStack("SCADA Monitor"), "GGG", "GAG", "III",
+            'G', Items.GLASS_PANE, 'A', dictAdvancedChip, 'I', "plateIron");
+        addRecipe(findItemStack("SCADA Transmitter"), " R ", "ICI",
+            'R', Items.LIGHTNING_ROD.weathering().unaffected(), 'I', "plateIron", 'C', dictCheapChip);
+        addRecipe(findItemStack("SCADA Linker"), "C", "S", 'C', dictCheapChip, 'S', Items.STICK);
         var dyes = new net.minecraft.world.item.Item[]{Items.DYE.yellow(), Items.DYE.orange(), Items.DYE.white(), Items.DYE.red()};
         for (var sign : mods.eln.sixnode.sign.WarningSigns.values()) {
             addRecipe(findItemStack(sign.getTitle(), 4), "D", "I", 'D', dyes[sign.ordinal()], 'I', "plateIron");

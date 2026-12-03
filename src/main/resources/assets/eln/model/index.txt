@@ -429,3 +429,5 @@ nuclear_rod_panel/nuclear_rod_panel.obj
 nuclearcontrolpanel/nuclearcontrolpanel.obj
 nuclearannunciator/nuclearannunciator.obj
 nuclearwastelocker/nuclearwastelocker.obj
+scadamonitor/scadamonitor.obj
+scadatransmitter/scadatransmitter.obj
