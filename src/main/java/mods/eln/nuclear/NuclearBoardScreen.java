@@ -265,7 +265,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             int y = 75 + bank * 24;
             g.fill(10, y + 9, 125, y + 12, 0xff131e21);
             g.fill(10, y + 9, 10 + actual * 115 / 100, y + 12, 0xff6fac83);
-            draw(g, Component.translatable("eln.nuclear.board.rod", "ABCD".charAt(bank), actual,
+            draw(g, Component.translatable("eln.nuclear.board.rod", String.valueOf("ABCD".charAt(bank)), actual,
                 Component.translatable(actual == state.target(bank) ? "eln.nuclear.board.held" : "eln.nuclear.board.moving")), 10, y, 130, TEXT);
         }
     }

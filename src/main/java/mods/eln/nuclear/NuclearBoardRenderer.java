@@ -250,10 +250,11 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         if (mc.player == null || mc.level == null || mc.gui.screen() != null ||
             !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) return;
         var state = mc.level.getBlockState(hit.getBlockPos());
-        if (!(state.getBlock() instanceof NuclearBoardBlock block)) return;
+        if (!(state.getBlock() instanceof NuclearBoardBlock)) return;
         var control = NuclearBoardBlock.control(state, hit);
-        var label = net.minecraft.network.chat.Component.translatable(control == null ? "block.eln." + block.device.id
-            : "eln.nuclear.board.physical." + control.name().toLowerCase(java.util.Locale.ROOT));
+        if (control == null) return;
+        var label = net.minecraft.network.chat.Component.translatable(
+            "eln.nuclear.board.physical." + control.name().toLowerCase(java.util.Locale.ROOT));
         int x = (g.guiWidth() - mc.font.width(label)) / 2;
         g.text(mc.font, label, x, g.guiHeight() / 2 + 11, 0xffe8ded0, true);
     }

@@ -22,8 +22,8 @@ public final class NuclearOperatorBoard {
             box(1.4, 0, -16, 15, 2.7, 32, "darksteel"),
             box(2.5, 2.7, -16, 14, 17.7, 32, "paint"),
             box(4, 17.7, -15.90, 13, 29.6, 31.90, "darksteel"),
-            OilKit.obox(Mc.v(3.55, 17.6, 8), Mc.v(.77, .64, 0), Mc.v(-.64, .77, 0), Mc.v(0, 0, 1),
-                2.8, .65, 47.8, "steel"),
+            OilKit.obox(Mc.v(4.2, 17.9, 8), Mc.v(.77, .64, 0), Mc.v(-.64, .77, 0), Mc.v(0, 0, 1),
+                2.2, .56, 23.82, "steel"),
             box(3.7, 29.35, -16, 13.6, 30.65, 32, "steel"),
             box(2.2, 2.86, -15.6, 2.55, 6.8, 31.6, "castiron")));
         for (int section = 0; section < 3; section++) {
@@ -60,11 +60,18 @@ public final class NuclearOperatorBoard {
                 3.24, BoardLayout.ROD_MIDPOINT + .26, z + .62, bank == BoardLayout.MASTER ? "led_amber" : "led_green")));
         }
         model.part("main", main);
+        checkEnvelope(model, box(0, 0, -16, 16, 32, 32, "steel"));
         var out = new ArrayList<NodeModel>();
         out.add(model);
         for (String device : List.of("nuclear_rod_panel", "nuclear_alarm_panel", "nuclear_power_meter",
             "nuclear_emergency_station", "nuclear_monitor")) out.add(remote(device));
         return List.copyOf(out);
+    }
+
+    private static void checkEnvelope(NodeModel model, Mesh envelope) {
+        for (var part : model.parts.values()) {
+            for (var solid : part.solids) part.within(solid, envelope);
+        }
     }
 
     private static void control(NodeModel model, List<Mesh> main, Control c) {
@@ -156,6 +163,7 @@ public final class NuclearOperatorBoard {
             }
         }
         model.part("main", main);
+        checkEnvelope(model, box(0, 0, 0, 16, 16, 16, "steel"));
         return model;
     }
 }
