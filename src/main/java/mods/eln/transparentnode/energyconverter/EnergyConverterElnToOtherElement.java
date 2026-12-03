@@ -53,6 +53,10 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
 
     public double inPowerFactor = 0.5;
 
+    private double deliveredToFe;
+    private double demandWatts;
+    private double publishElapsed;
+
     public static final byte setInPowerFactor = 1;
 
     private final ForgeEnergy forgeEnergy = new ForgeEnergy();
@@ -112,23 +116,25 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
         return true;
     }
 
-    /**
-     * Each tick: what the step delivered goes into the buffer, and the next ask is the GUI's share of the maximum
-     * power, eased off as the buffer passes half full (none when full). The ask scales with (U / Unom)^2, as the
-     * resistor sized at nominal volts it replaces drew.
-     */
+    /** Follow energy actually accepted by FE users, with the donor's small starter reserve. */
     class InputProcess implements IProcess {
-        /** The power asked for this tick, W (before the line's share). */
-        double inP;
-
         @Override
         public void process(double time) {
-            double energyMiss = energyBufferMax - energyBuffer;
-            double factor = energyMiss <= 0 ? 0 : Math.min(1, energyMiss / energyBufferMax * 2);
-            if (factor < 0.005) factor = 0;
-            inP = factor * inPowerMax * inPowerFactor;
-            double r = machine.voltageRatio();   // (above nominal volts: no more than rated, the machine's ceiling)
-            energyBuffer += machine.takeJoules(Math.min(inP * r * r * time, machine.ratedJoulesPerTick()));
+            if (!Double.isFinite(time) || time <= 0) return;
+            demandWatts = FeExportControl.demand(demandWatts, deliveredToFe / time, time);
+            deliveredToFe = 0;
+            // Settle finite rounding error after the last extraction instead of drawing forever.
+            if (demandWatts < 0.001) demandWatts = 0;
+            double limit = inPowerMax * inPowerFactor;
+            double watts = FeExportControl.power(demandWatts, energyBuffer, limit);
+            double ratio = Math.clamp(machine.voltageRatio(), 0, 1);
+            double request = Math.min(watts * ratio * ratio * time, Math.max(0, energyBufferMax - energyBuffer));
+            if (request > 0.000001) energyBuffer += machine.takeJoules(request);
+            publishElapsed += time;
+            if (publishElapsed >= 1) {
+                publishElapsed = 0;
+                needPublish();
+            }
         }
     }
 
@@ -136,15 +142,24 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
     public java.util.Map<String, String> getWaila() {
         return mods.eln.compat.jade.ProbeLines.of()
             .addAll(super.getWaila())
-            .addAll(machine.wailaLines());
+            .addAll(machine.wailaLines())
+            .detail(mods.eln.i18n.I18N.tr("FE demand"), mods.eln.api.Meters.watts(demandWatts))
+            .detail(mods.eln.i18n.I18N.tr("Export reserve"), forgeEnergy.getAmountAsLong() + " FE");
     }
 
     public double getOtherModEnergyBuffer(double conversionRatio) {
         return energyBuffer * conversionRatio;
     }
 
-    public void drawEnergy(double otherModEnergy, double conversionRatio) {
-        energyBuffer -= otherModEnergy / conversionRatio;
+    public double demandWatts() { return demandWatts; }
+
+    private record ExportSnapshot(double buffer, double delivered) {}
+
+    /** Updates both parts of the transactional ledger; canceled reads cannot create new demand. */
+    private void debit(double fe) {
+        double joules = fe / feRatio();
+        energyBuffer -= joules;
+        deliveredToFe += joules;
     }
 
     @Override
@@ -157,7 +172,7 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
     @Override
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
-        energyBuffer = nbt.getDoubleOr("energyBuffer", 0.0);
+        energyBuffer = ClientValues.load(nbt.getDoubleOr("energyBuffer", 0.0), 0, energyBufferMax, 0);
         // (an older handler stored what the client sent: a NaN or negative factor threw in every tick)
         inPowerFactor = ClientValues.load(nbt.getDoubleOr("inPowerFactor", 0.5), 0, 1, 0.5);
     }
@@ -168,6 +183,9 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
         try {
             stream.writeFloat((float) inPowerFactor);
             stream.writeFloat((float) inPowerMax);
+            stream.writeFloat((float) machine.watts());
+            stream.writeFloat((float) demandWatts);
+            stream.writeLong(forgeEnergy.getAmountAsLong());
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -202,15 +220,16 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
     }
 
     /** Extract-only FE view of the energy buffer (J * ratio); transactional (the buffer is journaled). */
-    final class ForgeEnergy extends SnapshotJournal<Double> implements EnergyHandler {
+    final class ForgeEnergy extends SnapshotJournal<ExportSnapshot> implements EnergyHandler {
         @Override
-        protected Double createSnapshot() {
-            return energyBuffer;
+        protected ExportSnapshot createSnapshot() {
+            return new ExportSnapshot(energyBuffer, deliveredToFe);
         }
 
         @Override
-        protected void revertToSnapshot(Double snapshot) {
-            energyBuffer = snapshot;
+        protected void revertToSnapshot(ExportSnapshot snapshot) {
+            energyBuffer = snapshot.buffer();
+            deliveredToFe = snapshot.delivered();
         }
 
         @Override
@@ -234,7 +253,7 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
             int extract = Math.max(0, Math.min(amount, (int) getOtherModEnergyBuffer(feRatio())));
             if (extract > 0) {
                 updateSnapshots(transaction);
-                drawEnergy(extract, feRatio());
+                debit(extract);
             }
             return extract;
         }
@@ -254,7 +273,7 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
 
     /** One push into the block behind; returns the FE it took. */
     public int push() {
-        if (front == null || !(world() instanceof ServerLevel level)) return 0;
+        if (front == null || isBurnt() || !(world() instanceof ServerLevel level)) return 0;
         int pMax = (int) getOtherModEnergyBuffer(feRatio());
         if (pMax <= 0) return 0;
         BlockPos target = node.coordonate.pos().relative(front.back().toEnumFacing());
@@ -262,11 +281,12 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement {
         EnergyHandler storage = level.getCapability(Capabilities.Energy.BLOCK, target, front.toEnumFacing());
         if (storage == null) return 0;
         try (Transaction tx = Transaction.openRoot()) {
-            int accepted = storage.insert(pMax, tx);
-            if (accepted > 0) {
-                drawEnergy(accepted, feRatio());
-                tx.commit();
-            }
+            // Reserve first so a receiver re-entering the exporter cannot draw these units again.
+            int offered = forgeEnergy.extract(pMax, tx);
+            int accepted = storage.insert(offered, tx);
+            if (accepted <= 0 || accepted > offered) return 0;
+            debit(accepted - offered);
+            tx.commit();
             return accepted;
         }
     }

@@ -73,6 +73,7 @@ public final class Wp11Cases {
         cases.add(new EnergyConverterCase());
         cases.add(new LegacyExporterCase());
         cases.add(new ExporterFeCase());
+        cases.add(new ExporterFiniteReceiver());
         cases.add(new ExporterOldSaveCase());
     }
 
@@ -388,7 +389,6 @@ public final class Wp11Cases {
     static final class EnergyConverterCase implements TestCase {
         BlockPos pos;
         EnergyConverterElnToOtherElement node;
-        long builtAt;
 
         public String name() {
             return "wp11 energy converter";
@@ -422,7 +422,6 @@ public final class Wp11Cases {
                 out.writeByte(EnergyConverterElnToOtherElement.setInPowerFactor);
                 out.writeFloat(0.2f);
             }), null);
-            builtAt = ctx.world().getGameTime();
         }
 
         public void measure(TestContext ctx) {
@@ -437,29 +436,21 @@ public final class Wp11Cases {
         }
 
         void measureConverter(TestContext ctx) {
-            double lvp = Eln.LVP(), r = rs(), ratio = Eln.ElnToTeConversionRatio;
+            double lvp = Eln.LVP(), ratio = Eln.ElnToTeConversionRatio;
             ctx.check("wp11 converter front faces the feed cable (XP)", node.getFront() == Direction.XP, String.valueOf(node.getFront()));
             ctx.checkValue("wp11 converter input power factor (GUI packet)", node.inPowerFactor, 0.2);
             ctx.check("wp11 converter publishes the factor (GUI slider)", publishedFactor(node) == 0.2f, String.valueOf(publishedFactor(node)));
             double buffer = node.energyBuffer, max = node.energyBufferMax;
             ctx.checkValue("wp11 converter buffer max [J] (2 * LVP)", max, 2 * lvp);
-            double factor = Math.min(1, (max - buffer) / max * 2);
-            // the resistor it had, U^2 / (factor * LVP * 0.2) at nominal volts, drew factor * LVP * 0.2 * (V / U)^2
-            double v = node.machine.volts(), p = factor * lvp * 0.2 * (v / U) * (v / U);
-            ctx.line(String.format("wp11 converter model: LVP = %.1f W, factor %.3f, at %.3f V: P = %.3f W (machine %.3f W, %s)",
-                lvp, factor, v, p, node.machine.watts(), node.machine.state()));
-            if (factor >= 1) {
-                ctx.check("wp11 converter input power [W] (+-2%)", Math.abs(node.machine.watts() - p) <= 0.02 * p,
-                    String.format("%.3f, expected %.3f", node.machine.watts(), p));
-                // (the machine waits half a second for a steady line before it takes anything)
-                long ticks = ctx.world().getGameTime() - builtAt;
-                double lo = p * 0.05 * (ticks - 2 - mods.eln.api.impl.MachineCore.UNDERVOLTAGE_RECOVERY_TICKS - 2), hi = p * 0.05 * (ticks + 1);
-                ctx.check("wp11 converter buffer = P * elapsed time [J]", buffer >= lo && buffer <= hi,
-                    String.format("%.2f J, expected %.2f..%.2f (%d ticks of %.3f W)", buffer, lo, hi, ticks, p));
-            } else {
-                ctx.check("wp11 converter input power (buffer above half: factor < 1, +-5%)", Math.abs(node.machine.watts() - p) <= 0.05 * p,
-                    String.format("%.3f, expected %.3f", node.machine.watts(), p));
-            }
+            double limit = node.inPowerMax * node.inPowerFactor;
+            double reserve = Math.min(250, limit);
+            ctx.check("wp11 converter initializes the bounded starter reserve without an FE receiver",
+                buffer > reserve * .2 && buffer <= reserve + 0.00001, buffer + " J of " + reserve + " J");
+            ctx.checkValue("wp11 converter takes only energy already supplied to its Machine API buffer",
+                buffer, node.machine.joulesTaken());
+            ctx.check("wp11 converter respects the input limit under no-load reserve refill",
+                node.machine.watts() <= limit * 1.02 && node.demandWatts() == 0, node.machine.watts() + " W");
+
             int stateFront = ctx.world().getBlockState(pos).getValue(EnergyConverterElnToOtherBlock.FRONT);
             ctx.check("wp11 converter block state FRONT = east (the node's front)", stateFront == net.minecraft.core.Direction.EAST.get3DDataValue(), "FRONT " + stateFront);
 
@@ -679,9 +670,52 @@ public final class Wp11Cases {
                 ctx.check("exporter: pushes FE behind", fe > 0.9 * taken * ratio - 2 * Eln.LVP() * ratio, fe + " FE of " + taken * ratio);
                 ctx.check("exporter: what it took is what the line gave, but for its machine's small buffer (2 ticks)",
                     line - taken <= 2 * Eln.LVP() * 0.05 + 1e-6, (line - taken) + " J");
-                double v = e.machine.volts(), p = 0.5 * Eln.LVP() * (v / U) * (v / U);
-                ctx.check("exporter: draws its resistor's power, slider 0.5 x LVP x (U/Unom)^2 (+-2%)", Math.abs(e.machine.watts() - p) < 0.02 * p,
-                    e.machine.watts() + " W vs " + p);
+                double limit = e.inPowerMax * e.inPowerFactor;
+                ctx.check("exporter meets sustained receiver demand at the configured input limit",
+                    e.demandWatts() >= limit * .97 && e.machine.watts() <= limit * 1.02,
+                    e.demandWatts() + " W requested, " + e.machine.watts() + " W supplied, limit " + limit);
+            } finally {
+                mods.eln.gametest.TestEnergySinks.remove(sinkPos);
+                ctx.world().removeBlock(sinkPos, false);
+                ctx.world().removeBlock(pos, false);
+            }
+        }
+    }
+
+    /** A finite FE device fills, then the exporter returns to its starter reserve with no idle input. */
+    static final class ExporterFiniteReceiver implements TestCase {
+        private BlockPos pos, sinkPos;
+        private EnergyConverterElnToOtherElement exporter;
+        private net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler sink;
+
+        public String name() { return "aps02 exporter finite receiver"; }
+        public int ticks() { return 420; }
+
+        public void build(TestContext ctx) {
+            pos = ctx.at(1, 1, 1);
+            sinkPos = ctx.at(0, 1, 1);
+            ctx.world().setBlock(sinkPos, mods.eln.gametest.TestEnergySinks.BLOCK.defaultBlockState(), 3);
+            sink = mods.eln.gametest.TestEnergySinks.put(sinkPos, 83);
+            exporter = exporter(ctx, pos);
+        }
+
+        public void measure(TestContext ctx) {
+            try {
+                double ratio = Eln.ElnToTeConversionRatio;
+                var machine = exporter.machine;
+                ctx.check("receiver stops at its exact capacity", sink.getAmountAsLong() == 83 && exporter.push() == 0, "");
+                ctx.check("full receiver settles to zero electrical draw", Math.abs(machine.watts()) < .001 &&
+                    exporter.demandWatts() == 0, machine.watts() + " W");
+                ctx.checkValue("FE output and reserve account for every converted joule",
+                    exporter.energyBuffer + sink.getAmountAsLong() / ratio, machine.joulesTaken());
+                ctx.check("line energy pays both converted joules and any Machine API reserve",
+                    machine.joulesDelivered() + 1e-6 >= machine.joulesTaken(), "");
+                var handler = exporter.getEnergyHandler(Direction.XN.toEnumFacing());
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    long balance = handler.getAmountAsLong();
+                    ctx.check("capability cannot feed FE back into the exporter",
+                        handler.insert(100, tx) == 0 && handler.getAmountAsLong() == balance, "");
+                }
             } finally {
                 mods.eln.gametest.TestEnergySinks.remove(sinkPos);
                 ctx.world().removeBlock(sinkPos, false);

@@ -24,3 +24,7 @@ Compare each APS device against the destination equipment it complements. Keep m
 | Field diagnostics | Donor camera searches 24 blocks. Grid Map surveys within 512 blocks. Label Gun uses paper. | Native probes, paid overhead records and player items. | Same ranges, bounded to 64 visible thermal samples and 256 loaded grid points. A new nonempty label uses one paper. | All three are observational or cosmetic. They neither add power nor consume conductor stock. |
 
 Record input work, useful output, stored energy and losses as applicable. Verify conservation through startup, steady running, faults, interruptions and reload. Apply the voltage qualification requirements in the [development rules](DEVELOPMENT_RULES.md).
+
+## APS-02 Forge Energy export
+
+The exporter follows accepted demand over 0.5 seconds. Its no-receiver reserve is up to 250 J, bounded by the configured input limit. At rest with the reserve charged it draws no sustained electrical power. A receiving block or pull consumer can use only available buffered energy. The original FE conversion stays at 4/3 FE per joule by default. Whole FE transfers are debited at that ratio and fractions stay in the reserve. Native line losses remain in the electrical network. The exporter charges no additional conversion loss.

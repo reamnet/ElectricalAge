@@ -24,6 +24,9 @@ public class EnergyConverterScreen extends ElnScreen {
         limit = slider("limit", 0, 1, 0.01, render.inPowerFactor,
             v -> Component.literal(tr("Input power is limited to %1$", mods.eln.api.Meters.watts(v * render.inPowerMax))),
             v -> render.clientSendFloat(EnergyConverterElnToOtherElement.setInPowerFactor, (float) v));
+        text("demand", () -> tr("FE demand: %1$   Input: %2$",
+            mods.eln.api.Meters.watts(render.demand), mods.eln.api.Meters.watts(render.watts)));
+        text("buffer", () -> tr("Reserve: %1$ FE", render.bufferedFe));
         render.hasChanges = false;
     }
 

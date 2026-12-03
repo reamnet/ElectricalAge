@@ -2,7 +2,9 @@
  "column": [
   {"text": "title", "sample": "200V Electrical Age to other energy exporter"},
   {"text": "limit", "sample": "Input power is limited to 99.9kW"},
-  {"slider": "limit", "sample": "    ", "fill": true}
+  {"slider": "limit", "sample": "    ", "fill": true},
+  {"text": "demand", "sample": "FE demand: 99.9kW   Input: 99.9kW"},
+  {"text": "buffer", "sample": "Reserve: 999999 FE"}
  ],
  "gap": 4
 }

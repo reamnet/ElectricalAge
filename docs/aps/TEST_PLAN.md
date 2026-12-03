@@ -4,6 +4,10 @@
 
 APS-02 SCADA passed data generation and 17 focused native GameTests, including the linker's click path, manual and radio references, monitor packets, stale menu commands, lockout, trip alarms, radio loss, persistence and private reactor readings. The developer logs are `/tmp/eln-aps02-scada-check2.log` for datagen and `/tmp/eln-aps02-scada-check5.log` for the final focused run.
 
+The native 26.3 server and client loaded without CC: Tweaked. The client mounted the SCADA Monitor and Transmitter, collected a relay with the Linker, and showed the manual and radio rows together. Both rows changed to Closed after switching on the monitor. Captures `scada-monitor.png`, `scada-switching.png`, `scada-transmitter.png` and `scada-wall.png` are under `/tmp/eln-aps02-smoke/`.
+
+The six focused exporter GameTests passed with `runGameTestServer '-PelnGameTests=wp11_energy_converter,wp11_exporter*,wp11_legacy_exporter*,aps02_exporter*'`. They cover front/back exposure, rejected FE input, transaction rollback, sustained receiver demand, finite capacity, idle draw and both saved exporter formats. At the default ratio the sustained case exported 6,206 FE and kept about 0.4 J from 4,654.9 converted J. The 83 FE receiver reached its exact capacity and idle draw fell to about 2.304 µW. The log is `/tmp/eln-aps02-fe-check1.log`.
+
 Setup verifies branch and source pins, the donor release tag and detached checkout, and the SHA-256 of the existing Nuclear Advanced Controls V4 production archive. The results and local environment findings are in [Continuation](CONTINUATION.md).
 
 APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests using `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'`. The new cases cover paid span selection and removal, sneak cutting, retained poles, single refunds, sign mounting and save round trips.

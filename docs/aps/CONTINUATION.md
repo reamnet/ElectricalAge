@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 2
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The SCADA implementation is `ac25bb72a`.
+- **Completed functionality.** Native SCADA inspection confirmed monitor and transmitter models, manual and radio links, and successful switching from both rows. The existing FE exporter now responds to committed FE demand, shows demand and reserve, and keeps its native registry, capability and save data.
+- **Source reuse decisions.** Retained the donor's half-second demand following and bounded reserve. The destination Machine API accounts for electrical input. NeoForge transactions journal both the FE balance and the demand sample. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** The 17 SCADA GameTests and native client smoke passed without CC: Tweaked. The six exporter GameTests passed in `/tmp/eln-aps02-fe-check1.log`. After a receiver accepted all 83 FE it could store, measured line draw settled to 2.304 µW. The sustained receiver accepted 6,206 FE and left 0.4 J, accounting for 4,654.9 J of converted input. [Test plan](TEST_PLAN.md)
+- **Pending functionality.** Optional CC: Tweaked implementation and gameplay checks, field diagnostics, scheduling, bulk settings, alarms, and guide and visual improvements. Native FE menu inspection remains pending.
+- **Known failures and limits.** The RCON socket can close before returning the stop response. The world save and managed shutdown completed. The verified Modrinth archive for CC: Tweaked 1.122.0 targets NeoForge `[26.3.0.45-beta,26.4)`. It has not yet been loaded with the fork.
+- **Uncommitted work and active processes.** The SCADA and FE changes are committed. Both game processes and the exporter GameTest run have exited. The APS-02 native world is `run/aps02-native-dev` and the captures are under `/tmp/eln-aps02-smoke/`. CC adapter drafts are under `/tmp/eln-aps02-cc/source/`.
+- **Exact next action.** Adapt the donor ComputerCraft dynamic peripheral to native slots and the existing powered Console. Pin the verified compile artifact, register only when the mod is present, bind switching to an operator grant, and test with and without CC: Tweaked.
+
 ## APS-02 checkpoint 1
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-01 ended at `cd4687884`.

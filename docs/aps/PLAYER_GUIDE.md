@@ -34,3 +34,7 @@ Mount a SCADA Monitor in the control room. Use a SCADA Linker on equipment, then
 Place a SCADA Transmitter within two blocks of the equipment to publish up to eight devices. Set its channel to match the monitor, within 256 blocks in the same dimension. Channel names are case-sensitive. Blank disables wireless discovery. A lost sender's devices appear offline for five minutes. Manual links stay in the list while equipment is unloaded or missing.
 
 The monitor marks alarms in red. Switching respects the equipment's local interlocks and the player's access permissions. A cutout needs an intact cartridge, and a tripped relay or breaker needs its local reset. An authorized reactor operator can link a formed reactor within 64 blocks to see its instrument readings. Reactor links offer read-only status to authorized viewers.
+
+## Supply a Forge Energy device
+
+Wire Electrical Age power into the front of an existing exporter. Connect the Forge Energy receiver to its back. The input slider caps the electrical draw. The exporter builds a small reserve to start a receiver and then follows the amount that the receiver actually takes. The menu shows input watts, receiver demand and the reserve in FE.
