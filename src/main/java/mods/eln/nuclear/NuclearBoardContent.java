@@ -76,7 +76,7 @@ public final class NuclearBoardContent {
         NeoForge.EVENT_BUS.addListener(BreakBlockEvent.class, event -> {
             if (event.getPlayer() instanceof ServerPlayer player && event.getState().getBlock() instanceof NuclearBoardBlock
                 && NuclearReactorController.loadedEntity(player.level(), event.getPos()) instanceof NuclearBoardEntity part
-                && part.controller(player.level()) == null) {
+                && part.awaitingController(player.level())) {
                 event.setCanceled(true);
                 player.sendOverlayMessage(NuclearPanelEntity.Link.UNAVAILABLE.text());
             }

@@ -197,7 +197,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         }
         if (!state.available()) {
             draw(g, Component.translatable("eln.nuclear.board.unavailable"), 10, 74, 288, AMBER);
-            draw(g, Component.translatable("eln.nuclear.link.item_bind_tip"), 10, 88, 288, MUTED);
+            draw(g, Component.translatable("eln.nuclear.board.bind_tip"), 10, 88, 288, MUTED);
         } else {
             switch (page) {
                 case OVERVIEW -> overview(g, state);

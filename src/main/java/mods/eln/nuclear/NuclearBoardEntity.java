@@ -62,6 +62,10 @@ public final class NuclearBoardEntity extends BlockEntity {
             && owns(owner) && owner.root() ? owner : null;
     }
 
+    boolean awaitingController(ServerLevel server) {
+        return !root() && identity != null && !NuclearReactorController.isLoaded(server, rootPos());
+    }
+
     private boolean owns(NuclearBoardEntity part) {
         return identity != null && identity.equals(part.identity) && device() == part.device() && front() == part.front();
     }

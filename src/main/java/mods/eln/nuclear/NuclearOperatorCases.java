@@ -116,7 +116,19 @@ public final class NuclearOperatorCases {
 
         private NuclearBoardEntity link(TestContext ctx, BlockPos pos, NuclearBoardContent.Device device) {
             var kit = NuclearBoardContent.item(device).toStack();
-            NuclearPanelItem.bind(kit, reactor.binding());
+            var port = reactor.footprint().fuelInput();
+            var facing = port.outward().toEnumFacing();
+            player.setItemInHand(HAND, kit);
+            player.setShiftKeyDown(true);
+            try {
+                var touch = new BlockHitResult(Vec3.atCenterOf(port.position()).relative(facing, .5), facing, port.position(), false);
+                ctx.check("sneak-use on the fuel hatch copies the owning reactor address",
+                    kit.useOn(new UseOnContext(player, HAND, touch)).consumesAction()
+                        && reactor.binding().equals(NuclearPanelItem.target(kit)), "");
+            } finally {
+                player.setShiftKeyDown(false);
+                player.setItemInHand(HAND, ItemStack.EMPTY);
+            }
             ctx.check("installed " + device, place(player, pos, 270, kit), "");
             return (NuclearBoardEntity) ctx.level().getBlockEntity(pos);
         }

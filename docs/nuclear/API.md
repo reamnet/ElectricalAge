@@ -169,3 +169,13 @@ The registered equipment IDs are `eln:nuclear_dosimeter`, `eln:nuclear_protectiv
 - A reduced or cleared fictional marker may keep its receipt as a tombstone so the same failed identity cannot recreate that marker. Gameplay removal, if implemented, is a loaded-only server action; receipt retention is part of the saved-data contract.
 
 Stage 08 adds no registry IDs, packet identifiers or save fields. The loaded plant fixtures exercise the existing interfaces and leave the ownership and persistence contracts above in place.
+
+## V4 operator controls
+
+The existing `nuclear` work tag, vessel tag and two inventory slots keep their V3 meanings. The additive `operator` save stores manual or automatic selection, four actual and requested bank positions, demand and limit, auxiliary setting, inventory permission switches, latch, stop reason and lifetime paid work. A missing operator tag defaults to fully inserted rods and the compact console's automatic path. Loading never restores a running request or an armed external signal.
+
+The work owner spends integer units of the same grade-specific charge. The controls provide a bounded percentage of the existing per-tick budget. A fractional carry prevents a sub-unit request from getting lost during continuous operation. Shutdown clears that carry and leaves the existing residual and pending spent assembly accounting intact. Cooldown continues through the existing fluid and shell solver.
+
+A board or remote stores its installation UUID and a `NuclearReactorBinding`. The six board cells also share a facing and cell index. Session commands are accepted only when the current menu, session token, board instance, port of access and reactor binding still match. Physical commands enter through server-validated block use. AZ-5 bypasses the ordinary operator rate limit and latches inside the authoritative reactor. Operator snapshots include independently raised alarms and native process readings. Linked instruments hold the last server snapshot for presentation and clear the readings when the source becomes unavailable.
+
+The board's rear auxiliary socket publishes a native redstone signal. The existing Redstone-to-Voltage Converter provides an ELN signal to compatible equipment. No remote panel owns a second valve, pump, electrical or fluid simulation.

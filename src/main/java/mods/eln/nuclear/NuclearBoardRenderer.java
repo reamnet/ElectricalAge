@@ -154,6 +154,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
                 GL11.glPopMatrix();
             }
         }
+        if (motion == null) return;
         if (device == NuclearBoardContent.Device.MONITOR) {
             panelText(2.70, 11.9, 3.65, state.available()
                 ? state.mode().name().replace('_', ' ') : "OFFLINE", .009f, 0xacecb4);
@@ -216,7 +217,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
             || !(mc.player.getMainHandItem().getItem() instanceof NuclearBoardItem kit) || !kit.device.board()
-            || mc.player.isShiftKeyDown() && mc.level.getBlockEntity(hit.getBlockPos()) instanceof NuclearReactorController) return;
+            || mc.player.isShiftKeyDown() && mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof NuclearReactorBlock) return;
         var origin = hit.getBlockPos().relative(hit.getDirection());
         var front = Direction.fromIntMinecraftSide(mc.player.getDirection().getOpposite().get3DDataValue());
         boolean valid = true;

@@ -119,6 +119,7 @@ public final class NuclearLang {
         Map.entry("eln.nuclear.board.authorized", "Operator controls available"),
         Map.entry("eln.nuclear.board.auto_help", "The controller follows the target within water and steam headroom."),
         Map.entry("eln.nuclear.board.available", "Available"),
+        Map.entry("eln.nuclear.board.bind_tip", "Sneak-use the reactor housing or a hatch to bind. Place within 64 blocks."),
         Map.entry("eln.nuclear.board.command.acknowledge", "Acknowledge"),
         Map.entry("eln.nuclear.board.command.automatic", "Auto"),
         Map.entry("eln.nuclear.board.command.az5", "AZ-5"),

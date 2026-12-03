@@ -405,6 +405,7 @@
   "eln.nuclear.board.automatic.tripped": "Emergency latch active",
   "eln.nuclear.board.aux_signal": "Rear auxiliary terminal: redstone %s/15",
   "eln.nuclear.board.available": "Available",
+  "eln.nuclear.board.bind_tip": "Sneak-use the reactor housing or a hatch to bind. Place within 64 blocks.",
   "eln.nuclear.board.command.acknowledge": "Acknowledge",
   "eln.nuclear.board.command.automatic": "Auto",
   "eln.nuclear.board.command.auxiliary": "Auxiliary",

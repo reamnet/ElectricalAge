@@ -48,8 +48,10 @@ final class NuclearBoardItem extends Item {
         BlockPos touched = context.getClickedPos();
         var clicked = NuclearReactorController.loadedEntity(server, touched);
         var stack = context.getItemInHand();
-        if (player.isShiftKeyDown() && clicked instanceof NuclearReactorController reactor) {
-            if (server.mayInteract(player, touched) && reactor.authorized(sender) && reactor.binding() != null) {
+        if (player.isShiftKeyDown() && (clicked instanceof NuclearReactorController || clicked instanceof NuclearReactorFragment)) {
+            var reactor = clicked instanceof NuclearReactorController controller ? controller
+                : ((NuclearReactorFragment) clicked).loadedOwner();
+            if (reactor != null && server.mayInteract(player, touched) && reactor.authorized(sender) && reactor.binding() != null) {
                 NuclearPanelItem.bind(stack, reactor.binding());
                 sender.sendOverlayMessage(Component.translatable("eln.nuclear.link.saved", NuclearPanelItem.address(reactor.binding())));
             } else sender.sendOverlayMessage(Component.translatable("eln.nuclear.link.denied"));
@@ -157,7 +159,7 @@ final class NuclearBoardItem extends Item {
         tooltip.accept(target == null ? NuclearPanelEntity.Link.UNLINKED.text()
             : Component.translatable("eln.nuclear.link.item_target", NuclearPanelItem.address(target)));
         if (device.board()) tooltip.accept(Component.translatable("eln.nuclear.board.foundation"));
-        tooltip.accept(Component.translatable("eln.nuclear.link.item_bind_tip"));
+        tooltip.accept(Component.translatable("eln.nuclear.board.bind_tip"));
         tooltip.accept(Component.translatable("eln.nuclear.board.relink_tip"));
         tooltip.accept(Component.translatable("eln.nuclear.link.item_clear_tip"));
     }

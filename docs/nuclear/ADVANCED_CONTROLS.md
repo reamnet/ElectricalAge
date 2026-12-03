@@ -24,7 +24,7 @@ Craft the Advanced Reactor Control Board with two Reactor Control Consoles, an a
 
 ## Link equipment
 
-1. Hold the board kit and sneak-use the bottom front reactor controller. The action bar reports the reactor address.
+1. Hold the board kit and sneak-use the reactor housing, a hatch or the front controller. The action bar reports the reactor address.
 2. Place the kit in the control room within 64 blocks of that controller in the same dimension.
 3. Right-click **VIEW** or the panel casing to open the GUI. Check the link status, coordinates and short reactor identity.
 4. To relink a placed device, sneak-use a bound operator kit on it. To clear a binding, sneak-use an installed device with an empty main hand. Sneak-use a bound kit into empty air to clear its stored reactor address.
