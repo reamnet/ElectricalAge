@@ -55,7 +55,7 @@ All positions rotate with the housing. Left and right in the diagram are from th
 
 ## Connect water and steam
 
-1. Place a native Electrical Age **Submersible Pump** in a water source. Supply the pump at its rated voltage through a side power terminal. The pump's top outlet feeds the reactor, and the horizontal front terminal accepts an optional speed signal.
+1. Place a native Electrical Age **Submersible Pump** in a water source. Supply the pump at its rated voltage through a left or right power terminal. The pump's top outlet feeds the reactor, and the horizontal front terminal accepts an optional speed signal.
 2. Hold an Electrical Age Pipe Kit. Use it on the pump's top flange to start the route, then use it on the center of the blue **WATER IN** flange. The route should end at the flange face. Allow the powered pump time to fill the empty reactor. The controller's percentage shows how much liquid water is in the vessel.
 3. Start another pipe route at the copper-ringed **STEAM OUT** on the roof and finish it at a compatible steam turbine's inlet. Connect the turbine's electrical output to a load in its voltage tier. Install a native pressure safety valve on the steam line with room to vent.
 4. In the tested 48 V example, a separately powered pump feeds the left port, the steam valve is set to 12 in-game bar, and the turbine supplies a 48 V heater. The turbine and pipe pressure protections remain active. Leaving the steam branch open to an appropriate load and relief valve helps the plant complete a charge.
@@ -78,7 +78,7 @@ Hoppers and native item automation face the blue fuel hatch to insert assemblies
 - Hold the device item and sneak-use it on the reactor's bottom-center controller. The status message and the item's tooltip identify the target. Place the device within 64 blocks in the same dimension.
 - The **Reactor Control Console** provides a screen and separately labeled Start and Stop buttons. The reactor owner or a gamemaster can operate it. Other players can see public operating state.
 - Use the **Reactor Annunciator** to read its current state. It shares the console's binding workflow and has its own status lamps.
-- To unlink an installed device, sneak-use it with an empty hand. To relink in place, program another item of the same type on the desired controller and sneak-use the bound item on the installed device. The device stays in place and the held item remains available. The installer or an authorized operator controls link changes. To clear a held item's binding, sneak-use it while looking into air.
+- To unlink an installed device, sneak-use it with an empty hand. To relink in place, program another item of the same type on the desired controller and sneak-use the bound item on the installed device. The device stays in place and the held item remains available. The installer or a server gamemaster controls link changes. On older linked panels that have no installer record, the linked reactor's owner can also manage the link. To clear a held item's binding, sneak-use it while looking into air.
 - An installed link survives a save and restart. Replacing a reactor creates a new identity, so an old link will show that the reactor is unavailable until you bind it again. A different dimension, a target more than 64 blocks away, and an unlinked device have distinct messages.
 
 ## Start, stop and read the display
