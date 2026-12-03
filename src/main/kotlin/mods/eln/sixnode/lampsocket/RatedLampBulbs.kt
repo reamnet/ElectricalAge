@@ -29,8 +29,16 @@ object RatedLampBulbs {
         Rating(300,318,"120V Halogen Light Bulb","halogenlamp",LampDescriptor.Type.Incandescent,120.0,180.0,0.9333333333333333,345600.0,1.0),
         Rating(301,319,"240V Halogen Light Bulb","halogenlamp",LampDescriptor.Type.Incandescent,240.0,270.0,0.9333333333333333,345600.0,1.0)
     )
+    @JvmStatic fun retired(id: Int) = id == V240_ID || id == 306 || id == 312
+
     @JvmStatic fun destinationIdForSource(source:Int):Int?=ratings.firstOrNull { it.sourceId==source }?.id
     @JvmStatic fun register() {
-        ratings.forEach { r->Eln.sharedItem.addElement(r.id,LampDescriptor(I18N.TR_NAME(I18N.Type.NONE,r.title),r.icon,r.type,LampSocketType.Douille,r.volts,r.watts,r.light,r.seconds,r.growth).apply { if(r.type==LampDescriptor.Type.eco)minimalU=r.volts*.75 }) }
+        for (rating in ratings) {
+            val descriptor = LampDescriptor(I18N.TR_NAME(I18N.Type.NONE, rating.title), rating.icon, rating.type,
+                LampSocketType.Douille, rating.volts, rating.watts, rating.light, rating.seconds, rating.growth)
+            if (rating.type == LampDescriptor.Type.eco) descriptor.minimalU = rating.volts * .75
+            if (retired(rating.id)) Eln.sharedItem.addWithoutRegistry(rating.id, descriptor)
+            else Eln.sharedItem.addElement(rating.id, descriptor)
+        }
     }
 }

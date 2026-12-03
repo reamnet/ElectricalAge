@@ -299,6 +299,13 @@ public final class JeiPages {
         }
         for (String p : new String[]{"lead_fuse_for_medium_voltage_cables", "lead_fuse_for_high_voltage_cables", "lead_fuse_for_very_high_voltage_cables",
             "50v_turbine", "200v_turbine", "experimental_wall_outlet", "ferrite_ingot", "cinnabar_ore", "cinnabar_dust", "mercury",
+            "suspended_factory_fluorescent_light", "deep_baffle_recessed_light", "surface_linear_led_strip",
+            "armored_oval_bulkhead_light", "industrial_yard_area_light", "mini_eyeball_dot_spotlight",
+            "mini_deep_baffle_dot_light", "offset_twin_arm_parking_lot_light", "multicolor_party_wash_light",
+            "69_kv_to_12_5_kv_substation_transformer", "230_kv_to_69_kv_substation_transformer", "69_kv_three_phase_substation_disconnect",
+            "230_kv_three_phase_substation_disconnect", "fused_underground_120_240v_service_pedestal", "12_5kv_single_phase_fused_underground_feeder",
+            "variable_frequency_motor_drive", "underground_service_entrance_riser", "120_240v_underground_service_handhole",
+            "240v_led_light_bulb", "240v_incandescent_light_bulb", "240v_fluorescent_light_bulb",
             // the old six-node power cables: nothing makes or takes them, cable is laid from kits (AdventurAgent, the
             // handbook play-through: "Low Voltage Cable" was a dead end in JEI)
             "low_voltage_cable", "medium_voltage_cable", "high_voltage_cable", "very_high_voltage_cable", "1kv_cable"}) {

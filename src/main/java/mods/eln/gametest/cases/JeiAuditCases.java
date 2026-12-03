@@ -52,7 +52,57 @@ public final class JeiAuditCases {
     record Way(String source, List<Set<Item>> slots, Set<Item> out) {
     }
 
+    record RetiredItem(String path, int descriptorId, mods.eln.node.DescriptorRegistry<?> registry) {}
+
     public static void addTo(List<TestCase> cases) {
+        cases.add(new TestCase() {
+            public String id() { return "gameplay_v4_retired_items_preserve_identity_without_recipe_or_listing"; }
+            public int ticks() { return 1; }
+            public void build(TestContext ctx) {}
+
+            public void measure(TestContext ctx) {
+                var retired = List.of(
+                    new RetiredItem("experimental_wall_outlet", 7968, Eln.transparentNodeItem),
+                    new RetiredItem("deep_baffle_recessed_light", 4140, Eln.sixNodeItem),
+                    new RetiredItem("suspended_factory_fluorescent_light", 4125, Eln.sixNodeItem),
+                    new RetiredItem("surface_linear_led_strip", 4357, Eln.sixNodeItem),
+                    new RetiredItem("armored_oval_bulkhead_light", 4365, Eln.sixNodeItem),
+                    new RetiredItem("mini_deep_baffle_dot_light", 4385, Eln.sixNodeItem),
+                    new RetiredItem("mini_eyeball_dot_spotlight", 4384, Eln.sixNodeItem),
+                    new RetiredItem("industrial_yard_area_light", 4368, Eln.sixNodeItem),
+                    new RetiredItem("offset_twin_arm_parking_lot_light", 4395, Eln.sixNodeItem),
+                    new RetiredItem("multicolor_party_wash_light", 4403, Eln.sixNodeItem),
+                    new RetiredItem("69_kv_to_12_5_kv_substation_transformer", 8016, Eln.transparentNodeItem),
+                    new RetiredItem("230_kv_to_69_kv_substation_transformer", 8017, Eln.transparentNodeItem),
+                    new RetiredItem("69_kv_three_phase_substation_disconnect", 8018, Eln.transparentNodeItem),
+                    new RetiredItem("230_kv_three_phase_substation_disconnect", 8019, Eln.transparentNodeItem),
+                    new RetiredItem("variable_frequency_motor_drive", 8069, Eln.transparentNodeItem),
+                    new RetiredItem("12_5kv_single_phase_fused_underground_feeder", 8033, Eln.transparentNodeItem),
+                    new RetiredItem("fused_underground_120_240v_service_pedestal", 8032, Eln.transparentNodeItem),
+                    new RetiredItem("underground_service_entrance_riser", 8129, Eln.transparentNodeItem),
+                    new RetiredItem("120_240v_underground_service_handhole", 8130, Eln.transparentNodeItem),
+                    new RetiredItem("240v_incandescent_light_bulb", 306, Eln.sharedItem),
+                    new RetiredItem("240v_fluorescent_light_bulb", 312, Eln.sharedItem),
+                    new RetiredItem("240v_led_light_bulb", 303, Eln.sharedItem)
+                );
+                var ways = ways(ctx);
+                var hidden = mods.eln.compat.JeiPages.hidden();
+                net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(ctx.level().enabledFeatures(), true, ctx.level().registryAccess());
+                var listed = net.minecraft.world.item.CreativeModeTabs.searchTab().getDisplayItems();
+                for (var entry : retired) {
+                    var registered = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", entry.path()));
+                    var descriptor = entry.registry().getDescriptor(entry.descriptorId());
+                    ctx.check(entry.path() + " keeps its original nonempty item and descriptor",
+                        descriptor != null && entry.registry().getDescriptor(new ItemStack(registered)) == descriptor, entry.path());
+                    ctx.check(entry.path() + " is absent from both creative search and JEI",
+                        listed.stream().noneMatch(stack -> stack.is(registered)) && hidden.contains(registered), entry.path());
+                    var references = ways.stream().filter(way -> way.out().contains(registered) ||
+                        way.slots().stream().anyMatch(slot -> slot.contains(registered))).map(Way::source).toList();
+                    ctx.check(entry.path() + " has no recipe output or dependency", references.isEmpty(), references.toString());
+                }
+            }
+        });
+
         cases.add(new TestCase() {
             public String id() { return "forkpatch_dust_and_ntc_acquisition"; }
             public void build(TestContext ctx) {}
@@ -86,7 +136,7 @@ public final class JeiAuditCases {
                 List<Way> ways = ways(ctx);
                 Set<Item> hidden = mods.eln.compat.JeiPages.hidden();
                 // The fork retains two legacy heat turbines. Upstream adds a hidden six-node 1 kV descriptor.
-                int expectHidden = 17 + (net.neoforged.fml.ModList.get().isLoaded("stasisdelvers") ? 0 : 1);
+                int expectHidden = 39 + (net.neoforged.fml.ModList.get().isLoaded("stasisdelvers") ? 0 : 1);
                 ctx.check("the hidden items are all found", hidden.size() == expectHidden, hidden.size() + " items");
                 ctx.check("the 1 kV descriptor is hidden while its kit is available",
                     hidden.stream().anyMatch(item -> itemName(item).equals("1kv_cable")), "missing eln:1kv_cable");

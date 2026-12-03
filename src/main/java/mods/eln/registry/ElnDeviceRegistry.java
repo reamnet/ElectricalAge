@@ -79,7 +79,7 @@ public final class ElnDeviceRegistry {
             new mods.eln.transparentnode.electricalmachine.OldArcFurnaceDescriptor());
         mods.eln.sixnode.electricalcable.UtilityCables.register();
         transparentNodeItem.addDescriptor(7875,new mods.eln.utility.GridSourceTransformerDescriptor());
-        for(var k:mods.eln.utility.SubstationKind.values())transparentNodeItem.addDescriptor(k.getId(),new mods.eln.utility.SubstationDescriptor(k));
+        for(var k:mods.eln.utility.SubstationKind.values())transparentNodeItem.addWithoutRegistry(k.getId(),new mods.eln.utility.SubstationDescriptor(k));
         for(var t:mods.eln.transparentnode.kitchen.KitchenType.values())transparentNodeItem.addDescriptor(7936+t.getSubId(),new mods.eln.transparentnode.kitchen.KitchenDescriptor(t));
         for(var k:mods.eln.transparentnode.laundry.MatterMachineKind.values())transparentNodeItem.addDescriptor(8000+k.getSubId(),new mods.eln.transparentnode.laundry.MatterMachineDescriptor(k));
         for(var type:mods.eln.transparentnode.fan.FanType.values())transparentNodeItem.addDescriptor(7964+type.ordinal(),new mods.eln.transparentnode.fan.FanDescriptor(type));
@@ -158,10 +158,10 @@ public final class ElnDeviceRegistry {
         transparentNodeItem.addDescriptor(51+(124<<6),new mods.eln.utility.HouseServiceDescriptor(true,false,false));
         transparentNodeItem.addDescriptor(56+(124<<6),new mods.eln.utility.HouseServiceDescriptor(false,true,false));
         transparentNodeItem.addDescriptor(0+(127<<6),new mods.eln.utility.HouseServiceDescriptor(true,false,true));
-        transparentNodeItem.addDescriptor(1+(127<<6),new mods.eln.utility.HouseServiceDescriptor(false,false,false));
-        transparentNodeItem.addDescriptor(2+(127<<6),new mods.eln.utility.UndergroundHandholeDescriptor());
+        transparentNodeItem.addWithoutRegistry(1+(127<<6),new mods.eln.utility.HouseServiceDescriptor(false,false,false));
+        transparentNodeItem.addWithoutRegistry(2+(127<<6),new mods.eln.utility.UndergroundHandholeDescriptor());
         transparentNodeItem.addDescriptor(4+(126<<6),new mods.eln.transparentnode.industrial.PadTransformerDescriptor());
-        transparentNodeItem.addDescriptor(mods.eln.transparentnode.industrial.MotorDriveDescriptor.ID,new mods.eln.transparentnode.industrial.MotorDriveDescriptor());
+        transparentNodeItem.addWithoutRegistry(mods.eln.transparentnode.industrial.MotorDriveDescriptor.ID,new mods.eln.transparentnode.industrial.MotorDriveDescriptor());
         transparentNodeItem.addDescriptor(mods.eln.transparentnode.industrial.ScadaDescriptor.ID,new mods.eln.transparentnode.industrial.ScadaDescriptor());
         transparentNodeItem.addDescriptor(mods.eln.transparentnode.industrial.SurgeArresterDescriptor.ID,new mods.eln.transparentnode.industrial.SurgeArresterDescriptor());
         mods.eln.transparentnode.industrial.WorkshopParts.INSTANCE.register();

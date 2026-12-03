@@ -17,7 +17,7 @@ import kotlin.math.abs
 
 /** Production adapters under the native solver, actual world placement, menu and publication. */
 object ForkPatchFinalLightingCases {
-    @JvmStatic fun cases():List<TestCase> = listOf(4416,4417,7994,7995,8006,8007).map{Festive(it)}+listOf(Flood(false),Flood(true),Work(false),Work(true),Emergency(4500),Emergency(4501),Wear(),Anchors(),CandleCarry(),Wireless())
+    @JvmStatic fun cases():List<TestCase> = listOf(4416,4417,7994,7995,8006,8007).map{Festive(it)}+listOf(Flood(false),Flood(true),Flood(true,true),Work(false),Work(true),Emergency(4500),Emergency(4501),Wear(),Anchors(),CandleCarry(),Wireless())
     private open class Base:TestCase {
         override fun id()="forkpatch_final_lighting_base"
         override fun width()=24;override fun height()=12;override fun depth()=24;override fun floorDepth()=24
@@ -53,18 +53,18 @@ object ForkPatchFinalLightingCases {
             graphics(c,e)
         }finally{Eln.simulator.removeElectricalComponent(source)}}
     }
-    private class Flood(val motor:Boolean):Base(){
+    private class Flood(val motor:Boolean,val officialBulb:Boolean=false):Base(){
         lateinit var e:FloodlightElement;lateinit var source:VoltageSource
         val volts get()=if(motor)240.0 else 120.0
-        override fun id()="forkpatch_final_lighting_flood_${if(motor)"motor"else "manual"}_paid_signals_save"
+        override fun id()="forkpatch_final_lighting_flood_${if(motor)"motor"else "manual"}${if(officialBulb)"_official_bulb"else ""}_paid_signals_save"
         override fun build(c:TestContext){
             e=place(c,if(motor)4353 else 4352) as FloodlightElement
-            repeat(2){e.inventory.setItem(it,Eln.findItemStack(if(motor)"240V LED Light Bulb"else "120V LED Light Bulb"))};e.inventory.setChanged()
+            repeat(2){e.inventory.setItem(it,Eln.findItemStack(if(officialBulb)"230V LED Bulb"else if(motor)"240V LED Light Bulb"else "120V LED Light Bulb"))};e.inventory.setChanged()
             if(!motor){e.aim(0,90.0);e.aim(1,35.0);e.aim(2,20.0)}
             source=VoltageSource("paid flood",e.electricalLoad,null).setU(volts);Eln.simulator.addElectricalComponent(source)
         }
         override fun measure(c:TestContext){try{
-            val power=if(motor)45.0 else 30.0
+            val power=if(officialBulb)2*volts*volts/(Utils.getItemObject(e.inventory.getItem(0)) as mods.eln.item.LampDescriptor).r else if(motor)45.0 else 30.0
             c.check("flood both bulbs draw source watts",abs(e.lamps.sumOf{it.p}-power)<.001&&abs(abs(source.u*source.current)-power)<.001,"${e.lamps.sumOf{it.p}}")
             c.check("flood replaceable bulbs illuminate",e.light>=14,"")
             c.check("motorized/manual control policy",e.aim(0,20.0)==!motor&&!e.aim(1,Double.NaN)&&!e.aim(2,46.0),"")

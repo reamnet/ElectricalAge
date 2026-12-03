@@ -74,7 +74,11 @@ class DecorativeLampDescriptor(val style: DecorativeLampStyle) : LampSocketDescr
     val layoutName get() = if(style.hangingWarehouse) "decorative_lamp_suspension" else if(style.aimHeadCount>0) "decorative_lamp_aim" else "decorative_lamp"
     companion object {
         @JvmStatic fun register() {
-            for(style in DecorativeLampStyle.entries) Eln.sixNodeItem.addDescriptor(style.lookup,DecorativeLampDescriptor(style))
+            for (style in DecorativeLampStyle.entries) {
+                val descriptor = DecorativeLampDescriptor(style)
+                if (style.retired) Eln.sixNodeItem.addWithoutRegistry(style.lookup, descriptor)
+                else Eln.sixNodeItem.addDescriptor(style.lookup, descriptor)
+            }
         }
     }
 }

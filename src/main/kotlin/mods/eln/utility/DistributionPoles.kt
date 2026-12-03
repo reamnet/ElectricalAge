@@ -14,7 +14,7 @@ object DistributionPoles {
         fun find(n: String)=mods.eln.datagen.ElnRecipesBase.findItemStack(n,1)
         for(kind in supported) {
             if(kind.retiredGroundCabinet || kind.light)continue // Legacy fixtures have no new construction recipes.
-            if(kind.buriedSecondary) { shapeless(find(kind.title),arrayOf(find(DistributionKind.TRANSFORMER_SINGLE.title),find("Underground Service Entrance Riser"),find("Iron Plate")));continue }
+            if(kind.buriedSecondary) { shapeless(find(kind.title),arrayOf(find(DistributionKind.TRANSFORMER_SINGLE.title),find("Iron Plate"),find("Iron Plate"),find("Copper Cable"),find("Copper Cable"),Items.IRON_INGOT,Items.IRON_INGOT));continue }
             if(kind.underground) {
                 val base=if(kind.pedestal)"120/240V Service Weatherhead" else DistributionKind.CUTOUT_SINGLE.title
                 // The destination callback is shapeless; preserve the source shaped bill of materials.

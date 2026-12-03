@@ -39,7 +39,7 @@ enum class DistributionKind(val title: String,val phases: Int=3,val transformer:
     val singlePrimaryRiser get()=this==FEEDER_SINGLE || this==FEEDER_LIGHT_SINGLE
     val primaryRiser get()=singlePrimaryRiser || this==FEEDER_THREE
     val buriedSecondary get()=this==UNDERGROUND_SECONDARY_TRANSFORMER_SINGLE
-    val retiredGroundCabinet get()=this==UNDERGROUND_THREE || this==UNDERGROUND_LIGHT_THREE
+    val retiredGroundCabinet get()=this==SERVICE_PEDESTAL || this==UNDERGROUND_SINGLE || this==UNDERGROUND_THREE || this==UNDERGROUND_LIGHT_THREE
     val twinLight get()=this==TWIN_SECONDARY_LIGHT
     val dualLampVoltage get()=twinLight || this==FEEDER_LIGHT_SINGLE
     val lampWatts get()=if(twinLight)120.0 else 70.0

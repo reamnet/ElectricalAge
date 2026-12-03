@@ -33,6 +33,10 @@ object ForkPatchDecorativeRecipeCases {
             }
             val wrongRating=craft(CraftingInput.of(2,1,listOf(Eln.findItemStack("48V LED Bulb",1),string)))
             c.check("String Lights bootstrap requires the source rated120VLED",!same(wrongRating,Eln.findItemStack("String Lights",1)),wrongRating.toString())
+            val retired = setOf("Deep Baffle Recessed Light", "Suspended Factory Fluorescent Light",
+                "Surface Linear LED Strip", "Armored Oval Bulkhead Light", "Mini Deep Baffle Dot Light",
+                "Mini Eyeball Dot Spotlight", "Industrial Yard Area Light", "Offset Twin Arm Parking Lot Light",
+                "Multicolor Party Wash Light")
             for(s in source) {
                 val expected=Eln.findItemStack(s.name,s.count)
                 val rows=s.rows
@@ -41,6 +45,11 @@ object ForkPatchDecorativeRecipeCases {
                     else rows.flatMap { row->row.map { s.ingredients[it]?.copy()?:ItemStack.EMPTY } }
                 val grid=CraftingInput.of(width,height,cells)
                 val result=craft(grid)
+                if (s.name in retired) {
+                    c.check("retired fixture cannot be made from its original ingredients: ${s.name}",
+                        !expected.isEmpty && !same(result,expected),result.toString())
+                    continue
+                }
                 c.check("decorative source exact shape, materials and yield: ${s.name}",same(result,expected) && result.count==s.count,result.toString())
                 // Every source ingredient is paid: deleting any occupied cell cannot yield this fixture.
                 for(i in cells.indices.filter { !cells[it].isEmpty }) {
@@ -156,7 +165,7 @@ object ForkPatchDecorativeRecipeCases {
         Source("Deck Post Cap Light",1,listOf(" D ","DLD"," P "),mapOf('D' to ItemStack(Items.OAK_SLAB),'L' to Eln.findItemStack("Basic Lamp Holder",1),'P' to Eln.findItemStack("Iron Plate",1))),
         Source("Deck Step Riser Light",1,listOf(" D ","DLD"," P "),mapOf('D' to ItemStack(Items.SPRUCE_SLAB),'L' to Eln.findItemStack("Flat Lamp Socket",1),'P' to Eln.findItemStack("Iron Plate",1))),
         Source("Tropical Patio Ceiling Fan",1,listOf(" D ","DLD"," P "),mapOf('D' to ItemStack(Items.JUNGLE_PLANKS),'L' to Eln.findItemStack("Classic Four Blade Ceiling Fan",1),'P' to Eln.findItemStack("Iron Plate",1))),
-        Source("Adjustable Suspended Warehouse Light",1,listOf("CCC","PFP"," C "),mapOf('C' to ItemStack(Items.IRON_CHAIN),'P' to Eln.findItemStack("Iron Plate",1),'F' to Eln.findItemStack("Suspended Factory Fluorescent Light",1))),
+        Source("Adjustable Suspended Warehouse Light",1,listOf("CCC","PFP"," C "),mapOf('C' to ItemStack(Items.IRON_CHAIN),'P' to Eln.findItemStack("Iron Plate",1),'F' to Eln.findItemStack("Thin Fluorescent Shop Light",1))),
         Source("Nautical Pier Bollard Light",1,listOf(" D ","GLG"," P "),mapOf('D' to ItemStack(Items.DYE.white()),'G' to ItemStack(Blocks.GLASS_PANE),'L' to Eln.findItemStack("Basic Lamp Holder",1),'P' to ItemStack(Blocks.IRON_BLOCK))),
         Source("Marine Pier Bulkhead Light",1,listOf(" D ","GLG"," P "),mapOf('D' to ItemStack(Items.DYE.orange()),'G' to ItemStack(Blocks.GLASS_PANE),'L' to Eln.findItemStack("Basic Lamp Holder",1),'P' to ItemStack(Blocks.IRON_BLOCK))),
         Source("Harbor Gooseneck Pier Light",1,listOf(" D ","GLG"," P "),mapOf('D' to ItemStack(Items.DYE.magenta()),'G' to ItemStack(Blocks.GLASS_PANE),'L' to Eln.findItemStack("Basic Lamp Holder",1),'P' to ItemStack(Blocks.IRON_BLOCK))),

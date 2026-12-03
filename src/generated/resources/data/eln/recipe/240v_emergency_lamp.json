@@ -13,7 +13,7 @@
       ]
     },
     "g": "minecraft:glass_pane",
-    "l": "eln:240v_led_light_bulb"
+    "l": "eln:200v_led_bulb"
   },
   "pattern": [
     "cbc",

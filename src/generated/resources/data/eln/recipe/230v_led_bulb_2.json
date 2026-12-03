@@ -1,10 +1,7 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "F": "#eln:ingots/tungsten",
-    "G": "minecraft:glass_pane",
-    "P": "eln:iron_plate",
-    "S": {
+    "C": {
       "neoforge:ingredient_type": "neoforge:compound",
       "children": [
         {
@@ -13,15 +10,18 @@
         },
         "eln:medium_voltage_cable"
       ]
-    }
+    },
+    "G": "minecraft:glass_pane",
+    "P": "eln:iron_plate",
+    "S": "eln:silicon_ingot"
   },
   "pattern": [
-    " G ",
-    "GFG",
-    "PSP"
+    "GGG",
+    "SSS",
+    "PCP"
   ],
   "result": {
-    "count": 4,
-    "id": "eln:240v_incandescent_light_bulb"
+    "count": 2,
+    "id": "eln:200v_led_bulb"
   }
 }

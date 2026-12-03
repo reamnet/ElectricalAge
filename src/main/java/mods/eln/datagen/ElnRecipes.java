@@ -129,7 +129,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         // Native200V generator is the existing engine assembly; the fixture regulates to its bulbs' source voltage.
         addRecipe(findItemStack("Gasoline Construction Work Light"),"L L"," G ","IPI",'L',findItemStack("Warehouse Wall Floodlight"),'G',findItemStack("230V Fuel Generator"),'I',Items.IRON_INGOT,'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("120V Emergency Lamp"),"cbc"," l "," g ",'c',lightingWire(1),'b',findItemStack("Portable Battery Pack"),'l',findItemStack("120V LED Light Bulb"),'g',Items.GLASS_PANE);
-        addRecipe(findItemStack("240V Emergency Lamp"),"cbc"," l "," g ",'c',lightingWire(2),'b',findItemStack("Portable Battery Pack"),'l',findItemStack("240V LED Light Bulb"),'g',Items.GLASS_PANE);
+        addRecipe(findItemStack("240V Emergency Lamp"),"cbc"," l "," g ",'c',lightingWire(2),'b',findItemStack("Portable Battery Pack"),'l',findItemStack("230V LED Bulb"),'g',Items.GLASS_PANE);
     }
 
 
@@ -270,7 +270,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         for(String metal:new String[]{"Steel","Aluminum","Aluminium"})
             addRecipe(findItemStack("Grid DC-DC Converter"),"i i","mtm","imi",'i',"ingot"+metal,'t',findItemStack("Winding DC-DC Converter"),'m',findItemStack("Advanced Machine Block"));
         for(var r:mods.eln.sixnode.lampsocket.RatedLampBulbs.INSTANCE.getRatings()) {
-            if(r.getId()==302||r.getId()==303)continue;
+            if (r.getId() == 302 || mods.eln.sixnode.lampsocket.RatedLampBulbs.retired(r.getId())) continue;
             var wire = r.getVolts() == 12 ? findItemStack("Copper Cable") : lightingWire(r.getVolts() == 120 ? 1 : 2);
             String title=r.getTitle();
             if(title.contains("Halogen"))addRecipe(findItemStack(title,2),"GGG","CTC","GGG",'G',Blocks.GLASS_PANE,'C',wire,'T',dictTungstenIngot);
@@ -314,17 +314,9 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Industrial Five Block Fan"),"PMP","MCM","PMP",'P',findItemStack("Iron Plate"),'M',findItemStack("Electrical Motor"),'C',findItemStack("Copper Cable"));
         for(var t:mods.eln.transparentnode.fan.FanType.values())if(!t.getIndustrial())
             addRecipe(findItemStack(t.getTitle()),"PPP","MCM","PRP",'P',t==mods.eln.transparentnode.fan.FanType.SHOP?Items.IRON_INGOT:t==mods.eln.transparentnode.fan.FanType.COMPACT?findItemStack("Rubber"):findItemStack("Iron Plate"),'M',findItemStack("Electrical Motor"),'C',findItemStack("Copper Cable"),'R',Items.REDSTONE);
-        for(var k:mods.eln.utility.SubstationKind.values()) {
-            var pole=findItemStack(k.getInputVolts()>100000?"230 kV Steel Transmission Tower":"69 kV Steel Transmission Pole");
-            if(k.getTransformer())addRecipe(findItemStack(k.getTitle()),"III","CTC","PBP",'I',Blocks.IRON_BLOCK,'C',findItemStack("Copper Cable"),'T',findItemStack("Grid DC-DC Converter"),'P',findItemStack("Iron Plate"),'B',pole);
-            else addRecipe(findItemStack(k.getTitle()),"CCC","IBI","PPP",'C',findItemStack("Copper Cable"),'I',Blocks.IRON_BARS,'B',pole,'P',findItemStack("Iron Plate"));
-        }
-
-        // Original LED patterns still produce legacy bulbs. Distinct paid patterns add both source ratings.
+        // The 120 V circuit retains its dedicated bulb.
         addRecipe(findItemStack("120V LED Light Bulb",2),"GGG","SSS","PCP",
             'G',Blocks.GLASS_PANE,'S',findItemStack("Silicon Ingot"),'P',findItemStack("Iron Plate"),'C',lightingWire(1));
-        addRecipe(findItemStack("240V LED Light Bulb",2),"GGG","SSS","PCP",
-            'G',Blocks.GLASS_PANE,'S',findItemStack("Silicon Ingot"),'P',findItemStack("Iron Plate"),'C',lightingWire(2));
         // Source materialString is vanilla string; retain the two-fixture bootstrap yield.
         addShapelessRecipe(findItemStack("String Lights",2),findItemStack("120V LED Light Bulb"),Items.STRING);
         // Exact pinned ForkPatch b7444a7 source fixture recipes; native socket names are stable aliases.
@@ -337,7 +329,6 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Porch Lantern Sconce",1)," I ","GLG"," P ",'I',Items.IRON_INGOT,'G',Blocks.GLASS_PANE,'L',findItemStack("Lamp Socket A"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Basic Lamp Holder",2)," C "," P ",'C',Items.COPPER_INGOT,'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Thin Fluorescent Shop Light",1),"PPP","LLL",'P',findItemStack("Iron Plate"),'L',findItemStack("Flat Lamp Socket"));
-        addRecipe(findItemStack("Suspended Factory Fluorescent Light",1),"C C","PPP","LLL",'C',Items.IRON_CHAIN,'P',findItemStack("Iron Plate"),'L',findItemStack("Thin Fluorescent Shop Light"));
         addRecipe(findItemStack("Outdoor Motion Floodlight",1),"L L"," S "," P ",'L',findItemStack("Lamp Socket B Projector"),'S',findItemStack("Electrical Entity Sensor"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Candle Arm Foyer Chandelier",1)," C ","GLG","LLL",'C',Items.IRON_CHAIN,'G',Items.GOLD_INGOT,'L',findItemStack("Lamp Socket A"));
         addRecipe(findItemStack("Crystal Tier Foyer Chandelier",1)," C ","GLG","GGG",'C',Items.IRON_CHAIN,'G',Blocks.GLASS_PANE,'L',findItemStack("Candle Arm Foyer Chandelier"));
@@ -352,7 +343,6 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Ceramic Drum Table Lamp",1),"WWW"," L "," B ",'W',wool(0),'L',findItemStack("Basic Lamp Holder"),'B',Blocks.TERRACOTTA);
         addRecipe(findItemStack("Green Banker Table Lamp",1),"GGG"," L "," P ",'G',vanilla("green_stained_glass"),'L',findItemStack("Basic Lamp Holder"),'P',Items.COPPER_INGOT);
         addRecipe(findItemStack("Articulated Task Table Lamp",1)," IL"," I "," P ",'I',Items.IRON_INGOT,'L',findItemStack("Lamp Socket B Projector"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Deep Baffle Recessed Light",2)," I ","BLB",'I',findItemStack("Iron Plate"),'B',Items.DYE.black(),'L',findItemStack("Flat Lamp Socket"));
         addRecipe(findItemStack("Trimless Recessed Downlight",2)," W ","GLG",'W',Items.DYE.white(),'G',Blocks.GLASS_PANE,'L',findItemStack("Flat Lamp Socket"));
         addRecipe(findItemStack("Adjustable Gimbal Recessed Light",2)," I ","ILI",'I',Items.IRON_INGOT,'L',findItemStack("Lamp Socket B Projector"));
         addRecipe(findItemStack("Garden Bollard Light",1)," G ","ILI"," P ",'G',Blocks.GLASS,'I',Items.IRON_INGOT,'L',findItemStack("Basic Lamp Holder"),'P',findItemStack("Iron Plate"));
@@ -363,7 +353,6 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Under Cabinet LED Strip",1)," D ","DLD"," P ",'D',Items.IRON_NUGGET,'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Recessed LED Channel",1)," D ","DLD"," P ",'D',Items.QUARTZ,'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Indirect Cove LED Strip",1)," D ","DLD"," P ",'D',Items.DYE.white(),'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Surface Linear LED Strip",1)," D ","DLD"," P ",'D',Items.IRON_INGOT,'L',findItemStack("Thin Fluorescent Shop Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Flexible Neon LED Strip",1)," D ","DLD"," P ",'D',Items.SLIME_BALL,'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Grand Halo Ring Chandelier",1)," D ","DLD"," P ",'D',Items.GOLD_INGOT,'L',findItemStack("Modern Sputnik Foyer Chandelier"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Grand Crystal Cascade Chandelier",1)," D ","DLD"," P ",'D',Items.DIAMOND,'L',findItemStack("Crystal Tier Foyer Chandelier"),'P',findItemStack("Iron Plate"));
@@ -371,10 +360,8 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Spiral Rain Chandelier",1)," D ","DLD"," P ",'D',Items.IRON_CHAIN,'L',findItemStack("Crystal Tier Foyer Chandelier"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Grand Empire Chandelier",1)," D ","DLD"," P ",'D',Items.GOLD_INGOT,'L',findItemStack("Candle Arm Foyer Chandelier"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Heavy Duty Stadium Wall Floodlight",1)," D ","DLD"," P ",'D',Items.IRON_BLOCK,'L',findItemStack("Warehouse Wall Floodlight"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Armored Oval Bulkhead Light",1)," D ","DLD"," P ",'D',Items.IRON_BARS,'L',findItemStack("Robust Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Industrial Wall Pack Light",1)," D ","DLD"," P ",'D',Items.IRON_INGOT,'L',findItemStack("Warehouse Wall Floodlight"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Rugged Outdoor Canopy Light",1)," D ","DLD"," P ",'D',Items.IRON_BLOCK,'L',findItemStack("Robust Lamp Socket"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Industrial Yard Area Light",1)," D ","DLD"," P ",'D',Items.IRON_INGOT,'L',findItemStack("Gooseneck Barn Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Offshore Caged Wellglass Light",1)," D ","DLD"," P ",'D',Items.DYE.yellow(),'L',findItemStack("Robust Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Offshore Sealed Linear Light",1)," D ","DLD"," P ",'D',Items.DYE.yellow(),'L',findItemStack("Thin Fluorescent Shop Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Offshore Platform Floodlight",1)," D ","DLD"," P ",'D',Items.DYE.yellow(),'L',findItemStack("Warehouse Wall Floodlight"),'P',findItemStack("Iron Plate"));
@@ -390,8 +377,6 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Jack O Lantern Table Lamp",1)," D ","DLD"," P ",'D',Items.CARVED_PUMPKIN,'L',findItemStack("Basic Lamp Holder"),'P',findItemStack("Iron Plate"));
         addShapelessRecipe(findItemStack("Mini Pinhole Dot Light",1),findItemStack("Mini Dot Spotlight"),findItemStack("Iron Plate"),Items.IRON_NUGGET);
         addShapelessRecipe(findItemStack("Mini Bezel Dot Spotlight",1),findItemStack("Mini Dot Spotlight"),findItemStack("Iron Plate"),Items.GOLD_NUGGET);
-        addShapelessRecipe(findItemStack("Mini Eyeball Dot Spotlight",1),findItemStack("Mini Dot Spotlight"),findItemStack("Iron Plate"),Blocks.LEVER);
-        addShapelessRecipe(findItemStack("Mini Deep Baffle Dot Light",1),findItemStack("Mini Dot Spotlight"),findItemStack("Iron Plate"),Items.DYE.black());
         addShapelessRecipe(findItemStack("Mini Twin Dot Light",1),findItemStack("Mini Dot Spotlight"),findItemStack("Iron Plate"),Blocks.GLASS_PANE);
         addRecipe(findItemStack("Twin Adjustable Eave Floodlight",1),"L L"," P ",'L',findItemStack("Mini Bezel Dot Spotlight"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Classic Four Blade Ceiling Fan",1)," M ","PLP"," P ",'M',findItemStack("Electrical Motor"),'P',Blocks.OAK_PLANKS,'L',findItemStack("Basic Lamp Holder"));
@@ -401,7 +386,6 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Large Area Floodlight",1)," D ","DLD"," P ",'D',Items.DIAMOND,'L',findItemStack("Warehouse Wall Floodlight"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Quad Head Parking Lot Light",1)," D ","DLD"," P ",'D',Items.IRON_BLOCK,'L',findItemStack("Twin Parking Lot Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Round Canopy Parking Lot Light",1)," D ","DLD"," P ",'D',Items.QUARTZ,'L',findItemStack("Twin Parking Lot Light"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Offset Twin Arm Parking Lot Light",1)," D ","DLD"," P ",'D',Items.COPPER_INGOT,'L',findItemStack("Twin Parking Lot Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Round Niche Pool Light",1)," D ","DLD"," P ",'D',Items.PRISMARINE_CRYSTALS,'L',findItemStack("Robust Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Linear Pool Wall Light",1)," D ","DLD"," P ",'D',Items.PRISMARINE_CRYSTALS,'L',findItemStack("Thin Fluorescent Shop Light"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Square Recessed Pool Light",1)," D ","DLD"," P ",'D',Items.PRISMARINE_CRYSTALS,'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
@@ -409,13 +393,12 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Pool Step Marker Light",1)," D ","DLD"," P ",'D',Items.PRISMARINE_CRYSTALS,'L',findItemStack("Mini Dot Spotlight"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Patio Festoon Party Lights",1)," D ","DLD"," P ",'D',Items.DYE.orange(),'L',findItemStack("String Lights"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Electric Poolside Tiki Light",1)," D ","DLD"," P ",'D',Items.BAMBOO,'L',findItemStack("Traditional Lantern Post Light"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Multicolor Party Wash Light",1)," D ","DLD"," P ",'D',Items.DYE.magenta(),'L',findItemStack("Warehouse Wall Floodlight"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Poolside Globe String Lights",1)," D ","DLD"," P ",'D',Items.GLASS_BOTTLE,'L',findItemStack("String Lights"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Poolside Party Lantern",1)," D ","DLD"," P ",'D',Items.DYE.lightBlue(),'L',findItemStack("Porch Lantern Sconce"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Deck Post Cap Light",1)," D ","DLD"," P ",'D',Items.OAK_SLAB,'L',findItemStack("Basic Lamp Holder"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Deck Step Riser Light",1)," D ","DLD"," P ",'D',Items.SPRUCE_SLAB,'L',findItemStack("Flat Lamp Socket"),'P',findItemStack("Iron Plate"));
         addRecipe(findItemStack("Tropical Patio Ceiling Fan",1)," D ","DLD"," P ",'D',Items.JUNGLE_PLANKS,'L',findItemStack("Classic Four Blade Ceiling Fan"),'P',findItemStack("Iron Plate"));
-        addRecipe(findItemStack("Adjustable Suspended Warehouse Light",1),"CCC","PFP"," C ",'C',Items.IRON_CHAIN,'P',findItemStack("Iron Plate"),'F',findItemStack("Suspended Factory Fluorescent Light"));
+        addRecipe(findItemStack("Adjustable Suspended Warehouse Light",1),"CCC","PFP"," C ",'C',Items.IRON_CHAIN,'P',findItemStack("Iron Plate"),'F',findItemStack("Thin Fluorescent Shop Light"));
         addRecipe(findItemStack("Nautical Pier Bollard Light",1)," D ","GLG"," P ",'D',Items.DYE.white(),'G',Blocks.GLASS_PANE,'L',findItemStack("Basic Lamp Holder"),'P',Blocks.IRON_BLOCK);
         addRecipe(findItemStack("Marine Pier Bulkhead Light",1)," D ","GLG"," P ",'D',Items.DYE.orange(),'G',Blocks.GLASS_PANE,'L',findItemStack("Basic Lamp Holder"),'P',Blocks.IRON_BLOCK);
         addRecipe(findItemStack("Harbor Gooseneck Pier Light",1)," D ","GLG"," P ",'D',Items.DYE.magenta(),'G',Blocks.GLASS_PANE,'L',findItemStack("Basic Lamp Holder"),'P',Blocks.IRON_BLOCK);
@@ -1573,12 +1556,9 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Analog Glass Service Meter")," G ","CMC"," P ",'G',Items.GLASS,'C',findItemStack("Copper Cable"),'M',findItemStack("Electrical Motor"),'P',findItemStack("Iron Plate"));
         addShapelessRecipe(findItemStack("Smart Digital Service Meter"),findItemStack("Analog Glass Service Meter"),Items.COMPARATOR,Items.REDSTONE);
         addRecipe(findItemStack("Wide Underground Meter Socket"),"PPP","MCC","P P",'P',findItemStack("Iron Plate"),'M',findItemStack("North American Meter Base"),'C',findItemStack("Copper Cable"));
-        addRecipe(findItemStack("Underground Service Entrance Riser")," P "," C ","ICI",'P',findItemStack("Iron Plate"),'I',Items.IRON_INGOT,'C',findItemStack("Copper Cable"));
-        addRecipe(findItemStack("120/240V Underground Service Handhole"),"IPI","CBC","III",'I',Items.STONE_BRICKS,'P',findItemStack("Iron Plate"),'C',findItemStack("Copper Cable"),'B',Items.IRON_BARS);
         addRecipe(findItemStack("Red Handle Service Disconnect"),"PPP","CLC","PPP",'P',findItemStack("Iron Plate"),'C',findItemStack("Copper Cable"),'L',Items.LEVER);
         addRecipe(findItemStack("Pad Mounted Neighbourhood Transformer"),"IPI","WCW","IMI",'I',findItemStack("Iron Plate"),'P',Items.REDSTONE,'W',findItemStack("Copper Cable"),'C',Items.IRON_BLOCK,'M',findItemStack("Machine Block"));
         for(int i=0;i<5;i++)addRecipe(findItemStack(mods.eln.utility.PoleHardware.INSTANCE.getTransformerNames().get(i)),"ICI","CTC","ICI",'I',findItemStack("Iron Plate"),'C',findItemStack("Copper Cable"),'T',findItemStack(i==0?"Mains Step-down Unit":mods.eln.utility.PoleHardware.INSTANCE.getTransformerNames().get(i-1)));
-        addRecipe(findItemStack("Variable Frequency Motor Drive"),"IPI","WCW","IMI",'I',findItemStack("Iron Plate"),'P',Items.REDSTONE,'W',findItemStack("Copper Cable"),'C',Items.REDSTONE_BLOCK,'M',findItemStack("Machine Block"));
         addRecipe(findItemStack("Grid Control Console"),"IPI","WCW","IMI",'I',findItemStack("Iron Plate"),'P',Items.REDSTONE,'W',findItemStack("Copper Cable"),'C',Items.COMPARATOR,'M',findItemStack("Machine Block"));
         addRecipe(findItemStack("Pole Surge Arrester"),"IPI","WCW","IMI",'I',findItemStack("Iron Plate"),'P',Items.REDSTONE,'W',findItemStack("Copper Cable"),'C',Items.LIGHTNING_ROD.weathering().unaffected(),'M',findItemStack("Machine Block"));
         addRecipe(findItemStack("Electric Forklift"),"FFF","CMC","III",'F',findItemStack("Welded Machine Frame"),'C',findItemStack("Copper Cable"),'M',findItemStack("Electrical Motor"),'I',Items.IRON_BLOCK);
@@ -2062,6 +2042,10 @@ public final class ElnRecipes extends ElnRecipesBase {
             'S', findItemStack("Silicon Ingot"),
             'A', "itemRubber",
             'C', findItemStack("Copper Cable"));
+
+        // Accept a paid cable kit for the same workshop bulb while retaining the stock recipe ID.
+        addRecipe(findItemStack("230V LED Bulb",2),"GGG","SSS","PCP",
+            'G',Blocks.GLASS_PANE,'S',findItemStack("Silicon Ingot"),'P',findItemStack("Iron Plate"),'C',lightingWire(2));
 
     }
 

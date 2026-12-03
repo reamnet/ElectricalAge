@@ -227,6 +227,12 @@ enum class DecorativeLampStyle(val sourceOrdinal: Int, val model: String, val it
     SIDEWALK_DUAL_GUMDROP(107, "dualgumdropsidewalklight",I18N.TR_NAME(I18N.Type.NONE,"Dual Gumdrop Sidewalk Light"),2,3.9,7,
         listOf(Vec3(3.50,-.63,0.0),Vec3(3.50,.63,0.0)),Vec3(-1.0,0.0,0.0));
 
+    val retired get() = when (this) {
+        FACTORY, POT_BAFFLE, STRIP_SURFACE, HEAVY_BULKHEAD, HEAVY_YARD,
+        DOT_EYEBALL, DOT_DEEP, PARKING_OFFSET, PARTY_WASH -> true
+        else -> false
+    }
+
     val lookup get() = when {
         sourceOrdinal < 30 -> 4116 + sourceOrdinal
         sourceOrdinal < 88 -> 4352 + sourceOrdinal - 30
