@@ -111,7 +111,7 @@ class DistributionPoleDescriptor(val kind: DistributionKind): GridDescriptor(kin
         if(!kind.lvOnly && !kind.underground)list.add(tr("Accepts a paid removable Pole Surge Arrester; consumed capacity stays with the kit"))
         if(kind.cutout || kind.singlePhaseTap)list.add(tr("Physical fuse cartridges protect the load terminal; open contacts isolate the circuit"))
         if(kind.transformer)list.add(tr("Install a physical transformer; one selected primary phase supplies shared 120/240 V service"))
-        if(!kind.light && !kind.underground)list.add(tr("Accepts a removable Pole Streetlight Attachment powered only by secondary service"))
+        if(!kind.light && !kind.underground && !kind.faultIndicator)list.add(tr("Accepts a removable Pole Streetlight Attachment powered only by secondary service"))
         if(kind.light) { if(kind.dualLampVoltage)list.add(tr("Street light uses the selected 120 or 240 V service; manual or dusk operation")) else list.add(tr("70 W street light uses the 120 V service rack; manual or dusk operation with adjustable aim")) }
         if(kind.singlePrimaryRiser)list.add(tr("Fused underground primary: bottom Up or left base; the service rack remains independent"))
         if(kind.underground)list.add(tr("Placed cables only; the overhead link tool cannot attach to this cabinet"))

@@ -25,6 +25,8 @@ class WarningSignDescriptor(name: String, private val sign: WarningSigns, model:
 
     override fun hasItemDraw() = true
     override fun drawItem(entity: Boolean) = plate.draw()
+    override fun getFrontFromPlace(side: Direction, player: Player): LRDU =
+        if (side.isY) super.getFrontFromPlace(side, player) else LRDU.Left
 
     override fun addInformation(stack: ItemStack?, player: Player?, lines: MutableList<String>, advanced: Boolean) {
         super.addInformation(stack, player, lines, advanced)

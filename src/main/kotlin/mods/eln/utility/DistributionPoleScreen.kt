@@ -12,7 +12,8 @@ class DistributionPoleScreen(m: ElnNodeMenu,i: Inventory,t: Component,r: Any): E
     override fun init() {
         super.init();val k=render.desc.kind
         val terminals=buildList { if(!k.lvOnly) { repeat(k.phases) { add(32+it) };if(k.phases==3)add(52);if(k.protectedLine) { repeat(k.outputPhases) { add(36+it) };if(k.phases==3 && !k.singlePhaseTap)add(53) } };add(50);addAll(40..42) }
-        if(!k.underground)button(8,30,352,{tr("Cable terminal: %1$",terminalLabel(render.display.terminal))},{render.clientSendInt(87.toByte(),terminals[(terminals.indexOf(render.display.terminal)+1)%terminals.size])})
+        if(!k.underground)button(8,30,if (k.faultIndicator) 232 else 352,{tr("Cable terminal: %1$",terminalLabel(render.display.terminal))},{render.clientSendInt(87.toByte(),terminals[(terminals.indexOf(render.display.terminal)+1)%terminals.size])})
+        if (k.faultIndicator) return
         if(k.singlePhaseTap || k.transformer && k.phases==3)button(8,56,352,{tr("Tap phase: %1$",listOf("A","B","C")[render.display.phase.coerceIn(0,2)])},{render.clientSendInt(88.toByte(),(render.display.phase+1)%3)})
         if(k.cutout || k.regulator || k.singlePhaseTap || k.transformer)repeat(k.fuseCount) { n->button(8+n*116,82,112,{tr("Fuse %1$: %2$",n+1,if(render.display.fuseBlown.getOrNull(n)==true)tr("BLOWN") else if(render.display.fuseClosed.getOrNull(n)==true)tr("CLOSED") else tr("OPEN"))},{render.clientSendInt(89.toByte(),n)},if(k.transformer && k.singlePhaseTap) { if(n==0)tr("Transformer primary fuse") else tr("Single phase tap fuse") }else tr("Physical fuse cartridge")) }
         if(k.transformer) {
@@ -51,6 +52,12 @@ class DistributionPoleScreen(m: ElnNodeMenu,i: Inventory,t: Component,r: Any): E
     private fun terminalLabel(t: Int)=when(t) { 50->tr("120/240 V service bundle");52->tr("Three-phase line");53->tr("Three-phase load");40->tr("Service L1");41->tr("Service L2");42->tr("Service 240 V");else->tr("Phase %1$ %2$",listOf("A","B","C")[((t-32)%4).coerceIn(0,2)],if(t>=36)tr("load") else tr("line")) }
     override fun extractDevice(g: GuiGraphicsExtractor,mx: Int,my: Int,dt: Float) {
         val d=render.display;val k=render.desc.kind
+        if (k.faultIndicator) {
+            label(g,8,18,if (d.faultSeen) tr("Fault passed: %1$", mods.eln.api.Meters.amps(d.faultCurrent)) else tr("Normal"))
+            for (n in d.service.indices) label(g,8,57+n*13,tr("Service %1$: %2$", n+1, mods.eln.api.Meters.volts(d.service[n])))
+            label(g,8,101,tr("Sneak-use with an empty hand to reset."))
+            return
+        }
         if(k.underground)label(g,8,30,tr("Placed cable terminals; no overhead spans"))
         val lineY=if(k.transformer || k.regulator)184 else 160
         val serviceY=if(k.transformer || k.regulator)238 else 214

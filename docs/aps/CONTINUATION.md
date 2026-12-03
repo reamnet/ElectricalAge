@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-01 checkpoint 4
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The preceding diagnostics checkpoint is `02e233c61e0571264d8f85bc14433cc90b144816`.
+- **Completed functionality.** Real NeoForge multiplayer smoke confirmed relay close and worker lock, the camera's cable overlay, the map's pole lookup, label packet and server-side label persistence, and wall instrument rendering. Adjusted scope controls, the new fault pole's menu, ATS field placement and wall sign rotation for the native desktop.
+- **Source reuse decisions.** Kept the donor's scope controls and warning sign model in the existing screens and render path. The fault pole now uses a compact native menu with its actual peak current and secondary measurements. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** The integrated checkpoint passed 31 focused JUnit tests and 87 native GameTests. The layout follow-up passed all 94 focused native GameTests. See `/tmp/eln-aps01-layout-final.log`. Native captures are in `/tmp/eln-aps01-smoke/` and the desktop joined the matching dev server over localhost.
+- **Pending functionality.** The phase implementation is present. Reopen the corrected screens and mount a fresh warning sign in the saved native world.
+- **Known failures and limits.** The first layout check still expected the inherited fault pole menu's width. The test now checks the compact menu for the new pole and the original menu for the existing variants. The native launcher needs manual Direct Connection and the desktop lacks working audio output.
+- **Uncommitted work and active processes.** The layout work and its updated test are in this checkpoint. The local test world and runtime configuration are ignored.
+- **Exact next action.** Start the loopback dedicated server with the existing local RCON configuration, launch the matching native client, and use Direct Connection to reopen the saved APS cabinets and mount a fresh warning sign. Record the results, stop the local processes and build the final development archive.
+
 ## APS-01 checkpoint 3
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The protection checkpoint is `e514e76f09b5f2fa88b8c1f50fbf6512c51c4d4d`.

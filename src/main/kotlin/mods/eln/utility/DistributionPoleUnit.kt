@@ -17,7 +17,7 @@ class DistributionPoleUnit(val kind: DistributionKind,states: MutableList<State>
     val undergroundInput=if(kind.pedestal)List(3) { NbtElectricalLoad("undergroundServiceIn$it").apply { rs=.00001 } } else emptyList()
     val serviceSplit=when { kind.pedestal->WiredServiceSplit(states,parts,undergroundInput);kind.singlePrimaryRiser->WiredServiceSplit(states,parts,services);else->null }
     var wiredSplitAllowed: ()->Boolean={true}
-    val lamp=when { kind.light->PoleLamp(services[0],parts,kind.lampWatts,kind.transformer,source240=if(kind.dualLampVoltage)services[2] else null);kind.underground->null;else->PoleLamp(services[0],parts,source240=services[2],removable=true) }
+    val lamp=when { kind.light->PoleLamp(services[0],parts,kind.lampWatts,kind.transformer,source240=if(kind.dualLampVoltage)services[2] else null);kind.underground || kind.faultIndicator->null;else->PoleLamp(services[0],parts,source240=services[2],removable=true) }
     val contacts=when {
         kind.pedestal->undergroundInput.indices.map { TransferContact(undergroundInput[it],services[it]) }
         kind.singlePhaseTap->lines.map { TransferContact(it,outs[0]) }

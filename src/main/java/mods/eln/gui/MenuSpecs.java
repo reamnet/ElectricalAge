@@ -153,7 +153,8 @@ public final class MenuSpecs {
             d->MenuSpec.SCREEN_ONLY.publishing(1).panel(248,179,0,0));
         put(mods.eln.utility.insulator.LineInsulatorDescriptor.class,d->MenuSpec.of().publishing(1).panel(244,208,8,126));
         put(mods.eln.utility.TransmissionDescriptor.class,d->MenuSpec.of().publishing(1).panel(240,230,8,148));
-        put(mods.eln.utility.DistributionPoleDescriptor.class,d->(d.getKind().getTwinLight()?MenuSpec.of(
+        put(mods.eln.utility.DistributionPoleDescriptor.class,d->d.getKind().getFaultIndicator()
+            ? MenuSpec.SCREEN_ONLY.publishing(1).panel(248, 116, 0, 0) : (d.getKind().getTwinLight()?MenuSpec.of(
             filter(0,16,332,1,stack->false,MEDIUM,tr("Recover former transformer")),
             filter(1,40,332,1,stack->false,MEDIUM,tr("Recover former fuse"))).publishing(1).panel(368,442,104,360)
             :d.getKind().getTransformer()?MenuSpec.of(
@@ -192,7 +193,7 @@ public final class MenuSpecs {
                 stack -> mods.eln.transparentnode.ups.UpsBatteryBankKt.upsBattery(stack)!=null,MEDIUM,tr("Portable battery or larger UPS cell"));
             return MenuSpec.of(cells).publishing(1).panel(320,314,80,232);
         });
-        put(mods.eln.transparentnode.standby.BackupDescriptor.class, d -> MenuSpec.SCREEN_ONLY.publishing(1).panel(320, 256, 0, 0));
+        put(mods.eln.transparentnode.standby.BackupDescriptor.class, d -> MenuSpec.SCREEN_ONLY.publishing(1).panel(320, d.getGenerator() ? 256 : 246, 0, 0));
         put(mods.eln.transparentnode.offgrid.OffGridDescriptor.class, d -> MenuSpec.SCREEN_ONLY.publishing(1).panel(320, 240, 0, 0));
         put(mods.eln.transparentnode.renewable.RenewableDescriptor.class, d -> MenuSpec.SCREEN_ONLY.publishing(1).panel(300, 238, 0, 0));
         put(mods.eln.transparentnode.autominer.AutoMinerDescriptor.class, d -> MenuSpec.of(

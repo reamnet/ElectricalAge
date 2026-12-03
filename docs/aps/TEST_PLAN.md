@@ -10,6 +10,8 @@ Checkpoint 2 passed `runClientData`, `:test --tests '*ForkPatchStandbyTest'`, an
 
 Checkpoint 3 passed `runClientData` and 87 cases through `runGameTestServer '-PelnGameTests=aps_*,forkpatch_scada*,forkpatch_wire_snips*,forkpatch_standby*,forkpatch_distribution*,grid_distribution_*'`. The instrument case recorded 42 V and −15 V on independent scope channels, a 230 V meter reading and 5.99925 A through the series shunt. Additional cases cover held-item label input and exact paper cost, native map edges, thermal load and palette readings, typed telemetry, unloaded and out-of-range lookup, and refusal of commands without an active console menu or after a protective trip.
 
+The final focused JUnit run passed 31 tests across relay curves and retries, native ATS and console control. The native smoke used a loopback RCON server and matching NeoForge dev client. F2 captures recorded the relay closing, opening under a worker lock, the grid map identifying the placed indicator pole, and the camera marking a mounted thermal conductor. The Label Gun's programmed value was read back over RCON and its applied value was present in the saved Electrical Age world data. The smoke found an Oscilloscope title overlap, an oversized inherited Fault Indicator Pole menu and a rotated warning sign. The layout follow-up corrects these and makes the ATS fields fit at 1280×760.
+
 For each implementation checkpoint, select checks for the changed behavior and nearby regressions. Reuse relevant donor tests and add a destination GameTest for each device change. Record the exact commands, test IDs, results and evidence in the checkpoint entry. Follow the [repository test conventions](../testing.md).
 
 | Area | Checks to select where applicable |

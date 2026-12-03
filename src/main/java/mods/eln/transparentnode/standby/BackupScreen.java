@@ -13,7 +13,7 @@ public final class BackupScreen extends ElnScreen {
     private final BackupRender render;
     private final boolean generator;
     public BackupScreen(ElnNodeMenu menu, Inventory inventory, Component title, Object render) {
-        super(menu,inventory,title,320,256);
+        super(menu,inventory,title,menu.spec.width(),menu.spec.height());
         this.render=(BackupRender)render;
         generator=this.render.getCabinet().getGenerator();
     }
@@ -31,19 +31,19 @@ public final class BackupScreen extends ElnScreen {
         button(232,118,80,()->tr("240 V"),()->render.setVoltage(240));
         field(8,152,304,()->render.getDisplay().getChannel(),render::setChannel,
             tr("Wireless start channel (case-sensitive); blank disables remote starting"));
-        button(8,178,generator ? 304 : 148,()->generator?tr("Reset protection"):tr("Reset linked generator"),()->render.clientSendId((byte)83));
+        button(8,generator ? 178 : 172,generator ? 304 : 148,()->generator?tr("Reset protection"):tr("Reset linked generator"),()->render.clientSendId((byte)83));
         if (!generator) {
-            button(164,178,148,()->switch (render.getDisplay().getTransferMode()) {
+            button(164,172,148,()->switch (render.getDisplay().getTransferMode()) {
                 case 1 -> tr("Mode: Mains");
                 case 2 -> tr("Mode: Backup");
                 case 3 -> tr("Mode: Off");
                 default -> tr("Mode: Auto");
             },()->render.clientSendId((byte)84));
-            field(8,232,96,()->Double.toString(render.getDisplay().getTolerance() * 100.0),
+            field(8,216,96,()->Double.toString(render.getDisplay().getTolerance() * 100.0),
                 text -> transferSetting(0,text,.01),tr("Voltage tolerance (%)"));
-            field(112,232,96,()->Double.toString(render.getDisplay().getTransferDelay()),
+            field(112,216,96,()->Double.toString(render.getDisplay().getTransferDelay()),
                 text -> transferSetting(1,text,1),tr("Transfer delay (s)"));
-            field(216,232,96,()->Double.toString(render.getDisplay().getRetransferDelay()),
+            field(216,216,96,()->Double.toString(render.getDisplay().getRetransferDelay()),
                 text -> transferSetting(2,text,1),tr("Return delay (s)"));
         }
     }
@@ -62,8 +62,8 @@ public final class BackupScreen extends ElnScreen {
             label(g,8,54,tr("Generator: %1$",Utils.plotVolt("",d.getBackup()).trim()));
         }
         label(g,8,70,tr("Out: %1$ / %2$",Utils.plotVolt("",d.getOutput()).trim(),Utils.plotPower("",d.getWatts()).trim()));
-        label(g,8,208,d.getChannel().isBlank()?tr("Wireless start: unlinked"):d.getRequest()?tr("Wireless start: requested"):tr("Wireless start: ready"));
-        if(!generator && !d.getResetResult().isEmpty())label(g,8,224,switch(d.getResetResult()) {
+        label(g,8,generator ? 208 : 194,d.getChannel().isBlank()?tr("Wireless start: unlinked"):d.getRequest()?tr("Wireless start: requested"):tr("Wireless start: ready"));
+        if(!generator && !d.getResetResult().isEmpty())label(g,8,205,switch(d.getResetResult()) {
             case "RESET" -> tr("Reset complete: %1$",d.getResetCount());
             case "READY" -> tr("Linked generator ready");
             case "MISSING" -> tr("No linked generator loaded");
@@ -71,9 +71,9 @@ public final class BackupScreen extends ElnScreen {
         });
         if (generator) label(g,8,240,tr("Wireless control; electrical power still needs cables."));
         else {
-            label(g,8,248,tr("Tolerance (%)"));
-            label(g,112,248,tr("Transfer (s)"));
-            label(g,216,248,tr("Return (s)"));
+            label(g,8,235,tr("Tolerance (%)"));
+            label(g,112,235,tr("Transfer (s)"));
+            label(g,216,235,tr("Return (s)"));
         }
     }
 }

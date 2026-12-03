@@ -45,7 +45,9 @@ object ForkPatchDistributionCases {
                 val out=if(kind.lvOnly)e.unit.services else e.unit.outs
                 c.check("distribution: passive equipment delivers actual supplied power",out.all { it.u>100.0 && it.u.isFinite() } && e.unit.fuses.none { it.blown },kind.name)
                 if(!kind.lvOnly && !kind.transformer)c.check("distribution: a primary pole does not invent secondary power",e.unit.services.all { kotlin.math.abs(it.u)<1e-7 },kind.name)
-                c.check("distribution: native control menu is registered",mods.eln.gui.MenuSpecs.of(e.descriptor).width()==368 && e.hasGui(),kind.name)
+                val menu = mods.eln.gui.MenuSpecs.of(e.descriptor)
+                val expectedWidth = if (kind.faultIndicator) 248 else 368
+                c.check("distribution: native control menu uses the correct layout", menu.width() == expectedWidth && e.hasGui(), kind.name)
                 val n=CompoundTag();e.writeToNBT(n);c.check("distribution: source settings and selected terminal are saved",n.getIntOr("utilityTerminal",-1)==e.terminal && n.contains("utilityGangClosed"),kind.name)
             }finally { clean() }
         }

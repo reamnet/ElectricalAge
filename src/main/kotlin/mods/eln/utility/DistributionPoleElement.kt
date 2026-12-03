@@ -256,7 +256,7 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
             return true
         }
         if(arrester.interact(p))return true
-        if(!kind.light && !kind.underground && UtilityItems.part(p.mainHandItem)==3) {
+        if(!kind.light && !kind.underground && !kind.faultIndicator && UtilityItems.part(p.mainHandItem)==3) {
             if(unit.lamp?.install()==true) { if(!p.isCreative)p.mainHandItem.shrink(1);p.inventory.setChanged();needPublish() };return true
         }
         if(kind.transformer && PoleHardware.transformerWatts(p.mainHandItem)!=null && hardware.getItem(0).isEmpty) {
