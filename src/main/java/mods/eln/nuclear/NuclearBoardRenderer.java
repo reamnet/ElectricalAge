@@ -156,9 +156,16 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         }
         if (motion == null) return;
         if (device == NuclearBoardContent.Device.MONITOR) {
-            panelText(2.70, 11.9, 3.65, state.available()
-                ? state.mode().name().replace('_', ' ') : "OFFLINE", .009f, 0xacecb4);
-            if (state.available()) panelText(2.70, 8.9, 3.65, "OUT " + state.output() + "%  H2O " + state.water() + "%", .009f, 0xacecb4);
+            String mode = !state.available() ? "OFFLINE" : switch (state.mode()) {
+                case NORMAL_SHUTDOWN -> "STOPPING";
+                case EMERGENCY_SHUTDOWN -> "AZ-5 TRIP";
+                default -> state.mode().name();
+            };
+            panelText(2.70, 11.9, 3.65, mode, .009f, 0xacecb4);
+            if (state.available()) {
+                panelText(2.70, 9.45, 3.65, "OUT " + state.output() + "%", .009f, 0xacecb4);
+                panelText(2.70, 7.15, 3.65, "WATER " + state.water() + "%", .009f, 0xacecb4);
+            }
         } else if (!state.available() && (device.board() || device == NuclearBoardContent.Device.RODS
             || device == NuclearBoardContent.Device.POWER)) {
             panelText(device.board() ? 2.5 : 2.25, device.board() ? 24 : 7, device.board() ? 3 : 4.1,
