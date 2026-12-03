@@ -41,15 +41,19 @@ public final class NuclearReactorWork {
         return 0.10 + 0.05 * grade;
     }
 
+    boolean canStart(int fuelGrade, double water, boolean cooled) {
+        int grade = charge == null ? fuelGrade : charge.grade();
+        return !running && damage < MAX_DAMAGE && !pendingSpent && residual == 0 && cooled
+            && grade >= NuclearGrade.BASE && grade <= NuclearGrade.MAX
+            && Double.isFinite(water) && water >= minimumWater(grade);
+    }
+
     /** A zero grade indicates no new assembly. The caller shrinks its input only on CONSUME_ASSEMBLY. */
     public Start start(int fuelGrade, double water, boolean cooled) {
-        if (running || damage == MAX_DAMAGE || pendingSpent || residual != 0 || !cooled) return Start.REJECTED;
-        int grade = charge == null ? fuelGrade : charge.grade();
-        if (grade < NuclearGrade.BASE || grade > NuclearGrade.MAX
-            || !Double.isFinite(water) || water < minimumWater(grade)) return Start.REJECTED;
+        if (!canStart(fuelGrade, water, cooled)) return Start.REJECTED;
         running = true;
         if (charge != null) return Start.RESUMED;
-        charge = new NuclearActiveCharge(grade, WORK_PER_GRADE * grade);
+        charge = new NuclearActiveCharge(fuelGrade, WORK_PER_GRADE * fuelGrade);
         return Start.CONSUME_ASSEMBLY;
     }
 

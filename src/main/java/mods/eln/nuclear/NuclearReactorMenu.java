@@ -101,7 +101,7 @@ public final class NuclearReactorMenu extends AbstractContainerMenu {
         var owner = NuclearReactorControls.linked(world, pos, target);
         var session = UUID.randomUUID();
         boolean mayControl = owner != null && owner.authorized(player);
-        var targetPos = target == null ? pos : target.position();
+        var targetPos = mayControl ? target.position() : pos;
         return player.openMenu(new SimpleMenuProvider(
             (id, inventory, ignored) -> new NuclearReactorMenu(id, inventory, null, targetPos, pos, session,
                 target, panel::matches, world, owner, panel, false, mayControl),
@@ -119,6 +119,22 @@ public final class NuclearReactorMenu extends AbstractContainerMenu {
     }
 
     public BlockPos accessPos() { return accessPos; }
+
+    NuclearDisplayState display() {
+        if (panel != null) return panel.display();
+        return switch (playerInventory.player.level().getBlockEntity(accessPos)) {
+            case NuclearReactorController reactor -> reactor.display();
+            case NuclearPanelEntity console -> console.display();
+            case null, default -> NuclearDisplayState.UNAVAILABLE;
+        };
+    }
+
+    NuclearPanelEntity.Link linkState() {
+        if (panel != null) return panel.link();
+        if (playerInventory.player.level().getBlockEntity(accessPos) instanceof NuclearPanelEntity console)
+            return console.link();
+        return NuclearPanelEntity.Link.UNAVAILABLE;
+    }
     public boolean inventoryAccess() { return inventoryAccess; }
     public boolean mayControl() { return controlAccess.get() != 0; }
 

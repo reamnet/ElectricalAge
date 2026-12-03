@@ -474,8 +474,8 @@ public final class NuclearReactorCases {
                         .newBlockEntity(pos, panel.getBlockState());
                     receiver.onDataPacket(null, TagValueInput.create(ProblemReporter.DISCARDING, ctx.level().registryAccess(), tag));
                     ctx.check("the panel update packet delivers running status without a target address",
-                        tag.keySet().equals(java.util.Set.of("status"))
-                            && receiver.status().state() == NuclearReactorState.RUNNING && receiver.target() == null, tag.toString());
+                        tag.keySet().equals(java.util.Set.of("status", "link_state", "display_state"))
+                            && tag.getStringOr("link_state", "").equals("linked") && receiver.status().state() == NuclearReactorState.RUNNING && receiver.target() == null, tag.toString());
                     var saved = panel.saveWithFullMetadata(ctx.level().registryAccess());
                     var restored = (NuclearPanelEntity) BlockEntity.loadStatic(pos, panel.getBlockState(), saved,
                         ctx.level().registryAccess());
@@ -556,6 +556,45 @@ public final class NuclearReactorCases {
             ctx.check("physical buttons act separately and both devices reject a replacement at the same coordinates",
                 started && stopped && List.of(consolePos, annunciatorPos).stream().map(pos -> panel(ctx, pos))
                     .allMatch(panel -> !panel.status().available() && panel.status().remainingWork() == 0), "");
+            var level = ctx.level();
+            var replacement = owner(ctx, origin(ctx));
+            for (var pos : List.of(consolePos, annunciatorPos)) {
+                var device = panel(ctx, pos);
+                var face = net.minecraft.core.Direction.WEST;
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos).relative(face, .5), face, pos, false);
+                ctx.check("a broken or replaced reactor is explicitly unavailable",
+                    device.getUpdateTag(level.registryAccess()).getStringOr("link_state", "").equals("unavailable"), "");
+                var visitor = ctx.player();
+                visitor.setItemInHand(HAND, ItemStack.EMPTY);
+                visitor.setPos(Vec3.atCenterOf(pos.west()));
+                visitor.setShiftKeyDown(true);
+                try {
+                    level.getBlockState(pos).useWithoutItem(level, visitor, hit);
+                    ctx.check("an unrelated nearby player cannot clear the binding", device.target() != null, "");
+                } finally {
+                    visitor.setShiftKeyDown(false);
+                }
+                player.setItemInHand(HAND, ItemStack.EMPTY);
+                player.setPos(Vec3.atCenterOf(pos.west()));
+                player.setShiftKeyDown(true);
+                try {
+                    level.getBlockState(pos).useWithoutItem(level, player, hit);
+                    ctx.check("installer can unlink either type with an empty hand",
+                        device.target() == null && device.getUpdateTag(level.registryAccess()).getStringOr("link_state", "").equals("unlinked"), "");
+                    var stack = (pos.equals(consolePos) ? NuclearReactorContent.CONTROL_PANEL_ITEM
+                        : NuclearReactorContent.ANNUNCIATOR_ITEM).toStack();
+                    player.setItemInHand(HAND, stack);
+                    var reactorHit = new BlockHitResult(Vec3.atCenterOf(replacement.getBlockPos()).relative(face, .5),
+                        face, replacement.getBlockPos(), false);
+                    stack.useOn(new UseOnContext(player, HAND, reactorHit));
+                    stack.useOn(new UseOnContext(player, HAND, hit));
+                    ctx.check("a normally bound item relinks the installed device without consuming or replacing it",
+                        device == panel(ctx, pos) && replacement.binding().equals(device.target()) && stack.getCount() == 1, "");
+                } finally {
+                    player.setItemInHand(HAND, ItemStack.EMPTY);
+                    player.setShiftKeyDown(false);
+                }
+            }
             ctx.level().removeBlock(reactor.getBlockPos(), false);
             ctx.level().removeBlock(consolePos, false);
             ctx.level().removeBlock(annunciatorPos, false);
@@ -606,7 +645,7 @@ public final class NuclearReactorCases {
                 var wire = reactor.getUpdateTag(ctx.level().registryAccess());
                 var snapshot = NuclearReactorStatus.CODEC.parse(NbtOps.INSTANCE, wire.get("status")).result().orElse(null);
                 ctx.check("public update carries status and has no private save or inventory content",
-                    wire.keySet().equals(java.util.Set.of("status")) && status.equals(snapshot), wire.toString());
+                    wire.keySet().equals(java.util.Set.of("status", "display_state")) && status.equals(snapshot), wire.toString());
                 var crossDimension = new NuclearReactorBinding(Identifier.parse("minecraft:the_nether"), binding.position(), binding.identity());
                 ctx.check("remote reads reject another dimension and a target outside the link range",
                     !NuclearReactorControls.read(ctx.level(), binding.position(), crossDimension).available()

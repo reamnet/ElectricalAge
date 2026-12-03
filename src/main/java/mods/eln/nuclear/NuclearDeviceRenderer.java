@@ -20,13 +20,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
 
 public final class NuclearDeviceRenderer<T extends BlockEntity> implements BlockEntityRenderer<T, NuclearDeviceRenderer.State> {
     public static final class State extends BlockEntityRenderState {
         Direction front;
-        NuclearReactorStatus status;
+        NuclearDisplayState display;
+        boolean linked;
         Mesh mesh;
         NuclearPanelAnimation animation;
     }
@@ -44,30 +47,34 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
     }
 
     private record Mesh(Obj3DPart main, Obj3DPart start, Obj3DPart stop, Obj3DPart link,
-                        Obj3DPart run, Obj3DPart cool, Obj3DPart fault, Obj3DPart unavailable) {
+                        Map<NuclearDisplayState, Obj3DPart> lights) {
         static Mesh load(String key, boolean console) {
             var model = NuclearGeometry.model(key);
             java.util.function.Function<String, Obj3DPart> part =
                 name -> Objects.requireNonNull(model.getPart(name), key + "/" + name);
-            return console
-                ? new Mesh(part.apply("main"), part.apply("start"), part.apply("stop"), part.apply("led_link"), null, null, null, null)
-                : new Mesh(part.apply("main"), null, null, null, part.apply("led_run"), part.apply("led_cool"),
-                    part.apply("led_fault"), part.apply("led_unavailable"));
+            if (console)
+                return new Mesh(part.apply("main"), part.apply("start"), part.apply("stop"), part.apply("led_link"), Map.of());
+            var lights = new EnumMap<NuclearDisplayState, Obj3DPart>(NuclearDisplayState.class);
+            lights.put(NuclearDisplayState.RUNNING, part.apply("led_run"));
+            lights.put(NuclearDisplayState.COOLDOWN, part.apply("led_cool"));
+            lights.put(NuclearDisplayState.FAULT, part.apply("led_fault"));
+            lights.put(NuclearDisplayState.UNAVAILABLE, part.apply("led_unavailable"));
+            lights.put(NuclearDisplayState.READY, part.apply("led_ready"));
+            lights.put(NuclearDisplayState.BLOCKED, part.apply("led_blocked"));
+            lights.put(NuclearDisplayState.OFF, part.apply("led_idle"));
+            lights.put(NuclearDisplayState.STOPPING, part.apply("led_stop"));
+            lights.put(NuclearDisplayState.UNFORMED, part.apply("led_unformed"));
+            return new Mesh(part.apply("main"), null, null, null, lights);
         }
 
-        void draw(NuclearReactorStatus status, NuclearPanelAnimation animation) {
+        void draw(NuclearDisplayState display, boolean linked, NuclearPanelAnimation animation) {
             main.draw();
-            boolean available = status.formed() && status.available();
             if (animation != null) {
                 animation.draw(start, stop);
-                Led.draw(link, available);
+                Led.draw(link, linked);
                 return;
             }
-            var state = status.state();
-            Led.draw(run, available && state == NuclearReactorState.RUNNING);
-            Led.draw(cool, available && state == NuclearReactorState.COOLDOWN);
-            Led.draw(fault, available && (state == NuclearReactorState.DAMAGED || state == NuclearReactorState.FAILED));
-            Led.draw(unavailable, !available);
+            for (var entry : lights.entrySet()) Led.draw(entry.getValue(), entry.getKey() == display);
         }
     }
 
@@ -94,11 +101,13 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             state.lightCoords = LightCoordsUtil.max(state.lightCoords, LightCoordsUtil.getLightCoords(level, exposed));
         }
         state.animation = null;
+        state.linked = false;
         if (entity instanceof NuclearReactorController owner) {
-            state.status = owner.status();
+            state.display = owner.display();
             state.mesh = reactor;
         } else if (entity instanceof NuclearPanelEntity panel) {
-            state.status = panel.status();
+            state.display = panel.display();
+            state.linked = panel.link() == NuclearPanelEntity.Link.LINKED;
             state.mesh = panel.console() ? console : annunciator;
             if (panel.console()) {
                 var motion = motions.computeIfAbsent(panel, ignored -> new Motion());
@@ -115,7 +124,7 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             GL11.glTranslatef(.5f, .5f, .5f);
             state.front.glRotateXnRef();
             UtilsClient.glDefaultColor();
-            state.mesh.draw(state.status, state.animation);
+            state.mesh.draw(state.display, state.linked, state.animation);
         } finally {
             GlFrame.close();
         }

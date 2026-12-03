@@ -72,7 +72,12 @@ public final class NuclearReactorScreen extends AbstractContainerScreen<NuclearR
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos, topPos, imageWidth, imageHeight);
+        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xff22292e);
+        graphics.fill(leftPos + 1, topPos + 1, leftPos + imageWidth - 1, topPos + imageHeight - 1, 0xff4b5e65);
+        graphics.fill(leftPos + 4, topPos + 4, leftPos + imageWidth - 4, topPos + 16, 0xff293940);
+        graphics.fill(leftPos + 4, topPos + 17, leftPos + imageWidth - 4, topPos + 29, 0xff30494e);
+        graphics.fill(leftPos + 4, topPos + 30, leftPos + imageWidth - 4, topPos + 67, 0xff253339);
+        graphics.fill(leftPos + 4, topPos + imageHeight - 3, leftPos + imageWidth - 4, topPos + imageHeight - 2, 0xffac7e47);
         for (var slot : menu.slots) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.SLOT, leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18);
         }
@@ -82,13 +87,19 @@ public final class NuclearReactorScreen extends AbstractContainerScreen<NuclearR
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var status = menu.status();
         text(graphics, "title", title);
-        text(graphics, "state", NuclearReactorStatusText.state(status));
+        var link = menu.linkState();
+        text(graphics, "state", menu.inventoryAccess() || link == NuclearPanelEntity.Link.LINKED
+            ? menu.display().text() : link.text());
         if (status.available()) {
             reading(graphics, "work", status.remainingWork());
             reading(graphics, "shell", Meters.kelvin(status.shellKelvin()));
             reading(graphics, "water", Math.round(100 * status.water()));
             reading(graphics, "steam", Meters.number(status.steamMbPerSecond()));
             reading(graphics, "damage", status.damage());
+        }
+        if (!menu.inventoryAccess() && menu.mayControl() && link == NuclearPanelEntity.Link.LINKED) {
+            var target = menu.controllerPos();
+            text(graphics, "link", Component.translatable("eln.nuclear.link.coordinates", target.getX(), target.getY(), target.getZ()));
         }
         if (menu.inventoryAccess()) {
             reading(graphics, "fuel");
@@ -105,6 +116,6 @@ public final class NuclearReactorScreen extends AbstractContainerScreen<NuclearR
         var r = layout.get("text", id);
         String value = text.getString();
         if (font.width(value) > r.w()) value = font.plainSubstrByWidth(value, r.w() - font.width("…")) + "…";
-        graphics.text(font, value, r.x(), r.y(), ElnScreen.LABEL, false);
+        graphics.text(font, value, r.x(), r.y(), 0xffe6ece9, false);
     }
 }

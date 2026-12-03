@@ -48,6 +48,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private boolean formed;
     private boolean connected;
     private boolean removing;
+    private NuclearDisplayState display = NuclearDisplayState.UNFORMED;
+    private long stoppingUntil = Long.MIN_VALUE;
     private long lastTelemetry = Long.MIN_VALUE;
     private NuclearReactorStatus published = NuclearReactorStatus.unavailable(false, NuclearReactorState.OFF);
 
@@ -241,6 +243,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         validateStructure();
         if (!connected) return false;
         if (action == NuclearReactorControls.Action.STOP) {
+            if (work.state() == NuclearReactorState.RUNNING && level instanceof ServerLevel server)
+                stoppingUntil = server.getGameTime() + 12;
             work.stop();
         } else {
             var fuel = inventory.getItem(NuclearReactorInventory.FUEL);
@@ -309,16 +313,37 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         publish();
     }
 
+    NuclearDisplayState display() { return display; }
+
+    private NuclearDisplayState operatingDisplay(long tick) {
+        if (!formed) return NuclearDisplayState.UNFORMED;
+        if (!connected) return NuclearDisplayState.UNAVAILABLE;
+        return switch (work.state()) {
+            case FAILED, DAMAGED -> NuclearDisplayState.FAULT;
+            case RUNNING -> NuclearDisplayState.RUNNING;
+            case COOLDOWN -> tick < stoppingUntil ? NuclearDisplayState.STOPPING : NuclearDisplayState.COOLDOWN;
+            case OFF -> {
+                if (work.pendingSpent()) yield NuclearDisplayState.BLOCKED;
+                int grade = NuclearReactorInventory.fuelGrade(inventory.getItem(NuclearReactorInventory.FUEL));
+                yield work.canStart(grade, fluid.water(), fluid.shellKelvin() <= NuclearReactorFluid.REARM_K)
+                    ? NuclearDisplayState.READY : NuclearDisplayState.OFF;
+            }
+        };
+    }
+
     private void publish() {
         if (!(level instanceof ServerLevel server)) return;
         var live = new NuclearReactorStatus(formed, connected, work.state(), work.remainingWork(),
             Math.clamp(fluid.shellKelvin(), 0, NuclearReactorStatus.MAX_SHELL_K), fluid.water(), fluid.steamRate(), work.damage());
         long tick = server.getGameTime();
         boolean sample = live.available() && (lastTelemetry == Long.MIN_VALUE || tick - lastTelemetry >= NuclearReactorStatus.TELEMETRY_INTERVAL);
-        if (!sample && published.sameFlags(live)) return;
+        var displayNow = operatingDisplay(tick);
+        boolean displayChanged = displayNow != display;
+        display = displayNow;
+        if (!sample && !displayChanged && published.sameFlags(live)) return;
         if (sample) lastTelemetry = tick;
         var next = sample ? live : published.withFlags(live);
-        if (!next.equals(published)) {
+        if (displayChanged || !next.equals(published)) {
             published = next;
             server.getChunkSource().blockChanged(worldPosition);
         }
@@ -327,6 +352,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
+        tag.putString("display_state", display.key());
         NuclearReactorStatus.CODEC.encodeStart(NbtOps.INSTANCE, published).result()
             .ifPresent(encoded -> tag.put("status", encoded));
         return tag;
@@ -342,6 +368,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     @Override
     public void handleUpdateTag(ValueInput input) {
+        display = NuclearDisplayState.read(input.getStringOr("display_state", "unavailable"));
         published = input.read("status", NuclearReactorStatus.CODEC)
             .orElseGet(() -> NuclearReactorStatus.unavailable(false, NuclearReactorState.OFF));
     }
@@ -371,6 +398,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         binding = address == null ? null : NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, address).result()
             .filter(b -> worldPosition.equals(b.position())).orElse(null);
         formed = binding != null && saved.getBooleanOr("formed", false);
+        display = formed ? NuclearDisplayState.UNAVAILABLE : NuclearDisplayState.UNFORMED;
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
         inventory.setItem(NuclearReactorInventory.FUEL, input.read("fuel", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         inventory.setItem(NuclearReactorInventory.SPENT, input.read("spent", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));

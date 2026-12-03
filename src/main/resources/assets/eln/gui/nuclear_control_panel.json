@@ -1,6 +1,6 @@
 {
   "width": 196,
-  "height": 100,
+  "height": 104,
   "absolute": [
     {
       "text": "title",
@@ -66,10 +66,19 @@
       ]
     },
     {
+      "text": "link",
+      "rect": [
+        8,
+        67,
+        180,
+        9
+      ]
+    },
+    {
       "button": "start",
       "rect": [
         8,
-        75,
+        80,
         86,
         18
       ]
@@ -78,7 +87,7 @@
       "button": "stop",
       "rect": [
         102,
-        75,
+        80,
         86,
         18
       ]

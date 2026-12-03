@@ -2,6 +2,7 @@ package mods.eln.nuclear;
 
 import mods.eln.nuclear.NuclearReactorControls.Action;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -61,22 +62,39 @@ public final class NuclearPanelBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (level instanceof ServerLevel server
             && NuclearReactorController.loadedEntity(server, pos) instanceof NuclearPanelEntity panel) {
-            panel.bind(NuclearPanelItem.target(stack));
+            if (placer != null) panel.installedBy(placer.getUUID());
+            var target = NuclearPanelItem.target(stack);
+            panel.bind(target);
+            if (target != null && placer instanceof ServerPlayer sender) sender.sendOverlayMessage(panel.feedback(sender));
         }
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof NuclearPanelEntity panel)) return InteractionResult.PASS;
+        if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
+            if (player instanceof ServerPlayer sender) {
+                if (!panel.canManage(sender)) sender.sendOverlayMessage(Component.translatable("eln.nuclear.link.manage_denied"));
+                else {
+                    panel.bind(null);
+                    sender.sendOverlayMessage(Component.translatable("eln.nuclear.link.cleared"));
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
         if (!console) {
-            if (!level.isClientSide()) player.sendOverlayMessage(NuclearReactorStatusText.state(panel.status()));
+            if (player instanceof ServerPlayer sender) sender.sendOverlayMessage(panel.feedback(sender));
             return InteractionResult.SUCCESS;
         }
         Action action = NuclearGeometry.button(state, hit);
         if (level.isClientSide() && action != null) panel.press(action);
         if (player instanceof ServerPlayer sender) {
             if (action == null) NuclearReactorMenu.openPanel(sender, panel);
-            else NuclearReactorControls.press(sender, panel, action);
+            else if (!NuclearReactorControls.press(sender, panel, action)) {
+                var feedback = panel.link() == NuclearPanelEntity.Link.LINKED
+                    ? Component.translatable("eln.nuclear.link.action_denied") : panel.feedback(sender);
+                sender.sendOverlayMessage(feedback);
+            }
         }
         return InteractionResult.SUCCESS;
     }

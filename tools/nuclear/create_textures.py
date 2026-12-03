@@ -29,8 +29,8 @@ def ore(name, base, seed):
 ore('nuclear_ore', (124,124,124), 482)
 ore('deepslate_nuclear_ore', (65,65,69), 914)
 
-def icon(name, draw):
-    image = Image.new('RGBA', (16,16))
+def icon(name, draw, size=16):
+    image = Image.new('RGBA', (size, size))
     draw(ImageDraw.Draw(image))
     save(image, 'item', name)
 
@@ -99,29 +99,52 @@ icon('nuclear_rod_former', rod_former)
 
 # Stage 05: inventory silhouettes, matching the blue industrial equipment palette.
 def reactor(d):
-    d.polygon([(1,5),(7,2),(14,5),(14,12),(8,15),(1,12)], fill='#202c35')
-    d.polygon([(2,5),(7,3),(13,5),(8,7)], fill='#a1b0ae')
-    d.polygon([(2,6),(7,8),(7,14),(2,12)], fill='#41627a')
-    d.polygon([(8,8),(13,6),(13,12),(8,14)], fill='#305069')
-    d.line([(3,7),(3,12)],fill='#8c9da0'); d.line([(6,8),(6,13)],fill='#8c9da0')
-    d.line([(9,8),(9,13)],fill='#85999c'); d.line([(12,7),(12,12)],fill='#85999c')
-    d.rectangle((3,9,5,11),fill='#26363d'); d.point((4,10),fill='#e5ba53')
-    d.line([(9,4),(11,5)],fill='#d6ded3')
+    d.polygon([(2,9),(16,3),(30,9),(30,23),(16,30),(2,24)],fill='#25323a')
+    d.polygon([(3,9),(16,4),(29,9),(16,15)],fill='#9ba9a8')
+    d.polygon([(3,10),(15,15),(15,28),(3,23)],fill='#4c697a')
+    d.polygon([(17,15),(29,10),(29,23),(17,28)],fill='#3b5667')
+    for x in (4, 9, 14):
+        y = 11 + (x-4)//2
+        d.line((x,y,x,y+12),fill='#858f94',width=1)
+    for x in (17, 23, 28):
+        y = 15 - (x-17)//2
+        d.line((x,y,x,y+11),fill='#687c86',width=1)
+    d.ellipse((13,6,20,10),fill='#384148',outline='#d1a16e')
+    d.ellipse((15,7,18,8),fill='#392d26')
+    d.polygon([(4,14),(7,15),(7,20),(4,19)],fill='#5b98b8')
+    d.polygon([(10,17),(13,18),(13,23),(10,22)],fill='#bf7843')
+    d.line((5,17,6,17),fill='#c6d2cd')
+    d.line((11,20,12,20),fill='#e2c9a6')
+    d.polygon([(20,18),(25,16),(25,21),(20,23)],fill='#26343b')
+    d.line((21,20,24,19),fill='#7d9092')
+
+def controller_body(d):
+    d.polygon([(5,6),(18,3),(26,7),(26,25),(17,29),(5,26)],fill='#242f36')
+    d.polygon([(6,6),(18,4),(25,7),(14,10)],fill='#aab4b2')
+    d.polygon([(6,8),(14,11),(14,27),(6,25)],fill='#3a5667')
+    d.polygon([(15,11),(25,8),(25,24),(15,27)],fill='#4e758b')
+    d.line((16,25,24,22),fill='#99a8aa',width=2)
+    d.line((7,9,7,23),fill='#607985',width=1)
+    d.polygon([(16,12),(24,10),(24,20),(16,23)],fill='#25333a')
+
 def console(d):
-    d.polygon([(3,4),(9,2),(13,4),(13,13),(7,15),(3,13)],fill='#26343d')
-    d.polygon([(4,5),(9,3),(12,5),(7,7)],fill='#9faeab')
-    d.polygon([(4,6),(7,8),(7,14),(4,12)],fill='#466c85')
-    d.polygon([(8,8),(12,6),(12,12),(8,14)],fill='#31536a')
-    d.rectangle((4,7,6,11),fill='#26343b'); d.point((5,8),fill='#e5bd55'); d.point((5,10),fill='#79c46f'); d.point((6,10),fill='#dc6350')
+    controller_body(d)
+    d.line((17,13,23,11),fill='#aababc',width=1)
+    d.rectangle((19,14,21,15),fill='#dfb459')
+    d.rectangle((17,18,19,20),fill='#80bd7e')
+    d.rectangle((21,16,23,18),fill='#cf644c')
+
 def annunciator(d):
-    d.rectangle((3,2,12,14),fill='#26343d'); d.rectangle((4,3,11,13),fill='#486b80')
-    d.rectangle((4,5,11,10),fill='#202e35');
-    for x,c in [(5,'#80c77c'),(7,'#d6b655'),(9,'#d65e4f'),(11,'#ccd1c3')]: d.point((x,7),fill=c)
-    d.line((4,12,11,12),fill='#a1aeaa')
+    controller_body(d)
+    for x,y,color in [(16,16,'#7fc89f'),(18,15,'#dba650'),(20,14,'#d5604d'),(22,13,'#d5dcd1')]:
+        d.rectangle((x,y,x+1,y+2),fill=color)
+    d.line((17,20,23,18),fill='#677f87',width=1)
+
 def spent(d):
     d.polygon([(4,2),(11,2),(12,4),(12,12),(10,14),(4,14),(3,12),(3,4)],fill='#28343a')
     for x in (5,7,9,11): d.line((x,4,x,12),fill='#6d7970')
     d.rectangle((4,2,11,3),fill='#a5aaa0'); d.rectangle((4,12,11,13),fill='#a5aaa0')
     d.line((4,8,11,8),fill='#d9a849',width=2); d.line((5,7,7,9),fill='#2c3030'); d.line((9,7,11,9),fill='#2c3030')
-for name, painter in [('nuclear_reactor',reactor),('nuclear_control_panel',console),('nuclear_annunciator',annunciator),('nuclear_spent_assembly',spent)]:
-    icon(name,painter)
+for name, painter in [('nuclear_reactor',reactor),('nuclear_control_panel',console),('nuclear_annunciator',annunciator)]:
+    icon(name,painter,32)
+icon('nuclear_spent_assembly',spent)
