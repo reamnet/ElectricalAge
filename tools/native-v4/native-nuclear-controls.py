@@ -92,7 +92,7 @@ def wait_cooled(child):
             # The saved reading is relative to ELN's 293.15 K reference. Rearm is 333.15 K.
             if float(match[1]) <= 39.5:
                 return
-            if not sprint:
+            if not sprint or "The game is sprinting" not in rcon("tick query"):
                 rcon("tick sprint 9000")
                 sprint = True
             time.sleep(4)
@@ -160,6 +160,10 @@ def native_room(child, a, b, installed=False):
         capture(observer, b, "observer-emergency-overview")
         keys(b, ["{ESC}"])
         verify_reset_remote(child, a, value("generated_work"))
+        return
+    if installed and "remaining_work" in rcon(data(plant.reactor, "nuclear.active_charge")):
+        wait_cooled(child)
+        start_remote_check(child, a)
         return
     loaded = "eln:nuclear_fuel_assembly" in rcon(data(plant.reactor, "fuel"))
     if not installed or targets() != [47, 50, 50, 50] or not loaded:
@@ -247,8 +251,16 @@ def verify_reset_remote(child, a, paid):
         rcon(data(plant.reactor, "nuclear"))
         raise AssertionError("The main-board reset never became eligible")
     assert value("generated_work") == paid
-    physical("start", a)
+    start_remote_check(child, a)
+
+
+def start_remote_check(child, a):
+    rcon(f"tp {observer} 1193 96 1208")
+    physical("menu", a)
+    capture(builder, a, "rearm-ready")
+    keys(a, ["CLICK:177,370,left"])
     wait_for(child, data(plant.reactor, "nuclear.state"), '"RUNNING"', 8)
+    keys(a, ["{ESC}"])
     point = (EMERGENCY[0] + .14, EMERGENCY[1] + .63, EMERGENCY[2] + .5)
     use(builder, a, (EMERGENCY[0] - 2.5, 96, point[2]), point, ["4", "USE"])
     assert value("emergency") == 1
