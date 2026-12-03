@@ -60,7 +60,8 @@ public final class KitOutline {
         var item = player.getMainHandItem().getItem();
         if (!(item instanceof KitItem || item instanceof mods.eln.node.voxel.ToolbagItem
             || item instanceof mods.eln.node.six.SixNodeItem spool
-                && mods.eln.node.voxel.AwgCablePart.supportsSpool(spool.descriptor))) return;
+                && spool.descriptor instanceof mods.eln.sixnode.electricalcable.UtilityCableDescriptor wire
+                && wire.getUsesVoxelRouting())) return;
         int st = state;
         int color = st == 2 ? 0xE040D8FF : st == 1 ? 0xC040FF60 : 0xC0FF4040;   // (cyan: into a machine's port)
         long arrived = debugArrived;
