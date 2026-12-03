@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-01 checkpoint 1
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the hash of this record with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The parent setup checkpoint was `16ed4ce669bf02ceb9370c7293f90a27d63fbf61`.
+- **Completed functionality.** Compared the requested donor feature and registry lookups with the destination. Existing Wire Snips can now recover paid overhead spans. Ported the donor’s four mountable warning signs, their recipes, item art and models.
+- **Source reuse decisions.** Kept the donor two-end and all-lines tool flow in the native Wire Snips and used native `GridLink` for release and refunds. Imported the donor warning sign variants, passive device behavior, recipe patterns and art. See [Code reuse](CODE_REUSE.md).
+- **Tests passed.** `runClientData` succeeded. Focused `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'` passed all 11 required tests with two Gradle workers. The two new cutter cases each refunded all 42 paid conductor metres once. The four sign variants passed the save round trip in the new sign case. Logs at `/tmp/eln-aps01-checkpoint1-datagen.log` and `/tmp/eln-aps01-checkpoint1-gametest.log`.
+- **Pending functionality.** Relay, ATS improvements, padlock, pole protection interactions, fault indicator, Hook Stick, shared telemetry and controls, scope, panel meters, thermal camera, Label Gun and Grid Map foundations.
+- **Known failures and limits.** Interactive client visuals have yet to be checked. The tests used the native headless server and the qualified baseline was reused.
+- **Uncommitted work and active processes.** The first group is committed and its verification has exited. The next group has draft source outside the worktree at `/tmp/eln-aps01-protection/`.
+- **Exact next action.** Integrate the extracted donor `OvercurrentRelayLogic` and padlock, adapt the ATS modes and settings, and extend the existing recloser and cutout controls with persisted lockout and Hook Stick access. Run focused protection tests before committing the next group.
+
 ## Setup checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`, at the commit that adds this record. Resolve its hash with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The checked starting revision was `57ae3a4e99b331551cc2c31bcf0a4ebf401054a1`.

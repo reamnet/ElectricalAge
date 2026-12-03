@@ -393,6 +393,7 @@ wallmppt/wallmppt.obj
 walloutlet240/walloutlet240.obj
 wallups/wallups.obj
 warehousewalllight/warehousewalllight.obj
+warningsign/warningsign.obj
 wideareafloodlight/wideareafloodlight.obj
 wideundergroundmetersocket/wideundergroundmetersocket.obj
 windowcandlelamp/windowcandlelamp.obj

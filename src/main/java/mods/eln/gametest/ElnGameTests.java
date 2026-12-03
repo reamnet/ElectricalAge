@@ -100,6 +100,7 @@ public final class ElnGameTests {
         l.addAll(mods.eln.gametest.cases.ForkPatchConverterFamilyCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchConverterRecipeCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchWireSnipsCases.cases());
+        l.addAll(mods.eln.gametest.cases.ApsDiagnosticsCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchWireMachineCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchFabricatorCases.cases());
         l.addAll(mods.eln.gametest.cases.ForkPatchCordCases.cases());

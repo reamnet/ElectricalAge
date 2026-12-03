@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T04:23:47.363698142	eln-global/EA models
+// 26.3	2026-12-03T14:08:50.940448754	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -548,6 +548,7 @@ f1b439b4872961c132440fde0c2da04142ebe0dd assets/eln/items/and_chip.json
 21e2ec894391324efe752d05a9c40cd661d5f1d4 assets/eln/items/applications_disk.json
 a89df82b85c39d261c86cec6f70c2315582cb005 assets/eln/items/arc_clay_block.json
 4d59ddb1b23858c48fc11527277363dba6870b7a assets/eln/items/arc_clay_ingot.json
+bb355c15732f188e1207849b0aa875ae15e27e5e assets/eln/items/arc_flash_sign.json
 a6786a42cc5063963ab1f03b53a80f8dbde9a223 assets/eln/items/arc_metal_block.json
 1539c76b4c5d5898c50848881548635c627c795b assets/eln/items/arc_metal_ingot.json
 a5fb647e63c97f901e65e0368cb2767f94538dae assets/eln/items/arc_runner_coupe.json
@@ -556,6 +557,7 @@ a5fb647e63c97f901e65e0368cb2767f94538dae assets/eln/items/arc_runner_coupe.json
 1f3a5136db12fe329f3d834d5489370bbc8cc561 assets/eln/items/armored_oval_bulkhead_light.json
 ddcfede49f708f0f5317986073f6364c2fcbe991 assets/eln/items/articulated_task_table_lamp.json
 1b2376c31061abe1ceb9e87b7d325440eab59367 assets/eln/items/aura_five_blade_ceiling_fan.json
+1db1dd19bf79231e641dfb0a7460477a94177a28 assets/eln/items/authorized_personnel_only_sign.json
 24fa46a88bc0e9157aeb354bf3de0cd1b87c8685 assets/eln/items/auto_miner.json
 f2eee401abc98585766edbc2c05964cb6dbb0e53 assets/eln/items/automatic_load_shedding_controller.json
 89adfb3665a0751633b1234e90cc95ce7f4664f1 assets/eln/items/automatic_transfer_switch.json
@@ -910,6 +912,7 @@ c61861d12a1853c1f6505edc0feae0dcf647cb1c assets/eln/items/harbor_gooseneck_pier_
 2809d653915303c6821208594d7efdf6d8a7e1b0 assets/eln/items/high_power_transmitter_antenna.json
 a85c47bd1ce8e932ded9ef01dd78e0ccb9f5d970 assets/eln/items/high_voltage_cable.json
 dbadde2aaf16a92fc3972d7e6b3f4254c6eddab9 assets/eln/items/high_voltage_relay.json
+fdc0519a3c692f0ed8b88d174090d38b9fdbdf67 assets/eln/items/high_voltage_sign.json
 708ff0dd266dc1a3551cf58ca59388a08b0b704c assets/eln/items/high_voltage_switch.json
 9f3279317196f8b9c96729a73711a9ffec59c4e4 assets/eln/items/holiday_candle.json
 fe6861234b6ada4846124c96dd42c3f49fafea13 assets/eln/items/hot_blade_set.json
@@ -973,6 +976,7 @@ edbc1a43feef945d7b84553101df30c79c4b81fd assets/eln/items/life_oriented_battery.
 01449019e198fcd11c3f4da0336ce1b711f3690e assets/eln/items/lime_brush.json
 4680b1683f534de42e44cbb51444371bd520820a assets/eln/items/linear_pool_wall_light.json
 38e5e27559cc3252a321275232e583cabd49fd98 assets/eln/items/linear_servo_drive.json
+642c2dd7b54bb4eae712795210555aeac8cdb85a assets/eln/items/lockout_sign.json
 e87eedd22db0873881c0383bd256ceecbbfab2da assets/eln/items/long_suspended_lamp_socket.json
 783eb32f2e98c723697061c1a08840a6b3eedf07 assets/eln/items/louvered_walkway_bollard.json
 9b359cc7a00424f8fe61337f86b13714f5267afb assets/eln/items/low_power_receiver_antenna.json
@@ -1681,6 +1685,8 @@ d6582993701d030fe87342eaede2d81e2a49c4d1 assets/eln/models/item/animal_filter.js
 240065e7edeec9e7b19e44b628da16646a94e00b assets/eln/models/item/applications_disk.json
 84c10421a8758a9416d6fd724837fa45fea1d486 assets/eln/models/item/arc_clay_block.json
 51474ab5f455fd6d98fc4eefebf3b28e8954c4aa assets/eln/models/item/arc_clay_ingot.json
+1512bd8a664d2f18203e5ad9b0b41f04f54b2c50 assets/eln/models/item/arc_flash_sign.json
+1cba41def0a7f1d98e10e8c7348c81227029de45 assets/eln/models/item/arc_flash_sign_3d.json
 645eb0f560f04ac796d62bd8e172495a41494cfc assets/eln/models/item/arc_metal_block.json
 a6c1e4b7c825c6da54d228aa45c47850e07a2545 assets/eln/models/item/arc_metal_ingot.json
 9163366882ce81063e550189c602d1fed1592781 assets/eln/models/item/arc_runner_coupe.json
@@ -1693,6 +1699,8 @@ bc50f2a3033fb398ef71df4f0ac3fe62b3a5105e assets/eln/models/item/armored_oval_bul
 b8d697954f22dadbb1019c6d5f4e3ee9f0f151dd assets/eln/models/item/articulated_task_table_lamp_3d.json
 7d3e5a4a0ed503dff4bb0e813d5ebae6c0941de2 assets/eln/models/item/aura_five_blade_ceiling_fan.json
 ce1f4db6adaa9bdc64bba03ad125dc0f672df95d assets/eln/models/item/aura_five_blade_ceiling_fan_3d.json
+aaba2cb7f30a6745dfd9b278ba08f52f8bb7f932 assets/eln/models/item/authorized_personnel_only_sign.json
+6ae0e4cc800b0f4a8956786a1f32bc22b5a8ebce assets/eln/models/item/authorized_personnel_only_sign_3d.json
 4915e17d616760ea1bfb199f76b42fa4bc90b55e assets/eln/models/item/auto_miner.json
 4418f93f8e53346f69fc0923ca90c8b4e2d8cb35 assets/eln/models/item/auto_miner_3d.json
 3feebed1a32c0adfdb8bcf3f1c040db5f130d347 assets/eln/models/item/automatic_load_shedding_controller.json
@@ -2150,6 +2158,8 @@ f29dc745a490bd4bfba7b30300bd69d473a8e634 assets/eln/models/item/high_power_trans
 df8c41e2efd55b09fb2eddf78a4b7e44a400a327 assets/eln/models/item/high_voltage_cable.json
 28fa4bc79a3af9e1d7d3d42e68baa28b53246423 assets/eln/models/item/high_voltage_relay.json
 89a4c7a65e7c446bc18690c5d7de32cb3c3a31e6 assets/eln/models/item/high_voltage_relay_3d.json
+3c68c095d59b5ffc5a0fe58bf74ce78d4edf7541 assets/eln/models/item/high_voltage_sign.json
+90917dd841ac23e4ab37bf0b9e93455dd819d551 assets/eln/models/item/high_voltage_sign_3d.json
 92e9432bed00e0d27d4aa772fb5959bde6527418 assets/eln/models/item/high_voltage_switch.json
 963df94f4392406c16274a50d911f23d746d9929 assets/eln/models/item/high_voltage_switch_3d.json
 620fc1481a36fbf9a10bd38a93da150ebd5dd371 assets/eln/models/item/holiday_candle.json
@@ -2246,6 +2256,8 @@ b004cfc4b3ae9291e3ea38251762cb41df4f380a assets/eln/models/item/lime_brush.json
 9636342be52fbea3a32a120cdf49afaa40d13059 assets/eln/models/item/linear_pool_wall_light_3d.json
 477c71ff8df107981e80fefd15f58c618343ce71 assets/eln/models/item/linear_servo_drive.json
 08a28619fa336225496a02533d62e4a1ebbf1350 assets/eln/models/item/linear_servo_drive_3d.json
+7a3bdc44bb289270902d55a10d1a7d6e61464aca assets/eln/models/item/lockout_sign.json
+da7a94e2c56a2fae0fc116f04cac0517df9c7315 assets/eln/models/item/lockout_sign_3d.json
 01fe5ba813de73b4135f9b78c02ede0e0e034775 assets/eln/models/item/long_suspended_lamp_socket.json
 0240bfdf7b947e6a4bcea589699ab763067fd4a7 assets/eln/models/item/long_suspended_lamp_socket_3d.json
 109f698b4c856789f6174e341c0dc37e0cdfb7c8 assets/eln/models/item/louvered_walkway_bollard.json

@@ -1,0 +1,14 @@
+Advanced Power Systems V1 donor material
+
+GrumpyDrago's Electrical Age 1.21.1 NeoForge port, release v2.0.0-testing.16
+Revision aac66a367484d6a838f48b823bd08ae30142146d
+https://github.com/GrumpyDrago/ElectricalAge1.21.1neoforge-port/tree/aac66a367484d6a838f48b823bd08ae30142146d
+
+The industrial warning sign models, materials and graphics are attributed to the Electrical Age team
+under Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+The warning sign OBJ and atlas are unchanged. The MTL has only a trailing blank line removed.
+The four donor block pictograms are copied unchanged under their new inventory texture paths.
+
+Ported and adapted source is covered by the GNU Lesser General Public License, version 3.
+The source repository's docs/aps/CODE_REUSE.md records the source files and modifications.

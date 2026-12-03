@@ -95,6 +95,7 @@ public final class ElnDeviceRegistry {
         sharedItem.addElement(7556,bundle);mods.eln.transparentnode.wiremachine.WireProduction.INSTANCE.setBundle(bundle);
 
         sharedItem.addElement(mods.eln.item.wiresnips.WireSnipsDescriptor.ID, new mods.eln.item.wiresnips.WireSnipsDescriptor(TR_NAME(Type.NONE, "Wire Snips")));
+        mods.eln.sixnode.sign.WarningSigns.register();
         // resistors (96): Wp9aContent.registerPassiveComponent, with the rest of that group
         transparentNodeItem.addDescriptor(4480,new mods.eln.transparentnode.fabricator.FabricatorDescriptor(TR_NAME(Type.NONE,"Fabricator")));
         String[] fabricationParts={"Silicon Wafer","Transistor","NTC Thermistor","Nibble Memory Chip","Arithmetic Logic Unit"};

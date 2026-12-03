@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "D": "minecraft:white_dye",
+    "I": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "D",
+    "I"
+  ],
+  "result": {
+    "count": 4,
+    "id": "eln:authorized_personnel_only_sign"
+  }
+}

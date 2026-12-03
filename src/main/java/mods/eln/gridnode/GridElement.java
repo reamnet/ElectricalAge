@@ -66,6 +66,9 @@ abstract public class GridElement extends TransparentNodeElement {
     @Override
     public boolean onBlockActivated(Player player, Direction side, float x, float y, float z) {
         ItemStack stack=player.getMainHandItem();
+        if (mods.eln.generic.GenericItemUsingDamageDescriptor.getDescriptor(stack)
+            instanceof mods.eln.item.wiresnips.WireSnipsDescriptor snips)
+            return snips.cut(this, player, stack);
         var item=GenericItemBlockUsingDamageDescriptor.getDescriptor(stack);
         boolean bare = OverheadCableItem.is(stack);
         ElectricalCableDescriptor cable = item instanceof ElectricalCableDescriptor c ? c : null;

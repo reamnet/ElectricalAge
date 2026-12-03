@@ -2050,6 +2050,10 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeProtection() {
+        var dyes = new net.minecraft.world.item.Item[]{Items.DYE.yellow(), Items.DYE.orange(), Items.DYE.white(), Items.DYE.red()};
+        for (var sign : mods.eln.sixnode.sign.WarningSigns.values()) {
+            addRecipe(findItemStack(sign.getTitle(), 4), "D", "I", 'D', dyes[sign.ordinal()], 'I', "plateIron");
+        }
         addRecipe(findItemStack("Overvoltage Protection", 4),
             "SCD",
             'S', findItemStack("Electrical Probe Chip"),

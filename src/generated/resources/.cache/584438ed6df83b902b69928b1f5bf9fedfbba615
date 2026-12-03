@@ -1,4 +1,4 @@
-// 26.3	2026-12-02T18:59:42.374111051	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T14:08:50.964896854	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -218,12 +218,14 @@ deef8d780422f077177f1d8075d975640f319ae2 data/eln/advancement/recipes/misc/analo
 7419d9a95e1ba352b8558df04a97a5b86d0e1a70 data/eln/advancement/recipes/misc/applications_disk.json
 24efcc07d77dbba8b7d2d9cf46814f4e25151442 data/eln/advancement/recipes/misc/arc_clay_block.json
 891da623d01d76aceddffb32e48618200d64c872 data/eln/advancement/recipes/misc/arc_clay_ingot.json
+2d57fdc8d8ae22572f52b5e75d7c8fbad95cbb15 data/eln/advancement/recipes/misc/arc_flash_sign.json
 ea1f5ebd48efa485f7d533a1530a785377dfc37a data/eln/advancement/recipes/misc/arc_metal_block.json
 b2a8b7d2c12190ab27f3a351197f705a60d44617 data/eln/advancement/recipes/misc/arc_metal_ingot.json
 ca794785ce0a3330fc8452320e868d31c39f45f6 data/eln/advancement/recipes/misc/arc_runner_coupe.json
 4a9f4d6d5aa597cbb41516fa3b08935dccf3e954 data/eln/advancement/recipes/misc/arched_walkway_light.json
 6a7369cea5efa3a4a3334d26b4ec415fae4a1c40 data/eln/advancement/recipes/misc/articulated_task_table_lamp.json
 3ab050390486acef7aae7d362d137c2a7c14f012 data/eln/advancement/recipes/misc/aura_five_blade_ceiling_fan.json
+3dc9c92e11aac522e658817bd24b4b058d927453 data/eln/advancement/recipes/misc/authorized_personnel_only_sign.json
 e397443c98e6b42bdb11364d1b6ce472b87c0a04 data/eln/advancement/recipes/misc/auto_miner.json
 60dda393535fbe75390de9b0f0db5ff5945f97d6 data/eln/advancement/recipes/misc/automatic_load_shedding_controller.json
 8956fc4b0f3d9d0ee79590bbe4cb0cc02226a092 data/eln/advancement/recipes/misc/automatic_transfer_switch.json
@@ -404,6 +406,7 @@ ce76f58639a08b8e8c30a1ab4c054b06d8b38d21 data/eln/advancement/recipes/misc/heavy
 ca934f46f64dec6fbd4c555a9257f3af2dfa465f data/eln/advancement/recipes/misc/high_power_receiver_antenna.json
 3db2f7e8d0d048e8b8a35415ac6c3b8a3b9b4276 data/eln/advancement/recipes/misc/high_power_transmitter_antenna.json
 adff65b0e3b516752580628470a82e029fef2c0c data/eln/advancement/recipes/misc/high_voltage_relay.json
+ac102646dbf13a7f1bf607e5ef7c2c8e09062a61 data/eln/advancement/recipes/misc/high_voltage_sign.json
 8f00d7507ab7a4ea43fc11b9334e3e9bfa687dab data/eln/advancement/recipes/misc/high_voltage_switch.json
 f0d6aef0208d8276424eb092b75a3279274da1fd data/eln/advancement/recipes/misc/holiday_candle.json
 d198aa5f080fdcdca5072523cf2e55fe56c2d598 data/eln/advancement/recipes/misc/hot_blade_set.json
@@ -458,6 +461,7 @@ a0361b0c4e69b76ec0464c62f3c3b1a6b9254794 data/eln/advancement/recipes/misc/light
 00587e800a6e444b5b4aefe9264c067dfd2535ea data/eln/advancement/recipes/misc/lime_brush.json
 990d6bac8481960c8c0270c1f73298d046f175e7 data/eln/advancement/recipes/misc/linear_pool_wall_light.json
 5256056842f243d34ddc68c2c239bf9ab8c71849 data/eln/advancement/recipes/misc/linear_servo_drive.json
+671faf140c5b171bf523ee1c8008f593ed9288d4 data/eln/advancement/recipes/misc/lockout_sign.json
 d824a825729f0f7b48fa42e68f2d9070b4bc9a84 data/eln/advancement/recipes/misc/long_suspended_lamp_socket.json
 a1a43e35a279a5660a7cb7bf8544ff070e402e18 data/eln/advancement/recipes/misc/louvered_walkway_bollard.json
 d82e19fb36ddaee5cd8a7f910027a98e9f222af8 data/eln/advancement/recipes/misc/low_power_receiver_antenna.json
@@ -1018,12 +1022,14 @@ f08a17f8c96555319fad60d61b2788c122fbf087 data/eln/recipe/and_chip.json
 758f782c4e7515c313ee5e6810ae2ee5a739ca17 data/eln/recipe/applications_disk.json
 f38956b3909ac10ef4112c1616c83e3996fef9d5 data/eln/recipe/arc_clay_block.json
 f9c616c70be0fdf703be0bea8767696541db2955 data/eln/recipe/arc_clay_ingot.json
+84a16cd8152a700e96ee688fe01106e77003dd9c data/eln/recipe/arc_flash_sign.json
 157115913a6b430b26bd6fb61ecbca09be241636 data/eln/recipe/arc_metal_block.json
 a9adbc34674ac1ef96672b541760cb9a17ee10d8 data/eln/recipe/arc_metal_ingot.json
 d69dd2e311f9d6781c90e04fce9560449c2aa388 data/eln/recipe/arc_runner_coupe.json
 6810e4b04fbccaf7fc63c2901785280578defee4 data/eln/recipe/arched_walkway_light.json
 73ee0a885022d27b956b73101c1f6ae35d12f657 data/eln/recipe/articulated_task_table_lamp.json
 cedfc603c0846c2359676ab4d6c9c7cbcc8f9886 data/eln/recipe/aura_five_blade_ceiling_fan.json
+44909d1cc2f6a1cc5dcb97adbf65b521adf36bb0 data/eln/recipe/authorized_personnel_only_sign.json
 e1b3870485515b24146953a51d534596cf57c58d data/eln/recipe/auto_miner.json
 1075840e489cabf0f6fa0bbae5c86ac397043062 data/eln/recipe/automatic_load_shedding_controller.json
 e06a8b286866aad23751495565a94926aad2f8b4 data/eln/recipe/automatic_transfer_switch.json
@@ -1204,6 +1210,7 @@ b5f61d810c68631193bf099a67a5b6d0c2834d4b data/eln/recipe/halloween_ghost_string_
 947048bf74e986c940e07879841e888c3a75df68 data/eln/recipe/high_power_receiver_antenna.json
 72d99145ed8ef404b149ba6b07a7011236f1e36d data/eln/recipe/high_power_transmitter_antenna.json
 9ed2b4a5cc75be49dd6d16e4f7b21dcabfa40784 data/eln/recipe/high_voltage_relay.json
+c43c6f58460ceb66653bf442cc298a11dae97cab data/eln/recipe/high_voltage_sign.json
 4ba9f342687a09e3b1cda8d7f260c1ddd6d35f06 data/eln/recipe/high_voltage_switch.json
 9d2939de17c4556b22ae311c51fb43c5e03eb16d data/eln/recipe/holiday_candle.json
 252352061effc24738d78369a38e86eb92b0bbd1 data/eln/recipe/hot_blade_set.json
@@ -1258,6 +1265,7 @@ d244c7c13b4520a563baaa80b30f6e5a80880eaf data/eln/recipe/light_blue_brush.json
 d8e2611aa1042a6f6a9521826a9917d1befdf6cd data/eln/recipe/lime_brush.json
 f024f55bf8bb81cca356a22457157dbcda478e6f data/eln/recipe/linear_pool_wall_light.json
 fa6d8a2528ad6bccbbf91180b3bbf7978c3cafe1 data/eln/recipe/linear_servo_drive.json
+f4e4694730ae28ab303c90b1a80f01d5c96a505e data/eln/recipe/lockout_sign.json
 2869c21114ed9e2d7b4e8fe691769b0686c409a0 data/eln/recipe/long_suspended_lamp_socket.json
 c1d1c510a35054e0187380c673104c10a3fb5d91 data/eln/recipe/louvered_walkway_bollard.json
 9639e37b19847e92307c0ab6544578d6cd5554a1 data/eln/recipe/low_power_receiver_antenna.json

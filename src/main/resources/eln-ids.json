@@ -935,6 +935,30 @@
   "kind": "shared_item_stack_one",
   "name": "big_fuel_burner"
  },
+ "eln:six_node@5440": {
+  "descriptor": "WarningSignDescriptor",
+  "display": "High Voltage Sign",
+  "kind": "six_node",
+  "name": "high_voltage_sign"
+ },
+ "eln:six_node@5441": {
+  "descriptor": "WarningSignDescriptor",
+  "display": "Arc Flash Sign",
+  "kind": "six_node",
+  "name": "arc_flash_sign"
+ },
+ "eln:six_node@5442": {
+  "descriptor": "WarningSignDescriptor",
+  "display": "Authorized Personnel Only Sign",
+  "kind": "six_node",
+  "name": "authorized_personnel_only_sign"
+ },
+ "eln:six_node@5443": {
+  "descriptor": "WarningSignDescriptor",
+  "display": "Lockout Sign",
+  "kind": "six_node",
+  "name": "lockout_sign"
+ },
  "eln:six_node@128": {
   "descriptor": "GroundCableDescriptor",
   "display": "Ground Cable",
