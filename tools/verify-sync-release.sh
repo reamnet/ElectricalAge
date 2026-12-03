@@ -148,8 +148,12 @@ source_still_clean() {
 
 v4_native() {
     local helper="$1" scenario="$2"
-    [[ -r "$v4_evidence/$helper" ]] || { printf 'Missing native acceptance driver %s\n' "$v4_evidence/$helper"; return 2; }
-    cp -- "$v4_evidence/$helper" "$run_dir/$helper"
+    shift 2
+    local file
+    for file in "$helper" "$@"; do
+        [[ -r "$v4_evidence/$file" ]] || { printf 'Missing native acceptance driver %s\n' "$v4_evidence/$file"; return 2; }
+        cp -- "$v4_evidence/$file" "$run_dir/$file"
+    done
     env -u ELN_V4_RESUME_WORLD ELN_NATIVE_CABLES=1 ELN_NATIVE_V4_ORIENTATIONS=1 \
         python3 "$run_dir/$helper" "$artifact" "$scenario"
 }
@@ -196,6 +200,7 @@ if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
     if [[ "$profile" == gameplay-v4 ]]; then
         required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg
         required v4-native-outlets v4_native native-outlet-smoke.py native-v4-outlets
+        required v4-native-fans v4_native native-fan-v4.py native-v4-fans native-reactor-v4.py
         required v4-native-reactor v4_native native-reactor-v4.py native-v4-reactor
     fi
     stage packaged-full python3 "$run_dir/test-package.py" final-packaged-full "$artifact" || true
