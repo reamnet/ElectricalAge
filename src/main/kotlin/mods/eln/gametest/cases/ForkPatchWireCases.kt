@@ -10,14 +10,22 @@ import mods.eln.node.six.*
 import mods.eln.node.transparent.*
 import mods.eln.node.voxel.AwgCableRun
 import mods.eln.node.voxel.AwgWireLength
+import mods.eln.node.voxel.CablePart
 import mods.eln.sim.mna.state.VoltageState
 import mods.eln.sim.IProcess
 import mods.eln.sim.mna.component.*
 import mods.eln.sixnode.electricalcable.*
 import mods.eln.utility.HouseServiceElement
 import net.minecraft.core.BlockPos
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 
 object ForkPatchWireCases {
     @JvmStatic fun cases(): List<TestCase> = listOf(Catalog(),VoxelAccounting(),VoxelHeatRecovery(),Placement(),Junction(),Transition(false),Transition(true),SpoolSpan(),SpanBurn(),SpanHeat(),Fault())
@@ -126,33 +134,91 @@ object ForkPatchWireCases {
                     && cooled.recover().isEmpty, "")
         }
     }
-    private class Placement: Base() {
-        lateinit var p: net.neoforged.neoforge.common.util.FakePlayer;lateinit var stack: ItemStack;lateinit var at: BlockPos
-        override fun id()="forkpatch_wire_actual_spool_placement"
+    private class Placement : Base() {
+        private lateinit var spool: ItemStack
+        private lateinit var cableCells: List<BlockPos>
+        private lateinit var legacyCell: BlockPos
+
+        override fun id() = "forkpatch_wire_actual_spool_placement"
+
         override fun build(c: TestContext) {
-            p=player(c,"wire_placement");val d=wire();stack=d.newItemStack();d.setRemainingLengthMeters(stack,17.75);p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,stack)
-            val floor=c.at(3,0,3);at=floor.above()
-            val hit=net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3(floor.x+.5,floor.y+1.0,floor.z+.5),net.minecraft.core.Direction.UP,floor,false)
-            stack.useOn(net.minecraft.world.item.context.UseOnContext(p,net.minecraft.world.InteractionHand.OFF_HAND,hit))
-        }
-        override fun measure(c: TestContext) {
-            val d=wire();val node=NodeManager.instance.getNodeFromCoordonate(Coordonate(at,c.level())) as? SixNode
-            val e=node?.getElement(Direction.YN) as? UtilityCableElement
-            c.check("wire: actual native placement consumes one metre, not the spool",e!=null && stack.count==1 && d.getRemainingLengthMeters(stack)==16.75,"remaining=${d.getRemainingLengthMeters(stack)}")
-            if(e!=null) {
-                c.check("wire: native HUD formatter receives fixed-reference Tc",e.waila[mods.eln.i18n.I18N.tr("Temperature")]==Utils.plotCelsius("",e.thermalLoad.Tc),"")
-                val area = net.minecraft.world.phys.AABB(at).inflate(1.0)
-                val oldDrops = c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity::class.java, area).toSet()
-                val removed = node.deleteSubBlock(p, Direction.YN)
-                val drops = c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity::class.java, area).filterNot { it in oldDrops }
-                val scrap = drops.singleOrNull()?.item ?: ItemStack.EMPTY
-                val tag = ItemNbt.get(scrap)
-                c.check("wire: survival removal drops paid metal rather than a new spool",
-                    removed && scrap.item===UtilityCables.scraps.parentItem && scrap.count==1 &&
-                        tag?.getDoubleOr("wireScrapMeters",0.0)==1.0 &&
-                        kotlin.math.abs(tag.getDoubleOr("wireScrapMassKg",0.0)-WirePhysics.massKg(d.material,d.conductorAreaMm2,1.0))<1e-12,
-                    "removed=$removed, drops=${drops.map { it.item }}")
+            val player = player(c, "wire_placement")
+            val descriptor = wire()
+            spool = descriptor.newItemStack()
+            descriptor.setRemainingLengthMeters(spool, 17.75)
+            val start = c.at(3, 0, 3)
+            val finish = start.east()
+            cableCells = listOf(start.above(), finish.above())
+
+            fun click(support: BlockPos, hand: InteractionHand): InteractionResult {
+                val point = Vec3.atLowerCornerOf(support).add(.5, 1.0, .5)
+                player.snapTo(point.x, point.y, point.z, 0f, 90f)
+                val hit = BlockHitResult(point, net.minecraft.core.Direction.UP, support, false)
+                return spool.useOn(UseOnContext(player, hand, hit))
             }
+
+            player.setItemInHand(InteractionHand.OFF_HAND, spool)
+            val offhand = click(start, InteractionHand.OFF_HAND)
+            c.check("wire: offhand use cannot bypass the shared route or spend stock",
+                offhand == InteractionResult.FAIL && descriptor.getRemainingLengthMeters(spool) == 17.75
+                    && cableCells.all(c.level()::isEmptyBlock), "")
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY)
+            player.setItemInHand(InteractionHand.MAIN_HAND, spool)
+            click(start, InteractionHand.MAIN_HAND)
+            click(finish, InteractionHand.MAIN_HAND)
+            c.check("wire: the shared waypoint leaves the spool untouched until confirmation",
+                descriptor.getRemainingLengthMeters(spool) == 17.75 && cableCells.all(c.level()::isEmptyBlock), "")
+            click(finish, InteractionHand.MAIN_HAND)
+
+            legacyCell = c.at(6, 1, 6)
+            // This fixture represents a paid, pre-V4 six-node cable loaded from an existing save.
+            c.placeSix(descriptor.parentItemDamage, legacyCell)
+            c.check("wire: the legacy six-node element round-trips through its original save format",
+                Reload.node(c.level(), legacyCell).tagsEqual(), "")
+        }
+
+        override fun measure(c: TestContext) {
+            val descriptor = wire()
+            val native = cableCells.mapNotNull { c.voxelByEntity(it) }
+            val pieces = native.flatMap { it.parts.filterIsInstance<CablePart>() }
+            c.check("wire: actual native placement consumes one metre, not the spool",
+                pieces.size == 2 && pieces.all { it.spec?.utility() === descriptor } &&
+                    pieces.sumOf(CablePart::dropLength) == 16 && spool.count == 1 &&
+                    descriptor.getRemainingLengthMeters(spool) == 16.75,
+                "remaining=${descriptor.getRemainingLengthMeters(spool)}, pieces=${pieces.size}")
+            val paid = newDrops(c, AABB(cableCells.first()).inflate(2.0)) {
+                native.forEach { node ->
+                    node.parts.filterIsInstance<CablePart>().forEach { part ->
+                        node.removePart(node.parts.indexOf(part), true)
+                    }
+                }
+            }
+            c.check("wire: removing the native route returns exactly the paid conductor length",
+                paid.size == 2 && paid.all { it.item === descriptor.parentItem && it.count == 1 } &&
+                    paid.sumOf(descriptor::getRemainingLengthMeters) == 1.0, paid.toString())
+
+            val node = NodeManager.instance.getNodeFromCoordonate(Coordonate(legacyCell, c.level())) as? SixNode
+            val legacy = node?.getElement(Direction.YN) as? UtilityCableElement
+            c.check("wire: native HUD formatter receives fixed-reference Tc",
+                legacy != null && legacy.waila[mods.eln.i18n.I18N.tr("Temperature")] == Utils.plotCelsius("", legacy.thermalLoad.Tc),
+                "")
+            var removed = false
+            val drops = newDrops(c, AABB(legacyCell).inflate(1.0)) {
+                removed = node?.deleteSubBlock(player(c, "wire_placement"), Direction.YN) == true
+            }
+            val scrap = drops.singleOrNull() ?: ItemStack.EMPTY
+            val tag = ItemNbt.get(scrap)
+            c.check("wire: survival removal drops paid metal rather than a new spool",
+                removed && scrap.item === UtilityCables.scraps.parentItem && scrap.count == 1 &&
+                    tag?.getDoubleOr("wireScrapMeters", 0.0) == 1.0 &&
+                    kotlin.math.abs(tag.getDoubleOr("wireScrapMassKg", 0.0) - WirePhysics.massKg(descriptor.material, descriptor.conductorAreaMm2, 1.0)) < 1e-12,
+                "removed=$removed, drops=$drops")
+        }
+
+        private fun newDrops(c: TestContext, area: AABB, remove: () -> Unit): List<ItemStack> {
+            val before = c.level().getEntitiesOfClass(ItemEntity::class.java, area).toSet()
+            remove()
+            return c.level().getEntitiesOfClass(ItemEntity::class.java, area).filterNot { it in before }.map { it.item }
         }
     }
     private class Junction: Base() {
