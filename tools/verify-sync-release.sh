@@ -5,10 +5,24 @@ checkout="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$checkout"
 
 expected_branch=integration/upstream-26.3-nuclear-sync-20261202
+profile=integration
+if [[ ${1:-} == --gameplay-v4 ]]; then
+    profile=gameplay-v4
+    expected_branch=feature/gameplay-refinement-v4
+    shift
+fi
+if (( $# )); then
+    printf 'Usage: %s [--gameplay-v4]\n' "$0" >&2
+    exit 2
+fi
+integration_commit=6afbfdea2424a187f7b22e3ab32badb27dff1daa
 cutoff=dc48f79343f609e4225c2624e5d84e020abed884
 baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
 baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
 evidence="$(dirname "$checkout")/eln-sync-20261202"
+v4_evidence="${ELN_V4_ACCEPTANCE_DIR:-$(dirname "$checkout")/gameplay-refinement-v4-evidence}"
+baseline_archive="$(dirname "$checkout")/ElectricalAge-sync-nuclear-final/.gradle/eln-release/run.6afbfdea2424.HVp0NV/eln-26.3-0.1.0-port.jar"
+qualified_integration="${ELN_V4_BASELINE_ARCHIVE:-$baseline_archive}"
 original="$(dirname "$checkout")/ElectricalAge-nuclear"
 stage08="$original/build/nuclear-stage08"
 jar_name=eln-26.3-0.1.0-port.jar
@@ -19,11 +33,16 @@ source_commit="$(git rev-parse HEAD)"
 if [[ "$(git branch --show-current)" != "$expected_branch" ]] ||
    ! git merge-base --is-ancestor "$cutoff" "$source_commit" ||
    [[ -n "$(git status --porcelain=v1)" ]]; then
-    printf 'Use the clean pinned combined integration branch.\n' >&2
+    printf 'Use the clean %s branch.\n' "$expected_branch" >&2
+    exit 2
+fi
+if [[ "$profile" == gameplay-v4 ]] && ! git merge-base --is-ancestor "$integration_commit" "$source_commit"; then
+    printf 'The branch must descend from qualified integration %s.\n' "$integration_commit" >&2
     exit 2
 fi
 
 results="$checkout/.gradle/eln-release"
+if [[ "$profile" == gameplay-v4 ]]; then results="$checkout/.gradle/eln-gameplay-v4"; fi
 mkdir -p "$results"
 exec 9>"$results/qualification.lock"
 flock -n 9 || { printf 'A release verification is already running.\n' >&2; exit 2; }
@@ -36,7 +55,10 @@ summary="$run_dir/SUMMARY.txt"
 artifact="$run_dir/$jar_name"
 gradle=(./gradlew --offline --no-parallel --max-workers=2)
 failed=()
-printf 'Release verification\nSource %s\nUpstream cutoff %s\nRun %s\n' "$source_commit" "$cutoff" "$run_dir" | tee "$summary"
+printf 'Release verification (%s)\nSource %s\nUpstream cutoff %s\nRun %s\n' "$profile" "$source_commit" "$cutoff" "$run_dir" | tee "$summary"
+if [[ "$profile" == gameplay-v4 ]]; then
+    printf 'Qualified integration baseline %s\n' "$integration_commit" >> "$summary"
+fi
 grep -E '^(minecraft_version|neo_version)=' gradle.properties >> "$summary"
 java -version >> "$summary" 2>&1
 
@@ -124,6 +146,14 @@ source_still_clean() {
     [[ "$(git rev-parse HEAD)" == "$source_commit" && -z "$(git status --porcelain=v1)" ]]
 }
 
+v4_native() {
+    local helper="$1" scenario="$2"
+    [[ -r "$v4_evidence/$helper" ]] || { printf 'Missing native acceptance driver %s\n' "$v4_evidence/$helper"; return 2; }
+    cp -- "$v4_evidence/$helper" "$run_dir/$helper"
+    env -u ELN_V4_RESUME_WORLD ELN_NATIVE_CABLES=1 ELN_NATIVE_V4_ORIENTATIONS=1 \
+        python3 "$run_dir/$helper" "$artifact" "$scenario"
+}
+
 # Run the established helpers in a private output directory. Stage 08 inputs stay read-only.
 cp -- "$evidence/"{test-package.py,native-smoke.py,gate-full-gametest.py} "$run_dir/"
 required stage08-baseline validate_baseline
@@ -132,7 +162,11 @@ if [[ $(cat "$run_dir/clean-build.exit") == 0 ]]; then
     required unit-results unit_totals
     if [[ -f "build/libs/$jar_name" ]]; then
         cp -- "build/libs/$jar_name" "$artifact"
-        required archive python3 "$evidence/inspect-archive.py" "$artifact"
+        if [[ "$profile" == gameplay-v4 ]]; then
+            required archive python3 "$checkout/tools/verify-gameplay-v4-archive.py" "$artifact" "$qualified_integration"
+        else
+            required archive python3 "$evidence/inspect-archive.py" "$artifact"
+        fi
         sha256sum "$artifact" > "$run_dir/SHA256SUMS"
     else
         skip archive 'clean build did not produce a runtime JAR'
@@ -146,13 +180,24 @@ stage dedicated-full "${gradle[@]}" runGameTestServer || true
 required dedicated-gate full_gate dedicated dedicated-full
 
 if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
-    required packaged-nuclear python3 "$run_dir/test-package.py" final-nuclear "$artifact" "$(cat "$stage08/nuclear-selection.txt")"
-    required packaged-nuclear-count exact_games packaged-nuclear 65
+    nuclear_selection="$(cat "$stage08/nuclear-selection.txt")"
+    nuclear_count=65
+    if [[ "$profile" == gameplay-v4 ]]; then
+        nuclear_selection+=",nuclear_reactor_sided_item_ports,nuclear_reactor_unprimed_native_pump_fill"
+        nuclear_count=67
+    fi
+    required packaged-nuclear python3 "$run_dir/test-package.py" final-nuclear "$artifact" "$nuclear_selection"
+    required packaged-nuclear-count exact_games packaged-nuclear "$nuclear_count"
     for setting in hazards-enabled hazards-disabled hazards-markers-disabled hazards-both-disabled; do
         required "$setting" python3 "$run_dir/test-package.py" "final-$setting" "$artifact" nuclear_hazard_adapter
         required "$setting-count" exact_games "$setting" 2
     done
     required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
+    if [[ "$profile" == gameplay-v4 ]]; then
+        required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg
+        required v4-native-outlets v4_native native-outlet-smoke.py native-v4-outlets
+        required v4-native-reactor v4_native native-reactor-v4.py native-v4-reactor
+    fi
     stage packaged-full python3 "$run_dir/test-package.py" final-packaged-full "$artifact" || true
     required packaged-gate full_gate packaged packaged-full
 else
