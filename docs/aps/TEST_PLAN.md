@@ -1,0 +1,22 @@
+# Advanced Power Systems V1 test plan
+
+## Checkpoint verification
+
+Setup verifies branch and source pins, the donor release tag and detached checkout, and the SHA-256 of the existing Nuclear Advanced Controls V4 production archive. The results and local environment findings are in [Continuation](CONTINUATION.md).
+
+For each implementation checkpoint, select checks for the changed behavior and nearby regressions. Reuse relevant donor tests and add a destination GameTest for each device change. Record the exact commands, test IDs, results and evidence in the checkpoint entry. Follow the [repository test conventions](../testing.md).
+
+| Area | Checks to select where applicable |
+| --- | --- |
+| Simulation and gameplay | Rated and partial loads, energy accounting, battery limits, conversion losses, fault and recovery transitions, and a native device in the same circuit. |
+| Voxel cabling and saves | Supported terminals, paid placement and recovery, existing AWG and legacy connections, chunk unload and reload, and cold restart with registry and ownership intact. |
+| Player interaction and assets | Survival placement and recipes, menu actions and telemetry, textures, model orientations, port alignment, and native client or dedicated multiplayer behavior where the feature uses them. |
+| Optional integrations | Startup and base gameplay with the dependency absent. Run integration-specific checks with a verified compatible version present. Record incompatible or unavailable dependencies. |
+
+Use the existing Java environment at `~/.config/eln/java-env.sh` and its Gradle cache on this host. Run expensive jobs sequentially, normally with `--no-parallel --max-workers=2`. Use `:test --tests` for root filters and `runGameTestServer -PelnGameTests=...` for focused GameTests. Run `runClientData` for generated resources affected by a change. Keep compilation and active test or client JVMs from sharing mutable build output. Check `mctest doctor` before using its server or desktop controls and distinguish live gameplay evidence from stand-in results.
+
+## Integrated release
+
+Reuse the Stage 08 fixtures, archive checks and verifier infrastructure in [`tools/verify-sync-release.sh`](../../tools/verify-sync-release.sh). The existing profiles target their own branches. Fit the APS release gate to the APS branch when the integrated release is assigned.
+
+The integrated gate covers build, unit suites, focused and full dedicated and packaged GameTests, recipe and archive audits, registry and compatibility checks, datagen idempotence, native acceptance and a reproducible build. Compare results with the qualified production archive. The prior full dedicated and packaged runs each passed 2,550 of 2,553 with the three documented historical golden/JEI exceptions. Preserve existing assertions and fail on new regressions. The [continuation record](CONTINUATION.md) identifies the baseline archive and qualification evidence.
