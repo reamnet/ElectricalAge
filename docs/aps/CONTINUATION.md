@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-01 complete
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The final gameplay source is `d0c50c6d65704f30c9fa080daad828fe404c6b02`.
+- **Completed functionality.** Implemented the relay and worker locks, ATS mode and timing controls, pole service and rated fuse replacement, the 120/240 V Fault Indicator Pole, field diagnostics and panel instruments, overhead Wire Snips behavior, warning signs, and typed telemetry and interlocked controls through the native Grid Control Console. The registry comparison preserved all 989 existing entries and added 14 free donor lookups. [Feature manifest](FEATURE_MANIFEST.md)
+- **Source reuse decisions.** Ported donor protection, measurement, survey and field-tool behavior and compatible art. Retained the destination's ATS contacts, recloser and cutout hardware, fuse items, paid overhead span records, voxel mounting and console authorization. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** Datagen, 31 focused JUnit tests, 87 native integration GameTests and all 94 GameTests in the final focused follow-up. Native multiplayer confirmed relay and padlock controls, label persistence, the map and thermal overlays, the scope and indicator menus, ATS Auto-to-Mains switching with both contacts open on dead feeds, and upright placement of the warning sign. The local development archive is `build/libs/eln-26.3-0.1.0-port.jar`. [Test plan](TEST_PLAN.md)
+- **Pending functionality.** APS-01 is complete. The integrated APS V1 release qualification belongs to its release phase.
+- **Known failures and limits.** `mctest client start --connect` passes unsupported Quick Play arguments through Gradle. Manual Direct Connection worked against the loopback server. The host's unavailable OpenAL output leaves audio unverified.
+- **Uncommitted work and active processes.** The worktree is clean and the native test client and server have exited. The disposable world and local RCON configuration remain under the ignored `run/` directory. F2 evidence is in `/tmp/eln-aps01-smoke/`.
+- **Exact next action.** Wait for an explicit APS-02 assignment.
+
 ## APS-01 checkpoint 4
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The preceding diagnostics checkpoint is `02e233c61e0571264d8f85bc14433cc90b144816`.

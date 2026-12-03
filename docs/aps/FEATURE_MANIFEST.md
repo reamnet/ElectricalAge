@@ -34,4 +34,6 @@ Donor numbers are legacy descriptor lookups from `ItemRegistration.kt` (meter gr
 
 The lookup audit against `16ed4ce66` preserved all 989 existing destination entries. The 14 additions are the four passive signs, relay, lockout padlock, Hook Stick, indicator pole, oscilloscope, two panel meters, camera, Label Gun and Grid Map. The ATS variants, recloser and cutout poles, rated fuse cartridges, Wire Snips and Grid Control Console retain their existing lookups.
 
+APS-01 is complete. The [test plan](TEST_PLAN.md) records the focused unit and native GameTests and the live NeoForge client checks. The [player guide](PLAYER_GUIDE.md) covers operation and installation.
+
 The [development rules](DEVELOPMENT_RULES.md) define system preservation, voltage scope and optional integration requirements for future entries.
