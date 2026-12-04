@@ -76,3 +76,5 @@ Currents below are per conducting path. Board service is single bus voltage. Use
 | Modular transformer adjustment | Donor automatic ±8 steps of 1.25%, 1.5% band, 5 s delay | Existing native nameplate voltage and winding ratings | Native ±4 steps. Automatic mode is off by default and requires live output. | Existing winding overcurrent, overvoltage and oil protection keep priority. |
 
 A 400 V cabinet at a 50 A incomer can serve 20 kW before voltage drop and losses. The largest 400 V main incomer can distribute 72 kW, which is throughput supplied by connected equipment. The 4.5–9 kW battery container capability, generator fuel consumption and nuclear sustained limits are unchanged. Choose breaker settings from the smallest protected conductor or load. The board's maximum switch setting is higher than some supported AWG feeder ratings.
+
+The recipe audit replaced unreachable compatibility-cable ingredients with obtainable AWG stock in the affected panel meters, diesel sets, solar converters, combiner and cabinet progression. The substitutions change crafting inputs. The electrical nameplates, wire curves and registry entries stay at their qualified values.

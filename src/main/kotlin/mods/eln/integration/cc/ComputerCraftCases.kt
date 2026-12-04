@@ -29,6 +29,31 @@ object ComputerCraftCases {
         cases.add(Peripheral())
         cases.add(BatteryPeripheral())
         cases.add(InverterPeripheral())
+        cases.add(BoardPeripheral())
+    }
+
+    private class BoardPeripheral : TestCase {
+        private lateinit var board: mods.eln.utility.distribution.IndustrialBoardElement
+
+        override fun id() = "aps05_cc_board_readings"
+        override fun build(c: TestContext) {
+            board = c.placeTransparent(mods.eln.utility.distribution.IndustrialBoardDescriptor.FIRST_ID + 3,
+                c.at(3, 1, 1)) as mods.eln.utility.distribution.IndustrialBoardElement
+        }
+
+        override fun measure(c: TestContext) {
+            val peripheral = c.level().getCapability(PeripheralCapability.get(), board.coordonate().pos(), Direction.UP)
+                as? NodePeripheral
+            requireNotNull(peripheral)
+            val values = peripheral.run("getValues", emptyList(), 37) as Map<*, *>
+            val contacts = values["contacts"] as? Map<*, *>
+            c.check("ComputerCraft reads the board's four independent ways through the established peripheral",
+                values["way_4_v"] == board.volts(4) && contacts?.size == 5 && contacts["Way 4"] == true,
+                values.toString())
+            c.check("direct access cannot switch the cabinet's ways without the powered authorized console",
+                peripheral.run("getActions", emptyList(), 37) == emptyList<String>() &&
+                    peripheral.run("call", listOf("setClosed", false), 37) == false && board.closed(4), "")
+        }
     }
 
     private class InverterPeripheral : TestCase {

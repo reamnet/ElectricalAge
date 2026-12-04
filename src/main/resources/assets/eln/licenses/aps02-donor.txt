@@ -9,3 +9,6 @@ are credited to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 The port trims trailing whitespace from model text and uses native paths
 for the inventory images. The image content is unchanged.
+
+Adapted SCADA, diagnostics and FE exporter code is licensed under LGPL v3.0.
+The source paths and modifications are recorded in docs/aps/CODE_REUSE.md.

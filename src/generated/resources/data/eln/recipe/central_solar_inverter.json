@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "A": "eln:advanced_chip",
-    "C": "eln:very_high_voltage_cable",
+    "C": "eln:copper_6_awg_cable_600v",
     "G": "eln:400_v_grid_tie_solar_inverter",
     "M": "eln:advanced_machine_block",
     "S": "eln:overcurrent_protection_relay"

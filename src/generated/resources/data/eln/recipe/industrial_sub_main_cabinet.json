@@ -5,7 +5,7 @@
     "I": "eln:iron_plate",
     "P": "eln:industrial_sub_main_board",
     "R": "eln:medium_copper_busbar",
-    "S": "eln:medium_voltage_cable"
+    "S": "eln:copper_8_awg_cable_600v"
   },
   "pattern": [
     "IPI",

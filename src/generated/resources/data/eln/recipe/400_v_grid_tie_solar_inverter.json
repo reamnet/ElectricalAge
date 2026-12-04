@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "A": "eln:advanced_chip",
-    "C": "eln:high_voltage_cable",
+    "C": "eln:copper_8_awg_cable_600v",
     "M": "eln:advanced_mppt_charge_controller",
     "R": "eln:overcurrent_protection_relay"
   },

@@ -95,7 +95,7 @@ class BusbarDescriptor(
     }
     val maximumVoltage = if (enclosed) 800 else Int.MAX_VALUE
     private val enclosure = if (enclosed) requireNotNull(Eln.obj.getObj("busway800")) else null
-    val ratedName get() = "${size.label} ${material.label} Busbar — $ratedAmps A"
+    val ratedName get() = if (enclosed) "$name — $ratedAmps A" else "${size.label} ${material.label} Busbar — $ratedAmps A"
     private val metal = if (material == UtilityCableMaterial.COPPER) 0xc97b46 else 0xb4c3cf
     private val shapes = Array(64) { mask ->
         var result = Shapes.create(hub.move(.5, .5, .5))

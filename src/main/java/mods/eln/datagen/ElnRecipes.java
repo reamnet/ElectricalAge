@@ -75,6 +75,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         run("recipeAutoMiner", ElnRecipes::recipeAutoMiner);
         run("recipeSolarPanel", ElnRecipes::recipeSolarPanel);
         run("recipeForkPatchSolar", ElnRecipes::recipeForkPatchSolar);
+        run("recipeApsDistribution", ElnRecipes::recipeApsDistribution);
         run("recipeForkPatchOffgrid", ElnRecipes::recipeForkPatchOffgrid);
         run("recipeForkPatchStandby", ElnRecipes::recipeForkPatchStandby);
         run("recipeForkPatchInsulators", ElnRecipes::recipeForkPatchInsulators);
@@ -1617,11 +1618,11 @@ public final class ElnRecipes extends ElnRecipesBase {
             else addRecipe(findItemStack(tiers[i].getTitle()),"PPP","GCG","PRP",'P',findItemStack("Iron Plate"),'G',findItemStack(tiers[i-1].getTitle()),'C',findItemStack("Copper Cable"),'R',Items.REDSTONE);
         }
         addRecipe(findItemStack("Small Diesel Generator"),"III","FAC","III",'I',findItemStack("Iron Plate"),
-            'F',findItemStack("230V Fuel Generator"),'A',findItemStack("Advanced Chip"),'C',findItemStack("High Voltage Cable"));
+            'F',findItemStack("230V Fuel Generator"),'A',findItemStack("Advanced Chip"),'C',findItemStack("Copper 10 AWG Cable 600V"));
         addRecipe(findItemStack("Medium Diesel Generator"),"SSS","GAG","SBS",'S',findItemStack("Iron Plate"),
             'G',findItemStack("Small Diesel Generator"),'A',findItemStack("Advanced Chip"),'B',findItemStack("Medium Copper Busbar"));
         addRecipe(findItemStack("Large Diesel Generator"),"SSS","GAG","SVS",'S',findItemStack("Iron Plate"),
-            'G',findItemStack("Medium Diesel Generator"),'A',findItemStack("Advanced Chip"),'V',findItemStack("High Voltage Cable"));
+            'G',findItemStack("Medium Diesel Generator"),'A',findItemStack("Advanced Chip"),'V',findItemStack("Copper 4 AWG Cable 600V"));
     }
 
     public static void recipeForkPatchOffgrid() {
@@ -1648,24 +1649,25 @@ public final class ElnRecipes extends ElnRecipesBase {
         }
     }
 
-    public static void recipeForkPatchSolar() {
+    public static void recipeApsDistribution() {
         addRecipe(findItemStack("Enclosed Copper Busway", 3), "PPP", "BBB", "PPP",
             'P', findItemStack("Iron Plate"), 'B', findItemStack("Small Copper Busbar"));
-        addRecipe(findItemStack("Industrial Breaker Box"), "PBP", "BCB", "PRP",
-            'P', findItemStack("Iron Plate"), 'B', findItemStack("Electrical Breaker"),
-            'C', findItemStack("Machine Block"), 'R', findItemStack("Overcurrent Protection Relay"));
-        addRecipe(findItemStack("Industrial Sub-Main Board"), "IBI", "PCP", "IRI",
+        addRecipe(findItemStack("Industrial Breaker Box"), "IBI", "BCB", "IBI",
+            'I', findItemStack("Iron Plate"), 'B', findItemStack("Electrical Breaker"),
+            'C', findItemStack("Copper 18 AWG Cable 300V"));
+        addRecipe(findItemStack("Industrial Sub-Main Board"), "EEE", "IBI", "IHI",
             'I', findItemStack("Iron Plate"), 'B', findItemStack("Industrial Breaker Box"),
-            'P', findItemStack("Electrical Breaker"), 'C', findItemStack("Small Copper Busbar"),
-            'R', findItemStack("Overcurrent Protection Relay"));
+            'E', findItemStack("Electrical Breaker"), 'H', findItemStack("Small Copper Busbar"));
         addRecipe(findItemStack("Industrial Sub-Main Cabinet"), "IPI", "SCS", "IRI",
             'I', findItemStack("Iron Plate"), 'P', findItemStack("Industrial Sub-Main Board"),
-            'S', findItemStack("Medium Voltage Cable"), 'C', findItemStack("Advanced Machine Block"),
+            'S', findItemStack("Copper 8 AWG Cable 600V"), 'C', findItemStack("Advanced Machine Block"),
             'R', findItemStack("Medium Copper Busbar"));
-        addRecipe(findItemStack("Industrial Main Distribution Board"), "ICI", "SBS", "IRI",
-            'I', findItemStack("Iron Plate"), 'C', findItemStack("Industrial Sub-Main Cabinet"),
-            'S', findItemStack("High Voltage Cable"), 'B', findItemStack("Large Copper Busbar"),
-            'R', findItemStack("Overcurrent Protection Relay"));
+        addRecipe(findItemStack("Industrial Main Distribution Board"), "IAI", "IBI", "ICI",
+            'I', findItemStack("Iron Plate"), 'A', findItemStack("Advanced Chip"),
+            'B', findItemStack("Industrial Sub-Main Cabinet"), 'C', findItemStack("Enclosed Copper Busway"));
+    }
+
+    public static void recipeForkPatchSolar() {
         addRecipe(findItemStack("MPPT Solar Controller"), "IPI", "RCR", "IPI",
             'I', findItemStack("Iron Plate"), 'P', Items.COMPARATOR, 'R', Items.REDSTONE,
             'C', findItemStack("Small Solar Panel"));
@@ -1675,7 +1677,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         addShapelessRecipe(findItemStack("Wall-mounted MPPT Solar Controller"), findItemStack("MPPT Solar Controller"), findItemStack("Iron Plate"));
         addShapelessRecipe(findItemStack("Wall-mounted Hybrid Solar Inverter"), findItemStack("Hybrid Solar Inverter"), findItemStack("Iron Plate"));
         addRecipe(findItemStack("String Combiner Box"),"BBB","ICI",'B',findItemStack("Electrical Breaker"),
-            'I',findItemStack("Iron Plate"),'C',findItemStack("Medium Voltage Cable"));
+            'I',findItemStack("Iron Plate"),'C',findItemStack("Copper 10 AWG Cable 600V"));
         addRecipe(findItemStack("Recombiner Box"),"PPP","CBC","PPP",'P',findItemStack("Iron Plate"),
             'C',findItemStack("String Combiner Box"),'B',findItemStack("Large Copper Busbar"));
         for(var profile:mods.eln.transparentnode.renewable.ApsInverter.values()) {
@@ -1683,7 +1685,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             var control=findItemStack("Advanced Chip");
             var relay=findItemStack("Overcurrent Protection Relay");
             var converter=findItemStack("Advanced MPPT Charge Controller");
-            var line=findItemStack(profile.getVoltage()==230 ? "Medium Voltage Cable" : "High Voltage Cable");
+            var line=findItemStack(profile.getVoltage()==230 ? "Copper 12 AWG Cable 600V" : "Copper 8 AWG Cable 600V");
             if(profile.getWall()) {
                 addShapelessRecipe(result,findItemStack(profile.getTitle().replace("Wall ","")));
             } else if(profile.getManaged()) {
@@ -1694,7 +1696,7 @@ public final class ElnRecipes extends ElnRecipesBase {
                 addShapelessRecipe(result,findItemStack(profile.getTitle().replace("Hybrid","Wall Hybrid")));
             } else if(profile==mods.eln.transparentnode.renewable.ApsInverter.CENTRAL) {
                 addRecipe(result,"GGG","ACA","SMS",'G',findItemStack("400 V Grid-Tie Solar Inverter"),'A',control,
-                    'C',findItemStack("Very High Voltage Cable"),'S',relay,'M',findItemStack("Advanced Machine Block"));
+                    'C',findItemStack("Copper 6 AWG Cable 600V"),'S',relay,'M',findItemStack("Advanced Machine Block"));
             } else if(profile.getGridTie()) {
                 addRecipe(result,"MC","AR",'M',converter,'C',line,'A',control,'R',relay);
             } else {
@@ -2137,9 +2139,9 @@ public final class ElnRecipes extends ElnRecipesBase {
         addRecipe(findItemStack("Oscilloscope"), "GGG", "PCP", "III",
             'G', Items.GLASS_PANE, 'P', findItemStack("Electrical Probe Chip"), 'C', dictAdvancedChip, 'I', "plateIron");
         addRecipe(findItemStack("Panel Voltmeter"), " G ", "IMI", " C ",
-            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Low Voltage Cable"));
+            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Copper 20 AWG Cable 300V"));
         addRecipe(findItemStack("Panel Ammeter"), " G ", "IMI", "C C",
-            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Medium Voltage Cable"));
+            'G', Items.GLASS_PANE, 'I', "plateIron", 'M', findItemStack("MultiMeter"), 'C', findItemStack("Copper 14 AWG Cable 600V"));
         addRecipe(findItemStack("Label Gun"), "IP ", "ICI", " I ", 'I', Items.IRON_INGOT, 'P', Items.PAPER, 'C', dictCheapChip);
         addRecipe(findItemStack("Grid Map"), "C", "M", "I", 'C', dictCheapChip, 'M', net.minecraft.world.item.Items.MAP, 'I', "ingotCopper");
         addRecipe(findItemStack("Thermal Camera"), "RAR", "RTR", "RCR", 'A', net.minecraft.world.item.Items.AMETHYST_SHARD,

@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 native pathway and acquisition checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The distribution hardware group is `32bb8472a980e55376e4d2d903626d441e93b993`.
+- **Completed functionality.** The renderer registration, configurable-service art, distinct inventory icons, reachable APS crafting materials, explicit recipe audit, and optional ComputerCraft board measurements are in this checkpoint. One native Survival client placed all four boards and the busway, wired two separate two-metre paid AWG routes, fueled the diesel and configured the 3.2 kW load through its native menu.
+- **Source reuse decisions.** The board and sub-main cabinet bodies retain the donor meshes and texture atlases. The fixed 200 V badge triangles were removed where the native equipment covers more than one service voltage. Recipe patterns came from the donor and use obtainable destination stock.
+- **Tests passed.** Seventeen focused native cases with both optional mods absent, including Nuclear Controls V4, and nine with CC: Tweaked. The recipe audit found zero clashes across 2,068 recipes; all 22 historical retirements passed. JEI reached all newly listed items and retains the single qualified `nibble_memory_chip` gap (993 listed, 2,549 acquisition paths). Native RCON measured 400 V, 8 A and 3.20 kW through the diesel, board, busway and paid AWG route.
+- **Pending functionality.** Reopen the persisted distribution installation in the corrected native client, attempt the live hazard effects and multiplayer checks, then verify the standalone profile stages. The all-source player-wired utility acceptance remains open.
+- **Known failures and limits.** The first native client lacked the renderer factory for the new boards. The factory is registered at this checkpoint. The host client failed to open an OpenAL device. No sound-playback pass is recorded.
+- **Uncommitted work and active processes.** The standalone qualifier and test-plan changes are uncommitted. No game or Gradle process is active. The world is saved under `run/aps05-native-dev`; client and RCON evidence is under `build/aps05-native/`.
+- **Exact next action.** Build the candidate from this revision, run the focused packaged electrical hazard matrix, then restart the disposable dedicated world for the graphical, multiplayer, persistence and effect checks.
+
 ## APS-05 distribution implementation checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.

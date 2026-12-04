@@ -1,7 +1,7 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:low_voltage_cable",
+    "C": "eln:copper_20_awg_cable_300v",
     "G": "minecraft:glass_pane",
     "I": "#eln:high_quality_plates/iron",
     "M": "eln:multimeter"

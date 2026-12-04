@@ -79,7 +79,7 @@ class IndustrialBoardDescriptor(name: String, val profile: IndustrialBoardProfil
     fun draw(front: Direction, states: IntArray, incoming: Int) {
         GL11.glPushMatrix()
         try {
-            front.glRotateXnRef()
+            front.inverse.glRotateXnRef()
             if (profile.wall) GL11.glTranslatef(-.24f, 0f, 0f)
             model.getPart("case")?.draw()
             for (i in handles.indices) {

@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "A": "eln:advanced_chip",
-    "C": "eln:high_voltage_cable",
+    "C": "eln:copper_10_awg_cable_600v",
     "F": "eln:200v_fuel_generator",
     "I": "eln:iron_plate"
   },

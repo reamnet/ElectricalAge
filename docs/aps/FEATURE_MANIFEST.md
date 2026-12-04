@@ -91,3 +91,15 @@ The focused server tests covered the new electrical roles with optional integrat
 | Transformer adjustment and monitoring | Adapted | The existing modular transformer retains its native windings, oil heating, voltage classes and protection. Optional timed automatic tap changes, worker lockouts, shared commands, telemetry and a load-dependent sound use the same device. |
 | Compact unit substations and unqualified high-voltage variants | Intentionally deferred | Their cabinets combine functions already available on the modular yard. The solver scope and retired equipment set remain the same. |
 | Fully player-wired utility and live optional effects | Verification pending | The release gate requires same-archive evidence from the complete, normally wired multiplayer utility and affected live effects. See [Test plan](TEST_PLAN.md). |
+
+### Cross-phase disposition
+
+The earlier phase tables retain the detailed source and destination comparisons.
+
+| Phase | Implemented or adapted | Already available or consolidated | Intentionally deferred or blocked |
+| --- | --- | --- | --- |
+| APS-01 | Relay, ATS improvements, lockout, recloser, cutout and replacement fuse, fault indicator, hook stick, oscilloscope, thermal camera, panel meters, label gun, Grid Map, wire cutter and warning signs, telemetry and controls | Existing cables, grids, protection and transfer architecture | Separate experimental high-voltage classes |
+| APS-02 | SCADA monitor, linker, transmitter, authorized switching, routing diagnostics, scheduling, bulk settings and fictional hazards | Grid Control Console, native FE exporter and optional ComputerCraft and Ledger adapters | Live contact damage and audio acceptance remain open |
+| APS-03 | Four standard chemistries, four containers, four packs, BMS and shunt | Native electrical and thermal solver, optional integration, fans, busbars and instrument network | Additional donor variants remain descriptor specializations. Native vent effects remain open. |
+| APS-04 | PMG wind turbine, three diesels, eight inverter profiles and two protected combiners | Existing solar panels and MPPT, native standby/ATS paths and storage telemetry | Separate monocrystalline panel and high-voltage classes. The central inverter uses combined strings at the single differential PV input. |
+| APS-05 | Four industrial boards, enclosed busway, modular transformer regulator | Native multicore power and feeder routes, modular switchgear, diagnostics and protected overhead architecture | Complete player-wired utility acceptance is an open release gate. |

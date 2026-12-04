@@ -16,6 +16,7 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerRender::new);
         ElnRenders.transparent(mods.eln.utility.SubstationDescriptor.class,mods.eln.utility.SubstationRender::new);
         ElnRenders.transparent(mods.eln.utility.modular.BusbarDescriptor.class,mods.eln.utility.modular.BusbarRender::new);
+        ElnRenders.transparent(mods.eln.utility.distribution.IndustrialBoardDescriptor.class,mods.eln.utility.distribution.IndustrialBoardRender::new);
         ElnRenders.transparent(mods.eln.utility.modular.SubstationSupportDescriptor.class,mods.eln.utility.modular.SubstationSupportRender::new);
         ElnRenders.transparent(mods.eln.utility.modular.ModularDisconnectDescriptor.class,mods.eln.utility.modular.ModularDisconnectRender::new);
         ElnRenders.transparent(mods.eln.utility.modular.ModularTransformerDescriptor.class,mods.eln.utility.modular.ModularTransformerRender::new);

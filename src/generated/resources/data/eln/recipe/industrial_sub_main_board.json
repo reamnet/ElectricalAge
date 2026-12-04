@@ -2,15 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "B": "eln:industrial_breaker_box",
-    "C": "eln:small_copper_busbar",
-    "I": "eln:iron_plate",
-    "P": "eln:electrical_breaker",
-    "R": "eln:overcurrent_protection_relay"
+    "E": "eln:electrical_breaker",
+    "H": "eln:small_copper_busbar",
+    "I": "eln:iron_plate"
   },
   "pattern": [
+    "EEE",
     "IBI",
-    "PCP",
-    "IRI"
+    "IHI"
   ],
   "result": {
     "id": "eln:industrial_sub_main_board"

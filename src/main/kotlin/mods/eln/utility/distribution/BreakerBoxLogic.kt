@@ -107,4 +107,3 @@ class BreakerBoxLogic(
         const val MAGNETIC_TRIP = 5.0
     }
 }
-

@@ -12,3 +12,6 @@ materials, textures, pivots and item artwork are attributed to the Electrical Ag
 team under CC BY-NC-SA 3.0 Unported. The native renderer adapts the mounting,
 articulation and arms to Minecraft 26.3 models and modular busbar topology.
 https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+The two Sub-Main inventory sprites are new drawings based on the attributed donor case shapes, under the same graphics license.
+Three board OBJ files omit the two fixed 200 V badge triangles. The menu displays the configured service voltage.

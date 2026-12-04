@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "B": "eln:electrical_breaker",
-    "C": "eln:medium_voltage_cable",
+    "C": "eln:copper_10_awg_cable_600v",
     "I": "eln:iron_plate"
   },
   "pattern": [

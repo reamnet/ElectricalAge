@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "A": "eln:advanced_chip",
-    "C": "eln:medium_voltage_cable",
+    "C": "eln:copper_12_awg_cable_600v",
     "M": "eln:advanced_mppt_charge_controller"
   },
   "pattern": [

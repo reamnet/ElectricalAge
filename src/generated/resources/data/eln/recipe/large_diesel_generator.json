@@ -4,7 +4,7 @@
     "A": "eln:advanced_chip",
     "G": "eln:medium_diesel_generator",
     "S": "eln:iron_plate",
-    "V": "eln:high_voltage_cable"
+    "V": "eln:copper_4_awg_cable_600v"
   },
   "pattern": [
     "SSS",
