@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 5
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Field diagnostics checkpoint `a541ecb7d` precedes this automation group.
+- **Completed functionality.** Installed breaker panel scheduling, safe bulk configuration on existing SCADA links, opt-in monitor alerts, and configurable fictional particles and damage on supported relay and breaker contacts.
+- **Source reuse decisions.** Used the donor hour transitions, selective config copy, alarm rate limit and contact arc classification. Existing protected contacts, ATS tuning, voxel picks and device permissions remain the integration points. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** All 48 integrated focused GameTests passed with CC: Tweaked loaded. The new schedule runs the actual contact and keeps a trip latched, bulk copying changes relay pickup while keeping its trip, the alert toggle round trips, and the multiblock preview reports the same occupied native footprint. Log `/tmp/eln-aps02-integrated-with-cc.log`.
+- **Pending functionality.** Phase implementation is present. Finish the no-optional-mod check, native desktop inspection of the final menus and overlays, and the final archive.
+- **Known failures and limits.** Direct Lua or desktop checks are still pending for the integrated checkpoint. The optional contact hazard settings default off.
+- **Uncommitted work and active processes.** Tracked automation changes are in this checkpoint. The integrated GameTest process has exited.
+- **Exact next action.** Run the focused suite with CC: Tweaked absent and GuideME removed from the dev runtime. Start the loopback server and matching client from this checkpoint with CC: Tweaked available, reopen the saved APS-02 world and inspect SCADA, panel schedules, FE, circuit traces, placement and GuideME. Record results and stop both processes.
+
 ## APS-02 checkpoint 4
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The CC: Tweaked checkpoint is `125ef3fc7`.

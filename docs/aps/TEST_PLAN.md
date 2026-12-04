@@ -10,6 +10,8 @@ The six focused exporter GameTests passed with `runGameTestServer '-PelnGameTest
 
 Four tests passed with `runGameTestServer -PelnComputerCraftRuntime '-PelnGameTests=aps02_cc_tweaked*,aps02_scada*'` and four without CC: Tweaked using `runGameTestServer '-PelnGameTests=aps02_scada*,aps02_exporter*'`. The loaded CC: Tweaked case exercises NeoForge's actual peripheral capability registration with mod 1.122.0 and checks measurements, grant, denial, lockout, persistence and revocation. Logs are `/tmp/eln-aps02-cc-check2.log` and `/tmp/eln-aps02-cc-absent.log`. [Published NeoForge artifact](https://modrinth.com/mod/cc-tweaked/version/dNPuF2s9)
 
+The field checkpoint passed 19 focused cases. The native AWG case traced a paid bend and branch via actual solver endpoints and round-tripped the stable cable part ID. The integrated follow-up with CC: Tweaked passed 48 cases, including physical breaker scheduling, retained protective trip during bulk copy, alarm subscriptions and the accepted and blocked multiblock footprints. See `/tmp/eln-aps02-field-check1.log` and `/tmp/eln-aps02-integrated-with-cc.log`.
+
 Setup verifies branch and source pins, the donor release tag and detached checkout, and the SHA-256 of the existing Nuclear Advanced Controls V4 production archive. The results and local environment findings are in [Continuation](CONTINUATION.md).
 
 APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests using `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'`. The new cases cover paid span selection and removal, sneak cutting, retained poles, single refunds, sign mounting and save round trips.

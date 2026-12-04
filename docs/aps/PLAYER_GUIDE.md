@@ -50,3 +50,11 @@ To allow switching, bind a supported circuit in a powered Grid Control Console. 
 Sneak-use an electrical cable with an empty hand to outline its connected conductors for six seconds. A multimeter reads the voltage drop across a selected AWG segment. The SCADA Linker can collect that segment by its saved part ID. CC: Tweaked identifies the same part as `wire_<id>`.
 
 While routing wire, a cyan marker shows the aimed device terminal. Holding a multiblock machine shows its footprint in green when it fits and red when a placement check fails. The Electrical Engineer's Ledger includes a SCADA and field diagnostics page when GuideME is installed.
+
+## Schedule circuits and watch alarms
+
+In an American breaker panel, select a branch and set its **Close at** and **Open at** Minecraft clock hours. Shift-click a time to step back. **Never** disables that action. Open takes priority when both hours match. The schedule runs while the panel is loaded and a tripped breaker still needs a local reset.
+
+Sneak-use the SCADA Linker on a relay, ATS, or breaker panel to copy its supported settings. Sneak-use a monitor to apply them to its accessible manual links of the same device type. This copies relay protection settings, ATS timing and tolerance, or panel schedules. Sneak-use in air to clear the linker.
+
+Use **Alerts** on the monitor to receive new alarm messages while online. Login again and re-enable alerts to resume after a reconnect. Servers can turn on fictional contact sparks and flashes under `electricalHazards.contactArcEffects`, and enable their optional entity effects with `electricalHazards.contactArcDamage`. Both default off.

@@ -50,7 +50,7 @@ class BreakerPanelRender(entity: TransparentNodeEntity, descriptor: TransparentN
     }
     override fun networkUnserialize(stream: DataInputStream) {
         super.networkUnserialize(stream);selected=stream.readInt().coerceIn(0,11);terminal=stream.readInt();range=stream.readInt();bottom=stream.readBoolean()
-        repeat(12) { i->val b=branches[i];b.rating=stream.readDouble();b.enabled=stream.readBoolean();b.tripped=stream.readBoolean();b.closed=stream.readBoolean();b.use240=stream.readBoolean();b.dusk=stream.readBoolean();b.power=stream.readUTF();b.control=stream.readUTF();b.aggregator=stream.readInt();b.volts=stream.readDouble();b.amps=stream.readDouble() };connections.deserialize(stream);cable=null
+        repeat(12) { i->val b=branches[i];b.rating=stream.readDouble();b.enabled=stream.readBoolean();b.tripped=stream.readBoolean();b.closed=stream.readBoolean();b.use240=stream.readBoolean();b.dusk=stream.readBoolean();b.power=stream.readUTF();b.control=stream.readUTF();b.aggregator=stream.readInt();b.volts=stream.readDouble();b.amps=stream.readDouble();b.onHour=stream.readByte().toInt();b.offHour=stream.readByte().toInt() };connections.deserialize(stream);cable=null
     }
     fun select(i:Int)=clientSendInt(80.toByte(),i)
     fun power(i:Int,v:String)=clientSendString(81.toByte(),"$i\n$v")
@@ -61,10 +61,21 @@ class BreakerPanelRender(entity: TransparentNodeEntity, descriptor: TransparentN
     fun range(value:Int)=clientSendInt(86.toByte(),value)
     fun dusk(i:Int)=clientSendInt(88.toByte(),i)
     fun feeder(value:Boolean)=clientSendBoolean(89.toByte(),value)
+    fun schedule(index: Int, on: Int, off: Int) {
+        val packet = java.io.ByteArrayOutputStream()
+        DataOutputStream(packet).use { out ->
+            preparePacketForServer(out)
+            out.writeByte(90)
+            out.writeByte(index)
+            out.writeByte(on)
+            out.writeByte(off)
+        }
+        sendPacketToServer(packet)
+    }
     fun selected()=selected
     fun bottom()=bottom
     fun terminal()=terminal
     override fun getCableRender(side: Direction, lrdu: mods.eln.misc.LRDU): mods.eln.cable.CableRenderDescriptor? = if(side in listOf(Direction.YP,Direction.YN,front.left(),front.right())) Eln.stdCableRender200V else null
 }
 
-class PanelBranchDisplay { var rating=0.0;var enabled=true;var tripped=false;var closed=false;var use240=false;var dusk=false;var power="";var control="";var aggregator=0;var volts=0.0;var amps=0.0 }
+class PanelBranchDisplay { var rating=0.0;var enabled=true;var tripped=false;var closed=false;var use240=false;var dusk=false;var power="";var control="";var aggregator=0;var volts=0.0;var amps=0.0;var onHour=-1;var offHour=-1 }

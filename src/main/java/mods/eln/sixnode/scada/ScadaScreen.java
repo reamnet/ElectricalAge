@@ -44,6 +44,8 @@ public final class ScadaScreen extends ElnScreen {
         super.init();
         field(58, 19, 111, render::getChannel, text -> render.clientSetString((byte) ScadaPart.SET_CHANNEL, text),
             tr("Wireless channel (case-sensitive). Blank disables radio reception."));
+        button(242, 19, 77, () -> view.getWatching() ? tr("Alerts on") : tr("Alerts off"),
+            () -> render.clientSend(ScadaMonitorElement.WATCH), tr("Notify me of new alarms while I am online."));
         for (int row = 0; row < ROWS; row++) {
             final int index = row;
             int y = FIRST + row * ROW + 5;

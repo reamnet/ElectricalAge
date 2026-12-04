@@ -16,6 +16,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue PROBE_DETAILS;
     static final ModConfigSpec.BooleanValue CONVERT_CABLES;
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
+    private static final ModConfigSpec.BooleanValue CONTACT_ARC_EFFECTS, CONTACT_ARC_DAMAGE;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
@@ -51,6 +52,12 @@ public final class ElnConfig {
             .defineInRange("heatFurnaceFuelFactor", 2.5, 0.01, 100.0);
         AUTOMINER_RANGE = b.comment("Auto Miner ore search radius in blocks around its shaft once at depth.")
             .defineInRange("autominerRange", 24, 1, 64);
+        b.pop();
+        b.push("electricalHazards");
+        CONTACT_ARC_EFFECTS = b.comment("Show fictional sparks and flashes when supported contacts interrupt current.")
+            .define("contactArcEffects", false);
+        CONTACT_ARC_DAMAGE = b.comment("Let configured contact flashes affect nearby living entities.")
+            .define("contactArcDamage", false);
         b.pop();
         b.push("fire");
         COAL_LAG = b.comment("Seconds a coal fire in a Stone Heat Furnace takes to spread through its fuel bed towards the air setting.")
@@ -197,6 +204,9 @@ public final class ElnConfig {
         b.pop();
         SPEC = b.build();
     }
+
+    public static boolean contactArcEffects() { return SPEC.isLoaded() && CONTACT_ARC_EFFECTS.get(); }
+    public static boolean contactArcDamage() { return SPEC.isLoaded() && CONTACT_ARC_DAMAGE.get(); }
 
     /** Cached (the battery processes read it every second). */
     public static volatile double batteryLifeFactor = 25.0;

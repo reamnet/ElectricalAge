@@ -24,6 +24,7 @@ import mods.eln.transparentnode.industrial.ScadaLink
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Player
@@ -31,6 +32,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import java.util.UUID
 import java.util.WeakHashMap
 
 // Adapted from the pinned donor Scada.kt under LGPL v3.0.
@@ -175,11 +177,12 @@ class ScadaTransmitterElement(node: SixNode, side: Direction, descriptor: SixNod
 data class MonitorLine(val name: String, val info: List<String>, val alarm: Boolean,
                        val controls: List<ScadaContact>, val linked: Boolean)
 
-data class MonitorView(val revision: Int, val lines: List<MonitorLine>) {
+data class MonitorView @JvmOverloads constructor(val revision: Int, val lines: List<MonitorLine>, val watching: Boolean = false) {
     val alarms get() = lines.count { it.alarm }
 
     fun write(out: DataOutputStream) {
         out.writeInt(revision)
+        out.writeBoolean(watching)
         out.writeByte(lines.size)
         for (row in lines) {
             out.writeUTF(row.name.take(160))
@@ -194,6 +197,7 @@ data class MonitorView(val revision: Int, val lines: List<MonitorLine>) {
     companion object {
         @JvmStatic fun read(input: DataInputStream): MonitorView {
             val revision = input.readInt()
+            val watching = input.readBoolean()
             val count = input.readUnsignedByte()
             if (count > ScadaMonitorElement.MAX_DEVICES) throw IOException("Invalid SCADA device count")
             return MonitorView(revision, List(count) {
@@ -206,7 +210,7 @@ data class MonitorView(val revision: Int, val lines: List<MonitorLine>) {
                     ScadaContact(input.readUnsignedByte(), input.readUTF(), input.readBoolean())
                 }
                 MonitorLine(name, info, alarm, controls, input.readBoolean())
-            })
+            }, watching)
         }
     }
 }
@@ -223,9 +227,11 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
     private var worldAlarms = 0
     private var revision = 0
     private val sessions = WeakHashMap<ElnNodeMenu, Session>()
+    private val watches = LinkedHashMap<UUID, Watch>()
 
     private data class Target(val ref: DeviceRef, val element: Any?, val line: MonitorLine)
     private data class Session(val revision: Int, val targets: List<Target>, val atTick: Long)
+    private class Watch(val announced: MutableSet<DeviceRef>, var next: Long = 0)
 
     init {
         slowProcessList.add(IProcess { dt ->
@@ -239,8 +245,7 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
 
     fun addDevices(refs: List<DeviceRef>, player: ServerPlayer): List<DeviceRef> {
         val world = player.level()
-        if (this.world() !== world || player.isSpectator || !player.mayBuild() ||
-            !world.mayInteract(player, coordonate.pos())) return emptyList()
+        if (!canLink(player)) return emptyList()
         val added = ArrayList<DeviceRef>()
         for (ref in refs) {
             if (ref in linked || linked.size == MAX_DEVICES || !withinRange(ref, world) ||
@@ -252,6 +257,24 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
         }
         if (added.isNotEmpty()) refresh()
         return added
+    }
+
+    private fun canLink(player: ServerPlayer): Boolean = this.world() === player.level() && !player.isSpectator &&
+        player.mayBuild() && player.level().mayInteract(player, coordonate.pos()) &&
+        coordonate.pos().distToCenterSqr(player.x, player.y, player.z) <= 64
+
+    internal fun applyBulk(config: CompoundTag, player: ServerPlayer): Int {
+        if (!canLink(player)) return 0
+        val world = player.level()
+        val settings = config.getCompound("settings").orElse(null) ?: return 0
+        val type = config.getIntOr("id", -1)
+        val mounted = config.getBooleanOr("mounted", false)
+        return linked.count { target ->
+            target.deviceId == type && (target.slot >= 0) == mounted && withinRange(target, world) &&
+                world.mayInteract(player, target.pos) && target.element(world)?.let {
+                    !deviceIsBurnt(it) && ScadaBulkSettings.apply(it, settings)
+                } == true
+        }
     }
 
     private fun withinRange(ref: DeviceRef, world: ServerLevel): Boolean {
@@ -284,6 +307,25 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
             worldCount = visible.size
             worldAlarms = alarms
             needPublish()
+        }
+        notifyWatches(world, now)
+    }
+
+    private fun notifyWatches(world: ServerLevel, now: Long) {
+        val iterator = watches.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            val player = world.server.playerList.getPlayer(entry.key)
+            if (player == null) { iterator.remove(); continue }
+            if (player.level() !== world || player.isSpectator || !world.mayInteract(player, coordonate.pos())) continue
+            val alarms = view(player).filter { it.line.alarm }
+            val watch = entry.value
+            watch.announced.retainAll(alarms.map { it.ref }.toSet())
+            if (now < watch.next) continue
+            val raised = alarms.firstOrNull { it.ref !in watch.announced } ?: continue
+            watch.announced.add(raised.ref)
+            watch.next = now + 40
+            player.sendSystemMessage(Component.literal(tr("SCADA alarm: %1$ at %2$", raised.line.name, raised.ref.pos.toShortString())))
         }
     }
 
@@ -328,6 +370,14 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
     }
 
     override fun receive(id: Int, input: DataInputStream, player: ServerPlayer, menu: ElnNodeMenu) {
+        if (id == WATCH) {
+            if (watches.remove(player.uuid) == null) {
+                if (watches.size < MAX_WATCHES) watches[player.uuid] = Watch(view(player).filter { it.line.alarm }.map { it.ref }.toMutableSet())
+                else player.sendOverlayMessage(Component.literal(tr("This monitor has no room for another alert subscription.")))
+            }
+            sendView(player, menu, true)
+            return
+        }
         if (id == SNAPSHOT) {
             sendView(player, menu, false)
             return
@@ -378,7 +428,7 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
             previous.targets.zip(targets).all { (a, b) -> a.ref == b.ref && a.element === b.element }
         val generation = if (same) previous!!.revision else ++revision
         sessions[menu] = Session(generation, targets, now)
-        return MonitorView(generation, targets.map { it.line })
+        return MonitorView(generation, targets.map { it.line }, player.uuid in watches)
     }
 
     override fun networkSerialize(output: DataOutputStream) {
@@ -402,10 +452,12 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
         const val CONTROL = 2
         const val REMOVE = 3
         const val SNAPSHOT = 4
+        const val WATCH = 5
         const val MAX_DEVICES = 16
         const val LINK_RANGE = 256
         const val WIRELESS_RANGE_SQUARED = 256.0 * 256.0
         private const val OFFLINE_KEEP_TICKS = 5L * 60L * 20L
+        private const val MAX_WATCHES = 16
     }
 }
 

@@ -26,7 +26,36 @@ import java.io.DataOutputStream
 import java.util.UUID
 
 object ApsScadaCases {
-    @JvmStatic fun cases(): List<TestCase> = listOf(Foundations())
+    @JvmStatic fun cases(): List<TestCase> = listOf(Foundations(), Footprint())
+
+    private class Footprint : TestCase {
+        override fun id() = "aps02_multiblock_preview_uses_native_placement"
+        override fun width() = 24
+        override fun depth() = 24
+        override fun height() = 12
+        override fun floorDepth() = depth()
+
+        override fun build(c: TestContext) {
+            val player = TransportTestPlayer(c.level(), GameProfile(UUID.randomUUID(), "preview-operator"))
+            player.setGameMode(GameType.CREATIVE)
+            val generator = Eln.findItemStack("Large Standby Gasoline Generator", 1)
+            val item = generator.item as mods.eln.node.transparent.TransparentNodeItem
+            player.setItemInHand(InteractionHand.MAIN_HAND, generator)
+            val floor = c.at(9, 0, 9)
+            player.snapTo(floor.x + .5, floor.y + 1.0, floor.z + 2.5, 180f, 0f)
+            val hit = net.minecraft.world.phys.BlockHitResult(Vec3.atBottomCenterOf(floor.above()), Direction.UP, floor, false)
+            val open = requireNotNull(item.footprint(player, hit))
+            c.check("generator preview shows the exact free controller and ghost cells", open.refusal() == null &&
+                open.cells().size == 4 && open.cells().all(c.level()::isEmptyBlock), open.toString())
+            val obstruction = open.cells().last()
+            c.level().setBlock(obstruction, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3)
+            val blocked = item.footprint(player, hit)
+            c.check("the same footprint reports an actual occupied ghost region", blocked != null && blocked.cells() == open.cells() &&
+                blocked.refusal() != null && generator.count == 1, blocked.toString())
+        }
+
+        override fun measure(c: TestContext) {}
+    }
 
     /** Donor monitor linking, offline and switch tests adapted to the native menu and slot. */
     private class Foundations : TestCase {
@@ -70,6 +99,10 @@ object ApsScadaCases {
                 player.containerMenu = menu
                 monitor.refresh()
                 fun view(): MonitorView = requireNotNull(monitor.snapshot(player, menu, true))
+                send(monitor, ScadaMonitorElement.WATCH)
+                c.check("alarm notifications are individually enabled in the active menu", view().watching, "")
+                send(monitor, ScadaMonitorElement.WATCH)
+                c.check("the menu can cancel its alarm subscription", !view().watching, "")
                 val first = view()
                 val row = first.lines.indexOfFirst { it.name.startsWith("Workshop Relay") }
                 c.check("linked and transmitted devices share the monitor", row >= 0 &&
@@ -101,6 +134,17 @@ object ApsScadaCases {
                 switch(view(), false)
                 switch(view(), true)
                 c.check("the donor alarm row reflects a native protective trip", view().lines[row].alarm && !relay.contact.closed, "")
+
+                remote.logic.pickup = 16.0
+                move(radioAt.east())
+                player.isShiftKeyDown = true
+                player.setItemInHand(InteractionHand.MAIN_HAND, Eln.findItemStack("SCADA Linker", 1))
+                c.rightClick(player, radioAt.east(), Direction.NORTH, Vec3(radioAt.x + 1.5, radioAt.y + .05, radioAt.z + .5))
+                move(at)
+                c.rightClick(player, at, Direction.NORTH, Vec3(at.x + .5, at.y + .05, at.z + .5))
+                player.isShiftKeyDown = false
+                c.check("authorized bulk settings copy the relay pickup and retain its trip", relay.logic.pickup == 16.0 &&
+                    relay.telemetry().alarm && !relay.contact.closed, "")
 
                 move(radioAt)
                 player.containerMenu = requireNotNull(NodeMenus.menu(20, player, transmitter.sixNode, transmitter.slot))

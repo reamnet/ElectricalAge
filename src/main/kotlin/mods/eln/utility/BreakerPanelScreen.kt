@@ -8,13 +8,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 
-class BreakerPanelScreen(menu:ElnNodeMenu,inventory:Inventory,title:Component,render:Any):ElnScreen(menu,inventory,Component.empty(),312,386) {
+class BreakerPanelScreen(menu:ElnNodeMenu,inventory:Inventory,title:Component,render:Any):ElnScreen(menu,inventory,Component.empty(),menu.spec.width(),menu.spec.height()) {
     private val device=render as BreakerPanelRender
     private val selects=ArrayList<net.minecraft.client.gui.components.Button>()
     private val switches=ArrayList<net.minecraft.client.gui.components.Button>()
     private var powerText=""
     private var controlText=""
     private var displayed=-1
+    override fun fitsGuiScale() = true
     override fun init() {
         super.init()
         repeat(12) { i->
@@ -31,6 +32,16 @@ class BreakerPanelScreen(menu:ElnNodeMenu,inventory:Inventory,title:Component,re
         button(8,246,138,{tr("Wireless range: %1$",device.range)},{device.range(nextRange(device.range))})
         button(152,246,152,{if(device.bottom())tr("240 V feeder: Bottom") else tr("240 V feeder: Top")},{device.feeder(!device.bottom())})
         button(8,270,296,{if(device.branches[device.selected()].dusk)tr("Lighting control: Dusk / night") else tr("Lighting control: Manual / switch")},{device.dusk(device.selected())})
+        button(8,294,144,{ tr("Close at %1$", hour(device.branches[device.selected()].onHour)) }, {
+            val i = device.selected()
+            val b = device.branches[i]
+            device.schedule(i, nextHour(b.onHour), b.offHour)
+        }, tr("Minecraft clock. Shift-click steps back."))
+        button(160,294,144,{ tr("Open at %1$", hour(device.branches[device.selected()].offHour)) }, {
+            val i = device.selected()
+            val b = device.branches[i]
+            device.schedule(i, b.onHour, nextHour(b.offHour))
+        }, tr("Minecraft clock. Shift-click steps back."))
         update()
     }
     override fun update() {
@@ -47,5 +58,8 @@ class BreakerPanelScreen(menu:ElnNodeMenu,inventory:Inventory,title:Component,re
         val i=device.selected().coerceIn(0,11);val b=device.branches[i]
         label(g,8,158,tr("Circuit %1$: %2$",i+1,Utils.plotUIP(b.volts,b.amps).trim()))
     }
+    private fun hour(value: Int) = if (value < 0) tr("Never") else String.format(java.util.Locale.ROOT, "%02d:00", value)
+    private fun nextHour(value: Int): Int =
+        Math.floorMod(value + 1 + if (net.minecraft.client.Minecraft.getInstance().hasShiftDown()) -1 else 1, 25) - 1
     private fun nextRange(value:Int)=listOf(32,64,128,256,512).firstOrNull { it>value } ?: 32
 }

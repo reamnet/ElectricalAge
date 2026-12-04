@@ -18,7 +18,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 object ForkPatchBreakerPanelCases {
-    @JvmStatic fun cases():List<TestCase> = listOf(RatedHardware(),PhysicalBranches(),ThermalLatch(),WirelessConsumer(),PanelPublication(),RatedRelayControl(),WiredBranch(false),WiredBranch(true),NativeTrip())
+    @JvmStatic fun cases():List<TestCase> = listOf(RatedHardware(),PhysicalBranches(),ThermalLatch(),ScheduledBranches(),WirelessConsumer(),PanelPublication(),RatedRelayControl(),WiredBranch(false),WiredBranch(true),NativeTrip())
     private val amps=intArrayOf(5,10,15,20,30,40,50,60,100,125,200,400)
     private val ids=intArrayOf(6288,6273,6274,6275,6279,6280,6281,6282,6283,6285,6286,6287)
     private open class Base:TestCase {
@@ -83,6 +83,40 @@ object ForkPatchBreakerPanelCases {
             c.check("panel: source trip and heat fields survive save",restored.tripped && restored.enabled && restored.heat==0.0,"")
         }
     }
+
+    private class ScheduledBranches : Base() {
+        override fun id() = "aps02_panel_schedule_and_contact_effects"
+
+        override fun build(c: TestContext) {
+            val panel = placed(c)
+            val branch = panel.branches[0]
+            panel.getInventory()!!.setItem(0, Eln.findItemStack("20A Electrical Breaker", 1))
+            panel.remoteCircuit(0, false)
+            c.check("schedule validates hours and keeps the prior values on rejection",
+                branch.setSchedule(7, 8) && !branch.setSchedule(24, 8) && branch.onHour == 7, "")
+            panel.schedule(0L)
+            c.check("the first observed hour does not close a circuit", !branch.contact.closed, "")
+            panel.schedule(1000L)
+            c.check("scheduled hour closes the actual fitted breaker contact", branch.contact.closed, "")
+            panel.schedule(2000L)
+            c.check("off hour opens that contact", !branch.contact.closed, "")
+            panel.remoteCircuit(0, true)
+            repeat(70) { branch.breaker.step(1.0, 40.0, 20.0) }
+            branch.configure()
+            panel.schedule(1000L)
+            c.check("a scheduled close preserves the protective trip", branch.breaker.tripped && !branch.contact.closed, "")
+            val settings = net.minecraft.nbt.CompoundTag().also(panel::writeToNBT)
+            val copy = BreakerPanelElement(mods.eln.node.transparent.TransparentNode(), panel.descriptor)
+            copy.readFromNBT(settings)
+            c.check("the selected hours and breaker trip survive reload", copy.branches[0].onHour == 7 &&
+                copy.branches[0].offHour == 8 && copy.branches[0].breaker.tripped, "")
+
+            val arc = mods.eln.sim.ContactArc
+            c.check("donor fictional contact categories keep unloaded switching quiet", arc.classify(240.0, 0.0, 20.0).kind == mods.eln.sim.ContactArc.Kind.NONE &&
+                arc.classify(240.0, 5.0, 20.0).kind == mods.eln.sim.ContactArc.Kind.SPARK &&
+                arc.classify(240.0, 60.0, 20.0).kind == mods.eln.sim.ContactArc.Kind.FLASH, "")
+        }
+    }
     private class WirelessConsumer:Base() {
         lateinit var panel:BreakerPanelElement
         lateinit var lamp:mods.eln.sixnode.lampsocket.DecorativeLampElement
@@ -124,7 +158,7 @@ object ForkPatchBreakerPanelCases {
             p.networkUnserialize(c.stream {it.writeByte(84);it.writeInt(11)})
             val spec=mods.eln.gui.MenuSpecs.of(p.descriptor)
             c.check("panel menu: all twelve source slots remain accessible beside controls",spec.slots().size==12 && spec.slots().withIndex().all {(i,slot)->slot.index()==i && slot.x()==8+(i%2)*152 && slot.y()==34+(i/2)*20},"${spec.slots()}")
-            c.check("panel menu: source panel and inventory dimensions match",spec.width()==312 && spec.height()==386 && spec.inventoryX()==8 && spec.inventoryY()==304,"")
+            c.check("panel menu: scheduling controls fit above the full inventory",spec.width()==312 && spec.height()==410 && spec.inventoryX()==8 && spec.inventoryY()==328,"")
             mods.eln.client.ClientRenders.registerAll()
             val at=p.node.coordonate.pos();val tile=mods.eln.node.transparent.TransparentNodeEntity(at,c.level().getBlockState(at));tile.setLevel(c.level())
             try {

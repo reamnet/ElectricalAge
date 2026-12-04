@@ -165,6 +165,7 @@ class OvercurrentRelayElement(node: SixNode, side: Direction, descriptor: SixNod
     private fun applyState(audible: Boolean = true) {
         val closed = logic.closed && !lockout.isLocked && !isBurnt
         if (closed != contact.closed) {
+            if (audible && !closed) mods.eln.sim.ContactArc.interrupt(coordonate, supply.u, contact.current, logic.effectivePickup)
             contact.closed = closed
             if (audible) play(SoundCommand(if (closed) "eln:circuit_breaker_close" else "eln:circuit_breaker_open").smallRange())
         }

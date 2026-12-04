@@ -82,10 +82,20 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
             override fun setDemand(consumer:Any,resistance:Double) { if(resistance.isFinite()&&resistance>0.0)consumerDemand[consumer]=resistance }
             override fun removeDemand(consumer:Any) { consumerDemand.remove(consumer) }
         },index)
+        var onHour = -1
+            private set
+        var offHour = -1
+            private set
+        fun setSchedule(on: Int, off: Int): Boolean {
+            if (on !in -1..23 || off !in -1..23) return false
+            onHour = on
+            offHour = off
+            return true
+        }
         fun configure() { contacts.forEachIndexed { i, c -> c.closed = i == bus && rating > 0 && breaker.enabled && !breaker.tripped && wirelessOn } }
         fun toggleVoltage() { use240=!use240;configure() }
-        fun write(t: CompoundTag) { val p="panel$index"; t.putBoolean(p+"240",use240);t.putString(p+"Power",powerChannel);t.putString(p+"Control",controlChannel);t.putInt(p+"Aggregator",aggregator);t.putBoolean(p+"Dusk",dusk);(aggregators[2] as ToogleAggregator).writeToNBT(t,p+"Toggle"); breaker.write(t,p) }
-        fun read(t: CompoundTag) { val p="panel$index"; use240=t.getBooleanOr(p+"240",false);powerChannel=t.getStringOr(p+"Power","").take(64);controlChannel=t.getStringOr(p+"Control","").take(64);aggregator=t.getIntOr(p+"Aggregator",0).coerceIn(0,2);dusk=t.getBooleanOr(p+"Dusk",false);if(t.contains(p+"Togglestate"))(aggregators[2] as ToogleAggregator).readFromNBT(t,p+"Toggle");breaker.read(t,p);previousRating=rating;configure() }
+        fun write(t: CompoundTag) { val p="panel$index"; t.putBoolean(p+"240",use240);t.putString(p+"Power",powerChannel);t.putString(p+"Control",controlChannel);t.putInt(p+"Aggregator",aggregator);t.putBoolean(p+"Dusk",dusk); if (onHour >= 0) t.putInt(p+"OnHour",onHour); if (offHour >= 0) t.putInt(p+"OffHour",offHour);(aggregators[2] as ToogleAggregator).writeToNBT(t,p+"Toggle"); breaker.write(t,p) }
+        fun read(t: CompoundTag) { val p="panel$index"; use240=t.getBooleanOr(p+"240",false);powerChannel=t.getStringOr(p+"Power","").take(64);controlChannel=t.getStringOr(p+"Control","").take(64);aggregator=t.getIntOr(p+"Aggregator",0).coerceIn(0,2);dusk=t.getBooleanOr(p+"Dusk",false);setSchedule(t.getIntOr(p+"OnHour",-1).coerceIn(-1,23),t.getIntOr(p+"OffHour",-1).coerceIn(-1,23));if(t.contains(p+"Togglestate"))(aggregators[2] as ToogleAggregator).readFromNBT(t,p+"Toggle");breaker.read(t,p);previousRating=rating;configure() }
         fun updateWirelessLoad() { val conductance=wirelessRp+consumerDemand.values.sumOf{1.0/it};wirelessDemand.r=if(conductance>0.0)1.0/conductance else 1e19;wirelessRp=0.0 }
     }
     val branches = List(12) { Branch(it) }
@@ -97,6 +107,7 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
     private val txStrength=HashMap<IWirelessSignalTx,Double>()
     private var signalClock=0.0
     private var darkOutside=false
+    private var lastScheduleHour = -1
     init {
         electricalLoadList.addAll(buses)
         // Open contacts retain pin adjacency; unused service buses still need a
@@ -110,7 +121,12 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
     }
     private fun step(dt:Double) {
         val level=node.coordonate.world() as? net.minecraft.server.level.ServerLevel
-        if(level!=null)darkOutside=if(darkOutside)level.skyDarken>2 else level.skyDarken>=4
+        if (level != null) {
+            darkOutside = if (darkOutside) level.skyDarken > 2 else level.skyDarken >= 4
+            val at = coordonate().pos()
+            if (level.chunkSource.getChunkNow(at.x shr 4, at.z shr 4) != null) schedule(level.overworldClockTime)
+            else lastScheduleHour = -1
+        }
         signalClock-=dt
         if(signalClock<=0.0) { signalClock=1.0;txSet.clear();txStrength.clear();WirelessUtils.getTx(WirelessUtils.buildSpot(node.coordonate,null,0),txSet,txStrength) }
         branches.forEach { b->
@@ -120,6 +136,22 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
             if(b.breaker.step(dt,b.contact.current,b.rating)){play(mods.eln.sound.SoundCommand("eln:circuit_breaker_close").smallRange().mulVolume(.22));needPublish()};b.configure()
         }
     }
+    /** Each in-game hour runs once while loaded. The first hour only initializes the schedule. */
+    internal fun schedule(time: Long) {
+        val hour = (Math.floorMod(time, 24000L) + 6000).rem(24000).toInt() / 1000
+        if (hour == lastScheduleHour) return
+        val first = lastScheduleHour < 0
+        lastScheduleHour = hour
+        if (first) return
+        for (branch in branches) {
+            if (branch.rating <= 0 || branch.breaker.tripped) continue
+            when {
+                branch.offHour == hour && branch.breaker.enabled -> remoteCircuit(branch.index, false)
+                branch.onHour == hour && branch.offHour != hour && !branch.breaker.enabled -> remoteCircuit(branch.index, true)
+            }
+        }
+    }
+
     override fun initialize() { (transparentNodeDescriptor as BreakerPanelDescriptor).checkWallSupport(this); connect(); branches.forEach { it.configure() } }
     override fun connectJob() { super.connectJob();branches.forEach { WirelessPowerChannels.register(it.powerChannel,it.handle) } }
     override fun disconnectJob() { branches.forEach { WirelessPowerChannels.unregister(it.handle) };WirelessPowerChannels.disconnectOwner(this);super.disconnectJob() }
@@ -162,7 +194,11 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
     override fun readItemStackNBT(t: CompoundTag?) { if(t!=null)readSettings(t) }
     private fun changePowerChannel(i:Int,v:String) { val b=branches.getOrNull(i)?:return;WirelessPowerChannels.unregister(b.handle);b.powerChannel=v.trim().take(64);if(node.isAdded)WirelessPowerChannels.register(b.powerChannel,b.handle) }
     private fun changeControlChannel(i:Int,v:String) { branches.getOrNull(i)?.controlChannel=v.trim().take(64) }
-    override fun networkSerialize(out: DataOutputStream) { super.networkSerialize(out);out.writeInt(selected);out.writeInt(selectedTerminal);out.writeInt(transmissionRange);out.writeBoolean(feederFromBottom);branches.forEach { out.writeDouble(it.rating);out.writeBoolean(it.breaker.enabled);out.writeBoolean(it.breaker.tripped);out.writeBoolean(it.contact.closed);out.writeBoolean(it.use240);out.writeBoolean(it.dusk);out.writeUTF(it.powerChannel);out.writeUTF(it.controlChannel);out.writeInt(it.aggregator);out.writeDouble(it.load.u);out.writeDouble(it.contact.current) };node!!.lrduCubeMask.getTranslate(front.inverse).serialize(out) }
+    override fun networkSerialize(out: DataOutputStream) { super.networkSerialize(out);out.writeInt(selected);out.writeInt(selectedTerminal);out.writeInt(transmissionRange);out.writeBoolean(feederFromBottom);branches.forEach { out.writeDouble(it.rating);out.writeBoolean(it.breaker.enabled);out.writeBoolean(it.breaker.tripped);out.writeBoolean(it.contact.closed);out.writeBoolean(it.use240);out.writeBoolean(it.dusk);out.writeUTF(it.powerChannel);out.writeUTF(it.controlChannel);out.writeInt(it.aggregator);out.writeDouble(it.load.u);out.writeDouble(it.contact.current);out.writeByte(it.onHour);out.writeByte(it.offHour) };node!!.lrduCubeMask.getTranslate(front.inverse).serialize(out) }
+    override fun networkUnserialize(input: DataInputStream, player: net.minecraft.server.level.ServerPlayer): Byte {
+        if (!mods.eln.node.DeviceControl.authorizedMenu(player, coordonate().pos(), mods.eln.gui.ElnNodeMenu.TRANSPARENT)) return 0
+        return networkUnserialize(input)
+    }
     override fun networkUnserialize(input: DataInputStream): Byte { val id=super.networkUnserialize(input);when(id.toInt()) {
         80->input.readInt().takeIf{it in 0..11}?.let{if(selected!=it){selected=it;reconnect()}}
         81,82->{val text=input.readUTF();val split=text.indexOf('\n');if(split>0){val i=text.substring(0,split).toIntOrNull();val value=text.substring(split+1).take(64);if(i!=null&&i in 0..11){if(id.toInt()==81)changePowerChannel(i,value)else changeControlChannel(i,value)}}}
@@ -171,6 +207,12 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
         85->input.readInt().takeIf{it in 0..11}?.let{branches[it].aggregator=(branches[it].aggregator+1)%3}
         86->input.readInt().takeIf{it in listOf(32,64,128,256,512)}?.let{transmissionRange=it}
         88->input.readInt().takeIf{it in 0..11}?.let{branches[it].dusk=!branches[it].dusk}
+        90 -> {
+            val branch = branches.getOrNull(input.readUnsignedByte())
+            val closeAt = input.readByte().toInt()
+            val openAt = input.readByte().toInt()
+            branch?.setSchedule(closeAt, openAt)
+        }
         89->{val b=input.readBoolean();if(b!=feederFromBottom){feederFromBottom=b;reconnect()}}
         87->input.readInt().takeIf{it==50||it in 40..42||it in 64..75}?.let{selectedTerminal=it}
     };needPublish();return id }

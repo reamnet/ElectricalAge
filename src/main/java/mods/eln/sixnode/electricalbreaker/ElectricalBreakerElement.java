@@ -179,6 +179,7 @@ public class ElectricalBreakerElement extends SixNodeElement {
 
     public void setSwitchState(boolean state) {
         if (state == switchState) return;
+        if (!state && sixNode != null) mods.eln.sim.ContactArc.interrupt(getCoordonate(), aLoad.getU(), switchResistor.getCurrent(), tripAmpsNow());
         play(new SoundCommand("random.click").mulVolume(0.3F, 0.6f).smallRange());
         switchState = state;
         refreshSwitchResistor();
