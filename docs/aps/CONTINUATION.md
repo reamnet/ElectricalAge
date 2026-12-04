@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 packaged restart and common wind feeder checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this record with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The packaged gameplay source is `dfa89dc90e1db40aa06294c83aa6b1dbcd807411`.
+- **Completed functionality.** The corrected packaged yard resumed daytime battery charging after restart and retained both loads. The builder extended the existing way through a paid eight-block overhead span, enclosed copper busways, a 400 V single-winding modular transformer and a paid metre of AWG. A separate one-way converter now lets wind feed the same remote load.
+- **Source reuse decisions.** The common feeder uses the retained one-way converter and the native sockets, switching, AWG and overhead equipment. Converter windings and core were installed through the normal inventory menu.
+- **Tests passed.** After restart the isolated hybrid took 225 W of PV, split supply between the 80 W and 30 W loads and put 99–100 W into the bank at 375 V. With the overhead way open the neighboring load stayed at 80 W, the open way had 0 A, and 30.3 W of wind input delivered 29.4 W at 396 V through the common transformer. See `build/aps05-native/native-final-solar-bank.log`, `native-common-span.log` and `native-common-wind-proof.log`.
+- **Pending functionality.** Complete the one-way connection from the retained nuclear turbine to the receiving bay, replay both source paths on a dedicated restart, and run the final focused tests. The standalone release qualification remains pending.
+- **Known failures and limits.** The independent SCADA alarm and physical speaker playback remain unverified. Test stock and weather changes are applied to a disposable native world. Terminal links, windings, settings and controls use player interactions.
+- **Uncommitted work and active processes.** This evidence checkpoint has no new gameplay changes. The packaged dedicated server and builder are active in `run/aps05-native-dev`. Logs and screenshots are in `build/aps05-native/`.
+- **Exact next action.** Finish the native one-way turbine path and inspect the common 400 V secondary with Way 2 open and the wind converter off. Use the retained local nuclear operation and then reset normal yard service before saving.
+
 ## APS-05 coupled PV and battery protection checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
