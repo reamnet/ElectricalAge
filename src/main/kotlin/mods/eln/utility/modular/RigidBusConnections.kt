@@ -4,6 +4,7 @@ import mods.eln.Eln
 import mods.eln.gridnode.GridElement
 import mods.eln.misc.Coordonate
 import mods.eln.misc.Direction
+import mods.eln.misc.GhostPowerNode
 import mods.eln.misc.LRDU
 import mods.eln.node.NodeBase
 import mods.eln.node.NodeConnection
@@ -42,7 +43,8 @@ object RigidBusConnections {
     private fun acceptsFeeder(bar: BusbarElement, peer: mods.eln.node.transparent.TransparentNodeElement?,
                               node: NodeBase, side: Direction): Boolean =
         BusbarColor.legacyPhase(bar.color) == null &&
-            (node is VoxelNode || peer is IndustrialBoardElement && peer.rigidPort(side) != null)
+            (node is VoxelNode || peer is IndustrialBoardElement && peer.rigidPort(side) != null ||
+                node is GhostPowerNode && node.getElectricalLoad(side, LRDU.Down) != null)
 
     private fun barsMate(a: BusbarElement, b: BusbarElement): Boolean {
         if (a.color != b.color) return false

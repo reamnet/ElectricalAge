@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 enclosed storage connections checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** Enclosed busway reaches multiblock power terminals through the existing rigid connection checks. Two separated ducts can carry the floor hybrid's battery pair to an elevated 400 V container. The native yard has both duct rails in place.
+- **Source reuse decisions.** The native busbar confirms the existing ghost load at its adjacent lower edge. The connection uses the same cable masks, resistance, thermal and removal lifecycle as the other busway joints.
+- **Tests passed.** Twelve focused GameTests passed. The 400 V hybrid charged a bank over both enclosed ducts, transferred to the bank without grid backfeed and returned to utility. The cabinet test checked both the AWG route and its actual ghost-terminal joint. Survival cable removal returned the two paid pieces of 0.5 and 0.625 m to inventory. See `build/aps05-native/rigid-bank-regressions.log` and `native-paid-piece-refund.log`.
+- **Pending functionality.** Replay the 400 V yard's live charge and outage on the packaged revision. Add the protected overhead branch and verify normal power delivery. The complete nuclear, wind and common-source yard verification remains open.
+- **Known failures and limits.** The unsupported approaches to the upper hybrid let the voxel router lay wire with no matched electrical terminal. Those test routes were removed from the acceptance site. The supported cabinet layout passes. The real audio recording covers the industrial switch transients, with prolonged WSL playback still open.
+- **Uncommitted work and active processes.** No tracked work pending. The packaged clients and the dedicated server saved and stopped. The native world remains in `run/aps05-native-dev`.
+- **Exact next action.** Rebuild the clean JAR and reopen the paired rails at `1246 97 1201` and `1246 97 1207`. Wire the native 18 kW generator into the lower hybrid grid terminal using `build/aps05-native/native-hybrid-grid`. Verify charged energy and the 80 W battery outage load.
+
 ## APS-05 upper power terminals and renewable branch checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.

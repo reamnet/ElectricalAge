@@ -127,6 +127,7 @@ class ApsDistributionCases : TestCase {
             c.rightClick(worker, end, Direction.UP, floor)
             c.check("the upper cabinet terminal accepts a real AWG click without opening the menu",
                 worker.containerMenu === worker.inventoryMenu && c.voxelAt(ghost.relative(side)) != null &&
+                    c.nodeAt(ghost).nodeConnectionList.size == 1 &&
                     wire.getRemainingLengthMeters(spool) == 5.5, "${wire.getRemainingLengthMeters(spool)} m remaining")
         } finally {
             CablePlacer.cancelForTests(worker.uuid)

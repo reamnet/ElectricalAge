@@ -282,9 +282,25 @@ object ApsConversionCases {
             val ac = requireNotNull(inverter.ac)
             val bankId=if(tier.batteryVoltage==400.0) AdvancedStorage.containerId(BatteryFamily.LIFEPO4)
                 else AdvancedStorage.batteryId(BatteryFamily.LIFEPO4)
-            bank=c.placeTransparent(bankId,c.at(17,1,12)) as AdvancedBatteryElement
-            add(ElectricalConnection(ac.dc,bank.plus))
-            add(ElectricalConnection(ac.negative,bank.minus))
+            if (tier == ApsInverter.HYBRID_400) {
+                val posts = inverter.coordonate().pos().above()
+                val along = inverter.front.toEnumFacing()
+                val batteryAt = posts.relative(along, 5)
+                c.floor(batteryAt.below())
+                bank = c.placeTransparent(bankId, batteryAt) as AdvancedBatteryElement
+                for (side in listOf(inverter.front.left(), inverter.front.right())) {
+                    for (distance in 0..5) {
+                        val ductAt = posts.relative(side.toEnumFacing()).relative(along, distance)
+                        c.placeTransparent(mods.eln.utility.modular.Busbars.ENCLOSED_ID, ductAt)
+                    }
+                }
+                c.check("enclosed ducts connect both hybrid posts to the elevated managed bank",
+                    c.nodeAt(posts).nodeConnectionList.size == 2 && bank.node.nodeConnectionList.size == 2, "")
+            } else {
+                bank = c.placeTransparent(bankId, c.at(17, 1, 12)) as AdvancedBatteryElement
+                add(ElectricalConnection(ac.dc, bank.plus))
+                add(ElectricalConnection(ac.negative, bank.minus))
+            }
             val grid=supply("utility",tier.voltage,ac.grid,.06)
             load=add(Resistor(ac.load,null).setR(tier.voltage*tier.voltage/320.0))
             bank.bank.transfer(bank.bank.capacity*.4)
