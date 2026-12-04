@@ -48,6 +48,7 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.transparentnode.offgrid.OffGridDescriptor.class,mods.eln.transparentnode.offgrid.OffGridRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.renewable.LargeRenewableDescriptor.class,mods.eln.transparentnode.renewable.LargeRenewableRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.renewable.RenewableDescriptor.class,mods.eln.transparentnode.renewable.RenewableRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.renewable.StringCombinerDescriptor.class,mods.eln.transparentnode.renewable.StringCombinerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.utilitylight.StepDownUnitDescriptor.class,mods.eln.transparentnode.utilitylight.StepDownUnitRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.switchgear.SwitchgearDescriptor.class,mods.eln.transparentnode.switchgear.SwitchgearRender::new);
         ElnRenders.transparent(mods.eln.utility.DistributionPoleDescriptor.class,mods.eln.utility.DistributionPoleRender::new);

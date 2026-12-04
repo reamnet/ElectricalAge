@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "eln:400_v_wall_hybrid_inverter"
+  ],
+  "result": {
+    "id": "eln:400_v_hybrid_inverter"
+  }
+}

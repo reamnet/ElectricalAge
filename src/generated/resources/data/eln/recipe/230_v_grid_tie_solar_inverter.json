@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "eln:advanced_chip",
+    "C": "eln:medium_voltage_cable",
+    "M": "eln:advanced_mppt_charge_controller",
+    "R": "eln:overcurrent_protection_relay"
+  },
+  "pattern": [
+    "MC",
+    "AR"
+  ],
+  "result": {
+    "id": "eln:230_v_grid_tie_solar_inverter"
+  }
+}

@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-04 checkpoint 4
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Diesel is at `052cdd242`, official solar at `851a26c00`, and wind at `95cf1a4da`.
+- **Completed functionality.** Installed eight shared solar inverter profiles with native conversion, managed storage, ATS and generator channel, anti-islanding, operator lockout and telemetry. Added the protected combiner and recombiner with directional ghost terminals. Ported the meshes, textures and recipe progression. Corrected physical nameplates and backing based on the first native client inspection.
+- **Source reuse decisions.** Kept the donor voltage-watt and reconnect control, per-string protection and rendering, equipment profiles, recipes and artwork. The native PV, regulated conversion and transfer solvers enforce accepted energy and preserve prior equipment. See [Code reuse](CODE_REUSE.md).
+- **Tests passed.** Twenty focused GameTests passed with CC: Tweaked 1.122.0, including the complete microgrid transition test, APS-03 battery protection and busbar, and existing nuclear steam and authorization. The fixture uses a 230 V hybrid with a 48 V managed battery and converts the 400 V generator feed before the ATS. Evidence is in `/tmp/eln-aps04-final2-cc.log`.
+- **Pending functionality.** Complete the optional-dependency absence run, dedicated restart, final native screenshots and local JAR.
+- **Known failures and limits.** Carry forward live battery vent effects, contact damage and host audio verification. Dedicated client before the graphics fix confirmed placement and menu edits. The corrected artwork still needs a second inspection.
+- **Uncommitted work and active processes.** Conversion source and assets are part of this checkpoint. The sequential optional-dependency absence run is writing `/tmp/eln-aps04-final-absent.log`. Dedicated server and client are stopped. Local world `run/aps04-native-dev` retains the gallery and the changed hybrid mode. F2 evidence is in `build/aps04-native/`.
+- **Exact next action.** Confirm the optional-dependency absence run. Restart the dedicated server and open the saved hybrid, inspect the corrected face and wall variants, and run the accepted microgrid fixture in the actual client. Save and stop both processes, build the local development archive and record the evidence.
+
 ## APS-04 checkpoint 3
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The official solar checkpoint is `851a26c00`.

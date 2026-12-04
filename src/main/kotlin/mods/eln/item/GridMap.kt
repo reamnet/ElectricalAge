@@ -14,6 +14,8 @@ import mods.eln.transparentnode.battery.AdvancedBatteryElement
 import mods.eln.transparentnode.battery.BatteryInstrumentElement
 import mods.eln.transparentnode.windturbine.WindTurbineElement
 import mods.eln.transparentnode.standby.StandbyGeneratorElement
+import mods.eln.transparentnode.renewable.SolarElement
+import mods.eln.transparentnode.renewable.StringCombinerElement
 import mods.eln.utility.DistributionPoleElement
 import mods.eln.utility.TransmissionElement
 import mods.eln.utility.modular.ModularRecloserElement
@@ -80,7 +82,8 @@ object GridMap {
         val equipment = nodes.flatMap { node ->
             val devices: List<TelemetryDevice> = when (node) {
                 is TransparentNode -> when (val element = node.element) {
-                    is AdvancedBatteryElement, is WindTurbineElement, is StandbyGeneratorElement -> listOf(element as TelemetryDevice)
+                    is AdvancedBatteryElement, is WindTurbineElement, is StandbyGeneratorElement, is SolarElement,
+                    is StringCombinerElement -> listOf(element as TelemetryDevice)
                     else -> emptyList()
                 }
                 is SixNode -> node.sideElementList.filterIsInstance<BatteryInstrumentElement>()
@@ -89,7 +92,8 @@ object GridMap {
             devices.asSequence().map { device -> node.coordonate.pos() to device }
         }.sortedWith(compareBy({ it.first.distSqr(origin) }, { it.first.asLong() })).take(48).map { (pos, device) ->
             val telemetry = device.telemetry()
-            Point(pos.x, pos.z, if (device is WindTurbineElement || device is StandbyGeneratorElement) Kind.GENERATION else Kind.STORAGE, telemetry.alarm, telemetry.name)
+            val kind = if (device is AdvancedBatteryElement || device is BatteryInstrumentElement) Kind.STORAGE else Kind.GENERATION
+            Point(pos.x, pos.z, kind, telemetry.alarm, telemetry.name)
         }.toList()
         val elements = nodes.mapNotNull { (it as? TransparentNode)?.element as? GridElement }
             .sortedWith(compareBy({ it.coordonate().pos().distSqr(origin) }, { it.coordonate().x }, { it.coordonate().y }, { it.coordonate().z }))

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:large_copper_busbar",
+    "C": "eln:string_combiner_box",
+    "P": "eln:iron_plate"
+  },
+  "pattern": [
+    "PPP",
+    "CBC",
+    "PPP"
+  ],
+  "result": {
+    "id": "eln:recombiner_box"
+  }
+}

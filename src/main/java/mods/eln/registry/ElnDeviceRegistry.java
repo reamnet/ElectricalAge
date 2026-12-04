@@ -610,6 +610,8 @@ public final class ElnDeviceRegistry {
     }
 
     private static void registerForkPatchSolar() {
+        mods.eln.transparentnode.renewable.ApsInverter.register();
+        mods.eln.transparentnode.renewable.StringCombinerDescriptor.register();
         transparentNodeItem.addDescriptor(mods.eln.transparentnode.renewable.LargeRenewableDescriptor.WIND_ID,new mods.eln.transparentnode.renewable.LargeRenewableDescriptor(false));
         transparentNodeItem.addDescriptor(mods.eln.transparentnode.renewable.LargeRenewableDescriptor.WATER_ID,new mods.eln.transparentnode.renewable.LargeRenewableDescriptor(true));
         int base = 124 << 6;

@@ -74,7 +74,8 @@ class OffGridElement(node: TransparentNode,descriptor: TransparentNodeDescriptor
         ac?.let {
             if(t.contains("islandTarget"))it.setVoltage(t.getDoubleOr("islandTarget", 0.0))
             if(t.contains("islandChargeAmps"))it.setChargeAmps(t.getDoubleOr("islandChargeAmps", 0.0))
-            if(t.contains("islandMode"))it.mode=IslandMode.entries.getOrNull(t.getIntOr("islandMode", 0)) ?: it.mode
+            if(t.contains("islandMode"))it.mode=IslandMode.entries.getOrNull(t.getIntOr("islandMode", 0))
+                ?.takeUnless { mode -> mode == IslandMode.EXPORT } ?: it.mode
         };needPublish()
     }
     fun isEnabled()=bank?.state?.enabled ?: ac?.enabled ?: solar?.enabled ?: protection?.enabled ?: false
@@ -83,7 +84,7 @@ class OffGridElement(node: TransparentNode,descriptor: TransparentNodeDescriptor
         val id=super.networkUnserialize(input)
         try { when(id.toInt()) {
             81->enable(!isEnabled())
-            82->ac?.let { it.mode=IslandMode.entries[(it.mode.ordinal+1)%IslandMode.entries.size];it.reset() }
+            82->ac?.let { it.mode=IslandMode.entries[(it.mode.ordinal+1)%IslandMode.EXPORT.ordinal];it.reset() }
             83->{ bank?.let { if(it.volts in 0.0..58.4 && it.temperature.celsius<60)it.state.fault="" };ac?.reset();protection?.let { it.fault="";it.update() } }
             84->ac?.setChargeAmps(input.readDouble())
             85->ac?.setVoltage(input.readDouble())

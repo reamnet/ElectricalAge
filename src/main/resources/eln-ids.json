@@ -6142,5 +6142,65 @@
   "display": "Large Diesel Generator",
   "kind": "transparent_node",
   "name": "large_diesel_generator"
+ },
+ "eln:transparent_node@4672": {
+  "descriptor": "RenewableDescriptor",
+  "display": "230 V Hybrid Inverter",
+  "kind": "transparent_node",
+  "name": "230_v_hybrid_inverter"
+ },
+ "eln:transparent_node@4673": {
+  "descriptor": "RenewableDescriptor",
+  "display": "400 V Hybrid Inverter",
+  "kind": "transparent_node",
+  "name": "400_v_hybrid_inverter"
+ },
+ "eln:transparent_node@4674": {
+  "descriptor": "RenewableDescriptor",
+  "display": "Central Solar Inverter",
+  "kind": "transparent_node",
+  "name": "central_solar_inverter"
+ },
+ "eln:transparent_node@4675": {
+  "descriptor": "RenewableDescriptor",
+  "display": "230 V Wall Hybrid Inverter",
+  "kind": "transparent_node",
+  "name": "230_v_wall_hybrid_inverter"
+ },
+ "eln:transparent_node@4676": {
+  "descriptor": "RenewableDescriptor",
+  "display": "400 V Wall Hybrid Inverter",
+  "kind": "transparent_node",
+  "name": "400_v_wall_hybrid_inverter"
+ },
+ "eln:transparent_node@4679": {
+  "descriptor": "RenewableDescriptor",
+  "display": "230 V Grid-Tie Solar Inverter",
+  "kind": "transparent_node",
+  "name": "230_v_grid_tie_solar_inverter"
+ },
+ "eln:transparent_node@4680": {
+  "descriptor": "RenewableDescriptor",
+  "display": "400 V Grid-Tie Solar Inverter",
+  "kind": "transparent_node",
+  "name": "400_v_grid_tie_solar_inverter"
+ },
+ "eln:transparent_node@4681": {
+  "descriptor": "RenewableDescriptor",
+  "display": "230 V Off-Grid Solar Inverter",
+  "kind": "transparent_node",
+  "name": "230_v_off_grid_solar_inverter"
+ },
+ "eln:transparent_node@4677": {
+  "descriptor": "StringCombinerDescriptor",
+  "display": "String Combiner Box",
+  "kind": "transparent_node",
+  "name": "string_combiner_box"
+ },
+ "eln:transparent_node@4678": {
+  "descriptor": "StringCombinerDescriptor",
+  "display": "Recombiner Box",
+  "kind": "transparent_node",
+  "name": "recombiner_box"
  }
 }

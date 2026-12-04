@@ -9,10 +9,12 @@ import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
 import mods.eln.sim.power.*
 import mods.eln.transparentnode.standby.TransferContact
+import mods.eln.transparentnode.renewable.ApsInverter
+import mods.eln.transparentnode.renewable.InverterGridControl
 import net.minecraft.nbt.CompoundTag
 import kotlin.math.*
 
-enum class IslandMode { BACKUP, SELF_USE, OFF_GRID }
+enum class IslandMode { BACKUP, SELF_USE, OFF_GRID, EXPORT }
 enum class IslandFeed { OPEN, GRID, BATTERY }
 /** Break-before-make is timed once per physical step, never per convergence trial. */
 class IslandTransfer {
@@ -34,8 +36,9 @@ class InverterCharger(
     private val components: MutableList<mods.eln.sim.mna.component.Component>,
     private val processes: MutableList<IProcess>,
     private val thermals: MutableList<NbtThermalLoad>,
-    val inverter: Boolean, private val owner: TransparentNodeElement?=null) {
-    constructor(owner: TransparentNodeElement,inverter: Boolean) : this(owner.electricalLoadList,owner.electricalComponentList,owner.electricalProcessList,owner.thermalLoadList,inverter,owner)
+    val inverter: Boolean, private val owner: TransparentNodeElement?=null, private val profile: ApsInverter? = null) {
+    constructor(owner: TransparentNodeElement,inverter: Boolean, profile: ApsInverter? = null) :
+        this(owner.electricalLoadList,owner.electricalComponentList,owner.electricalProcessList,owner.thermalLoadList,inverter,owner,profile)
     val grid=NbtElectricalLoad("islandGrid")
     val load=NbtElectricalLoad("islandLoad")
     val dc=NbtElectricalLoad("islandDc")
@@ -56,27 +59,39 @@ class InverterCharger(
     val transfer=IslandTransfer()
     var enabled=true
     var mode=IslandMode.BACKUP
-    var target=240.0;private set
-    var chargeAmps=100.0;private set
+    var target=profile?.voltage ?: 240.0;private set
+    var chargeAmps=profile?.maxBatteryAmps ?: 100.0;private set
+    private val lineAmps get() = profile?.outputAmps ?: 100.0
     var fault="";private set
     private var recharge=false
+    var solarCharging = false
     private var elapsed=0.0
+    private var healthySeconds=0.0
     private var rejectReason=""
     private val healthy get()=enabled && fault.isEmpty() && temperature.celsius<85.0
     val batteryVolts get()=dc.u-negative.u
-    private val allowCharge get()=healthy && chargeAmps>0 && (!inverter || mode!=IslandMode.OFF_GRID && (mode==IslandMode.BACKUP || recharge))
+    private val allowCharge get()=healthy && chargeAmps>0 &&
+        (profile==null || bypass.closed && !solarCharging) &&
+        (!inverter || mode!=IslandMode.OFF_GRID && (mode==IslandMode.BACKUP || recharge))
     private fun bypassAmps(): Double {
         if(!bypass.closed)return 0.0
-        val system=grid.subSystem ?: return 100.0
-        if(system!==load.subSystem)return 100.0
+        val system=grid.subSystem ?: return lineAmps
+        if(system!==load.subSystem)return lineAmps
         val difference=system.solveVoltageDifferenceChecked(grid,load)
-        return (difference/bypass.resistance).takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 100.0
+        return (difference/bypass.resistance).takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: lineAmps
     }
     val charger=RegulatedPowerProcess(gridPin,null,chargePin,negative,chargeInput,chargeOutput,{ allowCharge },
-        { ConverterLimits(96.0,264.0,58.4,(100.0-bypassAmps()).coerceAtLeast(0.0),chargeAmps,min(12_000.0,chargeAmps*56.8),.95,.1,1.0) },{ 56.8 })
+        {
+            val v = profile?.batteryChargeVolts ?: 56.8
+            ConverterLimits(profile?.let { it.voltage*.85 } ?: 96.0, profile?.let { it.voltage*1.1 } ?: 264.0,
+                profile?.batteryMaxVolts ?: 58.4,(lineAmps-bypassAmps()).coerceAtLeast(0.0),chargeAmps,
+                min(profile?.rating ?: 12_000.0,chargeAmps*v),if (profile == null) .95 else .97,.1,if (profile == null) 1.0 else 3.0)
+        },{ profile?.batteryChargeVolts ?: 56.8 })
     val supply=RegulatedPowerProcess(dcPin,negative,loadPin,null,inverterInput,inverterOutput,
         { healthy && inverter && transfer.selected==IslandFeed.BATTERY && !bypass.closed },
-        { ConverterLimits(40.0,60.0,240.0,300.0,100.0,12_000.0,.95,1.0,8.0) },{ target })
+        { ConverterLimits(profile?.batteryMinVolts ?: 40.0,profile?.batteryMaxVolts ?: 60.0,profile?.voltage ?: 240.0,
+            profile?.maxBatteryAmps ?: 300.0,lineAmps,profile?.rating ?: 12_000.0,if (profile == null) .95 else .97,
+            if (profile == null) 1.0 else .2,8.0) },{ target })
     val gridWatts get()=max(0.0,-chargeInput.p)+(if(bypass.closed)grid.u*bypass.current else 0.0).coerceAtLeast(0.0)
     val outputWatts get()=if(bypass.closed)max(0.0,load.u*bypass.current) else max(0.0,inverterOutput.p)
     val chargeWatts get()=max(0.0,chargeOutput.p)
@@ -88,7 +103,7 @@ class InverterCharger(
         bypass.closed->if(chargeWatts>1)"GRID_CHARGING" else "GRID"
         transfer.selected==IslandFeed.OPEN->"TRANSFER"
         inverterOutput.enabled && outputWatts>1->if(supply.status=="REGULATING")"BATTERY" else "LIMITED"
-        batteryVolts<40->"EMPTY"
+        batteryVolts<(profile?.batteryMinVolts ?: 40.0)->"EMPTY"
         else->"READY"
     }
     val clock=object: ConservativePowerProcess {
@@ -97,12 +112,14 @@ class InverterCharger(
             temperature.advance(seconds);elapsed+=seconds
             // The uncomputed bus is zero during world-load startup. Give the BMS
             // one transfer interval to establish its real voltage before requesting grid charge.
-            if(elapsed>=.25 && batteryVolts<49.5)recharge=true
-            if(batteryVolts>53.5)recharge=false
-            val gridGood=grid.u/target in .9..1.1
+            if(elapsed>=.25 && batteryVolts<(profile?.batteryVoltage?.times(.95) ?: 49.5))recharge=true
+            if(batteryVolts>(profile?.batteryVoltage?.times(1.07) ?: 53.5))recharge=false
+            val live=if(profile==null)grid.u/target in .9..1.1 else InverterGridControl.gridVoltage(grid.u,target)
+            healthySeconds=if (live) min(healthySeconds+seconds,InverterGridControl.RECONNECT_TIME) else 0.0
+            val gridGood=live && (profile == null || healthySeconds >= InverterGridControl.RECONNECT_TIME)
             val desired=when {
                 !healthy || !inverter->IslandFeed.OPEN
-                gridGood && (mode==IslandMode.BACKUP || mode==IslandMode.SELF_USE && recharge)->IslandFeed.GRID
+                gridGood && (mode==IslandMode.BACKUP || mode==IslandMode.EXPORT || mode==IslandMode.SELF_USE && recharge)->IslandFeed.GRID
                 else->IslandFeed.BATTERY
             }
             transfer.advance(seconds,desired)
@@ -120,7 +137,7 @@ class InverterCharger(
             val amps=(s.pendingValue(grid)-s.pendingValue(load))/bypass.resistance
             val charging=if(chargeInput.enabled)chargeInput.subSystem?.pendingValue(chargeInput.currentState) ?: Double.POSITIVE_INFINITY else 0.0
             if(amps< -1e-5) { rejectReason="BACKFEED";return false }
-            if(amps+charging>100.0001) { rejectReason="OVERLOAD";return false }
+            if(amps+charging>lineAmps+1e-4) { rejectReason="OVERLOAD";return false }
             return !inverterOutput.enabled && amps.isFinite()
         }
         override fun failClosed() { if(rejectReason.isNotEmpty())fault=rejectReason;bypass.closed=false;transfer.reset();chargeInput.enabled=false;chargeOutput.enabled=false;inverterInput.enabled=false;inverterOutput.enabled=false }
@@ -135,14 +152,14 @@ class InverterCharger(
         thermals.add(thermal)
         processes.add(IProcess { dt -> if(dt.isFinite() && dt>0)thermal.moveEnergyTo(dt*(max(0.0,-chargeInput.p-chargeOutput.p-inverterInput.p-inverterOutput.p)+wires.sumOf { it.p }+bypass.power)) })
     }
-    fun setVoltage(v: Double): Boolean { if(v!=120.0 && v!=240.0)return false;target=v;reset();return true }
-    fun setChargeAmps(v: Double): Boolean { if(!v.isFinite() || v !in 0.0..200.0)return false;chargeAmps=v;charger.resetFault();return true }
-    fun reset() { fault="";transfer.reset();bypass.closed=false;charger.resetFault();supply.resetFault() }
+    fun setVoltage(v: Double): Boolean { if(if(profile!=null)v!=profile.voltage else v!=120.0 && v!=240.0)return false;target=v;reset();return true }
+    fun setChargeAmps(v: Double): Boolean { if(!v.isFinite() || v !in 0.0..(profile?.maxBatteryAmps ?: 200.0))return false;chargeAmps=v;charger.resetFault();return true }
+    fun reset() { fault="";healthySeconds=0.0;transfer.reset();bypass.closed=false;charger.resetFault();supply.resetFault() }
     fun read(tag: CompoundTag) {
         enabled=!tag.contains("islandEnabled") || tag.getBooleanOr("islandEnabled", false)
-        mode=IslandMode.entries.getOrNull(tag.getIntOr("islandMode", 0)) ?: IslandMode.BACKUP
+        mode=IslandMode.entries.getOrNull(tag.getIntOr("islandMode", 0))?.takeIf { profile!=null || it!=IslandMode.EXPORT } ?: IslandMode.BACKUP
         recharge=tag.getBooleanOr("islandRecharge", false)
-        target=240.0;setVoltage(tag.getDoubleOr("islandTarget", 0.0));chargeAmps=100.0
+        target=profile?.voltage ?: 240.0;setVoltage(tag.getDoubleOr("islandTarget", 0.0));chargeAmps=profile?.maxBatteryAmps ?: 100.0
         if(tag.contains("islandChargeAmps"))setChargeAmps(tag.getDoubleOr("islandChargeAmps", 0.0))
         fault=tag.getStringOr("islandFault", "").takeIf { it in setOf("BACKFEED","OVERLOAD") } ?: ""
     }

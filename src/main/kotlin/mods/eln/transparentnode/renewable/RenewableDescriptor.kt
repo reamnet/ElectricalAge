@@ -9,15 +9,60 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 
 /** ForkPatch solar cabinets drawn through the native 26.3 recording facade. */
-class RenewableDescriptor(name: String, val kind: RenewableKind, wallMounted: Boolean = false) :
+class RenewableDescriptor @JvmOverloads constructor(
+    name: String, val kind: RenewableKind, wallMounted: Boolean = false, val profile: ApsInverter? = null
+) :
     PowerCabinetDescriptor(name, SolarElement::class.java, RenewableRender::class.java, wallMounted) {
-    private val model = requireNotNull(Eln.obj.getObj(when (kind) {
+    private val model = requireNotNull(Eln.obj.getObj(profile?.model ?: when (kind) {
         RenewableKind.MPPT -> if (wallMounted) "wallmppt" else "solarmppt"
         RenewableKind.HYBRID -> if (wallMounted) "wallhybrid" else "solarhybrid"
     }))
+    init {
+        if (profile?.managed == true || profile == ApsInverter.CENTRAL) {
+            ghostGroup = mods.eln.ghost.GhostGroup().apply {
+                addElement(0, 1, 0)
+                if (profile == ApsInverter.CENTRAL) {
+                    addElement(1, 0, 0)
+                    addElement(1, 1, 0)
+                }
+            }
+        }
+    }
     fun draw(front: Direction, display: SolarDisplay? = null) {
         GL11.glPushMatrix(); GL11.glPushAttrib(0xFFFFF)
         try {
+            if (profile != null) {
+                val slimCase = profile.model.startsWith("solarinverter")
+                (if (slimCase) front.inverse else front).glRotateXnRef()
+                model.getPart("main")?.draw()
+                model.getPart("case")?.draw()
+                model.getPart("screen")?.draw()
+                fun lamp(name: String, lit: Boolean) {
+                    val part = model.getPart(name) ?: return
+                    if (lit) mods.eln.misc.UtilsClient.drawLight(part) else part.draw()
+                }
+                lamp("lampgrid", display?.status in setOf("GRID", "GRID_CHARGING", "EXPORTING"))
+                lamp("lampisland", display?.status in setOf("BATTERY", "SOLAR"))
+                lamp("ledsun", (display?.pvWatts ?: 0.0) > 1)
+                lamp("ledcharge", (display?.watts ?: 0.0) > 1)
+                lamp("ledfull", display?.status == "CURTAILED")
+                if (slimCase) {
+                    // The donor wall plate has an open back. The freestanding version needs a rear panel.
+                    GL11.glDisable(GL11.GL_TEXTURE_2D)
+                    GL11.glColor3f(.28f,.33f,.38f)
+                    GL11.glBegin(GL11.GL_QUADS)
+                    GL11.glNormal3f(-1f,0f,0f)
+                    GL11.glVertex3d(-.002,-.48,-.36); GL11.glVertex3d(-.002,-.48,.36)
+                    GL11.glVertex3d(-.002,.48,.36); GL11.glVertex3d(-.002,.48,-.36)
+                    GL11.glEnd()
+                }
+                if (profile.managed) {
+                    GL11.glRotatef(-90f,0f,1f,0f)
+                    mods.eln.client.power.PowerPanelDisplay.number(profile.voltage,-.073,
+                        if (wallMounted) 1.08 else 1.11, if (wallMounted) -.202 else .308,3,.055)
+                }
+                return
+            }
             front.inverse.glRotateZnRef()
             GL11.glDisable(GL11.GL_TEXTURE_2D)
             fun part(name: String, r: Float, g: Float, b: Float) {
@@ -32,6 +77,13 @@ class RenewableDescriptor(name: String, val kind: RenewableKind, wallMounted: Bo
     override fun hasItemDraw() = true
     override fun drawItem(entity: Boolean) = draw(Direction.ZP)
     override fun addInformation(stack: ItemStack?, player: Player?, lines: MutableList<String>, advanced: Boolean) {
+        if (profile != null) {
+            lines.add(tr("%1$ V output; %2$ W maximum", profile.voltage.toInt(), profile.rating.toInt()))
+            lines.add(tr("PV input: up to 600 V and %1$ A", profile.pvAmps.toInt()))
+            lines.add(if (profile.gridTie) tr("Grid following; output requires a live bus") else tr("Isolated load output"))
+            if (profile.managed) lines.add(tr("Use a %1$ V managed battery bank", profile.batteryVoltage.toInt()))
+            return
+        }
         if (kind == RenewableKind.MPPT) {
             lines.add(tr("10000 W MPPT solar controller; programmable 12 to 3200 V output"))
             lines.add(tr("Optional grid feed on orange output; match nominal bus voltage first"))

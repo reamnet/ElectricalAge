@@ -1657,6 +1657,33 @@ public final class ElnRecipes extends ElnRecipesBase {
             'C', findItemStack("Copper Cable"), 'R', Items.REDSTONE);
         addShapelessRecipe(findItemStack("Wall-mounted MPPT Solar Controller"), findItemStack("MPPT Solar Controller"), findItemStack("Iron Plate"));
         addShapelessRecipe(findItemStack("Wall-mounted Hybrid Solar Inverter"), findItemStack("Hybrid Solar Inverter"), findItemStack("Iron Plate"));
+        addRecipe(findItemStack("String Combiner Box"),"BBB","ICI",'B',findItemStack("Electrical Breaker"),
+            'I',findItemStack("Iron Plate"),'C',findItemStack("Medium Voltage Cable"));
+        addRecipe(findItemStack("Recombiner Box"),"PPP","CBC","PPP",'P',findItemStack("Iron Plate"),
+            'C',findItemStack("String Combiner Box"),'B',findItemStack("Large Copper Busbar"));
+        for(var profile:mods.eln.transparentnode.renewable.ApsInverter.values()) {
+            var result=findItemStack(profile.getTitle());
+            var control=findItemStack("Advanced Chip");
+            var relay=findItemStack("Overcurrent Protection Relay");
+            var converter=findItemStack("Advanced MPPT Charge Controller");
+            var line=findItemStack(profile.getVoltage()==230 ? "Medium Voltage Cable" : "High Voltage Cable");
+            if(profile.getWall()) {
+                addShapelessRecipe(result,findItemStack(profile.getTitle().replace("Wall ","")));
+            } else if(profile.getManaged()) {
+                var gridTie=findItemStack((int)profile.getVoltage()+" V Grid-Tie Solar Inverter");
+                addRecipe(result,"IAI","BMT","IGI",'I',findItemStack("Iron Plate"),'A',control,
+                    'B',findItemStack("Battery Management System"),'M',findItemStack("Advanced Machine Block"),
+                    'T',findItemStack("Automatic Transfer Switch"),'G',gridTie);
+                addShapelessRecipe(result,findItemStack(profile.getTitle().replace("Hybrid","Wall Hybrid")));
+            } else if(profile==mods.eln.transparentnode.renewable.ApsInverter.CENTRAL) {
+                addRecipe(result,"GGG","ACA","SMS",'G',findItemStack("400 V Grid-Tie Solar Inverter"),'A',control,
+                    'C',findItemStack("Very High Voltage Cable"),'S',relay,'M',findItemStack("Advanced Machine Block"));
+            } else if(profile.getGridTie()) {
+                addRecipe(result,"MC","AR",'M',converter,'C',line,'A',control,'R',relay);
+            } else {
+                addRecipe(result,"MC","A ",'M',converter,'C',line,'A',control);
+            }
+        }
     }
 
     /** ForkPatch 1.21.1: Graphite Rod (shaped, from 2x/3x/4x Graphite Rods) and 2x/3x/4x Graphite Rods

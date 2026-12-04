@@ -439,3 +439,12 @@ pmgwindturbine/pmgwindturbine.obj
 gensetsmall/gensetsmall.obj
 gensetmedium/gensetmedium.obj
 gensetlarge/gensetlarge.obj
+hybridinverter/hybridinverter.obj
+hybridinverterlarge/hybridinverterlarge.obj
+centralinverter/centralinverter.obj
+wallinverter/wallinverter.obj
+wallinverterlarge/wallinverterlarge.obj
+solarinverter/solarinverter.obj
+solarinverteroffgrid/solarinverteroffgrid.obj
+stringcombiner/stringcombiner.obj
+recombiner/recombiner.obj

@@ -23,6 +23,8 @@ import mods.eln.transparentnode.battery.AdvancedBatteryElement
 import mods.eln.transparentnode.industrial.ScadaLink
 import mods.eln.transparentnode.standby.AtsElement
 import mods.eln.transparentnode.standby.StandbyGeneratorElement
+import mods.eln.transparentnode.renewable.SolarElement
+import mods.eln.transparentnode.renewable.StringCombinerElement
 import mods.eln.transparentnode.turbine.TurbineElement
 import mods.eln.transparentnode.ups.UpsElement
 import mods.eln.transparentnode.waterturbine.WaterTurbineElement
@@ -191,6 +193,8 @@ object ScadaDevices {
             if (b.rating <= 0) null else ScadaContact(i, tr("Circuit %1$", i + 1), b.breaker.enabled && !b.breaker.tripped)
         }
         is AtsElement -> listOf(ScadaContact(0, tr("Enable"), element.unit.enabled))
+        is SolarElement -> listOf(ScadaContact(0, tr("Inverter"), element.unit.enabled))
+        is StringCombinerElement -> listOf(ScadaContact(0, tr("PV string breakers"), element.closed.any { it }))
         is DistributionPoleElement -> when {
             element.kind.recloser -> listOf(ScadaContact(0, tr("Recloser"), element.unit.recloser.closed))
             element.kind.cutout -> element.unit.fuses.mapIndexedNotNull { i, fuse ->

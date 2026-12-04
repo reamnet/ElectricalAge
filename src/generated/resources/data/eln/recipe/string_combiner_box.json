@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:electrical_breaker",
+    "C": "eln:medium_voltage_cable",
+    "I": "eln:iron_plate"
+  },
+  "pattern": [
+    "BBB",
+    "ICI"
+  ],
+  "result": {
+    "id": "eln:string_combiner_box"
+  }
+}

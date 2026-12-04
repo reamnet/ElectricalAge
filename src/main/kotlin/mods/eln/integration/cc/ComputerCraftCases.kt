@@ -13,6 +13,8 @@ import mods.eln.transparentnode.industrial.ScadaElement
 import mods.eln.transparentnode.battery.AdvancedBatteryElement
 import mods.eln.transparentnode.battery.AdvancedStorage
 import mods.eln.transparentnode.battery.BatteryFamily
+import mods.eln.transparentnode.renewable.ApsInverter
+import mods.eln.transparentnode.renewable.SolarElement
 import net.minecraft.core.Direction
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ClientInformation
@@ -26,6 +28,25 @@ object ComputerCraftCases {
     @JvmStatic fun addTo(cases: MutableList<TestCase>) {
         cases.add(Peripheral())
         cases.add(BatteryPeripheral())
+        cases.add(InverterPeripheral())
+    }
+
+    private class InverterPeripheral : TestCase {
+        private lateinit var inverter: SolarElement
+        override fun id() = "aps04_cc_inverter_telemetry"
+        override fun build(c: TestContext) {
+            inverter = c.placeTransparent(ApsInverter.OFF_GRID_230.lookup,c.at(3,1,1)) as SolarElement
+        }
+        override fun measure(c: TestContext) {
+            val peripheral=c.level().getCapability(PeripheralCapability.get(),inverter.coordonate().pos(),Direction.UP) as? NodePeripheral
+            requireNotNull(peripheral)
+            val values=peripheral.run("getValues", emptyList(),37) as Map<*, *>
+            c.check("ComputerCraft reads actual inverter power, state and contact",
+                values["power_w"]==inverter.unit.outputWatts && values["voltage_v"]==inverter.unit.output.u &&
+                    (values["contacts"] as? Map<*, *>)?.get("Inverter")==true,values.toString())
+            c.check("direct computer cannot switch the installed inverter",
+                peripheral.run("call",listOf("setClosed",false),37)==false && inverter.unit.enabled,"")
+        }
     }
 
     private class BatteryPeripheral : TestCase {

@@ -10,6 +10,12 @@ The Permanent-Magnet Wind Turbine model, materials, atlas and item artwork are
 attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported. The asset paths
 are adapted to the 26.3 package. https://creativecommons.org/licenses/by-nc-sa/3.0/
 
-The three diesel generator meshes, materials, atlases and inventory textures
-are attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
-Native item paths and live visual bindings were adapted.
+The small, medium and large diesel set graphics, solar grid-tie/off-grid,
+central and hybrid inverters, String Combiner Box and Recombiner Box are
+also attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
+Meshes, texture atlases, material definitions and item images derive from the
+pinned expansion. Text model whitespace, native item paths and live visual
+bindings were adapted. See docs/aps/CODE_REUSE.md for the asset directories.
+Hybrid nameplate UVs select the blank area of the donor badge. The visible voltage
+is drawn from the destination electrical profile. The freestanding solar inverter
+has a destination rear plate behind the donor wall-model geometry.

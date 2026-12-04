@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "eln:advanced_chip",
+    "B": "eln:battery_management_system",
+    "G": "eln:230_v_grid_tie_solar_inverter",
+    "I": "eln:iron_plate",
+    "M": "eln:advanced_machine_block",
+    "T": "eln:automatic_transfer_switch"
+  },
+  "pattern": [
+    "IAI",
+    "BMT",
+    "IGI"
+  ],
+  "result": {
+    "id": "eln:230_v_hybrid_inverter"
+  }
+}

@@ -25,4 +25,11 @@ class RenewableRender(entity: TransparentNodeEntity, descriptor: TransparentNode
         DataOutputStream(buffer).use { stream -> preparePacketForServer(stream); stream.writeByte(80); stream.writeDouble(volts) }
         sendPacketToServer(buffer)
     }
+    fun setChannel(value: String) {
+        val buffer = ByteArrayOutputStream()
+        DataOutputStream(buffer).use { stream ->
+            preparePacketForServer(stream); stream.writeByte(84); stream.writeUTF(value.take(64))
+        }
+        sendPacketToServer(buffer)
+    }
 }
