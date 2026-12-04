@@ -31,7 +31,8 @@ aps_baseline_commit=699f09e50edbddf3409aadf1acbfa416d9f64dfa
 aps_baseline_hash=4b17afdd642c959cb4d7e5f943f14cbafb74baab1ad308b45456f4f1e354b613
 aps_baseline_results="${ELN_APS_BASELINE_RESULTS:-$(dirname "$checkout")/ElectricalAge-nuclear-advanced-controls-v4/.gradle/eln-nuclear-controls-v4/run.699f09e50edb.r8Ag0n}"
 aps_donor="${ELN_APS_DONOR:-$(dirname "$checkout")/ElectricalAge-APS-donor}"
-aps_tests='aps_*,aps02_scada*,aps02_exporter*,aps03_*,aps04_*,aps05_*,awg_shared_multicore_route,forkpatch_multicore*,modular_busbar*,modular_transformer*'
+aps_tests='aps_*,aps02_*,aps03_*,aps04_*,aps05_*,wp11_exporter*,wp11_legacy_exporter_save,awg_shared_multicore_route,forkpatch_multicore*,modular_busbar*,modular_transformer*'
+aps_cc_tests='aps02_cc_tweaked_capability_and_authorized_control,aps03_battery_computercraft_telemetry,aps04_cc_inverter_telemetry,aps05_cc_board_readings'
 cutoff=dc48f79343f609e4225c2624e5d84e020abed884
 baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
 baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
@@ -208,6 +209,13 @@ assert int(total) > 0 and f"All {total} required tests passed" in text
 print(f"{total} focused GameTests passed")
 PY
 }
+computer_craft_readings() {
+    local label="$1" id
+    count_focused_games "$label" || return
+    for id in ${aps_cc_tests//,/ }; do
+        grep -Fq "[$id] PASS " "$run_dir/$label.log" || return
+    done
+}
 source_still_clean() {
     [[ "$(git rev-parse HEAD)" == "$source_commit" && -z "$(git status --porcelain=v1)" ]]
 }
@@ -260,8 +268,9 @@ if [[ "$profile" == nuclear-controls-v4 ]]; then
 fi
 if [[ "$profile" == advanced-power-systems-v1 ]]; then
     focused_games dedicated-aps "$aps_tests"
-    focused_games optional-absent 'aps02_scada*,aps02_exporter*,aps05_*' -I "$checkout/tools/aps-no-guideme.gradle"
-    focused_games optional-computercraft 'aps02_cc_tweaked*,aps05_*' -PelnComputerCraftRuntime
+    focused_games optional-absent 'aps02_*,aps05_*' -I "$checkout/tools/aps-no-guideme.gradle"
+    required optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer "-PelnGameTests=$aps_cc_tests"
+    required optional-computercraft-count computer_craft_readings optional-computercraft
 fi
 stage dedicated-full "${gradle[@]}" runGameTestServer || true
 required dedicated-gate full_gate dedicated dedicated-full
