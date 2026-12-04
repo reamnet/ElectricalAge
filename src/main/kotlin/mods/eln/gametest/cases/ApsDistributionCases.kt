@@ -5,19 +5,23 @@ import mods.eln.Eln
 import mods.eln.gametest.TestCase
 import mods.eln.gametest.TestContext
 import mods.eln.node.NodeMenus
+import mods.eln.node.voxel.CablePlacer
 import mods.eln.item.Lockout
 import mods.eln.sim.mna.component.Resistor
 import mods.eln.sim.mna.component.SwitchableVoltageSource
 import mods.eln.sixnode.scada.ScadaDevices
+import mods.eln.sixnode.electricalcable.UtilityCables
 import mods.eln.transparentnode.industrial.ScadaLink
 import mods.eln.utility.distribution.BreakerBoxLogic
 import mods.eln.utility.distribution.IndustrialBoardDescriptor
 import mods.eln.utility.distribution.IndustrialBoardElement
 import mods.eln.utility.distribution.IndustrialBoardProfile
+import net.minecraft.core.Direction
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
+import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import kotlin.math.abs
 
@@ -104,6 +108,29 @@ class ApsDistributionCases : TestCase {
     override fun measure(c: TestContext) {
         c.check("managed floor cabinet reserves the native upper block",
             board.descriptor.getGhostGroup(board.front).size() == 1 && abs(board.nominalVoltage - 400) == 0, "")
+        val ghost = board.coordonate().pos().above()
+        val side = board.front.right().toEnumFacing()
+        val end = ghost.below().relative(side, 3)
+        for (distance in 1..3) c.floor(ghost.below().relative(side, distance))
+        val worker = TransportTestPlayer(c.level(), GameProfile(UUID.randomUUID(), "board-cable-worker"))
+        worker.setGameMode(GameType.SURVIVAL)
+        val wire = UtilityCables.all.first { it.sizeLabel == "8/3" && it.insulated }
+        val spool = wire.newItemStack().also { wire.setRemainingLengthMeters(it, 8.0) }
+        worker.setItemInHand(InteractionHand.MAIN_HAND, spool)
+        try {
+            val port = Vec3.atBottomCenterOf(ghost).add(side.stepX * .5, .125, side.stepZ * .5)
+            val floor = Vec3.atBottomCenterOf(end.above())
+            val feet = Vec3.atBottomCenterOf(ghost.relative(side, 2))
+            worker.snapTo(feet.x, feet.y, feet.z, 0f, 0f)
+            c.rightClick(worker, ghost, side, port)
+            c.rightClick(worker, end, Direction.UP, floor)
+            c.rightClick(worker, end, Direction.UP, floor)
+            c.check("the upper cabinet terminal accepts a real AWG click without opening the menu",
+                worker.containerMenu === worker.inventoryMenu && c.voxelAt(ghost.relative(side)) != null &&
+                    wire.getRemainingLengthMeters(spool) == 5.5, "${wire.getRemainingLengthMeters(spool)} m remaining")
+        } finally {
+            CablePlacer.cancelForTests(worker.uuid)
+        }
     }
 }
 

@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 upper power terminals and renewable branch checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** Shared AWG spools can use elevated multiblock power ports through an ordinary right-click. The native 8/3 route consumed 6.5 m once across a wall and ceiling and connected to existing six-node 8/3. A native 400 V diesel-powered board supplied two ways, and the saved clock schedule switched just the 800 W way. A second native 400 V yard supplied 80 W from the official PV panel through a floor hybrid and industrial sub-main cabinet, with zero grid draw.
+- **Source reuse decisions.** The power terminal change routes through the existing AWG carrier and the existing multiblock electrical node. It preserves overhead and unrelated ghost interactions.
+- **Tests passed.** Nine focused GameTests passed after the terminal change. Real server right-clicks connected the cabinet's upper way and consumed 2.5 m of paid four-core cable. The 80 W native solar and clock tests used packaged Minecraft, native world contacts and actual menu clicks. Logs are in `build/aps05-native/`.
+- **Pending functionality.** Verify the corrected ghost dispatch with both hybrid bank leads in the client, then charge and discharge the elevated LiFePO4 container. The combined nuclear and protected overhead route remains open. Full release qualification is pending.
+- **Known failures and limits.** A packaged PC captured the native breaker sounds at its digital sink. The prolonged local WSL session later reported sound-pool exhaustion, and another startup failed to open the device. The capture remains evidence of the actual open/close playback. The independent SCADA alarm and prolonged playback remain open.
+- **Uncommitted work and active processes.** No tracked work pending. Native clients and the dedicated server are stopped. The latest acceptance world is `run/aps05-native-dev`.
+- **Exact next action.** Rebuild the current clean JAR. Resume the world and connect the bank at `1246 97 1207` to both elevated hybrid posts at `1246 97 1201` with paid cable, then power the hybrid grid input with a small diesel at `1246 96 1202` and observe the stored energy before and after switching.
+
 ## APS-05 feeder routing and equipment audio checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.

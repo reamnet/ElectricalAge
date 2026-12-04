@@ -4,6 +4,10 @@ import mods.eln.Eln;
 import mods.eln.compat.BlockMeta;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Direction;
+import mods.eln.misc.GhostPowerNode;
+import mods.eln.node.NodeManager;
+import mods.eln.node.six.SixNodeItem;
+import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -117,6 +121,10 @@ public class GhostBlock extends Block {
         if (heldDescriptor instanceof mods.eln.item.LabelGunDescriptor
             || heldDescriptor instanceof mods.eln.sixnode.scada.ScadaLinkerDescriptor)
             return stack.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
+        if (stack.getItem() instanceof SixNodeItem item && item.descriptor instanceof UtilityCableDescriptor wire
+            && wire.getUsesVoxelRouting() && (level.isClientSide() ||
+                NodeManager.instance.getNodeFromCoordonate(new Coordonate(pos, level)) instanceof GhostPowerNode))
+            return InteractionResult.PASS;
         if (stack.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem item
             && item.descriptor instanceof mods.eln.utility.modular.BusbarDescriptor
             && (level.isClientSide() || owner(level, pos) instanceof mods.eln.utility.modular.RigidEquipment))
