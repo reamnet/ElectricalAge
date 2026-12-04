@@ -32,14 +32,22 @@ public final class AwgSharedBundleCase implements TestCase {
         try {
             place(ctx, player, "2C 18 AWG", 0);
             place(ctx, player, "8C 20 AWG", 2);
+            place(ctx, player, "8/3", 4);
+            ctx.check("all industrial feeders use shared stock routing, with service and overhead placement preserved",
+                wire("6/3").getUsesVoxelRouting() && wire("4/3").getUsesVoxelRouting()
+                    && !wire("12/3").getUsesVoxelRouting() && !wire("Quadruplex 1/0").getUsesVoxelRouting(), "");
         } finally {
             CablePlacer.forget(player.getUUID());
         }
     }
 
-    private static void place(TestContext ctx, FakePlayer player, String size, int row) {
-        UtilityCableDescriptor wire = UtilityCables.INSTANCE.getAll().stream()
+    private static UtilityCableDescriptor wire(String size) {
+        return UtilityCables.INSTANCE.getAll().stream()
             .filter(w -> w.getSizeLabel().equals(size) && !w.getMelted()).findFirst().orElseThrow();
+    }
+
+    private static void place(TestContext ctx, FakePlayer player, String size, int row) {
+        UtilityCableDescriptor wire = wire(size);
         var spool = wire.newItemStack();
         wire.setRemainingLengthMeters(spool, 4.125);
         player.setItemInHand(InteractionHand.MAIN_HAND, spool);

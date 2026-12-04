@@ -18,8 +18,9 @@ class UtilityCableDescriptor(val sizeLabel: String,val material: UtilityCableMat
     val flatStyle: Boolean=false,val totalConductorAreaMm2: Double=conductorAreaMm2): ElectricalCableDescriptor(name,render,if(conductorCount==1)"Single-conductor utility cable" else "Multi-conductor utility cable",false) {
     var meltedDescriptor: UtilityCableDescriptor?=null
     val actsAsSingleConductor get()=conductorCount==1
-    // The AWG-labelled multicore rolls are cable stock. Service and overhead bundles keep their existing terminals.
-    val usesVoxelRouting get() = !melted && (actsAsSingleConductor || sizeLabel.endsWith(" AWG"))
+    // Industrial four-core feeders share the AWG stock routing. Service and overhead bundles keep their terminals.
+    val usesVoxelRouting get() = !melted && (actsAsSingleConductor || sizeLabel.endsWith(" AWG") ||
+        sizeLabel == "8/3" || sizeLabel == "6/3" || sizeLabel == "4/3")
     init { ElementClass=UtilityCableElement::class.java;RenderClass=UtilityCableRender::class.java }
     override fun itemProperties(p: net.minecraft.world.item.Item.Properties)=p.stacksTo(1)
     fun resistanceOhms(meters: Double=1.0,celsius: Double=20.0)=WirePhysics.resistance(material,conductorAreaMm2,meters,celsius)

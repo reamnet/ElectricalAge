@@ -29,8 +29,8 @@ vanilla tags so neighbours join an imitated fence), one BE type `voxel_node` (`r
 
 ## Utility spools
 
-Copper and aluminum single-conductor spools and the AWG-labelled multicore spools use the same voxel placement,
-preview, and topology as cable kits. A multicore jacket pays once for the routed length. Its cores match by color,
+Copper and aluminum single-conductor spools, the AWG-labelled multicore spools, and the 8/3, 6/3 and 4/3 industrial
+feeders use the same voxel placement, preview and topology as cable kits. A multicore jacket pays once for the routed length. Its cores match by color,
 and a single-wire terminal takes the matching or default core. Dedicated service and overhead bundles keep their
 existing terminal interfaces. Use a spool on a
 support or terminal to start a route. Add waypoints on supports, finish at a terminal or cable, or use the last waypoint

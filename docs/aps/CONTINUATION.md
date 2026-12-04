@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 feeder routing and equipment audio checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** Selected the existing 8/3, 6/3 and 4/3 stock for the shared voxel router. In the packaged client the eight-core spool routed from floor to wall, and the expanded transformer menu showed its title, ratings, oil and automatic setting. The packaged observer played the cabinet's real open and close sound through the WSL PulseAudio output stream.
+- **Source reuse decisions.** The feeder change enables the existing descriptor and stock path. Native topology, color assignment, resistance and paid length stay authoritative. Installed six-node cable and existing service and overhead terminals retain their handlers.
+- **Tests passed.** Eighteen native GameTests passed after the feeder change. The routed 8/3 sample paid one jacket length and carried independent 3 A and 5 A currents on two cores. The native eight-core angle retained eight cores with one paid jacket. The measured audio transients coincide with the board's real 3.20 kW to 0 W and back sequence. Records are in `build/aps05-native/`.
+- **Pending functionality.** Confirm the corrected 8/3 wall-to-ceiling preview and topology in the packaged client, and inspect the final clean archive. The fully player-wired nuclear, renewable, storage, hybrid and overhead supply path remains open.
+- **Known failures and limits.** The first four-core client pass found 8/3 using legacy segment placement. This checkpoint enables the shared router for new placements. Digital cabinet playback passed. Speaker output and the distinct SCADA alarm still lack a live playback check. Production qualification has yet to run.
+- **Uncommitted work and active processes.** No tracked work is pending. The native world `run/aps05-native-dev` is saved and the real clients and dedicated server are stopped.
+- **Exact next action.** Rebuild and launch the packaged JAR, verify the 8/3 route on the existing test ceiling at `1231 100 1213`, read the four core states and spool debit, then complete focused archive inspection.
+
 ## APS-05 multiplayer and restart checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
