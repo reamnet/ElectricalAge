@@ -28,6 +28,8 @@ public class WindTurbineRender extends TransparentNodeElementRender {
 
     private float wind;
     private float powerFactor;
+    private float yaw;
+    private float drawnYaw = Float.NaN;
 
     public WindTurbineRender(TransparentNodeEntity tileEntity, TransparentNodeDescriptor descriptor) {
         super(tileEntity, descriptor);
@@ -42,10 +44,13 @@ public class WindTurbineRender extends TransparentNodeElementRender {
     public void draw() {
         renderPreProcess = drawCable(Direction.YN, descriptor.cable.render, eConn, renderPreProcess);
         front.glRotateXnRef();
+        if (descriptor.permanentMagnet) mods.eln.gl.GL11.glRotatef(-drawnYaw, 0, 1, 0);
         descriptor.draw(rotor.deg(), halo.on());
     }
 
     public void refresh(float deltaT) {
+        if (Float.isNaN(drawnYaw)) drawnYaw = yaw;
+        drawnYaw += (float) (WindFarm.INSTANCE.turn(drawnYaw, yaw) * Math.min(1.0, deltaT * 5.0));
         powerFactorFilter.target(powerFactor).step(deltaT);
         float root = (float) Math.sqrt(Math.max(0, powerFactorFilter.get()));
         float before = rotor.deg();
@@ -76,6 +81,10 @@ public class WindTurbineRender extends TransparentNodeElementRender {
             wind = stream.readFloat();
             powerFactor = stream.readFloat();
             eConn.deserialize(stream);
+            if (descriptor.permanentMagnet) {
+                yaw = stream.readFloat();
+                if (Float.isNaN(drawnYaw)) drawnYaw = yaw;
+            }
         } catch (IOException e) {
 
             e.printStackTrace();

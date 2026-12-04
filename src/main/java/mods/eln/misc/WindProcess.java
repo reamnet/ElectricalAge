@@ -10,6 +10,12 @@ public class WindProcess implements IProcess, INBTTReady {
     double windVariation = 0;
     double windTargetNoose = 0;
     RcInterpolator windTargetFiltred = new RcInterpolator(60);
+    private double heading = 225.0;
+    private double headingRate;
+
+    public double getHeading() {
+        return heading;
+    }
 
     @Override
     public void process(double time) {
@@ -31,6 +37,10 @@ public class WindProcess implements IProcess, INBTTReady {
         //weather.setTarget(Utils.getWeather(world))
         windTargetFiltred.setTarget((float) windTarget);
         windTargetFiltred.step((float) time);
+        // The donor's slow wind-direction random walk, independent of the legacy wind magnitude.
+        headingRate += (Math.random() * 2 - 1) * 0.15 * time;
+        headingRate = Math.clamp(headingRate * (1 - 0.02 * time), -1.5, 1.5);
+        heading = ((heading + headingRate * time) % 360 + 360) % 360;
 
         //Utils.println("WIND : " + windHit + "  TARGET : " + getTarget());
     }
@@ -59,6 +69,8 @@ public class WindProcess implements IProcess, INBTTReady {
         windTarget = nbt.getDoubleOr(str + "windTarget", 0.0);
         windVariation = nbt.getDoubleOr(str + "windVariation", 0.0);
         windTargetFiltred.setValue(nbt.getFloatOr(str + "windTargetFiltred", 0f));
+        double savedHeading = nbt.getDoubleOr(str + "windHeading", 225.0);
+        heading = Double.isFinite(savedHeading) ? ((savedHeading % 360 + 360) % 360) : 225.0;
     }
 
     @Override
@@ -67,5 +79,6 @@ public class WindProcess implements IProcess, INBTTReady {
         nbt.putDouble(str + "windTarget", windTarget);
         nbt.putDouble(str + "windVariation", windVariation);
         nbt.putFloat(str + "windTargetFiltred", windTargetFiltred.get());
+        nbt.putDouble(str + "windHeading", heading);
     }
 }

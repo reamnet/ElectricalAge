@@ -45,3 +45,9 @@ Lithium-ion holds 15% more energy than LiFePO4 so its longer runtime comes with 
 The largest bank is 22.5 A at nominal voltage. The copper 8 AWG 600 V recipe stock is rated for 40 A. Select gauge for the complete feeder, including parallel banks. The existing small copper and aluminum busbars are rated for 180 A and 144 A respectively. A bank consumes 27 batteries to craft. Its ceiling stays below the existing 10 kW Programmable UPS, and it stores less than the existing 16–64 kWh LiFePO4 storage classes. The existing 108 kW Large Generator can charge several banks through appropriate voltage conversion. A bank supplies finite stored work and requires a generator or other source to recharge. The future hybrid inverter should read the bank's actual voltage and power limits.
 
 The standard lead-acid recipe adds a Machine Block to the donor pattern. The legacy Cost Oriented Battery retains its cheaper starter recipe, initial charge and float behavior. Nickel-cadmium uses iron and redstone. The two lithium chemistries use an Advanced Chip and the donor's lapis-dust fallback, with coal for lithium-ion and iron for LiFePO4. The large enclosure also consumes a separate BMS, two 8 AWG cable items and three iron plates. At nominal current, mild temperature and middle charge, the default aging factor gives a nominal half-life of 30, 80, 40 and 120 simulated hours respectively. Hot, cold and deep cycling change those lifetimes.
+
+## APS-04 generation and conversion
+
+| Equipment | Reference | Destination selection |
+| --- | --- | --- |
+| Permanent-Magnet Wind Turbine | Donor 1 kW, 48 V class with 12 m/s rated wind and 25 m/s cut-out | 1 kW, 48 V nominal, 58.4 V open-circuit ceiling, 20.83 A delivered limit. Draw only work the rotor can supply. Uses the donor advanced motor, alloy, iron and advanced machine block recipe. The existing 160 W compact wind turbine retains its lower crafting tier. |

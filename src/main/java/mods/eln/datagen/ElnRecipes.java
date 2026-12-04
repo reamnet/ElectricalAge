@@ -1449,6 +1449,9 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeWindTurbine() {
+        addRecipe(findItemStack("Permanent-Magnet Wind Turbine"), "PIP", "IMI", " B ",
+            'P', "plateIron", 'I', findItemStack("Alloy Plate"), 'M', findItemStack("Advanced Electrical Motor"),
+            'B', findItemStack("Advanced Machine Block"));
         addRecipe(findItemStack("Wind Turbine"),
             " I ",
             "IMI",

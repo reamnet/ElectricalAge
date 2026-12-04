@@ -39,6 +39,7 @@ public class WindTurbineDescriptor extends TransparentNodeDescriptor {
     final float nominalVolume;
     final FunctionTable PfW;
     double speed;
+    public boolean permanentMagnet;
 
     public WindTurbineDescriptor(String name, Obj3D obj, ElectricalCableDescriptor cable, FunctionTable PfW,
                                  double nominalPower, double nominalWind, double maxVoltage, double maxWind, int offY,

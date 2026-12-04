@@ -435,3 +435,4 @@ batterychem/batterychem.obj
 batterycontainer/batterycontainer.obj
 bms/bms.obj
 batteryshunt/batteryshunt.obj
+pmgwindturbine/pmgwindturbine.obj

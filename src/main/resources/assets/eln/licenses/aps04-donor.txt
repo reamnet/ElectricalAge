@@ -1,0 +1,11 @@
+APS-04 donor sources and assets
+
+Electrical Age team and GrumpyDrago's Electrical Age 1.21.1 NeoForge expansion
+https://github.com/GrumpyDrago/ElectricalAge1.21.1neoforge-port/tree/aac66a367484d6a838f48b823bd08ae30142146d
+
+Source logic and tests are LGPL v3.0. File attribution and modification records are in
+docs/aps/CODE_REUSE.md. https://www.gnu.org/licenses/lgpl-3.0.html
+
+The Permanent-Magnet Wind Turbine model, materials, atlas and item artwork are
+attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported. The asset paths
+are adapted to the 26.3 package. https://creativecommons.org/licenses/by-nc-sa/3.0/

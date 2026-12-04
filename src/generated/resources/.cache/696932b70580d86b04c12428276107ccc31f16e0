@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T21:36:58.858102321	eln-global/EA models
+// 26.3	2026-12-03T22:26:00.905728594	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -221,6 +221,7 @@ f0ed42296ed8f581741e53ea14400c53a04c1ba2 assets/eln/blockstates/light_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/one_way_dc_dc_converter.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pad_mounted_neighbourhood_transformer.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/patio_electric_grill.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/permanent_magnet_wind_turbine.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pipe_mixer.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/plant_steam_condenser.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pole_surge_arrester.json
@@ -1096,6 +1097,7 @@ f08da34a08e6274309730ba8bceefa36a3ac6f52 assets/eln/items/panel_ammeter.json
 bc604d8a3db84cfaf3e9de475e18a433b50c63f6 assets/eln/items/panel_voltmeter.json
 f8a91d5dd19809b23e77b66163a5e9e400aa9761 assets/eln/items/patio_electric_grill.json
 68ce6c2f2024ecc7e7d9e9e38402b08bd3303a85 assets/eln/items/patio_festoon_party_lights.json
+2ab5dc812c1ea6650f8c0be1cfc134b307efcc35 assets/eln/items/permanent_magnet_wind_turbine.json
 0f02a092e70e85b3657bef77f92fd664ad0f65fa assets/eln/items/pid_regulator.json
 7b10c35d3fc6ea9263938c9e8be98ec533f87765 assets/eln/items/pier_lantern_post_light.json
 fc7072eabfb82943749e3a2f64a672ea69f015d6 assets/eln/items/pink_brush.json
@@ -2482,6 +2484,8 @@ fbd44c06ba46fde20aedffa714e064fe73678442 assets/eln/models/item/panel_voltmeter_
 dd44d453ef3d82832c3d61b1ae566d9a53deb3f7 assets/eln/models/item/patio_electric_grill_3d.json
 6709fea97564e0df33be10185ba1c6f4ec9cafbb assets/eln/models/item/patio_festoon_party_lights.json
 ed194828537d16d5877790a694e9c020f21da450 assets/eln/models/item/patio_festoon_party_lights_3d.json
+1e604ee780f5274e0cae281570f3efd01102498f assets/eln/models/item/permanent_magnet_wind_turbine.json
+752fbe067dc8697ed19b59dd4aa21f8d373bb6f9 assets/eln/models/item/permanent_magnet_wind_turbine_3d.json
 b9cc5a91629389539f8d34138c7844fc8c015a86 assets/eln/models/item/pid_regulator.json
 5fc27be2ceebb3d231d5d90cc6567f3ea45fd67b assets/eln/models/item/pid_regulator_3d.json
 c5bef9e39820173385bcfcd663f06a310c626865 assets/eln/models/item/pier_lantern_post_light.json

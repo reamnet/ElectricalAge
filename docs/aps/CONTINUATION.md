@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-04 checkpoint 1
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-03 ended at `631c4e333322`.
+- **Completed functionality.** Ported the permanent-magnet turbine, donor rotor and wake dynamics, native AWG mounting, telemetry, padlock, render assets and recipe.
+- **Source reuse decisions.** Retained the donor aerodynamic, mechanical and directional wind calculations. Adapted electrical output to the native accepted-work solver and reused the existing wind mast. See [Code reuse](CODE_REUSE.md).
+- **Tests passed.** Datagen, one extracted donor JUnit test and two focused native GameTests passed. The new case measured 240 W through a paid AWG metre and verified feathering, SCADA, isolation and native persistence. See `/tmp/eln-aps04-wind-test.log`.
+- **Pending functionality.** Official solar and APS-03 battery compatibility, diesel automation, inverter and combiner coverage, and the integrated native client installation.
+- **Known failures and limits.** Native APS-04 visual inspection is pending. Carry forward live vent effects, contact damage and audio verification.
+- **Uncommitted work and active processes.** The next checkpoint has in-progress MPPT telemetry and a managed battery test in `MpptElement.java` and `MpptCases.java`. The wind verification processes exited.
+- **Exact next action.** Run the focused managed-battery MPPT case and existing MPPT benchmarks. Preserve the existing official solar curve and add diesel profiles to the existing standby alternator and ATS path.
+
 ## APS-03 complete
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The native gameplay source is `04e8f5bb4` and the underlying donor logic checkpoint is `f01ef0287`.

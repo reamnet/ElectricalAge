@@ -51,7 +51,11 @@ final class GridMapScreen extends Screen {
                 case SUBSTATION, RECLOSER -> 3;
                 default -> 2;
             };
-            int color = point.getAlarm() ? 0xFFF57D5E : point.getKind() == GridMap.Kind.STORAGE ? 0xFFF1D17B : 0xFF7ACFA3;
+            int color = point.getAlarm() ? 0xFFF57D5E : switch (point.getKind()) {
+                case STORAGE -> 0xFFF1D17B;
+                case GENERATION -> 0xFF8BCDF9;
+                default -> 0xFF7ACFA3;
+            };
             g.fill(x - r, y - r, x + r + 1, y + r + 1, color);
             if (Math.abs(x - mouseX) > 6 || Math.abs(y - mouseY) > 6) continue;
             int dist = (x - mouseX) * (x - mouseX) + (y - mouseY) * (y - mouseY);

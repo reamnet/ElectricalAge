@@ -204,6 +204,22 @@ public class Wp10bContent implements ElnContent {
         }
 
         {
+            var desc = new WindTurbineDescriptor(TR_NAME(Type.NONE, "Permanent-Magnet Wind Turbine"),
+                obj.getObj("pmgwindturbine"), lowVoltageCableDescriptor, PfW,
+                1000 * windTurbinePowerFactor, 10, 58.4, 25,
+                3, 7, 2, 2, 2, .07, "eln:WINDTURBINE_BIG_SF", 1);
+            desc.permanentMagnet = true;
+            var ghost = new GhostGroup();
+            ghost.addRectangle(0, 0, 1, 3, 0, 0);
+            for (int y = 2; y <= 3; y++) {
+                ghost.addElement(0, y, -1);
+                ghost.addElement(0, y, 1);
+            }
+            desc.setGhostGroup(ghost);
+            transparentNodeItem.addDescriptor((id << 6) + 4, desc);
+        }
+
+        {
             subId = 16;
             name = TR_NAME(Type.NONE, "Water Turbine");
 

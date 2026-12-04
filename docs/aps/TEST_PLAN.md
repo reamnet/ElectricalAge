@@ -54,3 +54,9 @@ Use the existing Java environment at `~/.config/eln/java-env.sh` and its Gradle 
 Reuse the Stage 08 fixtures, archive checks and verifier infrastructure in [`tools/verify-sync-release.sh`](../../tools/verify-sync-release.sh). The existing profiles target their own branches. Fit the APS release gate to the APS branch when the integrated release is assigned.
 
 The integrated gate covers build, unit suites, focused and full dedicated and packaged GameTests, recipe and archive audits, registry and compatibility checks, datagen idempotence, native acceptance and a reproducible build. Compare results with the qualified production archive. The prior full dedicated and packaged runs each passed 2,550 of 2,553 with the three documented historical golden/JEI exceptions. Preserve existing assertions and fail on new regressions. The [continuation record](CONTINUATION.md) identifies the baseline archive and qualification evidence.
+
+## APS-04 wind
+
+- `runClientData` produced the native recipe, inventory models, language and blockstate.
+- `:test --tests '*ApsWindTest'` passed the donor rotor coefficient and pitch assertions. `runGameTestServer '-PelnGameTests=aps04_wind*,forkpatch_utility_wind*'` passed both required cases. The PMG delivered about 240 W to the loaded fixture through one paid AWG metre. The open-load case feathered at 90° and consumed less than one microwatt. SCADA read the loaded native device and the remote contact isolated its output. The native reconnection and persistence checks passed. Evidence is in `/tmp/eln-aps04-wind-test.log`.
+- Native client rendering, real-weather output and integrated backup transitions are pending.

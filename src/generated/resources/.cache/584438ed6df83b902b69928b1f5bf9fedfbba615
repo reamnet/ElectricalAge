@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T21:49:41.615334406	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T22:26:00.926775594	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -559,6 +559,7 @@ c5a247c7eda09b0ba52771500a3dd665134a5401 data/eln/advancement/recipes/misc/pad_m
 95287d210eb967d5253bc6bc9f8a315779694e78 data/eln/advancement/recipes/misc/panel_voltmeter.json
 50758d7a6f3bbd3b880ce84f553c45b1205af284 data/eln/advancement/recipes/misc/patio_electric_grill.json
 c7c4258a8d88a6c8120b16b43aa0010519b297a6 data/eln/advancement/recipes/misc/patio_festoon_party_lights.json
+d0727adbb107961ca1e52468c6d8898d9cb18968 data/eln/advancement/recipes/misc/permanent_magnet_wind_turbine.json
 b4965ce3977f71a9aa0d7f115ad9fc6106661373 data/eln/advancement/recipes/misc/pid_regulator.json
 39a9bdfc5947c489ffafbc1923ebfb7332927c73 data/eln/advancement/recipes/misc/pier_lantern_post_light.json
 c15d5c0cc610b6749034d53b6fe5c87c72a784c3 data/eln/advancement/recipes/misc/pink_brush.json
@@ -1390,6 +1391,7 @@ e79f8843085e33f286f63e1724e5db555c7f5ab5 data/eln/recipe/panel_ammeter.json
 8f22ee570fd8ce0887a56708fef4f40177ef2d8b data/eln/recipe/panel_voltmeter.json
 79a4a7891cd525beb8d25d9139b7156bae58a0ba data/eln/recipe/patio_electric_grill.json
 ba4826ce90753fe8e070911ee8325672a4579f62 data/eln/recipe/patio_festoon_party_lights.json
+5223c8b875f08eceb9117aaab0b0f34b59ad6f92 data/eln/recipe/permanent_magnet_wind_turbine.json
 c5b8082a0f4371b3a9d0d19015a5cb184cc23fcd data/eln/recipe/pid_regulator.json
 5362dd18a03bc561706eea3492fe9199dc32350e data/eln/recipe/pier_lantern_post_light.json
 c31f1c59279d00c829341217db7ecf75091cf6fa data/eln/recipe/pink_brush.json

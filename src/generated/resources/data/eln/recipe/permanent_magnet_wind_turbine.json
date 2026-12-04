@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:advanced_machine_block",
+    "I": "eln:alloy_plate",
+    "M": "eln:advanced_electrical_motor",
+    "P": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "PIP",
+    "IMI",
+    " B "
+  ],
+  "result": {
+    "id": "eln:permanent_magnet_wind_turbine"
+  }
+}

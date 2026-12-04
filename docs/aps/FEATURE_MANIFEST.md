@@ -60,3 +60,9 @@ APS-02 preserved all 1,003 APS-01 registry entries and added the three SCADA loo
 | Battery Shunt Monitor | Six-node `5506` | Series shunt follows the connected battery-side conductors and reports actual measurements. A signal output carries state of charge. |
 
 The 14 standard registrations preserve all 1,006 earlier entries. The donor's capacity, current, voltage and life specializations are retained as shared profiles so normal crafting and JEI expose only the standard equipment. Existing battery lookups and world saves still use their original electrical behavior. [Code reuse](CODE_REUSE.md) · [Balance](BALANCE.md)
+
+## APS-04 generation and conversion
+
+| Feature | Donor and native scope | Status |
+| --- | --- | --- |
+| Permanent-Magnet Wind Turbine | Donor transparent lookup `3140`. Uses the native wind mast, rotation, obstruction and AWG terminal with donor permanent-magnet, pitch and wake behavior. The original wind turbine retains its lookup. | Implemented. Focused native and rotor tests passed. Client inspection pending. |

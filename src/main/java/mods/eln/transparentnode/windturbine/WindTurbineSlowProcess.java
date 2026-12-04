@@ -27,6 +27,9 @@ class WindTurbineSlowProcess implements IProcess, INBTTReady {
     private double localWindDerive = 0;
     private double localWindTimeCounter = 0;
     private int counter = 0;
+    double yaw = 180.0;
+    private double wake = 1.0;
+    private double wakeTimer;
 
     WindTurbineSlowProcess(String name, WindTurbineElement turbine) {
         this.turbine = turbine;
@@ -34,7 +37,8 @@ class WindTurbineSlowProcess implements IProcess, INBTTReady {
     }
 
     double getWind() {
-        return Math.abs(localWind + Utils.getWind(turbine.node.coordonate, turbine.descriptor.offY)) * environmentWindFactor;
+        double wind = Math.abs(localWind + Utils.getWind(turbine.node.coordonate, turbine.descriptor.offY)) * environmentWindFactor;
+        return turbine.pmg == null ? wind : wind * WindFarm.INSTANCE.alignment(yaw) * wake;
     }
 
     void setWind(double wind) {
@@ -110,6 +114,19 @@ class WindTurbineSlowProcess implements IProcess, INBTTReady {
         }
 
         localWind = 0;
+        if (turbine.pmg != null) {
+            var farm = WindFarm.INSTANCE;
+            double step = WindFarm.YAW_RATE * time;
+            yaw = farm.wrap(yaw + Math.clamp(farm.turn(yaw, farm.target()), -step, step));
+            wakeTimer -= time;
+            if (wakeTimer <= 0) {
+                wakeTimer = 2.0;
+                wake = farm.wake(turbine).getFirst();
+            }
+            turbine.pmg.setWind(getWind());
+            turbine.pmg.setArmed(turbine.isEnabled() && !turbine.isBurnt() && !turbine.getLockout().isLocked());
+            return;
+        }
         double P;
         double wind = getWind();
 
@@ -134,11 +151,16 @@ class WindTurbineSlowProcess implements IProcess, INBTTReady {
     public void readFromNBT(CompoundTag nbt, String str) {
         localWind = nbt.getDoubleOr(str + name + "localWind", 0.0);
         environmentWindFactor = nbt.getDoubleOr(str + name + "environementWindFactor", 0.0);
+        if (turbine.pmg != null) {
+            double saved = nbt.getDoubleOr(str + name + "yaw", WindFarm.INSTANCE.target());
+            yaw = Double.isFinite(saved) ? WindFarm.INSTANCE.wrap(saved) : 180.0;
+        }
     }
 
     @Override
     public void writeToNBT(CompoundTag nbt, String str) {
         nbt.putDouble(str + name + "localWind", localWind);
         nbt.putDouble(str + name + "environementWindFactor", environmentWindFactor);
+        if (turbine.pmg != null) nbt.putDouble(str + name + "yaw", yaw);
     }
 }

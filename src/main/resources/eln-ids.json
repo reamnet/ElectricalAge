@@ -6118,5 +6118,11 @@
   "display": "Battery Shunt Monitor",
   "kind": "six_node",
   "name": "battery_shunt_monitor"
+ },
+ "eln:transparent_node@3140": {
+  "descriptor": "WindTurbineDescriptor",
+  "display": "Permanent-Magnet Wind Turbine",
+  "kind": "transparent_node",
+  "name": "permanent_magnet_wind_turbine"
  }
 }

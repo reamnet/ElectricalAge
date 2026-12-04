@@ -78,3 +78,7 @@ Place a standalone Battery Management System in series on the positive lead when
 Put the Battery Shunt Monitor in series with its front facing the batteries and its back facing the charger or loads. Its screen shows state of charge, stored energy, charge and discharge power, hottest battery temperature, faults and estimated runtime under the current draw. The signal output reports state of charge. An empty or unwired monitor shows no bank instead of an old reading. If runtime is blank, apply a stable load and check that the monitor can see the bank on its front circuit.
 
 Use the SCADA Linker, Transmitter or existing Console for the same live equipment readings. An authorized SCADA or Console command can isolate or enable an advanced battery while local thermal, current and worker-lock protections remain in force. ComputerCraft exposes the readings via the optional `eln` peripheral. The Grid Map marks named storage devices and the Thermal Camera reads the banks' actual thermal loads.
+
+## Permanent-magnet wind generation
+
+Place the mast with sky exposure and clearance around the rotor. Higher, unobstructed sites receive stronger wind. Nearby upwind permanent-magnet turbines reduce the effective wind, so leave room between rotors. Connect a rated 48 V circuit to a base terminal and use the wrench to turn the terminal orientation. Use the SCADA Linker to monitor electrical power, terminal voltage, wind, rotor speed, blade pitch and winding temperature. Feathering limits output during strong wind. An installed worker padlock blocks a remote close.
