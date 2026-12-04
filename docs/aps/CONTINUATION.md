@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 complete
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The final gameplay source is `24e6b1069`.
+- **Completed functionality.** The 16-device SCADA Monitor, Linker and Transmitter support manual links, wireless telemetry, alarms and authorized switching. Nuclear monitoring uses the existing reactor authorization and remains read-only. The native FE exporter follows receiver demand and accounts for committed withdrawals. CC: Tweaked is optional and uses the powered Console for granted switching. The field tools add circuit tracing, port markers, voltage drop, previews and diagnostics. Automation adds breaker schedules, bulk settings and alarm subscriptions. The Ledger and advancements introduce the tools, and fictional contact effects are configurable.
+- **Source reuse decisions.** Reused donor SCADA models and workflow, FE demand estimator, dynamic peripheral dispatch, field diagnostics and automation logic. Native voxel conductors, equipment controls and interlocks, reactor authorization, transactional FE accounting and optional mod loading supply the integration. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** All 48 integrated focused GameTests passed with CC: Tweaked loaded, 10 passed with CC: Tweaked and GuideME absent, and 5 passed after the panel layout fix. Native multiplayer verified the SCADA links and relay switching, saved telemetry, alert toggle, FE readings, circuit trace, terminal and placement overlays, Ledger page, and Lua telemetry and refusal of an unauthorized switch. After restarting the saved world, the panel title and both bank labels fit their frame and Circuit 1 retained its close schedule at 00:00. F2 evidence is in `/tmp/eln-aps02-smoke/`. The local development archive is `build/libs/eln-26.3-0.1.0-port.jar`. [Test plan](TEST_PLAN.md)
+- **Pending functionality.** APS-02 implementation and focused verification are complete. The integrated APS V1 qualification belongs to the release phase.
+- **Known failures and limits.** Contact arc classification passed headless. Live contact damage and audio remain unverified. The client used manual Direct Connection to the loopback server.
+- **Uncommitted work and active processes.** The focused and native verification processes exited after saving the disposable world. The world and its local RCON configuration are ignored by Git.
+- **Exact next action.** Wait for an explicit APS-03 assignment.
+
 ## APS-02 checkpoint 6
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Automation checkpoint `dffcbfa79` is the source used for the full native smoke.
