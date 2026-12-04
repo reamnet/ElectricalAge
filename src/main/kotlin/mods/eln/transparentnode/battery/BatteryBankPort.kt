@@ -13,6 +13,8 @@ internal class BatteryBankPort(
     private val bank: BatteryBank,
     private val positive: State,
     private val negative: State,
+    private val terminalPositive: State,
+    private val terminalNegative: State,
     val source: SwitchableVoltageSource,
     private val available: () -> Boolean,
     private val cellTemperature: () -> Double
@@ -30,14 +32,22 @@ internal class BatteryBankPort(
     /** At low state of charge a managed charger still has a positive work threshold. */
     private var emf = 0.0
     private var candidateFault = ""
+    private var retryWithCell = false
     val cellWatts get() = source.i * emf
     val canClose get() = fault.isEmpty() && candidateFault.isEmpty()
+
+    private fun voltageFault(volts: Double) = when {
+        volts > profile.voltage * 1.23 -> "OVERVOLTAGE"
+        volts < -profile.voltage * 0.1 -> "REVERSE_POLARITY"
+        else -> ""
+    }
 
     override fun beginStep(seconds: Double) {
         step = seconds
         retryRemaining = (retryRemaining - seconds).coerceAtLeast(0.0)
         if (retryRemaining == 0.0) fault = ""
         candidateFault = ""
+        retryWithCell = false
         limited = false
         val temperature = cellTemperature()
         emf = maxOf(bank.voltage, profile.voltageAt(0.08))
@@ -64,11 +74,18 @@ internal class BatteryBankPort(
             return
         }
         val natural = (emf - port.volts) / port.ohms
-        candidateFault = when {
-            port.volts > profile.voltage * 1.23 -> "OVERVOLTAGE"
-            port.volts < -profile.voltage * 0.1 -> "REVERSE_POLARITY"
-            dischargeLimit > 1e-9 && natural > profile.ratedAmps * 2.5 -> "OVERCURRENT"
-            else -> ""
+        val predictedVoltageFault = voltageFault(port.volts)
+        if (predictedVoltageFault.isNotEmpty() && retryWithCell) {
+            // The isolated trial already found a safe terminal voltage. Let this trial
+            // use the cell voltage while the other controllers settle against the bank.
+            candidateFault = ""
+            command = emf
+            source.u = command
+            source.enabled = true
+            return
+        }
+        candidateFault = predictedVoltageFault.ifEmpty {
+            if (dischargeLimit > 1e-9 && natural > profile.ratedAmps * 2.5) "OVERCURRENT" else ""
         }
         // Keep a conservative current-limited branch during an overcurrent trial. Another
         // controlled converter may still be iterating toward its own safe current. If the
@@ -91,9 +108,26 @@ internal class BatteryBankPort(
     }
 
     override fun acceptsCandidate(): Boolean {
-        if (!source.enabled) return true
-        if (!commandMatches(source.u, command)) return false
+        if (!source.enabled) {
+            if (candidateFault != "OVERVOLTAGE" && candidateFault != "REVERSE_POLARITY") return true
+            val solved = source.subSystem ?: return false
+            // Other converters can change their commands after this port's open-circuit probe.
+            // Require the solved voltage with the cells isolated before latching a voltage fault.
+            val volts = solved.pendingValue(terminalPositive) - solved.pendingValue(terminalNegative)
+            if (!volts.isFinite()) return false
+            val settledFault = voltageFault(volts)
+            retryWithCell = settledFault.isEmpty()
+            return settledFault == candidateFault
+        }
         val solved = source.subSystem ?: return false
+        if (!commandMatches(source.u, command)) return false
+        if (retryWithCell) {
+            val volts = solved.pendingValue(terminalPositive) - solved.pendingValue(terminalNegative)
+            if (!volts.isFinite() || voltageFault(volts).isNotEmpty()) {
+                retryWithCell = false
+                return false
+            }
+        }
         val amps = -solved.pendingValue(source.currentState)
         return amps.isFinite() && amps >= -chargeLimit - 1e-8 && amps <= dischargeLimit + 1e-8 &&
             abs(amps * source.u) <= profile.power + 1e-5 &&

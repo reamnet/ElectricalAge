@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 coupled PV and battery protection checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** The 400 V PV stage's real series loss and the battery's settled voltage check allow the hybrid and bank to share or charge under load. Genuine overvoltage and reversed terminals still isolate the battery.
+- **Source reuse decisions.** Retained the original protection thresholds, cell model and accepted work checks. Reused the existing PV winding loss path and native solver validation. The scope is the 400 V coupled setup.
+- **Tests passed.** Four focused native GameTests passed. Limited PV and the bank jointly supplied 110 W. With a 30 W load, the bank stored the measured surplus. The 48 V pack cases opened at a true 62 V or reversed −8 V and accepted no work. See `build/aps05-native/pv-bank-output-impedance.log`.
+- **Pending functionality.** Replay the saved player-wired yard on the corrected packaged JAR to verify restart and PV charging. The common wind and nuclear supply path and full release qualification remain open.
+- **Known failures and limits.** Candidate voltage validation alone and a bounded retry alone left a nonconvergent coupled case. The combined change passed the targeted suite. The native replay and wider regression run are pending.
+- **Uncommitted work and active processes.** No tracked work pending and no running native client or server. The installed yard persists in `run/aps05-native-dev`.
+- **Exact next action.** Rebuild the clean JAR and start the packaged dedicated server with the saved yard to verify both 400 V loads and active PV charging through the battery's two enclosed rails.
+
 ## APS-05 final native integration and PV restart investigation
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The latest verified implementation is `16559a668e136be4f099fa82a4edd092e130de08`.

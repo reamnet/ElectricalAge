@@ -110,7 +110,7 @@ class AdvancedBatteryElement(node: TransparentNode, descriptor: TransparentNodeD
     private val maxHeat = profile.ratedAmps * profile.ratedAmps * profile.resistance * 1.44
     private val allowedRise = (minOf(profile.family.warmLimit, 60.0) - 35.0).coerceAtLeast(10.0)
     private val baseThermalResistance = allowedRise / maxHeat
-    internal val port = BatteryBankPort(bank, cellPlus, cellMinus, source,
+    internal val port = BatteryBankPort(bank, cellPlus, cellMinus, plus, minus, source,
         { enabled && !isBurnt && !lockout.isLocked && !hot && !bank.vented }, { temperature })
     val fault get() = when {
         isBurnt -> "FAILED"

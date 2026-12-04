@@ -35,7 +35,7 @@ object ApsConversionCases {
     @JvmStatic fun cases(): List<TestCase> = listOf(
         GridTie(ApsInverter.GRID_TIE_230), GridTie(ApsInverter.GRID_TIE_400), GridTie(ApsInverter.CENTRAL),
         Standalone(), Hybrid(ApsInverter.HYBRID_230), Hybrid(ApsInverter.HYBRID_400), HybridExport(),
-        Combiner(false), Combiner(true), Microgrid()
+        Combiner(false), Combiner(true), Microgrid(), SolarBank()
     )
 
     private abstract class Circuit : TestCase {
@@ -53,14 +53,30 @@ object ApsConversionCases {
             add(Resistor(pin,target).setR(resistance))
             return add(VoltageSource(name,pin,null).setU(volts))
         }
-        protected fun panel(c: TestContext, inverter: SolarElement): SolarPanelElement {
+        protected fun panel(c: TestContext, inverter: SolarElement, name: String = "2x3 Solar Panel"): SolarPanelElement {
             val server = c.level().server
             server.commands.performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),"time set noon")
             server.setWeatherParameters(100000,0,false,false)
-            val panel = c.placeTransparent(Ids.transparent("2x3 Solar Panel"),c.at(5,1,12)) as SolarPanelElement
+            val panel = c.placeTransparent(Ids.transparent(name),c.at(5,1,12)) as SolarPanelElement
             add(Resistor(TestContext.field(panel,"positiveLoad"),inverter.unit.solar).setR(.025))
             add(Resistor(TestContext.field(panel,"negativeLoad"),inverter.unit.negative).setR(.025))
             return panel
+        }
+        protected fun enclosedBank(c: TestContext, inverter: SolarElement, bankId: Int): AdvancedBatteryElement {
+            val posts = inverter.coordonate().pos().above()
+            val along = inverter.front.toEnumFacing()
+            val batteryAt = posts.relative(along, 5)
+            c.floor(batteryAt.below())
+            val bank = c.placeTransparent(bankId, batteryAt) as AdvancedBatteryElement
+            for (side in listOf(inverter.front.left(), inverter.front.right())) {
+                for (distance in 0..5) {
+                    val ductAt = posts.relative(side.toEnumFacing()).relative(along, distance)
+                    c.placeTransparent(mods.eln.utility.modular.Busbars.ENCLOSED_ID, ductAt)
+                }
+            }
+            c.check("enclosed ducts connect both hybrid posts to the elevated managed bank",
+                c.nodeAt(posts).nodeConnectionList.size == 2 && bank.node.nodeConnectionList.size == 2, "")
+            return bank
         }
         protected fun cleanup() {
             for (part in parts.asReversed()) {
@@ -283,19 +299,7 @@ object ApsConversionCases {
             val bankId=if(tier.batteryVoltage==400.0) AdvancedStorage.containerId(BatteryFamily.LIFEPO4)
                 else AdvancedStorage.batteryId(BatteryFamily.LIFEPO4)
             if (tier == ApsInverter.HYBRID_400) {
-                val posts = inverter.coordonate().pos().above()
-                val along = inverter.front.toEnumFacing()
-                val batteryAt = posts.relative(along, 5)
-                c.floor(batteryAt.below())
-                bank = c.placeTransparent(bankId, batteryAt) as AdvancedBatteryElement
-                for (side in listOf(inverter.front.left(), inverter.front.right())) {
-                    for (distance in 0..5) {
-                        val ductAt = posts.relative(side.toEnumFacing()).relative(along, distance)
-                        c.placeTransparent(mods.eln.utility.modular.Busbars.ENCLOSED_ID, ductAt)
-                    }
-                }
-                c.check("enclosed ducts connect both hybrid posts to the elevated managed bank",
-                    c.nodeAt(posts).nodeConnectionList.size == 2 && bank.node.nodeConnectionList.size == 2, "")
+                bank = enclosedBank(c, inverter, bankId)
             } else {
                 bank = c.placeTransparent(bankId, c.at(17, 1, 12)) as AdvancedBatteryElement
                 add(ElectricalConnection(ac.dc, bank.plus))
@@ -329,6 +333,39 @@ object ApsConversionCases {
                 val ac=requireNotNull(inverter.ac)
                 c.check("stable utility returns after the break-before-make delay",
                     ac.bypass.closed && !ac.inverterOutput.enabled && load.p > 280, inverter.telemetry().toString())
+            } finally { cleanup() }
+        }
+    }
+
+    private class SolarBank : Circuit() {
+        override fun id() = "aps05_hybrid_400_solar_and_bank_under_load"
+        override fun ticks() = 450
+        private lateinit var inverter: SolarElement
+        private lateinit var bank: AdvancedBatteryElement
+        private lateinit var load: Resistor
+        private var before = 0.0
+
+        override fun build(c: TestContext) {
+            inverter = c.placeTransparent(ApsInverter.HYBRID_400.lookup, c.at(10, 1, 12)) as SolarElement
+            bank = enclosedBank(c, inverter, AdvancedStorage.containerId(BatteryFamily.LIFEPO4))
+            bank.bank.transfer(bank.bank.profile.energyAt(.15))
+            before = bank.bank.energy
+            panel(c, inverter, "Small Solar Panel")
+            load = add(Resistor(requireNotNull(inverter.ac).load, null).setR(400.0 * 400 / 110))
+            c.after(225) {
+                c.check("limited PV and the managed bank share a 110 W load without a voltage fault",
+                    bank.fault.isEmpty() && bank.bank.energy < before && load.p > 100,
+                    "${inverter.telemetry()} ${bank.readings()} delta=${bank.bank.energy - before} load=${load.p}")
+                before = bank.bank.energy
+                load.r = 400.0 * 400 / 30
+            }
+        }
+
+        override fun measure(c: TestContext) {
+            try {
+                c.check("loaded hybrid stores its surplus PV energy without tripping the bank",
+                    bank.fault.isEmpty() && bank.bank.energy > before + 50 && load.p in 29.0..31.0,
+                    "${inverter.telemetry()} ${bank.readings()} delta=${bank.bank.energy - before} load=${load.p}")
             } finally { cleanup() }
         }
     }

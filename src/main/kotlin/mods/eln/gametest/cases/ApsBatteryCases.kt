@@ -36,7 +36,7 @@ import java.util.UUID
 import kotlin.math.abs
 
 object ApsBatteryCases {
-    @JvmStatic fun cases(): List<TestCase> = listOf(Energy(), Protection(), Industrial(), Instruments(), Backup(), Cooling())
+    @JvmStatic fun cases(): List<TestCase> = listOf(Energy(), Protection(), VoltageProtection(), Industrial(), Instruments(), Backup(), Cooling())
 
     private abstract class Fixture : TestCase {
         private val components = mutableListOf<Component>()
@@ -75,6 +75,34 @@ object ApsBatteryCases {
         }
 
         protected abstract fun verify(c: TestContext)
+    }
+
+    private class VoltageProtection : Fixture() {
+        override fun id() = "aps03_battery_voltage_protection"
+        private lateinit var high: AdvancedBatteryElement
+        private lateinit var reverse: AdvancedBatteryElement
+
+        override fun build(c: TestContext) {
+            high = battery(c, BatteryFamily.LIFEPO4, 4, 5)
+            reverse = battery(c, BatteryFamily.LIFEPO4, 9, 5)
+            install(SwitchableVoltageSource("charger above the battery rating").apply {
+                connectTo(high.plus, high.minus)
+                u = 62.0
+                enabled = true
+            })
+            install(SwitchableVoltageSource("reversed charger").apply {
+                connectTo(reverse.plus, reverse.minus)
+                u = -8.0
+                enabled = true
+            })
+        }
+
+        override fun verify(c: TestContext) {
+            c.check("true overvoltage isolates the bank without accepting charge",
+                high.fault == "OVERVOLTAGE" && high.bank.energy == 0.0, high.readings().toString())
+            c.check("true reverse polarity isolates the bank without accepting charge",
+                reverse.fault == "REVERSE_POLARITY" && reverse.bank.energy == 0.0, reverse.readings().toString())
+        }
     }
 
     private class Energy : Fixture() {

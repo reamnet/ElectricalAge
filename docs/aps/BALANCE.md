@@ -61,6 +61,8 @@ The 300 W 48 V and 1.5 kW 230 V fuel generators remain low-cost sources. Existin
 
 The integrated fixture compares sources at a common protected load of 320 W. Wind delivered 750 W at its terminal and 721 W reached the 48 V battery through the paid feeder and wiring loss. The diesel uses a separate native one-way step-down for the 230 V installation. Its distinct 400 V ATS benchmark compares an equal 40 Ω load at the generator and utility terminals. The 400 V hybrid's managed charge benchmark reached 8.9996 kW at the LiFePO4 terminals and remained within the existing 9 kW cap.
 
+The APS-05 coupled PV check adds 0.10 Ω of series impedance to the 400 V hybrid's PV charging stage, with that winding loss booked as heat. The added impedance stabilizes the parallel controlled DC ports. At 25 A it accounts for at most 62.5 W in this resistor. Direct AC charging uses its prior separate path. The nameplates, battery limits and converter efficiency ceilings are unchanged.
+
 ## APS-05 industrial distribution
 
 Currents below are per conducting path. Board service is single bus voltage. Use the existing American panel for two 120 V legs and 240 V split-phase loads.

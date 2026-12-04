@@ -78,7 +78,11 @@ class SolarPowerUnit @JvmOverloads constructor(
     private val exportWire=exportPin?.let { Resistor(it,exportBus).setR(.001) }
     var exportRequested=false
     private val gridWire=Resistor(grid,gridPin).apply { r=.005 }
-    private val outputWire=Resistor(outputPin,output).apply { r=.001 }
+    private val outputWire = Resistor(outputPin, output).apply {
+        // The 400 V DC stage shares the battery rail with the charger and island inverter.
+        // Its series impedance keeps those controlled sources from fighting a stiff PV output.
+        r = if (batteryCharging && profile?.batteryVoltage == 400.0) .1 else .001
+    }
     val harvest=Resistor(solar,negative)
     val tracker=MpptTracker()
     var energy=0.0
