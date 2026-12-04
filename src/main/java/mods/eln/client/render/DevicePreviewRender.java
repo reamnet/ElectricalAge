@@ -28,6 +28,11 @@ public final class DevicePreviewRender {
     private record Footprint(int item, boolean ok, java.util.List<BlockPos> cells) {}
     private static volatile Footprint footprint;
 
+    public static void clear() {
+        shown = null;
+        footprint = null;
+    }
+
     public static void read(DataInputStream in) throws IOException {
         int state = in.readByte();
         footprint = null;

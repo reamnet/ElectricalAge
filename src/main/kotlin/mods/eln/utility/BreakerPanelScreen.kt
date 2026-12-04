@@ -49,12 +49,9 @@ class BreakerPanelScreen(menu:ElnNodeMenu,inventory:Inventory,title:Component,re
         switches.forEachIndexed { i,b->b.active=device.branches[i].rating>0 }
         if(displayed!=device.selected()) { displayed=device.selected();powerText=device.branches[displayed].power;controlText=device.branches[displayed].control }
     }
-    override fun extractLabels(g:GuiGraphicsExtractor,mx:Int,my:Int) {
-        super.extractLabels(g,mx,my)
+    override fun extractDevice(g:GuiGraphicsExtractor,mx:Int,my:Int,seconds:Float) {
         label(g,8,8,tr("Twelve Circuit American Breaker Panel"))
         label(g,8,22,tr("Left bank: L1"));label(g,160,22,tr("Right bank: L2"))
-    }
-    override fun extractDevice(g:GuiGraphicsExtractor,mx:Int,my:Int,seconds:Float) {
         val i=device.selected().coerceIn(0,11);val b=device.branches[i]
         label(g,8,158,tr("Circuit %1$: %2$",i+1,Utils.plotUIP(b.volts,b.amps).trim()))
     }

@@ -16,6 +16,7 @@ import java.util.List;
 public final class CircuitHighlightRender {
     private static final long SHOW_MS = 6000;
     private static final long FADE_MS = 1500;
+    private static final net.minecraft.world.phys.shapes.VoxelShape OUTLINE = Shapes.box(.05, .05, .05, .95, .95, .95);
     private static List<BlockPos> positions = List.of();
     private static long expires;
     private static int dimension;
@@ -45,7 +46,7 @@ public final class CircuitHighlightRender {
         for (BlockPos pos : positions) {
             pose.pushPose();
             pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-            event.getSubmitNodeCollector().submitShapeOutline(pose, Shapes.box(.05, .05, .05, .95, .95, .95),
+            event.getSubmitNodeCollector().submitShapeOutline(pose, OUTLINE,
                 VoxelOutline.lines(), alpha << 24 | 0xffd836, 2f, false);
             pose.popPose();
         }

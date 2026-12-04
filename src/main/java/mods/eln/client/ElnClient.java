@@ -199,6 +199,7 @@ public final class ElnClient {
             e -> { if (e.getLevel().isClientSide()) {
                 mods.eln.client.render.KitOutline.clear();
                 mods.eln.client.render.CircuitHighlightRender.clear();
+                mods.eln.client.render.DevicePreviewRender.clear();
             } });
         ClientScreens.registerAll();
         mods.eln.client.render.WornCurios.register(modBus);

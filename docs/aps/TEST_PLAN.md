@@ -12,6 +12,8 @@ Four tests passed with `runGameTestServer -PelnComputerCraftRuntime '-PelnGameTe
 
 The field checkpoint passed 19 focused cases. The native AWG case traced a paid bend and branch via actual solver endpoints and round-tripped the stable cable part ID. The integrated follow-up with CC: Tweaked passed 48 cases, including physical breaker scheduling, retained protective trip during bulk copy, alarm subscriptions and the accepted and blocked multiblock footprints. See `/tmp/eln-aps02-field-check1.log` and `/tmp/eln-aps02-integrated-with-cc.log`.
 
+Ten cases passed without GuideME or CC: Tweaked. The native client with both installed read the FE menu, traced seven loaded cable blocks, highlighted a machine terminal, showed a blocked generator footprint, opened the Ledger's SCADA page and applied a panel schedule. CraftOS read typed values from the adjacent relay and a direct `setClosed` returned false while the relay stayed closed. The alert button changed to On. See `/tmp/eln-aps02-integrated-optional-absent.log` and `/tmp/eln-aps02-smoke/`.
+
 Setup verifies branch and source pins, the donor release tag and detached checkout, and the SHA-256 of the existing Nuclear Advanced Controls V4 production archive. The results and local environment findings are in [Continuation](CONTINUATION.md).
 
 APS-01 checkpoint 1 passed `runClientData` and all 11 focused native GameTests using `runGameTestServer '-PelnGameTests=aps_*,forkpatch_wire_snips*'`. The new cases cover paid span selection and removal, sneak cutting, retained poles, single refunds, sign mounting and save round trips.

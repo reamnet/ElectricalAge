@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-02 checkpoint 6
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Automation checkpoint `dffcbfa79` is the source used for the full native smoke.
+- **Completed functionality.** Native smoke confirmed SCADA links survived a restart, the alert setting toggled, the panel saved a schedule, and CraftOS read the attached relay and failed to switch it directly. It also confirmed FE status, the traced circuit, cyan port, generator placement preview, and Ledger page. The smoke found the panel heading out of place. Its latest layout draws the heading inside the frame and clears pending route outlines on world unload.
+- **Source reuse decisions.** The final visual cleanup uses the existing native GUI and outline submission hooks. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** All 48 integrated focused GameTests passed with CC: Tweaked. All 10 relevant cases passed with CC: Tweaked and GuideME absent, confirmed by the loaded mod list. Captures are in `/tmp/eln-aps02-smoke/` and the optional-absence log is `/tmp/eln-aps02-integrated-optional-absent.log`.
+- **Pending functionality.** Phase functionality is implemented. Verify the adjusted panel heading on the saved world and package the final worktree.
+- **Known failures and limits.** The first layout follow-up was interrupted during compilation. The retry writes `/tmp/eln-aps02-layout-final-retry.log`. Contact arc classification was tested headless and live contact damage remains unexercised.
+- **Uncommitted work and active processes.** The visual changes are committed. The smoke client and server were shut down. Only the final focused layout retry may still be running.
+- **Exact next action.** Check the layout retry. Launch the matching server and client with CC: Tweaked and reopen the resident panel using `/elnlab devicemenu 7988`. Confirm the title and saved schedule, stop the test processes, and build and audit the development JAR.
+
 ## APS-02 checkpoint 5
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Field diagnostics checkpoint `a541ecb7d` precedes this automation group.
