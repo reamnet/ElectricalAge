@@ -164,10 +164,10 @@ class SolarElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) 
             "battery_discharge_w" to connectedBanks.sumOf { it.terminalWatts.coerceAtLeast(0.0) },
             "generator_request" to if (generatorWanted) 1.0 else 0.0))
         thermal?.let { readings["temperature_c"] = it.Tc + PhysicalConstant.Tamb }
-        val state=if(unit.feedWatts>1) "EXPORTING" else ac?.status ?: unit.displayStatus
-        return DeviceTelemetry(label.ifBlank { descriptor.name },readings,state.lowercase(java.util.Locale.ROOT),
+        return DeviceTelemetry(label.ifBlank { descriptor.name },readings,displayState().lowercase(java.util.Locale.ROOT),
             lockout.isLocked || isBurnt || !ac?.fault.isNullOrEmpty() || unit.status=="PROTECTED")
     }
+    private fun displayState()=if(unit.feedWatts>1) "EXPORTING" else ac?.status ?: unit.displayStatus
     fun writeConfigTool(compound: CompoundTag,invoker: Player) {
         compound.putDouble("solarTarget",unit.target);compound.putBoolean("solarEnabled",unit.enabled);compound.putInt("solarPriority",unit.priority.ordinal);compound.putBoolean("solarGridFeed",unit.gridFeed)
     }
@@ -208,12 +208,25 @@ class SolarElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) 
             pv=unit.solar.u-unit.negative.u;pvWatts=unit.pvWatts;grid=unit.grid.u;gridWatts=unit.gridWatts
             output=unit.output.u;watts=unit.outputWatts;energy=unit.energy;gridFeed=unit.gridFeed;feedWatts=unit.feedWatts;fedJoules=unit.fedJoules
             if (ac != null) {
-                target=ac.target;priority=ac.mode.ordinal;status=if(unit.feedWatts>1) "EXPORTING" else ac.status;grid=ac.grid.u;gridWatts=ac.gridWatts
+                target=ac.target;priority=ac.mode.ordinal;status=displayState();grid=ac.grid.u;gridWatts=ac.gridWatts
                 output=ac.load.u;watts=ac.outputWatts;batteryVolts=ac.batteryVolts;channel=generatorChannel
             }
             connections=node!!.lrduCubeMask.getTranslate(cabinet.connectionPlane(front))
         }.write(stream)
     }
-    override fun multiMeterString(side: Direction)=tr("Solar: %1$; grid: %2$; output: %3$",Utils.plotPower("",unit.pvWatts),Utils.plotPower("",if(unit.gridFeed)unit.feedWatts else unit.gridWatts),Utils.plotUIP(unit.output.u,unit.outputSource.current))
-    override fun getWaila()=linkedMapOf(tr("Solar power") to Utils.plotPower("",unit.pvWatts),(if(unit.gridFeed)tr("Grid feed") else tr("Grid power")) to Utils.plotPower("",if(unit.gridFeed)unit.feedWatts else unit.gridWatts),tr("Output voltage") to Utils.plotVolt("",unit.output.u),tr("Operating state") to solarStatus(unit.displayStatus))
+    private val exporting get()=unit.gridFeed || unit.feedWatts>1
+    private val measuredGridWatts get()=if(exporting)unit.feedWatts else ac?.gridWatts ?: unit.gridWatts
+    private val measuredOutputVolts get()=ac?.load?.u ?: unit.output.u
+    override fun multiMeterString(side: Direction): String {
+        val volts=measuredOutputVolts
+        val current=ac?.let { if (volts>1e-6) it.outputWatts/volts else 0.0 } ?: unit.outputSource.current
+        return tr("Solar: %1$; grid: %2$; output: %3$",Utils.plotPower("",unit.pvWatts),
+            Utils.plotPower("",measuredGridWatts),Utils.plotUIP(volts,current))
+    }
+    override fun getWaila()=linkedMapOf(
+        tr("Solar power") to Utils.plotPower("",unit.pvWatts),
+        (if(exporting)tr("Grid feed") else tr("Grid power")) to Utils.plotPower("",measuredGridWatts),
+        tr("Output voltage") to Utils.plotVolt("",measuredOutputVolts),
+        tr("Operating state") to solarStatus(displayState())
+    ).apply { ac?.let { put(tr("Battery voltage"),Utils.plotVolt("",it.batteryVolts)) } }
 }

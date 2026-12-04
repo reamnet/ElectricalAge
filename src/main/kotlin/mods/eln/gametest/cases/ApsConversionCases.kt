@@ -302,6 +302,9 @@ object ApsConversionCases {
                     !ac.bypass.closed && abs(ac.grid.u) < .01 && load.p > 280 &&
                         bank.bank.energy < beforeOutage && -ac.inverterInput.p > ac.outputWatts,
                     "${inverter.telemetry()} load=${load.p} bank=${bank.bank.energy-beforeOutage} fault=${bank.fault} supply=${ac.supply.status} solar=${inverter.unit.diagnostic}")
+                val outputKey=mods.eln.i18n.I18N.tr("Output voltage")
+                c.check("the field diagnostic reports the live load terminals",
+                    inverter.getWaila()[outputKey]==mods.eln.misc.Utils.plotVolt("",ac.load.u),inverter.getWaila().toString())
                 grid.u=tier.voltage
             }
         }

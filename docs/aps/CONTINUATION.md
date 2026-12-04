@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-04 complete
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The generation and conversion code checkpoints are `95cf1a4da`, `851a26c00`, `052cdd242` and `043368ac9`. The completion checkpoint includes the native field-probe correction.
+- **Completed functionality.** Permanent-magnet wind generation, official PV and managed-battery MPPT compatibility, three automated diesel sets, eight inverter profiles and two individually protected combiner cabinets. Installed native recipes and art, authorized controls, diagnostics, Grid Map and SCADA support. The integrated test installation combines wind, official solar, managed storage, a hybrid, utility, ATS, diesel and protected distribution.
+- **Source reuse decisions.** Kept donor rotor, yaw and wake equations, diesel crank/idle/regulator and standby timing, inverter voltage-watt and reconnect control, combiner trip logic, recipes, test assertions and graphics. Preserved the native solar, converter, transfer and fuel accounting implementations. See [Code reuse](CODE_REUSE.md).
+- **Tests passed.** Twenty focused GameTests with CC: Tweaked 1.122.0, 64 GameTests without CC: Tweaked or GuideME, and 19 targeted JUnit cases. The real client inspected the equipment and inventory art, reopened the saved hybrid in Self-use after a dedicated restart, and watched the microgrid serve a 320 W protected circuit through utility, DC backup, diesel and return to utility. The field diagnostic follow-up passed the seven affected GameTests. See [Test plan](TEST_PLAN.md).
+- **Pending functionality.** APS-04 is implemented and verified. The integrated production qualification belongs to the release phase.
+- **Known failures and limits.** The central inverter uses one paired PV input for combined strings. The hybrid's export mode uses PV work and the battery supports the local load. The microgrid demonstration uses controlled weather and metered fixture connections on selected links, with a native paid AWG wind segment. Live battery vent effects, player contact damage and audible playback remain unverified.
+- **Uncommitted work and active processes.** None. The dedicated server saved and shut down. The disposable world is `run/aps04-native-dev`, F2 and RCON evidence is in `build/aps04-native/`, and the development JAR is `build/libs/eln-26.3-0.1.0-port.jar`.
+- **Exact next action.** Wait for an explicit APS-05 assignment.
+
 ## APS-04 checkpoint 4
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. Diesel is at `052cdd242`, official solar at `851a26c00`, and wind at `95cf1a4da`.
