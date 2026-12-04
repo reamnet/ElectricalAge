@@ -14,15 +14,19 @@ class BatteryTerminal(name: String, val owner: Any, private val reader: Supplier
     fun sample(): BatteryReadout = reader.get()
 
     companion object {
-        fun connected(start: State, stop: State, exclude: Bipole): List<BatteryReadout> {
+        fun connected(start: State, stop: State, exclude: Bipole): List<BatteryReadout> =
+            connectedTerminals(start, stop, exclude).distinctBy { it.owner }.map { it.sample() }
+
+        fun connectedTerminals(start: State, stop: State? = null, exclude: Bipole? = null): List<BatteryTerminal> {
             val queue = ArrayDeque<State>()
-            val visited = hashSetOf(start, stop)
-            val batteries = linkedMapOf<Any, BatteryReadout>()
+            val visited = hashSetOf(start)
+            if (stop != null) visited.add(stop)
+            val batteries = mutableListOf<BatteryTerminal>()
             if (start.subSystem == null) return emptyList()
             queue.add(start)
             while (queue.isNotEmpty() && batteries.size < 256) {
                 val state = queue.removeFirst()
-                if (state is BatteryTerminal) batteries.computeIfAbsent(state.owner) { state.sample() }
+                if (state is BatteryTerminal) batteries.add(state)
                 for (edge in state.connectedComponents) {
                     if (edge === exclude || visited.size >= 2048) continue
                     val joins = when (edge) {
@@ -37,7 +41,7 @@ class BatteryTerminal(name: String, val owner: Any, private val reader: Supplier
                     if (other?.subSystem != null && visited.add(other)) queue.add(other)
                 }
             }
-            return batteries.values.toList()
+            return batteries
         }
     }
 }

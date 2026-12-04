@@ -64,3 +64,7 @@ The integrated gate covers build, unit suites, focused and full dedicated and pa
 ## APS-04 official solar compatibility
 
 `runGameTestServer '-PelnGameTests=aps04_mppt*,mppt*,solar_panel*'` passed eight required native cases. The new managed 48 V LiFePO4 case measured 250.3 W PV input, 242.8 W controller output and 241.8 W entering the battery. It verified increased stored energy, the native 5 A charge limit, efficiency, SCADA discovery and persistence. The existing cases covered both trackers, high battery voltage, current limiting and the input watchdog. Evidence is in `/tmp/eln-aps04-solar-test.log`.
+
+## APS-04 diesel
+
+The 400 V ATS case starts the small diesel on utility loss and transfers approximately 3.994 kW to the load, without overlapping contacts. After mains return the engine shuts down. The tank debits 30.23 kJ of available electrical work for 24.18 kJ generated plus crank and idle consumption. The managed LiFePO4 case accepts 7.998 kW from the 8 kW set, then completes the full-charge standby interval. The native case checks rejection of gasoline and the three efficiency steps. Evidence is in `/tmp/eln-aps04-integrated-test2.log` and `/tmp/eln-aps04-coupled-test2.log`.

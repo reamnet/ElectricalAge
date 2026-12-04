@@ -9,3 +9,7 @@ docs/aps/CODE_REUSE.md. https://www.gnu.org/licenses/lgpl-3.0.html
 The Permanent-Magnet Wind Turbine model, materials, atlas and item artwork are
 attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported. The asset paths
 are adapted to the 26.3 package. https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+The three diesel generator meshes, materials, atlases and inventory textures
+are attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
+Native item paths and live visual bindings were adapted.

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "eln:advanced_chip",
+    "C": "eln:high_voltage_cable",
+    "F": "eln:200v_fuel_generator",
+    "I": "eln:iron_plate"
+  },
+  "pattern": [
+    "III",
+    "FAC",
+    "III"
+  ],
+  "result": {
+    "id": "eln:small_diesel_generator"
+  }
+}

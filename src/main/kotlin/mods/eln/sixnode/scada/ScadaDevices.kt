@@ -181,6 +181,9 @@ object ScadaDevices {
 
     fun contacts(element: Any): List<ScadaContact> = when (element) {
         is WindTurbineElement -> if (element.pmg != null) listOf(ScadaContact(0, tr("Turbine"), element.isEnabled)) else emptyList()
+        is StandbyGeneratorElement -> if (element.unit.tier.diesel != null)
+            listOf(ScadaContact(0, tr("Generator"), element.unit.running || element.unit.mode == mods.eln.transparentnode.standby.StandbyMode.MANUAL))
+            else emptyList()
         is AdvancedBatteryElement -> listOf(ScadaContact(0, tr("Battery"), element.enabled))
         is OvercurrentRelayElement -> listOf(ScadaContact(0, tr("Relay"), element.contact.closed))
         is ElectricalBreakerElement -> listOf(ScadaContact(0, tr("Breaker"), element.switchState))

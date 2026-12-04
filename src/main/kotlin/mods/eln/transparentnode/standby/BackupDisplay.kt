@@ -5,7 +5,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 fun backupStatus(value: String)=when(value) {
-    "LOCKED_OUT" -> tr("Padlocked open")
+    "LOCKED_OUT", "LOCKED" -> tr("Padlocked open")
     "OFF" -> tr("Switched off")
     "MAINS" -> tr("Load supplied by mains")
     "GENERATOR" -> tr("Load supplied by generator")
@@ -15,7 +15,7 @@ fun backupStatus(value: String)=when(value) {
     "STARTING" -> tr("Starting engine (3 seconds)")
     "RUNNING" -> tr("Engine running")
     "COOLDOWN" -> tr("Engine cooling down")
-    "EMPTY" -> tr("Refuel the gasoline tank")
+    "EMPTY" -> tr("Refuel the tank")
     "OVERLOAD" -> tr("Overload stopped engine; reset to retry")
     "BACKFEED" -> tr("Reverse power stopped engine; reset to retry")
     else -> tr("Standby; waiting for wireless request")

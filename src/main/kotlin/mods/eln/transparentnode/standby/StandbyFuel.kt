@@ -35,22 +35,26 @@ interface StandbyFuelStore {
 }
 
 /** Native transactional pipe/container capability. A paid whole-mB reserve cannot be extracted twice. */
-class StandbyTank(override val capacity: Int=CAPACITY,private val changed: ()->Unit) : StandbyFuelStore {
+class StandbyTank @JvmOverloads constructor(override val capacity: Int=CAPACITY, private val diesel: DieselRating? = null,
+                  private val changed: ()->Unit) : StandbyFuelStore {
     companion object { const val CAPACITY=20000;const val EFFICIENCY=.25 }
     var reserveJoules=0.0;private set
-    private var reserveCost=2173.5*EFFICIENCY
+    private val efficiency get() = diesel?.efficiency ?: EFFICIENCY
+    private var reserveCost=2173.5*efficiency
+    private fun accepts(fluid: Fluid) = if (diesel == null) StandbyFuel.accepts(fluid)
+        else FuelRegistry.fluidName(fluid) in FuelRegistry.dieselList
     val tank=object: ElementFluidHandler(capacity) {
-        override fun isValid(index: Int,resource: FluidResource): Boolean = !resource.isEmpty && StandbyFuel.accepts(resource.fluid) &&
+        override fun isValid(index: Int,resource: FluidResource): Boolean = !resource.isEmpty && accepts(resource.fluid) &&
             (fluid.isEmpty || resource.matches(fluid))
         override fun onContentsChanged(index: Int,previous: FluidStack) { super.onContentsChanged(index,previous);changed() }
     }
     override val availableMb get()=tank.fluidAmount+reserveJoules/reserveCost
-    override val availableJoules get()=reserveJoules+if(tank.fluid.isEmpty)0.0 else tank.fluidAmount*StandbyFuel.joulesPerMb(tank.fluid.fluid)*EFFICIENCY
+    override val availableJoules get()=reserveJoules+if(tank.fluid.isEmpty)0.0 else tank.fluidAmount*StandbyFuel.joulesPerMb(tank.fluid.fluid)*efficiency
     override fun consume(joules: Double): Boolean {
         if(!joules.isFinite() || joules<0 || joules>availableJoules)return false
         if(joules==0.0)return true
         if(joules>reserveJoules) {
-            reserveCost=StandbyFuel.joulesPerMb(tank.fluid.fluid)*EFFICIENCY
+            reserveCost=StandbyFuel.joulesPerMb(tank.fluid.fluid)*efficiency
             val whole=ceil((joules-reserveJoules)/reserveCost).toInt().coerceAtMost(tank.fluidAmount)
             reserveJoules+=tank.drain(whole,true).amount*reserveCost
         }
@@ -60,9 +64,9 @@ class StandbyTank(override val capacity: Int=CAPACITY,private val changed: ()->U
     private fun ops()=(Utils.registries() ?: RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)).createSerializationContext(NbtOps.INSTANCE)
     override fun read(nbt: CompoundTag) {
         val fluid=FluidStack.OPTIONAL_CODEC.parse(ops(),nbt.getCompoundOrEmpty("standbyTank")).result().orElse(FluidStack.EMPTY)
-        val accepted=if(!fluid.isEmpty && StandbyFuel.accepts(fluid.fluid))fluid.copyWithAmount(fluid.amount.coerceIn(0,capacity)) else FluidStack.EMPTY
+        val accepted=if(!fluid.isEmpty && accepts(fluid.fluid))fluid.copyWithAmount(fluid.amount.coerceIn(0,capacity)) else FluidStack.EMPTY
         tank.set(0,FluidResource.of(accepted),accepted.amount)
-        reserveCost=nbt.getDoubleOr("standbyReserveCost",0.0).takeIf { it.isFinite() && it>0 } ?: 2173.5*EFFICIENCY
+        reserveCost=nbt.getDoubleOr("standbyReserveCost",0.0).takeIf { it.isFinite() && it>0 } ?: 2173.5*efficiency
         reserveJoules=nbt.getDoubleOr("standbyReserveJoules",0.0).takeIf { it.isFinite() && it>=0 && it<=reserveCost } ?: 0.0
     }
     override fun write(nbt: CompoundTag) {

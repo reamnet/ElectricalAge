@@ -605,8 +605,7 @@ public final class ElnDeviceRegistry {
         transparentNodeItem.addDescriptor((124<<6)+6,new mods.eln.transparentnode.standby.BackupDescriptor(TR_NAME(Type.NONE,"Automatic Transfer Switch"),false,false,mods.eln.transparentnode.standby.GeneratorTier.SMALL));
         transparentNodeItem.addDescriptor((124<<6)+14,new mods.eln.transparentnode.standby.BackupDescriptor(TR_NAME(Type.NONE,"Wall-mounted Automatic Transfer Switch"),false,true,mods.eln.transparentnode.standby.GeneratorTier.SMALL));
         for(var tier:mods.eln.transparentnode.standby.GeneratorTier.values()) {
-            int id=(tier==mods.eln.transparentnode.standby.GeneratorTier.SMALL?124:125)<<6;
-            transparentNodeItem.addDescriptor(id+tier.getSubId(),new mods.eln.transparentnode.standby.BackupDescriptor(tier.getTitle(),true,false,tier));
+            transparentNodeItem.addDescriptor(tier.getLookup(),new mods.eln.transparentnode.standby.BackupDescriptor(tier.getTitle(),true,false,tier));
         }
     }
 

@@ -15,8 +15,13 @@ class BackupDescriptor(name: String,val generator: Boolean,wallMounted: Boolean=
     init {
         require(!generator || !wallMounted)
         if(generator && tier!=GeneratorTier.SMALL)ghostGroup=mods.eln.ghost.GhostGroup().apply {
-            for(x in -(tier.width/2)..((tier.width-1)/2))for(y in 0 until tier.height)for(z in 0 until tier.depth)
-                if(x!=0 || y!=0 || z!=0)addElement(-z,y,x)
+            if (tier.diesel != null) {
+                addRectangle(0, 2, 0, 1, 0, 0)
+                removeElement(0, 0, 0)
+            } else {
+                for(x in -(tier.width/2)..((tier.width-1)/2))for(y in 0 until tier.height)for(z in 0 until tier.depth)
+                    if(x!=0 || y!=0 || z!=0)addElement(-z,y,x)
+            }
         }
     }
     override fun hasItemDraw()=true
@@ -33,9 +38,16 @@ class BackupDescriptor(name: String,val generator: Boolean,wallMounted: Boolean=
     }
     fun draw(front: Direction,display: BackupDisplay?=null)=run {
         GL11.glPushMatrix()
-        front.inverse.glRotateZnRef()
+        if (tier.diesel != null) front.glRotateXnRef() else front.inverse.glRotateZnRef()
         GL11.glPushAttrib(0xFFFFF)
         try {
+            if (tier.diesel != null) {
+                model.getPart("main")?.draw()
+                model.getPart("screen")?.draw()
+                if (GeneratorEffects.running(display?.status.orEmpty())) UtilsClient.drawLight(model.getPart("lamp"))
+                else model.getPart("lamp")?.draw()
+                return@run
+            }
             GL11.glDisable(GL11.GL_TEXTURE_2D)
             GL11.glColor3f(if(generator).73f else .28f,if(generator).72f else .31f,if(generator).63f else .34f);model.getPart("Case")?.drawNoBind()
             GL11.glColor3f(.16f,.18f,.20f);model.getPart("Trim")?.drawNoBind()
@@ -66,7 +78,12 @@ class BackupDescriptor(name: String,val generator: Boolean,wallMounted: Boolean=
         } finally { GL11.glPopAttrib();GL11.glPopMatrix() }
     }
     override fun addInformation(itemStack: ItemStack?,entityPlayer: Player?,list: MutableList<String>,par4: Boolean) {
-        if(generator) {
+        if(generator && tier.diesel != null) {
+            list.add(tr("%1$ W diesel standby generator; %2$-bucket tank", tier.watts.toInt(), tier.tankMb / 1000))
+            list.add(tr("400 V power output at the front; battery return at the rear"))
+            list.add(tr("Left: start signal. Right: engine running signal"))
+            list.add(tr("Battery mode charges connected 400 V managed containers"))
+        } else if(generator) {
             list.add(tr("%1$ W gasoline standby generator; %2$-bucket tank",tier.watts.toInt(),tier.tankMb/1000))
             list.add(tr("Programmable output: 12 to 51200 V (%1$ A maximum)",tier.amps.toInt()))
             list.add(tr("Auto, manual and off modes; three-second engine start"))

@@ -84,3 +84,9 @@ Use the SCADA Linker, Transmitter or existing Console for the same live equipmen
 Place the mast with sky exposure and clearance around the rotor. Higher, unobstructed sites receive stronger wind. Nearby upwind permanent-magnet turbines reduce the effective wind, so leave room between rotors. Connect a rated 48 V circuit to a base terminal and use the wrench to turn the terminal orientation. Use the SCADA Linker to monitor electrical power, terminal voltage, wind, rotor speed, blade pitch and winding temperature. Feathering limits output during strong wind. An installed worker padlock blocks a remote close.
 
 Use a large official panel and an MPPT charge controller to charge a 48 V managed battery. Connect both PV wires to the panel terminals and both battery wires to the charge terminals. Select voltage and current limits for the connected chemistry. The controller starts at a 5 A current limit. SCADA reports measured PV voltage, input and charging power, conversion loss and controller state.
+
+## Diesel backup
+
+Fuel a diesel set with diesel or a compatible registered diesel blend. In Auto, match its wireless start channel to a 400 V ATS, or feed the left signal terminal with native signal cable. The front is the power terminal and the right is the running signal. The engine consumes fuel while cranking, ramps to voltage, supplies the load and cools down after the ATS withdraws its request. Wire utility and generator to separate ATS inputs of the same rating. Padlock the generator before work. Check the menu for empty fuel, overload and reverse-power faults.
+
+Battery charging mode dedicates the front and the rear floor terminal to the positive and negative terminals of a 400 V managed container. It starts when the connected bank is low and stands by after charging. Use the rear terminal on the last block of the engine cabinet. In this mode keep utility and other active sources away from the charging circuit.

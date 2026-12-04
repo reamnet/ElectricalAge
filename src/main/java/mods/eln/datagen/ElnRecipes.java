@@ -1610,11 +1610,18 @@ public final class ElnRecipes extends ElnRecipesBase {
         addShapelessRecipe(findItemStack("Wall-mounted Automatic Transfer Switch"),findItemStack("Automatic Transfer Switch"),findItemStack("Iron Plate"));
         addRecipe(findItemStack("Standby Gasoline Generator"),"PPP","BGB","CRC",'P',findItemStack("Iron Plate"),'B',Items.BUCKET,'G',findItemStack("230V Fuel Generator"),'C',findItemStack("Copper Cable"),'R',Items.REDSTONE);
         // Native survival upgrade paths conserve the source tiers' installed engine capacity.
-        var tiers=mods.eln.transparentnode.standby.GeneratorTier.values();
+        var tiers=java.util.Arrays.stream(mods.eln.transparentnode.standby.GeneratorTier.values())
+            .filter(tier -> tier.getDiesel() == null).toArray(mods.eln.transparentnode.standby.GeneratorTier[]::new);
         for(int i=1;i<tiers.length;i++) {
             if(i==tiers.length-1)addRecipe(findItemStack(tiers[i].getTitle()),"PPP","GGG","CRC",'P',findItemStack("Iron Plate"),'G',findItemStack(tiers[i-1].getTitle()),'C',findItemStack("Copper Cable"),'R',Items.REDSTONE);
             else addRecipe(findItemStack(tiers[i].getTitle()),"PPP","GCG","PRP",'P',findItemStack("Iron Plate"),'G',findItemStack(tiers[i-1].getTitle()),'C',findItemStack("Copper Cable"),'R',Items.REDSTONE);
         }
+        addRecipe(findItemStack("Small Diesel Generator"),"III","FAC","III",'I',findItemStack("Iron Plate"),
+            'F',findItemStack("230V Fuel Generator"),'A',findItemStack("Advanced Chip"),'C',findItemStack("High Voltage Cable"));
+        addRecipe(findItemStack("Medium Diesel Generator"),"SSS","GAG","SBS",'S',findItemStack("Iron Plate"),
+            'G',findItemStack("Small Diesel Generator"),'A',findItemStack("Advanced Chip"),'B',findItemStack("Medium Copper Busbar"));
+        addRecipe(findItemStack("Large Diesel Generator"),"SSS","GAG","SVS",'S',findItemStack("Iron Plate"),
+            'G',findItemStack("Medium Diesel Generator"),'A',findItemStack("Advanced Chip"),'V',findItemStack("High Voltage Cable"));
     }
 
     public static void recipeForkPatchOffgrid() {

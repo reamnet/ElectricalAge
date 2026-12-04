@@ -29,12 +29,12 @@ public final class ForkPatchStandbyCases {
     private ForkPatchStandbyCases() { }
     public static List<TestCase> cases() {
         var cases=new ArrayList<TestCase>();
-        for(var tier:GeneratorTier.values())cases.add(new Engine(tier));
+        for(var tier:GeneratorTier.values())if(tier.getDiesel()==null)cases.add(new Engine(tier));
         cases.add(new Ats(false));cases.add(new Ats(true));
         cases.add(new Reset(false));cases.add(new Reset(true));cases.add(new Fuel());
         return cases;
     }
-    private static int id(GeneratorTier tier) { return ((tier==GeneratorTier.SMALL?124:125)<<6)+tier.getSubId(); }
+    private static int id(GeneratorTier tier) { return tier.getLookup(); }
     private abstract static class Fixture implements TestCase {
         final List<Component> parts=new ArrayList<>();
         IProcess clock;

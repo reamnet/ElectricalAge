@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-04 checkpoint 3
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The official solar checkpoint is `851a26c00`.
+- **Completed functionality.** Three native 400 V diesel generator profiles with automatic ATS and signal start, diesel fuel accounting, managed container charge and standby, padlock, telemetry, native menus and donor models.
+- **Source reuse decisions.** Retained the donor crank, idle, regulator and charged-standby calculations. The native alternator bounds accepted work and the native tank processes actual fluid transactions. The BMS keeps a bounded trial current through coupled converters before deciding whether the accepted step needs a short-circuit trip.
+- **Tests passed.** The ATS transferred 3.994 kW on utility loss and returned to mains. The dedicated battery charge case accepted 7.998 kW and completed standby on full charge. Both cases passed native persistence checks. See `/tmp/eln-aps04-integrated-test2.log` and `/tmp/eln-aps04-coupled-test2.log`.
+- **Pending functionality.** Inverter and combiner checkpoint, optional dependency tests, native client views and integrated restart.
+- **Known failures and limits.** Carry forward live battery vent effects, contact damage and host audio verification. Native device visuals are still pending.
+- **Uncommitted work and active processes.** The remaining inverter and combiner sources and generated resources are in the worktree. The coupled GameTest run exited.
+- **Exact next action.** Verify and commit grid-tie, off-grid, hybrid and combiner changes with the targeted storage, converter and optional-dependency checks, then run the dedicated client and restart fixture.
+
 ## APS-04 checkpoint 2
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The wind checkpoint is `95cf1a4da`.

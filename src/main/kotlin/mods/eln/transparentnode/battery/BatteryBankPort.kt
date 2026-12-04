@@ -70,7 +70,10 @@ internal class BatteryBankPort(
             dischargeLimit > 1e-9 && natural > profile.ratedAmps * 2.5 -> "OVERCURRENT"
             else -> ""
         }
-        if (candidateFault.isNotEmpty()) {
+        // Keep a conservative current-limited branch during an overcurrent trial. Another
+        // controlled converter may still be iterating toward its own safe current. If the
+        // accepted operating point still sees a short, finishStep latches the normal fault.
+        if (candidateFault.isNotEmpty() && candidateFault != "OVERCURRENT") {
             source.enabled = false
             return
         }

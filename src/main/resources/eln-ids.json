@@ -6124,5 +6124,23 @@
   "display": "Permanent-Magnet Wind Turbine",
   "kind": "transparent_node",
   "name": "permanent_magnet_wind_turbine"
+ },
+ "eln:transparent_node@4616": {
+  "descriptor": "BackupDescriptor",
+  "display": "Small Diesel Generator",
+  "kind": "transparent_node",
+  "name": "small_diesel_generator"
+ },
+ "eln:transparent_node@4618": {
+  "descriptor": "BackupDescriptor",
+  "display": "Medium Diesel Generator",
+  "kind": "transparent_node",
+  "name": "medium_diesel_generator"
+ },
+ "eln:transparent_node@4617": {
+  "descriptor": "BackupDescriptor",
+  "display": "Large Diesel Generator",
+  "kind": "transparent_node",
+  "name": "large_diesel_generator"
  }
 }

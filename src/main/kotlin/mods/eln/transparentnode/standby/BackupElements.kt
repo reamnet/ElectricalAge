@@ -6,6 +6,8 @@ import mods.eln.item.Lockout
 import mods.eln.gui.ElnNodeMenu
 import net.minecraft.server.level.ServerPlayer
 import mods.eln.misc.Direction
+import mods.eln.misc.Coordonate
+import mods.eln.misc.GhostPowerNode
 import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
 import mods.eln.node.DeviceControl
@@ -16,6 +18,13 @@ import mods.eln.node.RemoteSwitch
 import mods.eln.node.TelemetryDevice
 import mods.eln.node.transparent.*
 import mods.eln.sim.IProcess
+import mods.eln.sim.mna.component.Resistor
+import mods.eln.sim.nbt.NbtElectricalGateInput
+import mods.eln.sim.nbt.NbtElectricalGateOutput
+import mods.eln.sim.nbt.NbtElectricalGateOutputProcess
+import mods.eln.sim.nbt.NbtElectricalLoad
+import mods.eln.transparentnode.battery.AdvancedBatteryElement
+import mods.eln.transparentnode.battery.BatteryTerminal
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
@@ -33,7 +42,7 @@ abstract class BackupElement(node: TransparentNode,descriptor: TransparentNodeDe
     override fun thermoMeterString(side: Direction): String?=null
     override fun initialize() { connect() }
     override fun onBlockActivated(player: Player,side: Direction,vx: Float,vy: Float,vz: Float)=false
-    override fun getThermalLoad(side: Direction,lrdu: LRDU)=null
+    override fun getThermalLoad(side: Direction,lrdu: LRDU): mods.eln.sim.ThermalLoad? = null
     override fun getConnectionMask(side: Direction,lrdu: LRDU)=if(getElectricalLoad(side,lrdu)!=null)NodeBase.maskElectricalPower else 0
     abstract fun settings(nbt: CompoundTag)
     abstract fun writeSettings(nbt: CompoundTag)
@@ -147,17 +156,73 @@ class AtsElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : 
     }
 }
 
-class StandbyGeneratorElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) : BackupElement(node,descriptor),GeneratorPeer {
+class StandbyGeneratorElement(node: TransparentNode,descriptor: TransparentNodeDescriptor) :
+    BackupElement(node,descriptor), GeneratorPeer, TelemetryDevice, RemoteSwitch, Lockable {
     override fun publish()=needPublish()
     override val unit=StandbyGeneratorUnit(this,(descriptor as BackupDescriptor).tier)
+    private val diesel get() = unit.tier.diesel != null
+    override val lockout = Lockout()
+    private val charge = if (diesel) DieselControl() else null
+    private val startSignal = if (diesel) NbtElectricalGateInput("dieselStart") else null
+    private val runningSignal = if (diesel) NbtElectricalGateOutput("dieselRunning") else null
+    private val runningDriver = runningSignal?.let { NbtElectricalGateOutputProcess("dieselStatus", it) }
+    val batteryReturn = if (diesel) NbtElectricalLoad("dieselReturn").apply { rs = .000001 } else null
+    private var rearTerminal: GhostPowerNode? = null
     init {
-        slowProcessList.add(IProcess {
+        if (diesel) {
+            electricalLoadList.addAll(listOfNotNull(startSignal, runningSignal, batteryReturn))
+            electricalComponentList.add(requireNotNull(runningDriver))
+            electricalComponentList.add(Resistor(requireNotNull(batteryReturn), null).setR(.0001))
+        }
+        slowProcessList.add(IProcess { dt ->
             val world=node?.coordonate?.world() as? ServerLevel
             if(world!=null)StandbyLink.updateGenerator(world,this,world.gameTime)
-            unit.requested=world!=null && StandbyLink.requested(world,unit.channel,world.gameTime)
+            unit.requested=startSignal?.stateHigh() == true || world!=null && StandbyLink.requested(world,unit.channel,world.gameTime)
+            if (charge != null && unit.mode == StandbyMode.BATTERY && !lockout.isLocked) {
+                val returns = BatteryTerminal.connectedTerminals(requireNotNull(batteryReturn)).toSet()
+                val banks = BatteryTerminal.connectedTerminals(unit.output).mapNotNull { pin ->
+                    val bank = pin.owner as? AdvancedBatteryElement ?: return@mapNotNull null
+                    bank.takeIf { pin === it.plus && it.minus in returns && it.industrial && it.enabled &&
+                        !it.lockout.isLocked && it.fault.isEmpty() }
+                }
+                unit.batteryTarget = banks.minOfOrNull { it.bank.profile.voltageAt(1.005) }
+                    ?.coerceIn(unit.nominal, unit.nominal * 1.16) ?: unit.nominal
+                unit.batteryDemand = charge.charge(dt, banks, unit.watts, unit.maxWatts)
+            } else {
+                charge?.reset()
+                unit.batteryDemand = false
+            }
+            runningDriver?.state(unit.running)
         })
     }
-    override fun getElectricalLoad(side: Direction,lrdu: LRDU)=if(lrdu==LRDU.Down && (side==front.left() || side==front.right()))unit.output else null
+    override fun initialize() {
+        if (batteryReturn != null) {
+            rearTerminal?.onBreakBlock()
+            rearTerminal = GhostPowerNode(coordonate(),front,Coordonate(2,0,0,0)) { side, edge ->
+                batteryReturn.takeIf { side == front.inverse && edge == LRDU.Down }
+            }.also { it.initialize() }
+        }
+        super.initialize()
+    }
+    override fun onBreakElement() {
+        super.onBreakElement()
+        rearTerminal?.onBreakBlock()
+        rearTerminal = null
+    }
+    override fun getElectricalLoad(side: Direction,lrdu: LRDU) = if (lrdu != LRDU.Down) null else if (diesel) {
+        when (side) {
+            front -> unit.output
+            front.left() -> startSignal
+            front.right() -> runningSignal
+            else -> null
+        }
+    } else if (side == front.left() || side == front.right()) unit.output else null
+    override fun getConnectionMask(side: Direction, lrdu: LRDU): Int =
+        when (val pin = getElectricalLoad(side, lrdu)) {
+            null -> 0
+            startSignal, runningSignal -> NodeBase.maskElectricalGate
+            else -> super.getConnectionMask(side, lrdu)
+        }
     override fun getFluidHandler()=(unit.fuel as StandbyTank).tank
     override fun connectJob() { super.connectJob();unit.attach(mods.eln.Eln.simulator.mna) }
     override fun disconnectJob() { (node?.coordonate?.world() as? ServerLevel)?.let { StandbyLink.removeGenerator(it,this) };unit.requested=false;unit.detach();super.disconnectJob() }
@@ -172,7 +237,29 @@ class StandbyGeneratorElement(node: TransparentNode,descriptor: TransparentNodeD
         unit.channel=StandbyLink.channel(compound.getStringOr("standbyChannel", ""));needPublish()
     }
     override fun onBlockActivated(player: Player,side: Direction,vx: Float,vy: Float,vz: Float): Boolean {
+        if (diesel && Lockout.tryUse(this, coordonate(), player)) return true
         return FluidUtil.interactWithFluidHandler(player,InteractionHand.MAIN_HAND,node?.coordonate?.pos(),(unit.fuel as StandbyTank).tank,null)
+    }
+    override fun lockoutChanged() { unit.locked = lockout.isLocked; needPublish() }
+    override fun setRemoteClosed(closed: Boolean): Boolean {
+        if (!diesel || closed && (lockout.isLocked || unit.fault.isNotEmpty() || unit.fuel.availableJoules <= 0)) return false
+        val mode = if (closed) StandbyMode.MANUAL else StandbyMode.OFF
+        if (unit.mode != mode) {
+            unit.stop()
+            unit.mode = mode
+        }
+        needPublish()
+        return true
+    }
+    override fun telemetry() = DeviceTelemetry(label.ifBlank { descriptor.name },
+        mapOf("voltage_v" to unit.output.u, "current_a" to unit.source.current.coerceAtLeast(0.0),
+            "power_w" to unit.watts, "fuel_mb" to unit.fuel.availableMb, "rated_power_w" to unit.maxWatts),
+        unit.status.lowercase(java.util.Locale.ROOT), unit.fault.isNotEmpty() || unit.locked)
+    override fun writeToNBT(nbt: CompoundTag) { super.writeToNBT(nbt); if (diesel) lockout.writeToNBT(nbt) }
+    override fun readFromNBT(nbt: CompoundTag) { super.readFromNBT(nbt); if (diesel) { lockout.readFromNBT(nbt); lockoutChanged() } }
+    override fun networkUnserialize(stream: DataInputStream, player: ServerPlayer): Byte {
+        if (diesel && !DeviceControl.authorizedMenu(player, coordonate().pos(), ElnNodeMenu.TRANSPARENT)) return 0
+        return networkUnserialize(stream)
     }
     override fun networkUnserialize(stream: DataInputStream): Byte {
         val id=super.networkUnserialize(stream)
@@ -180,8 +267,12 @@ class StandbyGeneratorElement(node: TransparentNode,descriptor: TransparentNodeD
             when(id.toInt()) {
                 80 -> unit.setVoltage(stream.readDouble())
                 81 -> { unit.channel=StandbyLink.channel(stream.readUTF());unit.requested=false;unit.stop() }
-                82 -> { unit.mode=StandbyMode.entries[(unit.mode.ordinal+1)%StandbyMode.entries.size];if(unit.mode==StandbyMode.OFF)unit.stop() }
-                83 -> unit.reset()
+                82 -> if (!lockout.isLocked) {
+                    val modes = if (diesel) StandbyMode.entries.size else 3
+                    unit.mode=StandbyMode.entries[(unit.mode.ordinal+1)%modes]
+                    if (diesel || unit.mode==StandbyMode.OFF) unit.stop()
+                }
+                83 -> if (!lockout.isLocked) unit.reset()
             }
         } catch(_: IOException) {}
         needPublish();return id

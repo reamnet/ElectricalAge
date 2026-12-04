@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "eln:advanced_chip",
+    "B": "eln:medium_copper_busbar",
+    "G": "eln:small_diesel_generator",
+    "S": "eln:iron_plate"
+  },
+  "pattern": [
+    "SSS",
+    "GAG",
+    "SBS"
+  ],
+  "result": {
+    "id": "eln:medium_diesel_generator"
+  }
+}
