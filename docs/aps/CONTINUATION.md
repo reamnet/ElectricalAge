@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 native storage and protected overhead checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** The packaged build served two cabinet ways from the player-built hybrid and bank yard. The insulated AWG feed, two enclosed battery rails and eight-block overhead feeder use the existing wiring engines. The SCADA Monitor was bound to the hybrid, bank, cabinet and battery busway.
+- **Source reuse decisions.** The source yard uses existing solar tracking, storage management and native overhead feed insulators. Power stays on the existing hybrid and circuit protection paths.
+- **Tests passed.** The actual 400 V bank charged at 9.00 kW, then discharged at 113 W to support the 110 W load through an outage with zero live grid or PV input. Opening the protected overhead way cut the remote 30 W load while the neighboring load remained at 80 W. See `build/aps05-native/native-storage-transfer.log` and `native-overhead-branch.log`. The standalone archive inspection passed on the preceding code commit.
+- **Pending functionality.** Complete the native ATS transfer on this same yard, then check the retained nuclear controls and wind. A single electrical installation with the nuclear and wind output feeding the common distribution remains open. Standalone production qualification remains pending.
+- **Known failures and limits.** Prolonged WSL playback and the independent SCADA alarm remain unverified. Live cabinet audio was recorded earlier. A supported cable approach or the enclosed ducts is required at the elevated terminal.
+- **Uncommitted work and active processes.** This checkpoint records accepted native measurements. The disposable packaged server and one client are active against `run/aps05-native-dev`. The ATS installation is in progress in the same world. The inspected archive is built from `16559a668e136be4f099fa82a4edd092e130de08`.
+- **Exact next action.** Finish the ATS at `1248 96 1201`, with channel `APS05YARD` and the small diesel at `1248 96 1197`. Cycle the hybrid controller while measuring ATS output and the overhead load, then save the world.
+
 ## APS-05 enclosed storage connections checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
