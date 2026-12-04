@@ -70,6 +70,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         run("recipeHeatFurnace", ElnRecipes::recipeHeatFurnace);
         run("recipeTurbine", ElnRecipes::recipeTurbine);
         run("recipeBattery", ElnRecipes::recipeBattery);
+        run("recipeAdvancedStorage", ElnRecipes::recipeAdvancedStorage);
         run("recipeElectricalFurnace", ElnRecipes::recipeElectricalFurnace);
         run("recipeAutoMiner", ElnRecipes::recipeAutoMiner);
         run("recipeSolarPanel", ElnRecipes::recipeSolarPanel);
@@ -1245,6 +1246,30 @@ public final class ElnRecipes extends ElnRecipesBase {
             'p', findItemStack("Electrical Probe Chip"),
             'c', findItemStack("Signal Cable")
         );
+    }
+
+    static void recipeAdvancedStorage() {
+        var wire = findItemStack("Copper Cable");
+        var lithium = findItemStack("Lapis Dust");
+        addRecipe(findItemStack("Lead-Acid Battery"), "CMC", "PSP", "PPP", 'C', wire, 'P', "ingotLead", 'S', Items.GUNPOWDER,
+            'M', findItemStack("Machine Block"));
+        addRecipe(findItemStack("Nickel-Cadmium Battery"), "C C", "IRI", "IRI", 'C', wire, 'I', Items.IRON_INGOT, 'R', Items.REDSTONE);
+        addRecipe(findItemStack("Lithium-Ion Battery"), "CBC", "LGL", "LGL", 'C', wire, 'B', dictAdvancedChip, 'L', lithium, 'G', Items.COAL);
+        addRecipe(findItemStack("LiFePO4 Battery"), "CBC", "LIL", "LIL", 'C', wire, 'B', dictAdvancedChip, 'L', lithium, 'I', Items.IRON_INGOT);
+
+        var bms = findItemStack("Battery Management System");
+        var busWire = findItemStack("Copper 8 AWG Cable 600V");
+        for (var family : mods.eln.transparentnode.battery.BatteryFamily.values()) {
+            String name = family.getTitle();
+            var pack = findItemStack(name + " Cell Pack");
+            addRecipe(pack, "BBB", "BBB", "BBB", 'B', findItemStack(name + " Battery"));
+            addRecipe(findItemStack(name + " Battery Container"), "PPP", "SMS", "III",
+                'P', pack, 'S', busWire, 'M', bms, 'I', "plateIron");
+        }
+        addRecipe(bms, "PCP", " R ", 'P', findItemStack("Electrical Probe Chip"), 'C', dictCheapChip,
+            'R', findItemStack("Overcurrent Protection Relay"));
+        addRecipe(findItemStack("Battery Shunt Monitor"), " G ", "KHK", " I ", 'G', Items.GLASS_PANE,
+            'K', "ingotCopper", 'H', dictCheapChip, 'I', "plateIron");
     }
 
     public static void recipeBattery() {

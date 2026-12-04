@@ -8,7 +8,10 @@ import mods.eln.misc.Dimensions
 import mods.eln.network.ElnNet
 import mods.eln.node.NodeManager
 import mods.eln.node.TelemetryDevice
+import mods.eln.node.six.SixNode
 import mods.eln.node.transparent.TransparentNode
+import mods.eln.transparentnode.battery.AdvancedBatteryElement
+import mods.eln.transparentnode.battery.BatteryInstrumentElement
 import mods.eln.utility.DistributionPoleElement
 import mods.eln.utility.TransmissionElement
 import mods.eln.utility.modular.ModularRecloserElement
@@ -45,7 +48,7 @@ object GridMap {
     private const val MAX_POINTS = 256
     private const val MAX_LINKS = 512
 
-    enum class Kind { TOWER, POLE, SUBSTATION, RECLOSER, CUTOUT, OTHER, INDICATOR }
+    enum class Kind { TOWER, POLE, SUBSTATION, RECLOSER, CUTOUT, OTHER, INDICATOR, STORAGE }
     data class Point(val x: Int, val z: Int, val kind: Kind, val alarm: Boolean, val name: String)
     data class Span(val a: Int, val b: Int)
     data class Survey(val px: Int, val pz: Int, val points: List<Point>, val links: List<Span>)
@@ -67,15 +70,25 @@ object GridMap {
     fun sample(player: ServerPlayer, level: ServerLevel): Survey {
         val origin = player.blockPosition()
         val dim = Dimensions.id(level)
-        val elements = NodeManager.instance.nodes.asSequence()
-            .mapNotNull { (it as? TransparentNode)?.element as? GridElement }
-            .filter { e ->
-                val at = e.coordonate()
+        val nodes = NodeManager.instance.nodes.asSequence().filter { node ->
+                val at = node.coordonate
                 at.dimention == dim && abs(at.x - origin.x) <= RANGE && abs(at.z - origin.z) <= RANGE &&
                     level.chunkSource.getChunkNow(at.x shr 4, at.z shr 4) != null && level.mayInteract(player, at.pos())
+        }
+        val storage = nodes.flatMap { node ->
+            val devices: List<TelemetryDevice> = when (node) {
+                is TransparentNode -> listOfNotNull(node.element as? AdvancedBatteryElement)
+                is SixNode -> node.sideElementList.filterIsInstance<BatteryInstrumentElement>()
+                else -> emptyList()
             }
+            devices.asSequence().map { device -> node.coordonate.pos() to device }
+        }.sortedWith(compareBy({ it.first.distSqr(origin) }, { it.first.asLong() })).take(48).map { (pos, device) ->
+            val telemetry = device.telemetry()
+            Point(pos.x, pos.z, Kind.STORAGE, telemetry.alarm, telemetry.name)
+        }.toList()
+        val elements = nodes.mapNotNull { (it as? TransparentNode)?.element as? GridElement }
             .sortedWith(compareBy({ it.coordonate().pos().distSqr(origin) }, { it.coordonate().x }, { it.coordonate().y }, { it.coordonate().z }))
-            .take(MAX_POINTS).toList()
+            .take(MAX_POINTS - storage.size).toList()
         val indices = elements.withIndex().associate { it.value to it.index }
         val links = linkedSetOf<Span>()
         for ((i, element) in elements.withIndex()) for (link in element.gridLinkList) {
@@ -88,7 +101,7 @@ object GridMap {
             val telemetry = (e as? TelemetryDevice)?.telemetry()
             Point(at.x, at.z, kind(e), telemetry?.alarm == true, telemetry?.name ?: e.label.ifEmpty { e.descriptor.name })
         }
-        return Survey(origin.x, origin.z, points, links.toList())
+        return Survey(origin.x, origin.z, points + storage, links.toList())
     }
 
     fun send(player: ServerPlayer, level: ServerLevel) {

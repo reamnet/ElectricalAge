@@ -58,3 +58,23 @@ In an American breaker panel, select a branch and set its **Close at** and **Ope
 Sneak-use the SCADA Linker on a relay, ATS, or breaker panel to copy its supported settings. Sneak-use a monitor to apply them to its accessible manual links of the same device type. This copies relay protection settings, ATS timing and tolerance, or panel schedules. Sneak-use in air to clear the linker.
 
 Use **Alerts** on the monitor to receive new alarm messages while online. Login again and re-enable alerts to resume after a reconnect. Servers can turn on fictional contact sparks and flashes under `electricalHazards.contactArcEffects`, and enable their optional entity effects with `electricalHazards.contactArcDamage`. Both default off.
+
+## Choose a battery chemistry
+
+All four standard batteries use 48 V. Lead-acid is the low-cost choice and wears faster near empty. Nickel-cadmium supplies short bursts and holds up best in the cold. Lithium-ion stores the most energy and needs more thermal headroom. LiFePO4 offers the longest service life, a flat voltage curve, and the highest standard power rating.
+
+Ordinary batteries and containers start discharged. Connect a suitable regulated charger to the labeled positive and negative terminals. A lit terminal marker can help identify the actual connection. A 48 V source without charging headroom will stop before full as cell voltage rises. The storage terminal is bidirectional, so the same connection serves loads and chargers. In a single-conductor installation, configure the grounded return in the battery menu and connect the system's return to the same reference.
+
+## Install an industrial container and protect it
+
+Craft nine matching batteries into each cell pack. Build a container from three same-chemistry packs, the Battery Management System, cable and iron plates. Discharge useful energy before turning batteries into crafting components. Reserve a floor footprint four blocks long and two blocks high. The charged 400 V container can share an appropriately rated native AWG line or attach to modular busbars. Use suitable voltage conversion for equipment at other ratings. A container can feed a compatible UPS through its electrical input and an ATS programmed for its bus voltage. It does not replace the UPS's internal cells.
+
+Built-in protection blocks charging at full charge, keeps a low-charge reserve, limits current, and isolates the container during a short or overtemperature. Remove the fault and allow the five-second overcurrent retry. A hot bank reconnects below its reset temperature. A vented bank stays isolated until cooled with a water bucket. Adjacent water, ice and a powered fan blowing toward the battery improve cooling. Fictional vent particles and a hiss can be enabled through `electricalHazards.batteryVentEffects`.
+
+Place a standalone Battery Management System in series on the positive lead when the installation needs a separate protective contact. Aim its front toward the batteries. Use its menu to set nominal voltage and the current limit. A Lockout Padlock on an advanced battery or container isolates it for service. Remove your lock and explicitly re-enable it after work is complete.
+
+## Monitor a battery bank
+
+Put the Battery Shunt Monitor in series with its front facing the batteries and its back facing the charger or loads. Its screen shows state of charge, stored energy, charge and discharge power, hottest battery temperature, faults and estimated runtime under the current draw. The signal output reports state of charge. An empty or unwired monitor shows no bank instead of an old reading. If runtime is blank, apply a stable load and check that the monitor can see the bank on its front circuit.
+
+Use the SCADA Linker, Transmitter or existing Console for the same live equipment readings. An authorized SCADA or Console command can isolate or enable an advanced battery while local thermal, current and worker-lock protections remain in force. ComputerCraft exposes the readings via the optional `eln` peripheral. The Grid Map marks named storage devices and the Thermal Camera reads the banks' actual thermal loads.

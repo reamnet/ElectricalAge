@@ -10,6 +10,9 @@ import mods.eln.item.Lockout
 import mods.eln.sim.mna.component.VoltageSource
 import mods.eln.sixnode.protection.OvercurrentRelayElement
 import mods.eln.transparentnode.industrial.ScadaElement
+import mods.eln.transparentnode.battery.AdvancedBatteryElement
+import mods.eln.transparentnode.battery.AdvancedStorage
+import mods.eln.transparentnode.battery.BatteryFamily
 import net.minecraft.core.Direction
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ClientInformation
@@ -20,7 +23,32 @@ import java.util.UUID
 
 /** Runs only when the actual CC: Tweaked capability is present in the test runtime. */
 object ComputerCraftCases {
-    @JvmStatic fun addTo(cases: MutableList<TestCase>) { cases.add(Peripheral()) }
+    @JvmStatic fun addTo(cases: MutableList<TestCase>) {
+        cases.add(Peripheral())
+        cases.add(BatteryPeripheral())
+    }
+
+    private class BatteryPeripheral : TestCase {
+        private lateinit var battery: AdvancedBatteryElement
+        override fun id() = "aps03_battery_computercraft_telemetry"
+        override fun build(c: TestContext) {
+            battery = c.placeTransparent(AdvancedStorage.batteryId(BatteryFamily.LIFEPO4), c.at(2, 1, 1)) as AdvancedBatteryElement
+            battery.bank.transfer(battery.bank.capacity / 2)
+        }
+
+        override fun measure(c: TestContext) {
+            val peripheral = c.level().getCapability(PeripheralCapability.get(), battery.coordonate().pos(), Direction.UP) as? NodePeripheral
+            c.check("battery registers the existing CC: Tweaked peripheral", peripheral?.type == "eln", "")
+            requireNotNull(peripheral)
+            val values = peripheral.run("getValues", emptyList(), 37) as Map<*, *>
+            c.check("Lua readings use live cell state and the native battery contact",
+                values["stored_energy_j"] == battery.bank.energy && values["state_of_charge"] == battery.bank.charge &&
+                    values["temperature_c"] == battery.temperature &&
+                    (values["contacts"] as? Map<*, *>)?.get("Battery") == true, values.toString())
+            c.check("the directly attached computer cannot switch a battery",
+                peripheral.run("call", listOf("setClosed", false), 37) == false && battery.enabled, "")
+        }
+    }
 
     private class Peripheral : TestCase {
         private lateinit var console: ScadaElement

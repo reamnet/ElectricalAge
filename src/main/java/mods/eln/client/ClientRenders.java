@@ -114,6 +114,9 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.gridnode.transformer.GridTransformerDescriptor.class, mods.eln.gridnode.transformer.GridTransformerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.autominer.AutoMinerDescriptor.class, mods.eln.transparentnode.autominer.AutoMinerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.battery.BatteryDescriptor.class, mods.eln.transparentnode.battery.BatteryRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.battery.AdvancedBatteryDescriptor.class, mods.eln.transparentnode.battery.AdvancedBatteryRender::new);
+        ElnRenders.six(mods.eln.transparentnode.battery.BatteryManagementDescriptor.class, mods.eln.transparentnode.battery.BatteryInstrumentRender::new);
+        ElnRenders.six(mods.eln.transparentnode.battery.BatteryShuntDescriptor.class, mods.eln.transparentnode.battery.BatteryInstrumentRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.eggincubator.EggIncubatorDescriptor.class, mods.eln.transparentnode.eggincubator.EggIncubatorRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.electricalantennarx.ElectricalAntennaRxDescriptor.class, mods.eln.transparentnode.electricalantennarx.ElectricalAntennaRxRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.electricalantennatx.ElectricalAntennaTxDescriptor.class, mods.eln.transparentnode.electricalantennatx.ElectricalAntennaTxRender::new);

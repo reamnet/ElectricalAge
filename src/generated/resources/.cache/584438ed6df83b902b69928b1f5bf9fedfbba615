@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T15:11:54.150266195	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T21:49:41.615334406	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -232,6 +232,8 @@ e397443c98e6b42bdb11364d1b6ce472b87c0a04 data/eln/advancement/recipes/misc/auto_
 9923be029e64dd1fabfd662d1f17778ee17721f6 data/eln/advancement/recipes/misc/average_electrical_drill.json
 da74792c137dc84eb40c5a2b679c5ada9799e5ca data/eln/advancement/recipes/misc/basic_chandelier.json
 7d5582e9b2c3dfd16c32b534e9bf03ffa12b6b72 data/eln/advancement/recipes/misc/basic_lamp_holder.json
+c98e9704983334343472240e289939da293d08bc data/eln/advancement/recipes/misc/battery_management_system.json
+1d44a356d3d4a5b76b80d7d7675c1b552c5c771f data/eln/advancement/recipes/misc/battery_shunt_monitor.json
 9371e8f08e2427ba1d9ad81d706862d0bca4b9a7 data/eln/advancement/recipes/misc/big_fuel_burner.json
 8adb36e95b31e6e9b845c1129dddb9476dc0a250 data/eln/advancement/recipes/misc/birch_planks.json
 050aa2bbc1ec70cbd0c9b5cdb9beb8960ef703f7 data/eln/advancement/recipes/misc/birch_planks_2.json
@@ -453,6 +455,9 @@ e1474de512f11c17eefe20ef125d348a17f44813 data/eln/advancement/recipes/misc/large
 c039ecd2106bc71f9893bb705a9ac59af97c0992 data/eln/advancement/recipes/misc/large_steam_turbine.json
 81bd2c48b3a7a6f90dd19eda170ccba597265011 data/eln/advancement/recipes/misc/large_steam_turbine_2.json
 aedf0a33550f951b24aa25484b4c05bb452646dc data/eln/advancement/recipes/misc/large_watermill_3_2kv.json
+d615e2dbe91870667b00a2857ea37ca04f2fc421 data/eln/advancement/recipes/misc/lead_acid_battery.json
+abe9b5545d552f5ab864eb813b1b27880b204a77 data/eln/advancement/recipes/misc/lead_acid_battery_container.json
+46a996c42076245ba9d88124465d77a30d8f30bd data/eln/advancement/recipes/misc/lead_acid_cell_pack.json
 f9eecaaafd39936d273aad3bb16293a5d0e72e61 data/eln/advancement/recipes/misc/lead_clutch_plate.json
 e6084bcb87beb312c3c7e54af126352353824e7b data/eln/advancement/recipes/misc/lead_fuse.json
 3e4e40a4ab1ebce58266031e5ae91a50bf12692e data/eln/advancement/recipes/misc/led_vumeter.json
@@ -460,11 +465,17 @@ e6084bcb87beb312c3c7e54af126352353824e7b data/eln/advancement/recipes/misc/lead_
 a23b7f35fa3088ae52d68292135c73518f7582c7 data/eln/advancement/recipes/misc/led_vumeter_3.json
 ceb55f6818049de87939b9447a5099d891e290dc data/eln/advancement/recipes/misc/led_vumeter_4.json
 7892ac2f3ce55ef0000c8f396755f43c4378249e data/eln/advancement/recipes/misc/life_oriented_battery.json
+d5b77f4c34eadedd79937869856d395d21ca96f9 data/eln/advancement/recipes/misc/lifepo4_battery.json
+d86bedbc75dc3e29e8486f9a6604d7eb0a1c578b data/eln/advancement/recipes/misc/lifepo4_battery_container.json
+7f9ba00e8e403ef8f2a0cabdd03f77018702ec4b data/eln/advancement/recipes/misc/lifepo4_cell_pack.json
 231613d4d62b5b5504dfa83f20a327ef2f57c517 data/eln/advancement/recipes/misc/lifepo4_mppt_charge_controller.json
 a0361b0c4e69b76ec0464c62f3c3b1a6b9254794 data/eln/advancement/recipes/misc/light_blue_brush.json
 00587e800a6e444b5b4aefe9264c067dfd2535ea data/eln/advancement/recipes/misc/lime_brush.json
 990d6bac8481960c8c0270c1f73298d046f175e7 data/eln/advancement/recipes/misc/linear_pool_wall_light.json
 5256056842f243d34ddc68c2c239bf9ab8c71849 data/eln/advancement/recipes/misc/linear_servo_drive.json
+ec0bf8089c1ec41e228e96887e08623795adc52d data/eln/advancement/recipes/misc/lithium_ion_battery.json
+91dd65494ed7ebf0b27ca12a63be9397438376bc data/eln/advancement/recipes/misc/lithium_ion_battery_container.json
+b693593b1b90d42262d32dcf56cdab91613d9035 data/eln/advancement/recipes/misc/lithium_ion_cell_pack.json
 6aa6790fa28daf71a828eb9766d3179f7b465ba8 data/eln/advancement/recipes/misc/lockout_padlock.json
 671faf140c5b171bf523ee1c8008f593ed9288d4 data/eln/advancement/recipes/misc/lockout_sign.json
 d824a825729f0f7b48fa42e68f2d9070b4bc9a84 data/eln/advancement/recipes/misc/long_suspended_lamp_socket.json
@@ -513,6 +524,9 @@ a6ef80c26ea8732834a5244d79489b7a32f4b32b data/eln/advancement/recipes/misc/mushr
 1196464f2fb1ff0e8a9e7e0f8db5ef00bb7f2040 data/eln/advancement/recipes/misc/nand_chip.json
 1d236df7f23f5be7583b96db41bc9e826337c466 data/eln/advancement/recipes/misc/nanocrystalline_core_blank.json
 94c841d0c32b137cfd72a66c2f38bcaa6775c6b6 data/eln/advancement/recipes/misc/nautical_pier_bollard_light.json
+9599004ea709a7a5b2fffaa353e15ab56b5bca41 data/eln/advancement/recipes/misc/nickel_cadmium_battery.json
+92f8565cdbee6b5d416c11215ba1eb8a347ebbc7 data/eln/advancement/recipes/misc/nickel_cadmium_battery_container.json
+cf87dcd7e8da6032e06fa88cdf284c36e752fb90 data/eln/advancement/recipes/misc/nickel_cadmium_cell_pack.json
 524e2572a2e04111a2fe6e7a0a00597ea57df809 data/eln/advancement/recipes/misc/nor_chip.json
 60f7653e990ddf5ef318af08bffede7dbd037c18 data/eln/advancement/recipes/misc/north_american_meter_base.json
 703ffb6ea8945986ce700e548603b5ef5b1ef339 data/eln/advancement/recipes/misc/not_chip.json
@@ -1049,6 +1063,8 @@ e06a8b286866aad23751495565a94926aad2f8b4 data/eln/recipe/automatic_transfer_swit
 035486821d9fa0d6a29ddf339b77c7a9c7034581 data/eln/recipe/average_electrical_drill.json
 bd4f7754f672647eb69981f414dfc65778f82178 data/eln/recipe/basic_chandelier.json
 a5debae4117065a17aafaade4d1b5be948c0f95a data/eln/recipe/basic_lamp_holder.json
+e381cf8be61dc26ed6b4f9b9ebc256b7e81a2510 data/eln/recipe/battery_management_system.json
+1b2b32ad4843092fc38294ec324dc0297d61c7c4 data/eln/recipe/battery_shunt_monitor.json
 a6dd680610cdc842bccfce297fee30bca4ccfe67 data/eln/recipe/big_fuel_burner.json
 d04b55a424837a091ce5119b9dbb653f438f9b18 data/eln/recipe/birch_planks.json
 e2cfad2a85df248f6979f6980caa5482a5b41c42 data/eln/recipe/birch_planks_2.json
@@ -1270,6 +1286,9 @@ f85c8f50ce0422ca92a56a52d510ab5341f9ccb7 data/eln/recipe/large_rheostat.json
 abda571dab43e4ee5bbf1983e88b1852a02475f9 data/eln/recipe/large_steam_turbine.json
 a9ef62d2da456e4ba27756a2c7be0b0fb1c77804 data/eln/recipe/large_steam_turbine_2.json
 26df1b2b26ca43585ac53c653d00dbf9e91cb643 data/eln/recipe/large_watermill_3_2kv.json
+19ccc294ded177e0bab66e8748fa40218e8a106d data/eln/recipe/lead_acid_battery.json
+952c4771aeefbc822aff5c0a43c7f4cab93e7a2c data/eln/recipe/lead_acid_battery_container.json
+ab196ce91a7c5c909e98bb6774d29b243e51d68b data/eln/recipe/lead_acid_cell_pack.json
 34539fb2f17bcf8aa9d2660d8ba75fe81d6aaec9 data/eln/recipe/lead_clutch_plate.json
 67db7e1f6d6d5d98f1f2f0f15c9aa50c4b014b8d data/eln/recipe/lead_fuse.json
 bafa184500fd9b5f87410bece2c1fa2c195da2ed data/eln/recipe/led_vumeter.json
@@ -1277,11 +1296,17 @@ bafa184500fd9b5f87410bece2c1fa2c195da2ed data/eln/recipe/led_vumeter.json
 dae1f3a6acbfed0befa3b5fe34d4db8acb0a8562 data/eln/recipe/led_vumeter_3.json
 3d102b8e988ca77c4ebeeb68cc9b629bd6312e7b data/eln/recipe/led_vumeter_4.json
 851888ea7c7223580d616996e7af8a5b19925ca3 data/eln/recipe/life_oriented_battery.json
+3a5f241f8c9777820bc2213fcd1868ecd9c468f4 data/eln/recipe/lifepo4_battery.json
+5c8ebd70ae8a5380d73dafeb5783ad41290da820 data/eln/recipe/lifepo4_battery_container.json
+1fdc9e5f88860e8fb22d597b88d792fa3b24aa2c data/eln/recipe/lifepo4_cell_pack.json
 3bb6b790d153e275ddb47c50758a04ea8a146c06 data/eln/recipe/lifepo4_mppt_charge_controller.json
 d244c7c13b4520a563baaa80b30f6e5a80880eaf data/eln/recipe/light_blue_brush.json
 d8e2611aa1042a6f6a9521826a9917d1befdf6cd data/eln/recipe/lime_brush.json
 f024f55bf8bb81cca356a22457157dbcda478e6f data/eln/recipe/linear_pool_wall_light.json
 fa6d8a2528ad6bccbbf91180b3bbf7978c3cafe1 data/eln/recipe/linear_servo_drive.json
+84cb618b3f6fed1c0b229cc48b5b8ccfb6fe88e6 data/eln/recipe/lithium_ion_battery.json
+de950d10ae02f994739577c513a1f300d447a50a data/eln/recipe/lithium_ion_battery_container.json
+5c9ea718a9a4a764dac2f50bdbea67b9b6239717 data/eln/recipe/lithium_ion_cell_pack.json
 4ae431813c27162053b8782135c79df94076a4e8 data/eln/recipe/lockout_padlock.json
 f4e4694730ae28ab303c90b1a80f01d5c96a505e data/eln/recipe/lockout_sign.json
 2869c21114ed9e2d7b4e8fe691769b0686c409a0 data/eln/recipe/long_suspended_lamp_socket.json
@@ -1330,6 +1355,9 @@ e78d41db2622e8ac36422c8f165d619941d2f7d4 data/eln/recipe/multicolor_led_vumeter.
 98d357e0e3bb9c3b4f91a0301d5901f9a928265c data/eln/recipe/nand_chip.json
 b1089dca5ccb0c94aa3d42d1cc0b0d7f2e14a134 data/eln/recipe/nanocrystalline_core_blank.json
 e06587985edd1380efd484f8218cfeaeadf787e3 data/eln/recipe/nautical_pier_bollard_light.json
+4c81a3d28f2dc9a4a09dba04576924f1b0a7b133 data/eln/recipe/nickel_cadmium_battery.json
+7bc658ddbb760c4e53c50533b1a8c587d26ca054 data/eln/recipe/nickel_cadmium_battery_container.json
+90a126edf93de55676eb0d449040c711e6dd22cf data/eln/recipe/nickel_cadmium_cell_pack.json
 2d6aaedb23ad30856db9e2788c70b180151f0b34 data/eln/recipe/nor_chip.json
 815b2cd0e94f0742f3b0a7594681f765611cd19f data/eln/recipe/north_american_meter_base.json
 11cc97c623a3b67aaf6e7d785ffedf176c92c6f7 data/eln/recipe/not_chip.json

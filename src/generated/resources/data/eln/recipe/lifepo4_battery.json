@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "#c:circuits/advanced",
+    "C": "eln:copper_cable",
+    "I": "minecraft:iron_ingot",
+    "L": "eln:lapis_dust"
+  },
+  "pattern": [
+    "CBC",
+    "LIL",
+    "LIL"
+  ],
+  "result": {
+    "id": "eln:lifepo4_battery"
+  }
+}

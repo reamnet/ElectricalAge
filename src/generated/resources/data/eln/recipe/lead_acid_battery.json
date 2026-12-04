@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:copper_cable",
+    "M": "eln:machine_block",
+    "P": "#c:ingots/lead",
+    "S": "minecraft:gunpowder"
+  },
+  "pattern": [
+    "CMC",
+    "PSP",
+    "PPP"
+  ],
+  "result": {
+    "id": "eln:lead_acid_battery"
+  }
+}

@@ -48,3 +48,15 @@ The [development rules](DEVELOPMENT_RULES.md) define system preservation, voltag
 | 4 | Field and automation improvements | Survey paid voxel and overhead circuits, highlight native ports, report measured voltage drop, and preview valid and obstructed multiblock footprints. Existing panels schedule branch contacts, manual SCADA links support authorized bulk settings, and monitors notify subscribed players of alarms. The optional Ledger page and two advancements introduce field use. Fictional relay and breaker contact effects are configurable and default off. |
 
 APS-02 preserved all 1,003 APS-01 registry entries and added the three SCADA lookups above. Focused automation passed with both optional dependencies absent and with CC: Tweaked enabled. Native client checks covered the monitor, transmitter, exporter, circuit diagnostics, panel schedule, Ledger and CraftOS. [Test results](TEST_PLAN.md)
+
+## APS-03 advanced energy storage
+
+| Equipment | Destination lookups | Gameplay |
+| --- | --- | --- |
+| Lead-acid, Nickel-cadmium, Lithium-ion and LiFePO4 batteries | Transparent nodes `1032–1035` | Four 48 V batteries. The donor voltage, resistance, heat and wear behavior is shared through a chemistry descriptor. |
+| The same four industrial containers | Transparent nodes `1052–1055` in donor order, starting with LiFePO4 | 400 V integrated management, liquid cooling and native eight-block placement. Existing AWG and rigid busbars carry power through the terminals. |
+| Four matching cell packs | Shared items `1152–1155` in donor order, starting with LiFePO4 | Nine batteries per pack and three matching packs per container. Packs are crafting components. |
+| Battery Management System | Six-node `5121` | Series contact with the donor low/full hysteresis, bounded overcurrent recovery, nominal voltage and current settings, and status lamps. |
+| Battery Shunt Monitor | Six-node `5506` | Series shunt follows the connected battery-side conductors and reports actual measurements. A signal output carries state of charge. |
+
+The 14 standard registrations preserve all 1,006 earlier entries. The donor's capacity, current, voltage and life specializations are retained as shared profiles so normal crafting and JEI expose only the standard equipment. Existing battery lookups and world saves still use their original electrical behavior. [Code reuse](CODE_REUSE.md) · [Balance](BALANCE.md)

@@ -19,6 +19,7 @@ import mods.eln.sixnode.electricalcable.UtilityCableElement
 import mods.eln.sixnode.protection.OvercurrentRelayElement
 import mods.eln.transparentnode.FuelGeneratorElement
 import mods.eln.transparentnode.battery.BatteryElement
+import mods.eln.transparentnode.battery.AdvancedBatteryElement
 import mods.eln.transparentnode.industrial.ScadaLink
 import mods.eln.transparentnode.standby.AtsElement
 import mods.eln.transparentnode.standby.StandbyGeneratorElement
@@ -151,6 +152,9 @@ object ScadaDevices {
                     key.endsWith("_a") -> "${key.dropLast(2).replace('_', ' ')}: ${Meters.amps(value)}"
                     key.endsWith("_w") -> "${key.dropLast(2).replace('_', ' ')}: ${Utils.plotPower("", value).trim()}"
                     key.endsWith("_c") -> "${key.dropLast(2).replace('_', ' ')}: ${Meters.celsius(value)}"
+                    key.endsWith("_j") -> "${key.dropLast(2).replace('_', ' ')}: ${Utils.plotEnergy(value).trim()}"
+                    key == "state_of_charge" -> tr("State of charge: %1$", Utils.plotPercent(value).trim())
+                    key == "remaining_seconds" -> if (value > 0) tr("Runtime: %1$", Utils.plotTime("", value).trim()) else tr("Runtime: —")
                     else -> "${key.replace('_', ' ')}: ${Meters.number(value)}"
                 }
             }
@@ -176,6 +180,7 @@ object ScadaDevices {
     }
 
     fun contacts(element: Any): List<ScadaContact> = when (element) {
+        is AdvancedBatteryElement -> listOf(ScadaContact(0, tr("Battery"), element.enabled))
         is OvercurrentRelayElement -> listOf(ScadaContact(0, tr("Relay"), element.contact.closed))
         is ElectricalBreakerElement -> listOf(ScadaContact(0, tr("Breaker"), element.switchState))
         is BreakerPanelElement -> element.branches.mapIndexedNotNull { i, b ->

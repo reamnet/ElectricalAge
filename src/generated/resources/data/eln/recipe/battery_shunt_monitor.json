@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:tag_empty",
+        "tag": "c:ingots/copper"
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass_pane",
+    "H": "#c:circuits/basic",
+    "I": "#eln:high_quality_plates/iron",
+    "K": "#c:ingots/copper"
+  },
+  "pattern": [
+    " G ",
+    "KHK",
+    " I "
+  ],
+  "result": {
+    "id": "eln:battery_shunt_monitor"
+  }
+}

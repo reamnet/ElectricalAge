@@ -144,6 +144,7 @@ public final class ElnDeviceRegistry {
         sixNodeItem.addDescriptor(4500,new mods.eln.sixnode.EmergencyLampDescriptor("120V Emergency Lamp",lowVoltageCableDescriptor,6000,10,5,6,obj.getObj("EmergencyExitLighting"),120));
         sixNodeItem.addDescriptor(4501,new mods.eln.sixnode.EmergencyLampDescriptor("240V Emergency Lamp",meduimVoltageCableDescriptor,12000,25,10,8,obj.getObj("EmergencyExitLighting"),240));
         registerBattery(16);
+        mods.eln.transparentnode.battery.AdvancedStorage.register();
         registerSolarPanel(48);
         transparentNodeItem.addDescriptor(4418,new mods.eln.transparentnode.festive.StringLightsDescriptor());
         transparentNodeItem.addDescriptor(4352,new mods.eln.transparentnode.floodlight.FloodlightDescriptor("120V Basic Floodlight",java.util.Objects.requireNonNull(obj.getObj("floodlight")),false));

@@ -15,6 +15,9 @@ final class ClientScreens {
         ElnScreens.register(mods.eln.sixnode.oscilloscope.OscilloscopeDescriptor.class, mods.eln.sixnode.oscilloscope.OscilloscopeScreen::new);
         ElnScreens.register(mods.eln.sixnode.scada.ScadaMonitorDescriptor.class, mods.eln.sixnode.scada.ScadaScreen::new);
         ElnScreens.register(mods.eln.sixnode.scada.ScadaTransmitterDescriptor.class, mods.eln.sixnode.scada.ScadaScreen::transmitter);
+        ElnScreens.register(mods.eln.transparentnode.battery.AdvancedBatteryDescriptor.class, mods.eln.transparentnode.battery.AdvancedBatteryScreen::new);
+        ElnScreens.register(mods.eln.transparentnode.battery.BatteryManagementDescriptor.class, mods.eln.transparentnode.battery.AdvancedBatteryScreen::new);
+        ElnScreens.register(mods.eln.transparentnode.battery.BatteryShuntDescriptor.class, mods.eln.transparentnode.battery.AdvancedBatteryScreen::new);
         ElnScreens.register(mods.eln.nuclear.CentrifugeDescriptor.class, mods.eln.nuclear.CentrifugeScreen::new);
         ElnScreens.register(mods.eln.nuclear.RodFormerDescriptor.class, mods.eln.nuclear.RodFormerScreen::new);
         ElnScreens.register(mods.eln.utility.GridSourceTransformerDescriptor.class,mods.eln.utility.GridSourceTransformerScreen::new);

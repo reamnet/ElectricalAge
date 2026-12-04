@@ -42,6 +42,13 @@ public final class AwgCablePart extends VoxelPart implements mods.eln.node.Telem
         int users;
     }
 
+    /** A zero-length conductor joint between two native cable faces. */
+    public static final class ConductorJoint extends mods.eln.sim.mna.component.VoltageSource {
+        private ConductorJoint(ElectricalLoad from, ElectricalLoad to) {
+            super("AWG knuckle", from, to);
+        }
+    }
+
     private final int x0, z0, x1, z1;
     final CablePart geometry;
     private final UtilityCableDescriptor wire;
@@ -53,7 +60,7 @@ public final class AwgCablePart extends VoxelPart implements mods.eln.node.Telem
     private int secondCornerFace = -1;
     private List<CablePart> nativeVisuals;
     private int outerEnds;
-    private mods.eln.sim.mna.component.VoltageSource outerJoint;
+    private ConductorJoint outerJoint;
 
     private AwgCablePart(UtilityCableDescriptor wire, int x0, int z0, int x1, int z1) {
         this(wire, 0, new int[]{x0, 0, z0, x1, 0, z1});
@@ -976,7 +983,7 @@ public final class AwgCablePart extends VoxelPart implements mods.eln.node.Telem
         from = acquire(points, point(pos, 0));
         to = acquire(points, point(pos, 1));
         if (geometry.isKnuckle()) {
-            outerJoint = new mods.eln.sim.mna.component.VoltageSource("AWG knuckle", from.load, to.load).setU(0);
+            outerJoint = new ConductorJoint(from.load, to.load);
             Eln.simulator.addElectricalComponent(outerJoint);
             return;
         }

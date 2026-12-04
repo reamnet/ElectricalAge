@@ -6034,5 +6034,89 @@
   "display": "Nuclear Rod Former",
   "kind": "transparent_node",
   "name": "nuclear_rod_former"
+ },
+ "eln:transparent_node@1032": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Lead-Acid Battery",
+  "kind": "transparent_node",
+  "name": "lead_acid_battery"
+ },
+ "eln:transparent_node@1053": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Lead-Acid Battery Container",
+  "kind": "transparent_node",
+  "name": "lead_acid_battery_container"
+ },
+ "eln:shared_item@1153": {
+  "descriptor": "BatteryCellPackDescriptor",
+  "display": "Lead-Acid Cell Pack",
+  "kind": "shared_item",
+  "name": "lead_acid_cell_pack"
+ },
+ "eln:transparent_node@1033": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Nickel-Cadmium Battery",
+  "kind": "transparent_node",
+  "name": "nickel_cadmium_battery"
+ },
+ "eln:transparent_node@1054": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Nickel-Cadmium Battery Container",
+  "kind": "transparent_node",
+  "name": "nickel_cadmium_battery_container"
+ },
+ "eln:shared_item@1154": {
+  "descriptor": "BatteryCellPackDescriptor",
+  "display": "Nickel-Cadmium Cell Pack",
+  "kind": "shared_item",
+  "name": "nickel_cadmium_cell_pack"
+ },
+ "eln:transparent_node@1034": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Lithium-Ion Battery",
+  "kind": "transparent_node",
+  "name": "lithium_ion_battery"
+ },
+ "eln:transparent_node@1055": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "Lithium-Ion Battery Container",
+  "kind": "transparent_node",
+  "name": "lithium_ion_battery_container"
+ },
+ "eln:shared_item@1155": {
+  "descriptor": "BatteryCellPackDescriptor",
+  "display": "Lithium-Ion Cell Pack",
+  "kind": "shared_item",
+  "name": "lithium_ion_cell_pack"
+ },
+ "eln:transparent_node@1035": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "LiFePO4 Battery",
+  "kind": "transparent_node",
+  "name": "lifepo4_battery"
+ },
+ "eln:transparent_node@1052": {
+  "descriptor": "AdvancedBatteryDescriptor",
+  "display": "LiFePO4 Battery Container",
+  "kind": "transparent_node",
+  "name": "lifepo4_battery_container"
+ },
+ "eln:shared_item@1152": {
+  "descriptor": "BatteryCellPackDescriptor",
+  "display": "LiFePO4 Cell Pack",
+  "kind": "shared_item",
+  "name": "lifepo4_cell_pack"
+ },
+ "eln:six_node@5121": {
+  "descriptor": "BatteryManagementDescriptor",
+  "display": "Battery Management System",
+  "kind": "six_node",
+  "name": "battery_management_system"
+ },
+ "eln:six_node@5506": {
+  "descriptor": "BatteryShuntDescriptor",
+  "display": "Battery Shunt Monitor",
+  "kind": "six_node",
+  "name": "battery_shunt_monitor"
  }
 }

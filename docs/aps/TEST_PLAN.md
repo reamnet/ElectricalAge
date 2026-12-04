@@ -2,6 +2,12 @@
 
 ## Checkpoint verification
 
+APS-03 passed seven unit tests using `:test --tests '*BatteryBankTest'`. These include three donor chemistry and BMS regressions and tests for exact capacity, conservation, specialization, aging, venting and persisted retry time. The first run is in `/tmp/eln-aps03-model.log`.
+
+The integrated suite passed all 18 native cases with `runGameTestServer -PelnComputerCraftRuntime '-PelnGameTests=aps03_*,battery_*,modular_busbar_junction_and_feed,awg_native_kit_session'`. The live solver charged two empty packs, delivered a shared load from both with accounted losses, supplied a native AWG and busbar branch, and ran the existing ATS and UPS from a 400 V container. Protection and instrumentation checked short-circuit recovery, full-charge cutoff, temperature faults, dry and wet cooling, authorization and lockout, disconnected readings, Grid Map labels, and CC: Tweaked capability values. Existing battery cases covered legacy float, absorption and fault behavior. See `/tmp/eln-aps03-integrated-final-cc.log`.
+
+Datagen produced the equipment inventory and all 14 recipes. The separate GameTest runtime without either CC: Tweaked or GuideME passed all seven required cases. Its loaded mod list and test outputs are in `/tmp/eln-aps03-final-optional-absent.log`.
+
 APS-02 SCADA passed data generation and 17 focused native GameTests, including the linker's click path, manual and radio references, monitor packets, stale menu commands, lockout, trip alarms, radio loss, persistence and private reactor readings. The developer logs are `/tmp/eln-aps02-scada-check2.log` for datagen and `/tmp/eln-aps02-scada-check5.log` for the final focused run.
 
 The native 26.3 server and client loaded without CC: Tweaked. The client mounted the SCADA Monitor and Transmitter, collected a relay with the Linker, and showed the manual and radio rows together. Both rows changed to Closed after switching on the monitor. Captures `scada-monitor.png`, `scada-switching.png`, `scada-transmitter.png` and `scada-wall.png` are under `/tmp/eln-aps02-smoke/`.

@@ -1,0 +1,16 @@
+Advanced Power Systems V1 — APS-03 donor notices
+
+Electrical Age team and GrumpyDrago's Electrical Age 1.21.1 NeoForge expansion
+https://github.com/GrumpyDrago/ElectricalAge1.21.1neoforge-port/tree/aac66a367484d6a838f48b823bd08ae30142146d
+
+Reused source and tests are LGPL v3.0. Source, file attribution and the record of changes
+are available with this fork. See the root license and docs/aps/CODE_REUSE.md.
+https://www.gnu.org/licenses/lgpl-3.0.html
+
+BatteryChem, BatteryContainer, Bms and BatteryShunt meshes, materials, model notes,
+texture atlases, and the battery, container, cell pack, BMS and shunt inventory
+icons are attributed to the Electrical Age team under CC BY-NC-SA 3.0 Unported.
+Their model sources are under assets/eln/model/ and their original inventory icons
+are under assets/eln/textures/block/ in the donor. PNGs are unchanged; item paths
+are adapted for the fork. Removed trailing whitespace from text model files.
+https://creativecommons.org/licenses/by-nc-sa/3.0/

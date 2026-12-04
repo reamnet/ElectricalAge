@@ -280,7 +280,8 @@ class BusbarElement(node: TransparentNode, descriptor: TransparentNodeDescriptor
     override fun getElectricalLoad(side: Direction, lrdu: LRDU): NbtElectricalLoad? {
         if (lrdu != LRDU.Down || node.coordonate == null) return null
         val peer = (node.getNeighbor(side) as? TransparentNode)?.element
-        return load.takeIf { peer is BusbarElement || peer is LineInsulatorElement }
+        return load.takeIf { peer is BusbarElement || peer is LineInsulatorElement ||
+            peer is mods.eln.transparentnode.battery.AdvancedBatteryElement && peer.industrial }
     }
     override fun getConnectionMask(side: Direction, lrdu: LRDU) =
         if (getElectricalLoad(side, lrdu) != null) NodeBase.maskElectricalPower else 0

@@ -32,6 +32,7 @@ class BatteryProfile(
     val tripTemperature = minOf(family.warmLimit, chemistry.runawayTemperature ?: family.warmLimit)
     val cooling = if (industrial) 6.0 else 1.0
     private val fullIntegral = chemistry.voltageIntegral(1.0)
+    val nominalCoulombs = energy / (voltage * fullIntegral)
 
     fun voltageAt(charge: Double): Double = chemistry.voltageFunction.getValue(charge) * voltage
     fun energyAt(charge: Double): Double = energy * chemistry.voltageIntegral(charge) / fullIntegral

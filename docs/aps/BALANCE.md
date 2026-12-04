@@ -33,13 +33,15 @@ The exporter follows accepted demand over 0.5 seconds. Its no-receiver reserve i
 
 Standard batteries use the native 48 V class. Industrial containers use the native 400 V class. Capacity is nominal from a fresh cell at full charge and before terminal losses or the low-charge reserve. Rated durations are capacity divided by the power ceiling. Charge and discharge share the ceiling.
 
-| Chemistry | Donor battery kWh / W | Selected battery kWh / W | Donor container kWh / kW | Selected container kWh / kW | Container nominal minutes | Donor rated efficiency / life multiple |
-| --- | --- | --- | --- | --- | --- | --- |
-| Lead-acid | 0.0600 / 375 | 0.0600 / 375 | 1.782 / 5.346 | 1.782 / 4.5 | 23.8 | 90% / 1.5× |
-| Nickel-cadmium | 0.0447 / 500 | 0.0447 / 500 | 1.327 / 13.266 | 1.327 / 8 | 10.0 | 93% / 4× |
-| Lithium-ion | 0.1000 / 500 | 0.1150 / 500 | 2.970 / 11.138 | 3.416 / 6 | 34.2 | 97% / 2× |
-| LiFePO4 | 0.1000 / 750 | 0.1000 / 750 | 2.970 / 17.820 | 2.970 / 9 | 19.8 | 97% / 6× |
+| Chemistry | Donor battery kWh / W | Selected battery kWh / W | Battery minutes | Donor container kWh / kW | Selected container kWh / kW | Container minutes | Donor rated efficiency / life multiple |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Lead-acid | 0.0600 / 375 | 0.0600 / 375 | 9.6 | 1.782 / 5.346 | 1.782 / 4.5 | 23.8 | 90% / 1.5× |
+| Nickel-cadmium | 0.0447 / 500 | 0.0447 / 500 | 5.4 | 1.327 / 13.266 | 1.327 / 8 | 10.0 | 93% / 4× |
+| Lithium-ion | 0.1000 / 500 | 0.1150 / 500 | 13.8 | 2.970 / 11.138 | 3.416 / 6 | 34.2 | 97% / 2× |
+| LiFePO4 | 0.1000 / 750 | 0.1000 / 750 | 8.0 | 2.970 / 17.820 | 2.970 / 9 | 19.8 | 97% / 6× |
 
 Lithium-ion holds 15% more energy than LiFePO4 so its longer runtime comes with lower permitted power, lower service life and the donor's venting and heat behavior. Nickel-cadmium retains the lowest cold resistance penalty and Lead-acid retains the greatest deep-discharge wear. The efficiency figures size the donor's internal resistance at rated current. Actual losses are based on solved current and can rise with cold cells or current limiting.
 
-The largest bank is 22.5 A at nominal voltage. Select gauge for the complete feeder, including parallel banks, using the actual cable and busbar ratings. A bank has greater reserve than an ordinary battery but takes 27 batteries to craft. Its ceiling stays below the existing 10 kW Programmable UPS, and it stores less than the existing 16–64 kWh LiFePO4 storage classes. The existing 108 kW Large Generator can charge several banks through appropriate voltage conversion. A bank supplies finite stored work and requires a generator or other source to recharge. The future hybrid inverter should read the bank's actual voltage and power limits.
+The largest bank is 22.5 A at nominal voltage. The copper 8 AWG 600 V recipe stock is rated for 40 A. Select gauge for the complete feeder, including parallel banks. The existing small copper and aluminum busbars are rated for 180 A and 144 A respectively. A bank consumes 27 batteries to craft. Its ceiling stays below the existing 10 kW Programmable UPS, and it stores less than the existing 16–64 kWh LiFePO4 storage classes. The existing 108 kW Large Generator can charge several banks through appropriate voltage conversion. A bank supplies finite stored work and requires a generator or other source to recharge. The future hybrid inverter should read the bank's actual voltage and power limits.
+
+The standard lead-acid recipe adds a Machine Block to the donor pattern. The legacy Cost Oriented Battery retains its cheaper starter recipe, initial charge and float behavior. Nickel-cadmium uses iron and redstone. The two lithium chemistries use an Advanced Chip and the donor's lapis-dust fallback, with coal for lithium-ion and iron for LiFePO4. The large enclosure also consumes a separate BMS, two 8 AWG cable items and three iron plates. At nominal current, mild temperature and middle charge, the default aging factor gives a nominal half-life of 30, 80, 40 and 120 simulated hours respectively. Hot, cold and deep cycling change those lifetimes.

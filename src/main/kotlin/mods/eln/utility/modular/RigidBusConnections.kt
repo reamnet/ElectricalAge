@@ -27,6 +27,10 @@ object RigidBusConnections {
             left is BusbarElement && right is BusbarElement -> barsMate(left, right)
             left is LineInsulatorElement && right is BusbarElement -> left.rigidMount(sideA, right)
             right is LineInsulatorElement && left is BusbarElement -> right.rigidMount(sideB, left)
+            left is mods.eln.transparentnode.battery.AdvancedBatteryElement && right is BusbarElement ->
+                left.industrial && BusbarColor.legacyPhase(right.color) == null && left.getElectricalLoad(sideA, edgeA) != null
+            right is mods.eln.transparentnode.battery.AdvancedBatteryElement && left is BusbarElement ->
+                right.industrial && BusbarColor.legacyPhase(left.color) == null && right.getElectricalLoad(sideB, edgeB) != null
             else -> false
         }
     }
@@ -63,8 +67,8 @@ object RigidBusConnections {
     internal fun colorChanged(bar: BusbarElement) {
         if (available(bar)) {
             for (side in Direction.values()) {
-                val peer = (bar.node.getNeighbor(side) as? TransparentNode)?.element as? GridElement ?: continue
-                if (available(peer)) refreshFace(bar, side, peer)
+                val peer = (bar.node.getNeighbor(side) as? TransparentNode)?.element ?: continue
+                if (peer.isAvailableForBar()) refreshFace(bar, side, peer)
             }
             refreshMountedTerminals(bar)
         } else bar.node.visualConnect()
@@ -104,7 +108,14 @@ object RigidBusConnections {
         }
     }
 
-    private fun refreshFace(a: BusbarElement, side: Direction, b: GridElement) {
+    private fun mods.eln.node.transparent.TransparentNodeElement.isAvailableForBar() = when (this) {
+        is GridElement -> available(this)
+        is mods.eln.transparentnode.battery.AdvancedBatteryElement -> industrial && !node.isDestructing &&
+            (node.isAdded || node.isConnecting)
+        else -> false
+    }
+
+    private fun refreshFace(a: BusbarElement, side: Direction, b: mods.eln.node.transparent.TransparentNodeElement) {
         val joint = a.node.nodeConnectionList.firstOrNull {
             it.matches(a.node, side, LRDU.Down, b.node, side.inverse, LRDU.Down)
         }

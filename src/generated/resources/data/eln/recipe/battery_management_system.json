@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:circuits/basic",
+    "P": "eln:electrical_probe_chip",
+    "R": "eln:overcurrent_protection_relay"
+  },
+  "pattern": [
+    "PCP",
+    " R "
+  ],
+  "result": {
+    "id": "eln:battery_management_system"
+  }
+}

@@ -114,6 +114,9 @@ public final class MenuSpecs {
         put(mods.eln.sixnode.oscilloscope.OscilloscopeDescriptor.class, d -> MenuSpec.SCREEN_ONLY);
         put(mods.eln.sixnode.scada.ScadaMonitorDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(328, 236, 0, 0));
         put(mods.eln.sixnode.scada.ScadaTransmitterDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(230, 76, 0, 0));
+        put(mods.eln.transparentnode.battery.AdvancedBatteryDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(220, 207, 0, 0));
+        put(mods.eln.transparentnode.battery.BatteryManagementDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(220, 207, 0, 0));
+        put(mods.eln.transparentnode.battery.BatteryShuntDescriptor.class, d -> MenuSpec.SCREEN_ONLY.panel(220, 180, 0, 0));
         put(mods.eln.sixnode.powersocket.PowerSocketDescriptor.class, d -> MenuSpec.of().panel(176, 144, 8, 60));
         put(mods.eln.sixnode.resistor.ResistorDescriptor.class, d -> resistor());
         // the thermal probe: built-in Copper Thermal Cable; the temperature probe: an optional mode slot

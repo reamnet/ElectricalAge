@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:copper_cable",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "C C",
+    "IRI",
+    "IRI"
+  ],
+  "result": {
+    "id": "eln:nickel_cadmium_battery"
+  }
+}

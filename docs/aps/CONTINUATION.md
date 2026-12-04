@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-03 checkpoint 2
+
+- **Current commit.** Branch `feature/advanced-power-systems-v1`. The model and donor BMS are at `f01ef0287`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** Registered the four standard batteries, four containers, four cell packs, BMS and shunt. Integrated accepted electrical work, native cabinets and terminals, fan and environmental cooling, worker lockout, storage displays, and APS-02 instrumentation. Datagen produced all 14 items and recipes.
+- **Source reuse decisions.** Kept the donor footprint, artwork, shunt measurement and SOC signal, separate BMS contact logic, thermal response, and recipe progression. The native solver limits the battery before committing work and the native conductor graph supplies shunt measurements. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** Eighteen integrated GameTests passed with CC: Tweaked, including the new battery peripheral, native shunt and cooling, legacy batteries, AWG and busbar coverage. Seven passed with CC: Tweaked and GuideME absent. The parallel charge case used 3,250 J from its supply and accepted 2,040 J. Its separate discharge delivered 1,159 J for 1,190 J debited. The native container delivered 6.33 kW through the busbar and AWG. See `/tmp/eln-aps03-integrated-final-cc.log` and `/tmp/eln-aps03-final-optional-absent.log`.
+- **Pending functionality.** Actual client visuals and dedicated restart, and packaging.
+- **Known failures and limits.** Mixed-network teardown passes after removing the unused series branch from the standalone BMS. APS-02 live contact damage and audio remain unverified.
+- **Uncommitted work and active processes.** Native equipment, registrations, tests and generated files are included in this checkpoint. No managed Minecraft test process remains.
+- **Exact next action.** Start the matching dedicated server and client with CC: Tweaked available. Mount the standard equipment in the disposable `run/aps03-native-dev` world, inspect the models and menus, restart the dedicated server and reopen the saved bank.
+
 ## APS-03 checkpoint 1
 
 - **Current commit.** Branch `feature/advanced-power-systems-v1`. Resolve the checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-02 ended at `4cdf014cd`.

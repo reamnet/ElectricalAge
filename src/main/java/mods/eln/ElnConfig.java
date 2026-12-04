@@ -17,6 +17,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue CONVERT_CABLES;
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     private static final ModConfigSpec.BooleanValue CONTACT_ARC_EFFECTS, CONTACT_ARC_DAMAGE;
+    private static final ModConfigSpec.BooleanValue BATTERY_VENT_EFFECTS;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
@@ -58,6 +59,8 @@ public final class ElnConfig {
             .define("contactArcEffects", false);
         CONTACT_ARC_DAMAGE = b.comment("Let configured contact flashes affect nearby living entities.")
             .define("contactArcDamage", false);
+        BATTERY_VENT_EFFECTS = b.comment("Show a brief cloud and hiss when an advanced battery vents.")
+            .define("batteryVentEffects", false);
         b.pop();
         b.push("fire");
         COAL_LAG = b.comment("Seconds a coal fire in a Stone Heat Furnace takes to spread through its fuel bed towards the air setting.")
@@ -207,6 +210,7 @@ public final class ElnConfig {
 
     public static boolean contactArcEffects() { return SPEC.isLoaded() && CONTACT_ARC_EFFECTS.get(); }
     public static boolean contactArcDamage() { return SPEC.isLoaded() && CONTACT_ARC_DAMAGE.get(); }
+    public static boolean batteryVentEffects() { return SPEC.isLoaded() && BATTERY_VENT_EFFECTS.get(); }
 
     /** Cached (the battery processes read it every second). */
     public static volatile double batteryLifeFactor = 25.0;

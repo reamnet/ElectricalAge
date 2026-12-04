@@ -14,6 +14,7 @@ import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.transparent.TransparentNodeElementInventory;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.NodeVoltageState;
+import mods.eln.sim.PhysicalConstant;
 import mods.eln.sim.ThermalLoad;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.ResistorSwitch;
@@ -37,9 +38,9 @@ import java.util.Map;
 
 public class BatteryElement extends TransparentNodeElement {
 
-    public NbtElectricalLoad cutLoad = new NbtElectricalLoad("cutLoad");
+    public NbtElectricalLoad cutLoad = new BatteryTerminal("cutLoad", this, this::shuntReading);
     public NodeVoltageState positiveLoad = new NodeVoltageState("positiveLoad");
-    public NbtElectricalLoad negativeLoad = new NbtElectricalLoad("negativeLoad");
+    public NbtElectricalLoad negativeLoad = new BatteryTerminal("negativeLoad", this, this::shuntReading);
     public VoltageSource voltageSource = new VoltageSource("volSrc", positiveLoad, negativeLoad);
 
     public NbtThermalLoad thermalLoad = new NbtThermalLoad("thermalLoad");
@@ -159,6 +160,18 @@ public class BatteryElement extends TransparentNodeElement {
     @Override
     public String thermoMeterString(Direction side) {
         return Utils.plotCelsius("Tbat:", thermalLoad.Tc);
+    }
+
+    private BatteryReadout shuntReading() {
+        double amps = batteryProcess.getDischargeCurrent(), volts = cutLoad.getU() - negativeLoad.getU();
+        boolean closed = cutSwitch.getState() && !isBurnt();
+        double energy = batteryProcess.getEnergy(), power = closed ? volts * amps : 0;
+        double cellPower = closed ? batteryProcess.getU() * amps : 0;
+        return new BatteryReadout(1, Math.clamp(batteryProcess.getCharge(), 0, 1), energy, batteryProcess.getEnergyMax(), power,
+            thermalLoad.Tc + PhysicalConstant.Tamb, batteryProcess.life, volts, amps,
+            isBurnt() ? "FAILED" : closed ? "READY" : "PROTECTED", !closed, closed,
+            power > 1 && cellPower > 1 ? energy / cellPower : 0, batteryProcess.QNominal * batteryProcess.life,
+            closed ? energy : 0, cellPower, Math.max(-power, 0), Math.max(power, 0));
     }
 
     @Override

@@ -104,6 +104,7 @@ public final class ElnGameTests {
         l.addAll(mods.eln.gametest.cases.ApsProtectionCases.cases());
         l.addAll(mods.eln.gametest.cases.ApsInstrumentCases.cases());
         l.addAll(mods.eln.gametest.cases.ApsScadaCases.cases());
+        l.addAll(mods.eln.gametest.cases.ApsBatteryCases.cases());
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft"))
             mods.eln.integration.cc.ComputerCraftCases.addTo(l);
         l.addAll(mods.eln.gametest.cases.ForkPatchWireMachineCases.cases());

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#eln:high_quality_plates/iron",
+    "M": "eln:battery_management_system",
+    "P": "eln:nickel_cadmium_cell_pack",
+    "S": "eln:copper_8_awg_cable_600v"
+  },
+  "pattern": [
+    "PPP",
+    "SMS",
+    "III"
+  ],
+  "result": {
+    "id": "eln:nickel_cadmium_battery_container"
+  }
+}

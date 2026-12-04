@@ -431,3 +431,7 @@ nuclearannunciator/nuclearannunciator.obj
 nuclearwastelocker/nuclearwastelocker.obj
 scadamonitor/scadamonitor.obj
 scadatransmitter/scadatransmitter.obj
+batterychem/batterychem.obj
+batterycontainer/batterycontainer.obj
+bms/bms.obj
+batteryshunt/batteryshunt.obj
