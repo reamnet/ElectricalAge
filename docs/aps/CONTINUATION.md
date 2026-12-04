@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-03 complete
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The native gameplay source is `04e8f5bb4` and the underlying donor logic checkpoint is `f01ef0287`.
+- **Completed functionality.** Installed four standard 48 V chemistry batteries, four 400 V containers, four matching cell packs, the standalone BMS, and the shunt monitor. The banks use existing voxel cable, AWG and modular busbar connections. Protection, cooling, lockout, alarms and measured telemetry use the existing operator and field tools.
+- **Source reuse decisions.** Kept the four donor curves, resistance and aging formulas, thermal values, protection and retry behavior, specialization multipliers, recipes, artwork and three original unit tests. The destination accounts for accepted electrical work at the solver boundary and measures real native circuit connectivity. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** Seven focused JUnit tests, 18 native GameTests with CC: Tweaked loaded and seven with both optional dependencies absent. The real client inspected all four battery and container models, both instrument menus and live SCADA and CraftOS. After a dedicated restart, the container still reported 6.99 MJ, 94% service life and isolation. [Test plan](TEST_PLAN.md)
+- **Pending functionality.** APS-03 is complete. The integrated APS V1 production qualification belongs to its release phase.
+- **Known failures and limits.** APS-02 live contact damage and audio remain unverified. The APS-03 client host could not start sound output. Battery venting and thermal recovery were verified headless.
+- **Uncommitted work and active processes.** The test client and server exited after the local save. The ignored world is `run/aps03-native-dev`, and F2 evidence is under `/tmp/eln-aps03-smoke/`. The development archive is `build/libs/eln-26.3-0.1.0-port.jar`.
+- **Exact next action.** Wait for an explicit APS-04 assignment.
+
 ## APS-03 checkpoint 2
 
 - **Current commit.** Branch `feature/advanced-power-systems-v1`. The model and donor BMS are at `f01ef0287`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
