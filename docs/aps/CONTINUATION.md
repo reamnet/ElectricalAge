@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 standalone verification checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The acquisition and renderer group is `fb49ebad390f9b5ef58673d1cb5551f3d20f3657`.
+- **Completed functionality.** `bash tools/verify-sync-release.sh --advanced-power-systems-v1` selects the standalone APS profile with the existing V4 build, archive, native and reproducibility stages. The profile additionally verifies the pinned donor, all 1,039 registry records, APS assets and licenses, optional-mod configurations, packaged electrical hazard policy and the same-archive native utility evidence.
+- **Source reuse decisions.** The verifier retains the qualified Nuclear Controls V4 infrastructure and compares the full historical golden and JEI diagnostics to its exact dedicated and packaged results. The native utility session opens a copy of the preceding candidate's native nuclear installation.
+- **Tests passed.** Shell syntax and profile command-line parsing, and the strict exception comparator against both qualified V4 transcripts. The comparator found 611 descriptor assertions, 366 slot assertions and the one qualified JEI gap in each mode. No complete production qualification was repeated.
+- **Pending functionality.** Finish the focused packaged hazard matrix and actual native client acceptance. The standalone gate requires the complete two-player utility and live effect records.
+- **Known failures and limits.** A draft archive inspection rejected the dirty source marker as designed. The first native client did not have an OpenAL device. The complete player-wired utility evidence is still open.
+- **Uncommitted work and active processes.** None at this commit. The disposable native save remains in `run/aps05-native-dev`.
+- **Exact next action.** Rebuild the archive from this clean committed checkpoint, run the archive check and the two packaged electrical hazard cases in each profile, then resume the native Survival site and reopen the saved 3.2 kW branch.
+
 ## APS-05 native pathway and acquisition checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The distribution hardware group is `32bb8472a980e55376e4d2d903626d441e93b993`.

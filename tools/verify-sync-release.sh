@@ -14,15 +14,24 @@ elif [[ ${1:-} == --nuclear-controls-v4 ]]; then
     profile=nuclear-controls-v4
     expected_branch=feature/nuclear-advanced-controls-v4
     shift
+elif [[ ${1:-} == --advanced-power-systems-v1 ]]; then
+    profile=advanced-power-systems-v1
+    expected_branch=feature/advanced-power-systems-v1
+    shift
 fi
 if (( $# )); then
-    printf 'Usage: %s [--gameplay-v4 | --nuclear-controls-v4]\n' "$0" >&2
+    printf 'Usage: %s [--gameplay-v4 | --nuclear-controls-v4 | --advanced-power-systems-v1]\n' "$0" >&2
     exit 2
 fi
 integration_commit=6afbfdea2424a187f7b22e3ab32badb27dff1daa
 gameplay_commit=14d4a27bb90ad94f8625d6ca9baef963a599c071
 gameplay_hash=d651763bafd78c126a86707f7392b50898aecab6b1238378ca73394bd1d3b0cf
 gameplay_archive="${ELN_GAMEPLAY_BASELINE_ARCHIVE:-$(dirname "$checkout")/ElectricalAge-gameplay-refinement-v4/.gradle/eln-gameplay-v4/run.14d4a27bb90a.p20gXa/eln-26.3-0.1.0-port.jar}"
+aps_baseline_commit=699f09e50edbddf3409aadf1acbfa416d9f64dfa
+aps_baseline_hash=4b17afdd642c959cb4d7e5f943f14cbafb74baab1ad308b45456f4f1e354b613
+aps_baseline_results="${ELN_APS_BASELINE_RESULTS:-$(dirname "$checkout")/ElectricalAge-nuclear-advanced-controls-v4/.gradle/eln-nuclear-controls-v4/run.699f09e50edb.r8Ag0n}"
+aps_donor="${ELN_APS_DONOR:-$(dirname "$checkout")/ElectricalAge-APS-donor}"
+aps_tests='aps_*,aps02_scada*,aps02_exporter*,aps03_*,aps04_*,aps05_*,awg_shared_multicore_route,forkpatch_multicore*,modular_busbar*,modular_transformer*'
 cutoff=dc48f79343f609e4225c2624e5d84e020abed884
 baseline_commit=437b86530536d231a92e14c5212c9a2e29083dce
 baseline_hash=c5f2439dc12d6abf9916588865e20cc8222a943d7e4134f669aa8e871241c400
@@ -52,9 +61,14 @@ if [[ "$profile" == nuclear-controls-v4 ]] && ! git merge-base --is-ancestor "$g
     printf 'The branch must descend from qualified Gameplay V4 %s.\n' "$gameplay_commit" >&2
     exit 2
 fi
+if [[ "$profile" == advanced-power-systems-v1 ]] && ! git merge-base --is-ancestor "$aps_baseline_commit" "$source_commit"; then
+    printf 'The branch must descend from qualified Nuclear Controls V4 %s.\n' "$aps_baseline_commit" >&2
+    exit 2
+fi
 results="$checkout/.gradle/eln-release"
 if [[ "$profile" == gameplay-v4 ]]; then results="$checkout/.gradle/eln-gameplay-v4"; fi
 if [[ "$profile" == nuclear-controls-v4 ]]; then results="$checkout/.gradle/eln-nuclear-controls-v4"; fi
+if [[ "$profile" == advanced-power-systems-v1 ]]; then results="$checkout/.gradle/eln-advanced-power-systems-v1"; fi
 mkdir -p "$results"
 exec 9>"$results/qualification.lock"
 flock -n 9 || { printf 'A release verification is already running.\n' >&2; exit 2; }
@@ -73,6 +87,9 @@ if [[ "$profile" == gameplay-v4 ]]; then
 fi
 if [[ "$profile" == nuclear-controls-v4 ]]; then
     printf 'Qualified Gameplay V4 baseline %s\n' "$gameplay_commit" >> "$summary"
+fi
+if [[ "$profile" == advanced-power-systems-v1 ]]; then
+    printf 'Qualified Nuclear Controls V4 baseline %s\nBaseline SHA-256 %s\n' "$aps_baseline_commit" "$aps_baseline_hash" >> "$summary"
 fi
 grep -E '^(minecraft_version|neo_version)=' gradle.properties >> "$summary"
 java -version >> "$summary" 2>&1
@@ -108,12 +125,23 @@ validate_gameplay_baseline() {
     [[ "$(git rev-parse refs/heads/feature/gameplay-refinement-v4)" == "$gameplay_commit" ]] || return 1
     printf '%s  %s\n' "$gameplay_hash" "$gameplay_archive" | sha256sum --check -
 }
+validate_aps_baseline() {
+    printf '%s  %s\n' "$aps_baseline_hash" "$aps_baseline_results/$jar_name" | sha256sum --check - || return
+    local status
+    for status in dedicated-gate packaged-gate artifact-checksum reproducibility; do
+        [[ $(cat "$aps_baseline_results/$status.exit") == 0 ]] || return 1
+    done
+}
 snapshot_generated() {
     find src/generated/resources -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
 }
 full_gate() {
     local mode="$1" label="$2" log="$run_dir/$2.log"
-    python3 "$run_dir/gate-full-gametest.py" "$log" || return
+    if [[ "$profile" == advanced-power-systems-v1 ]]; then
+        python3 "$checkout/tools/verify-advanced-power-gametest.py" "$log" "$aps_baseline_results/$label.log" || return
+    else
+        python3 "$run_dir/gate-full-gametest.py" "$log" || return
+    fi
     python3 - "$mode" "$log" "$run_dir/$label.exit" <<'PY'
 from pathlib import Path
 import re
@@ -162,6 +190,24 @@ exact_games() {
         grep -qF "All $count required tests passed" "$log" || return
     printf '%s passed %s required GameTests\n' "$label" "$count"
 }
+focused_games() {
+    local label="$1" filter="$2"
+    shift 2
+    required "$label" "${gradle[@]}" "$@" runGameTestServer "-PelnGameTests=$filter"
+    required "$label-count" count_focused_games "$label"
+}
+count_focused_games() {
+    python3 - "$run_dir/$1.log" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+text = Path(sys.argv[1]).read_text(errors="replace")
+total, = re.findall(r"(\d+) GAME TESTS COMPLETE", text)
+assert int(total) > 0 and f"All {total} required tests passed" in text
+print(f"{total} focused GameTests passed")
+PY
+}
 source_still_clean() {
     [[ "$(git rev-parse HEAD)" == "$source_commit" && -z "$(git status --porcelain=v1)" ]]
 }
@@ -184,12 +230,15 @@ v4_native() {
 cp -- "$evidence/"{test-package.py,native-smoke.py,gate-full-gametest.py} "$run_dir/"
 required stage08-baseline validate_baseline
 if [[ "$profile" == nuclear-controls-v4 ]]; then required gameplay-v4-baseline validate_gameplay_baseline; fi
+if [[ "$profile" == advanced-power-systems-v1 ]]; then required nuclear-controls-v4-baseline validate_aps_baseline; fi
 required clean-build "${gradle[@]}" -PtestHeap=3g :clean :build :cad:test --rerun :fluidcore:test --rerun
 if [[ $(cat "$run_dir/clean-build.exit") == 0 ]]; then
     required unit-results unit_totals
     if [[ -f "build/libs/$jar_name" ]]; then
         cp -- "build/libs/$jar_name" "$artifact"
-        if [[ "$profile" == nuclear-controls-v4 ]]; then
+        if [[ "$profile" == advanced-power-systems-v1 ]]; then
+            required archive python3 "$checkout/tools/verify-advanced-power-archive.py" "$artifact" "$aps_baseline_results/$jar_name" "$aps_donor"
+        elif [[ "$profile" == nuclear-controls-v4 ]]; then
             required archive python3 "$checkout/tools/verify-nuclear-controls-archive.py" "$artifact" "$gameplay_archive"
         elif [[ "$profile" == gameplay-v4 ]]; then
             required archive python3 "$checkout/tools/verify-gameplay-v4-archive.py" "$artifact" "$qualified_integration"
@@ -209,6 +258,11 @@ if [[ "$profile" == nuclear-controls-v4 ]]; then
     required dedicated-advanced "${gradle[@]}" runGameTestServer '-PelnGameTests=nuclear_operator*'
     required dedicated-advanced-count exact_games dedicated-advanced 7
 fi
+if [[ "$profile" == advanced-power-systems-v1 ]]; then
+    focused_games dedicated-aps "$aps_tests"
+    focused_games optional-absent 'aps02_scada*,aps02_exporter*,aps05_*' -I "$checkout/tools/aps-no-guideme.gradle"
+    focused_games optional-computercraft 'aps02_cc_tweaked*,aps05_*' -PelnComputerCraftRuntime
+fi
 stage dedicated-full "${gradle[@]}" runGameTestServer || true
 required dedicated-gate full_gate dedicated dedicated-full
 
@@ -221,7 +275,7 @@ if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
     fi
     hazard_selection=nuclear_hazard_adapter
     hazard_count=2
-    if [[ "$profile" == nuclear-controls-v4 ]]; then
+    if [[ "$profile" == nuclear-controls-v4 || "$profile" == advanced-power-systems-v1 ]]; then
         nuclear_selection+=",nuclear_operator*"
         nuclear_count=73
         hazard_selection+=",nuclear_operator_hazards"
@@ -233,7 +287,23 @@ if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
         required "$setting" python3 "$run_dir/test-package.py" "final-$setting" "$artifact" "$hazard_selection"
         required "$setting-count" exact_games "$setting" "$hazard_count"
     done
-    if [[ "$profile" == nuclear-controls-v4 ]]; then
+    if [[ "$profile" == advanced-power-systems-v1 ]]; then
+        required native-advanced v4_native native-nuclear-controls.py native-advanced native-reactor-v4.py
+        required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
+        required v4-native-awg v4_native native-awg-shared-smoke.py native-v4-awg native_awg_devices.py
+        required v4-native-outlets v4_native native-outlet-smoke.py native-v4-outlets
+        if [[ -z ${ELN_APS_NATIVE_EVIDENCE:-} ]]; then
+            required native-utility-session v4_native native-aps-utility.py native-aps
+        fi
+        required native-aps python3 "$checkout/tools/verify-aps-native-evidence.py" "$artifact" "${ELN_APS_NATIVE_EVIDENCE:-$run_dir/native-aps}"
+        required packaged-aps python3 "$run_dir/test-package.py" final-aps "$artifact" "$aps_tests"
+        required packaged-aps-count count_focused_games packaged-aps
+        for hazard in on off; do
+            required "aps-hazards-$hazard" python3 "$checkout/tools/run-aps-packaged-hazards.py" \
+                "$run_dir/test-package.py" "$artifact" "$hazard"
+            required "aps-hazards-$hazard-count" exact_games "aps-hazards-$hazard" 2
+        done
+    elif [[ "$profile" == nuclear-controls-v4 ]]; then
         required native-advanced v4_native native-nuclear-controls.py native-advanced native-reactor-v4.py
     else
         required native-multiplayer env ELN_NATIVE_CABLES=1 python3 "$run_dir/native-smoke.py" "$artifact" native-final
@@ -275,9 +345,11 @@ fi
 required source-after-qualification source_still_clean
 required stage08-baseline-after validate_baseline
 if [[ "$profile" == nuclear-controls-v4 ]]; then required gameplay-v4-baseline-after validate_gameplay_baseline; fi
+if [[ "$profile" == advanced-power-systems-v1 ]]; then required nuclear-controls-v4-baseline-after validate_aps_baseline; fi
 
 for log in archive unit-results dedicated-advanced-count dedicated-gate packaged-gate packaged-nuclear-count hazards-enabled-count \
-    hazards-disabled-count hazards-markers-disabled-count hazards-both-disabled-count; do
+    hazards-disabled-count hazards-markers-disabled-count hazards-both-disabled-count dedicated-aps-count optional-absent-count \
+    optional-computercraft-count packaged-aps-count aps-hazards-on-count aps-hazards-off-count native-aps; do
     [[ ! -f "$run_dir/$log.log" ]] || cat "$run_dir/$log.log" >> "$summary"
 done
 if [[ "$profile" == nuclear-controls-v4 && -f "$run_dir/native-advanced.exit" ]]; then
@@ -292,5 +364,9 @@ if (( ${#failed[@]} )); then
     cat "$summary"
     exit 1
 fi
-printf 'All release gates passed with the documented Stage 08 exceptions, where present.\n' >> "$summary"
+if [[ "$profile" == advanced-power-systems-v1 ]]; then
+    printf 'All release gates passed with the qualified Nuclear Controls V4 exceptions, where present.\n' >> "$summary"
+else
+    printf 'All release gates passed with the documented Stage 08 exceptions, where present.\n' >> "$summary"
+fi
 cat "$summary"

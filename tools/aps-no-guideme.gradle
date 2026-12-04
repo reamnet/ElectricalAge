@@ -1,0 +1,6 @@
+// Used to exercise the standard runtime with optional GuideME removed.
+gradle.projectsEvaluated {
+    rootProject.configurations.getByName('runtimeOnly').dependencies.removeAll {
+        it.group == 'org.appliedenergistics' && it.name == 'guideme'
+    }
+}

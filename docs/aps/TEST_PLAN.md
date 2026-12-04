@@ -88,3 +88,40 @@ With both CC: Tweaked and GuideME absent, datagen succeeded and 64 focused nativ
 - Live battery vent effects, contact damage and audible playback remain pending final qualification. The client host did not initialize its sound device.
 
 The seven-case field diagnostic follow-up verified that the hybrid probe shows the load terminal separately from the battery rail. During DC backup the 230 V case read 230 V output and 47.5 V battery. The 400 V case read its actual 400 V output and the corresponding battery reading. The same follow-up covered grid-tie isolation, hybrid export and the integrated transition. Evidence is in `/tmp/eln-aps04-final-field-probe.log`.
+
+## APS-05 standalone production qualification
+
+Use the clean APS branch and the configured Java 25, local dependency cache, pinned donor checkout and qualified Nuclear Controls V4 archive and run logs. The profile also uses the existing Stage 08 package and native fixtures. It performs the clean build, root/CAD/fluid-core JUnit, dedicated APS and optional dependency cases, full dedicated and packaged suites, packaged nuclear and electrical hazards, native regressions, datagen comparisons, archive inspection and byte-identical clean rebuild. New GameTest failures or changes to the assertions behind the qualified exceptions fail the gate.
+
+```bash
+bash tools/verify-sync-release.sh --advanced-power-systems-v1
+```
+
+The JAR and `SUMMARY.txt` are in `.gradle/eln-advanced-power-systems-v1/run.<source-prefix>.<suffix>/`. Keep the exit-code table, per-gate logs and SHA-256 with the archive. `ELN_APS_BASELINE_RESULTS` and `ELN_APS_DONOR` can locate the verified local baseline bundle and detached donor elsewhere on disk.
+
+The native utility stage opens a disposable copy of the preceding native nuclear run and starts two packaged Minecraft clients. From a terminal, it waits for the initial gameplay work and repeats the checks after a clean dedicated restart. It uses the existing Stage 08 native launch prerequisites, including a working desktop and client assets. To run the utility evidence stage noninteractively, set `ELN_APS_NATIVE_EVIDENCE` to the directory containing equivalent records from the byte-identical production candidate. Missing evidence or a different archive hash fails this gate.
+
+### Native utility acceptance
+
+Use ordinary player placement, terminal linking, inventory tools and menus. The fixture supplies a controlled world and reusable qualified plant. Server commands can stock inventory, prepare the site, vary conditions and read results. Build actual paid connections from the plant to the distribution installation.
+
+| Evidence key | Required observation |
+| --- | --- |
+| `plant` | Existing reactor and turbine run under the qualified operator controls, and the authorized nuclear SCADA link displays live read-only status. |
+| `renewable_storage` | Solar and wind feed the hybrid or the installation bus. Capture the battery charging and discharging, the BMS state and the battery energy change at a known load. |
+| `automatic_transfers` | Remove primary supply using its control, observe diesel start and ATS transfer, then restore supply and observe retransfer and diesel standby. Record source and output readings around both changes. |
+| `overhead_feeder` | Player-built overhead spans, modular substation connections and protection carry a measured distribution load. |
+| `distribution` | Install all four board variants, busway straight/corner/junction and a paid AWG feeder. Inspect models, icons, board menus and tap control. Capture two healthy independent ways under load. |
+| `multicore` | Route eight-core and four-core stock using the native preview through floor and wall/ceiling transitions. Check color selection, isolated crossing and two different voltages or currents on separate cores. |
+| `protection_lockout` | Trip one way under controlled overload and retain service on the healthy way. Check manual reset and the Minecraft clock schedule. Padlock the board and test both local and authorized remote close denial. |
+| `energy_isolation` | Compare energy delivered at the load with generation and storage work, allowing for native losses. Verify no backfeed into disconnected supplies or across an open way. |
+| `scada_diagnostics` | Link the cabinet, bar and transformer. Read breaker, conductor and oil status through the shared tools and observe a configured alarm. |
+| `unauthorized_player` | With both clients online, deny ungranted switching and removal of the other player's padlock. |
+| `paid_inventory` | Record spool lengths and block counts before and after layout and removal in Survival. Check one charge per section/route and the prescribed refund; cancel a preview and check for zero debit. |
+| `chunk_reload` | Leave the installation outside both players' simulation range, let it unload, return and verify stable identities, independent conductors and schedules. |
+| `dedicated_restart` | Save and restart. Rejoin both clients and check plant identity, links, received power, topology, locks and accepted transfer behavior. |
+| `vent_effect` | In the disposable hazard world, heat a player-placed battery with the optional lab heat command or normal gameplay. See the brief cloud and confirm the block and vent fault remain in place. |
+| `contact_damage` | In the disposable hazard world, observe nearby living-entity health change during a configured fictional contact flash and no such damage with the setting disabled. |
+| `audible_playback` | Hear equipment or alarm playback in a client with working audio. Record which event and the host audio status. |
+
+For each key, record `{"pass":true,"observation":"...","evidence":["relative-file"]}` in the `checks` object of `acceptance.json`. Include the candidate's `sha256`, two `players` and `"normal_player_placement":true` at the top level. Include at least three F2 screenshots and retain the measurement or restart logs. Stop a failing native check at the observed result and record the blocker. The archive requires a complete passing record for qualification.
