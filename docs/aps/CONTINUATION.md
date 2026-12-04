@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 multiplayer and restart checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** The corrected packaged client rendered the working distribution board and its compact readings, and displayed all five new inventory sprites. The native plant's saved operator identities, branch topology and operating 3.20 kW load returned after dedicated restart. The transformer menu width was increased to fit its actual title.
+- **Source reuse decisions.** The donor cabinet, breaker, duct and regulator integrations remain in place. All wiring and paid debits in the diesel/ATS demonstration use native player tools.
+- **Tests passed.** The final focused distribution and collision suite passed six GameTests and two JUnit cases. With effects disabled, a 23.9 kW load tripped and the nearby player's health remained at 20. Two real packaged clients confirmed an attempted SCADA close did not defeat the other player's lock. The owner's release and deliberate close restored the load. The unprivileged viewer did not receive the reactor row. See `build/aps05-native/`.
+- **Pending functionality.** Confirm the widened transformer menu in the client and inspect the final clean archive. The all-source utility acceptance remains open, specifically the player-wired nuclear, renewable, industrial storage, hybrid and overhead input path feeding the verified distribution branch.
+- **Known failures and limits.** Audible playback remains blocked by the host OpenAL startup failure. Full release qualification remains pending. The expected sole JEI exception is the qualified `nibble_memory_chip` acquisition gap.
+- **Uncommitted work and active processes.** None at this commit. The packaged server saved and shut down and both clients exited. Local world `run/aps05-native-dev` remains available.
+- **Exact next action.** Verify the focused native compatibility cases, reopen the transformer menu in the packaged client and record the final archive and production command.
+
 ## APS-05 player-wired transfer and live hazard checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The standalone verifier group is `70f3efde56c7795b3020ccc5ed116c09e2c2d29c`.

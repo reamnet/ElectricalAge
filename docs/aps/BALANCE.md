@@ -67,10 +67,10 @@ Currents below are per conducting path. Board service is single bus voltage. Use
 
 | Equipment | Donor comparison | Native service | Branch settings | Incomer settings and coordination |
 | --- | --- | --- | --- | --- |
-| Industrial Breaker Box | 50 V model, eight 2–20 A breakers | 48, 120, 230 V; starts at 48 V | Three ways, 2–20 A, default 16 A | 16–40 A, default 16 A. Way magnetic 0 s, incomer 0.1 s. |
-| Industrial Sub-Main Board | 50, 200, 800 V; 200 V donor used three ways up to 80 A and incomer up to 240 A | 120, 230, 240, 400 V; starts at 230 V | Three ways, 10–40 A, default 16 A | 32–80 A, default 32 A. Magnetic 0.1/0.2 s. |
-| Industrial Sub-Main Cabinet | Cabinet shared the wall board's settings | 230, 240, 400 V; starts at 400 V | Three ways, 16–63 A, default 16 A | 50–125 A, default 50 A. Magnetic 0.1/0.2 s. |
-| Industrial Main Distribution Board | 200 V donor four 80 A ways and 320 A incomer; 800 V donor used 50 A ways and 200 A incomer | 230, 240, 400 V; starts at 400 V | Four ways, 25–100 A, default 25 A | 80–180 A, default 80 A. Magnetic 0.3/0.4 s. |
+| Industrial Breaker Box | 50 V model, eight 2–20 A breakers | 48, 120, 230 V (default 48 V) | Three ways, 2–20 A, default 16 A | 16–40 A, default 16 A. Way magnetic 0 s, incomer 0.1 s. |
+| Industrial Sub-Main Board | 50, 200, 800 V. The 200 V donor used three ways up to 80 A and incomer up to 240 A | 120, 230, 240, 400 V (default 230 V) | Three ways, 10–40 A, default 16 A | 32–80 A, default 32 A. Magnetic 0.1/0.2 s. |
+| Industrial Sub-Main Cabinet | Cabinet shared the wall board's settings | 230, 240, 400 V (default 400 V) | Three ways, 16–63 A, default 16 A | 50–125 A, default 50 A. Magnetic 0.1/0.2 s. |
+| Industrial Main Distribution Board | 200 V donor four 80 A ways and 320 A incomer. The 800 V donor used 50 A ways and 200 A incomer | 230, 240, 400 V (default 400 V) | Four ways, 25–100 A, default 25 A | 80–180 A, default 80 A. Magnetic 0.3/0.4 s. |
 | Enclosed Copper Busway | Donor 800 V enclosure and arm fittings | 800 V maximum, 125 A continuous | Native 60 mm² copper substrate. Conductor retains native temperature-dependent resistance. | 105 °C enclosure limit, upstream protection still required. |
 | Voxel conduits | Eight power circuits or four higher-current feeders | Existing 8C 18/20 AWG and native four-core feeder stock | 8C 18 AWG 7 A and 8C 20 AWG 5 A, both 300 V. Copper 8/3, 6/3 and 4/3 are rated 40, 60 and 80 A at 600 V. | Color-coded circuits retain native resistance, thermal physics, stock and routing. |
 | Modular transformer adjustment | Donor automatic ±8 steps of 1.25%, 1.5% band, 5 s delay | Existing native nameplate voltage and winding ratings | Native ±4 steps. Automatic mode is off by default and requires live output. | Existing winding overcurrent, overvoltage and oil protection keep priority. |

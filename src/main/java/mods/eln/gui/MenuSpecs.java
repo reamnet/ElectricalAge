@@ -154,7 +154,7 @@ public final class MenuSpecs {
         put(mods.eln.utility.GridSourceTransformerDescriptor.class,d->MenuSpec.of().publishing(1).panel(240,166,8,84));
         put(mods.eln.utility.SubstationDescriptor.class,d->MenuSpec.of().publishing(1).panel(240,266,8,184));
         put(mods.eln.utility.modular.ModularTransformerDescriptor.class,
-            d->MenuSpec.SCREEN_ONLY.publishing(1).panel(248,186,0,0));
+            d->MenuSpec.SCREEN_ONLY.publishing(1).panel(272,186,0,0));
         put(mods.eln.utility.modular.ModularRecloserDescriptor.class,
             d->MenuSpec.SCREEN_ONLY.publishing(1).panel(248,179,0,0));
         put(mods.eln.utility.insulator.LineInsulatorDescriptor.class,d->MenuSpec.of().publishing(1).panel(244,208,8,126));

@@ -101,8 +101,8 @@ class IndustrialBoardDescriptor(name: String, val profile: IndustrialBoardProfil
     override fun hasItemDraw() = true
     override fun drawItem(entity: Boolean) = draw(Direction.ZP, IntArray(profile.ways), 0)
     override fun addInformation(stack: ItemStack?, player: Player?, lines: MutableList<String>, advanced: Boolean) {
-        lines.add(tr("%1$ switched ways; %2$ V service", profile.ways, profile.voltages.joinToString("/")))
-        lines.add(tr("Up to %1$ A per way; %2$ A incomer", profile.branchRatings.last().toInt(), profile.mainRatings.last().toInt()))
+        lines.add(tr("%1$ switched ways. %2$ V service", profile.ways, profile.voltages.joinToString("/")))
+        lines.add(tr("Up to %1$ A per way and %2$ A at the incomer", profile.branchRatings.last().toInt(), profile.mainRatings.last().toInt()))
     }
 
     companion object {

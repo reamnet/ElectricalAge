@@ -101,7 +101,7 @@ def verify(archive, baseline, donor):
             assert f"{model}/{model}.obj" in candidate.read("assets/eln/model/index.txt").decode().splitlines()
         for path in ("META-INF/LICENSE.md", "META-INF/licenses/LGPL-3.0.txt", "META-INF/licenses/GPL-3.0.txt"):
             assert candidate.read(path), path
-    print(f"Registry {len(current)} identities; all {len(aps04)} APS-04 and {len(qualified)} Nuclear Controls V4 records preserved.")
+    print(f"Registry {len(current)} identities. All {len(aps04)} APS-04 and {len(qualified)} Nuclear Controls V4 records preserved.")
     print(f"Checked {len(added)} APS item/recipe pairs, {len(retained)} retained resources, 22 retirements and five donor notices.")
     print(f"Source {head}\nNuclear Controls V4 {NUCLEAR}\nDonor {DONOR}")
     print(f"Archive {archive}\nArchive entries {len(paths)}\nSHA-256 {digest(archive)}")

@@ -425,19 +425,20 @@ class ModularTransformerRender(entity: TransparentNodeEntity, descriptor: Transp
     }
 }
 
-class ModularTransformerScreen(menu: ElnNodeMenu,inv: Inventory,title: Component,render: Any): ElnScreen(menu,inv,title,248,186) {
+class ModularTransformerScreen(menu: ElnNodeMenu,inv: Inventory,title: Component,render: Any):
+    ElnScreen(menu,inv,title,menu.spec.width(),menu.spec.height()) {
     private val view=render as ModularTransformerRender
     override fun init() {
         super.init()
-        button(8,25,113,{tr("Primary %1$ V",view.primary)},{view.clientSendId(80)})
-        button(127,25,113,{tr("Secondary %1$ V",view.secondary)},{view.clientSendId(81)})
-        button(8,50,113,{tr("Windings: %1$",view.phases)},{view.clientSendId(82)})
-        button(127,50,113,{tr("Tap step: %1$",view.tap)},{view.clientSendId(83)})
-        button(8,75,113,{tr("Rating: %1$%",view.rating)},{view.clientSendId(84)})
-        button(127,75,113,{tr("Oil trip: %1$ C",view.limit)},{view.clientSendId(85)})
-        button(8,101,232,{if(view.tripped)tr("Reset protection") else if(view.energized)tr("Disable windings") else tr("Enable windings")},
+        button(8,25,125,{tr("Primary %1$ V",view.primary)},{view.clientSendId(80)})
+        button(139,25,125,{tr("Secondary %1$ V",view.secondary)},{view.clientSendId(81)})
+        button(8,50,125,{tr("Windings: %1$",view.phases)},{view.clientSendId(82)})
+        button(139,50,125,{tr("Tap step: %1$",view.tap)},{view.clientSendId(83)})
+        button(8,75,125,{tr("Rating: %1$%",view.rating)},{view.clientSendId(84)})
+        button(139,75,125,{tr("Oil trip: %1$ C",view.limit)},{view.clientSendId(85)})
+        button(8,101,256,{if(view.tripped)tr("Reset protection") else if(view.energized)tr("Disable windings") else tr("Enable windings")},
             {view.clientSendId(86)})
-        button(8,126,232,{if(view.autoTap) tr("Tap control: Automatic") else tr("Tap control: Manual")}, {view.clientSendId(87)})
+        button(8,126,256,{if(view.autoTap) tr("Tap control: Automatic") else tr("Tap control: Manual")}, {view.clientSendId(87)})
     }
     override fun extractDevice(g: GuiGraphicsExtractor,mx: Int,my: Int,seconds: Float) {
         val ratio=if(view.primary>0)view.secondary.toDouble()/view.primary*(1+view.tap*.0125) else 0.0
