@@ -82,3 +82,5 @@ Use the SCADA Linker, Transmitter or existing Console for the same live equipmen
 ## Permanent-magnet wind generation
 
 Place the mast with sky exposure and clearance around the rotor. Higher, unobstructed sites receive stronger wind. Nearby upwind permanent-magnet turbines reduce the effective wind, so leave room between rotors. Connect a rated 48 V circuit to a base terminal and use the wrench to turn the terminal orientation. Use the SCADA Linker to monitor electrical power, terminal voltage, wind, rotor speed, blade pitch and winding temperature. Feathering limits output during strong wind. An installed worker padlock blocks a remote close.
+
+Use a large official panel and an MPPT charge controller to charge a 48 V managed battery. Connect both PV wires to the panel terminals and both battery wires to the charge terminals. Select voltage and current limits for the connected chemistry. The controller starts at a 5 A current limit. SCADA reports measured PV voltage, input and charging power, conversion loss and controller state.

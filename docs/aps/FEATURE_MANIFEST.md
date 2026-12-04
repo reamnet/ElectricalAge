@@ -66,3 +66,4 @@ The 14 standard registrations preserve all 1,006 earlier entries. The donor's ca
 | Feature | Donor and native scope | Status |
 | --- | --- | --- |
 | Permanent-Magnet Wind Turbine | Donor transparent lookup `3140`. Uses the native wind mast, rotation, obstruction and AWG terminal with donor permanent-magnet, pitch and wake behavior. The original wind turbine retains its lookup. | Implemented. Focused native and rotor tests passed. Client inspection pending. |
+| Solar and MPPT | Donor monocrystalline sub-ID 8 and `MpptLogic`. Official `PvCurve`, fixed and rotating panels, and two MPPT tiers already cover tracked nonlinear PV and protect the charge ceiling. | Preserved native equipment and tracker, enabled read-only APS telemetry, and verified APS-03 48 V LiFePO4 charging. |

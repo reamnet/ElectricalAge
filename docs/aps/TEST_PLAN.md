@@ -60,3 +60,7 @@ The integrated gate covers build, unit suites, focused and full dedicated and pa
 - `runClientData` produced the native recipe, inventory models, language and blockstate.
 - `:test --tests '*ApsWindTest'` passed the donor rotor coefficient and pitch assertions. `runGameTestServer '-PelnGameTests=aps04_wind*,forkpatch_utility_wind*'` passed both required cases. The PMG delivered about 240 W to the loaded fixture through one paid AWG metre. The open-load case feathered at 90° and consumed less than one microwatt. SCADA read the loaded native device and the remote contact isolated its output. The native reconnection and persistence checks passed. Evidence is in `/tmp/eln-aps04-wind-test.log`.
 - Native client rendering, real-weather output and integrated backup transitions are pending.
+
+## APS-04 official solar compatibility
+
+`runGameTestServer '-PelnGameTests=aps04_mppt*,mppt*,solar_panel*'` passed eight required native cases. The new managed 48 V LiFePO4 case measured 250.3 W PV input, 242.8 W controller output and 241.8 W entering the battery. It verified increased stored energy, the native 5 A charge limit, efficiency, SCADA discovery and persistence. The existing cases covered both trackers, high battery voltage, current limiting and the input watchdog. Evidence is in `/tmp/eln-aps04-solar-test.log`.

@@ -8,6 +8,8 @@ import mods.eln.misc.LRDU;
 import mods.eln.misc.Utils;
 import mods.eln.network.ClientValues;
 import mods.eln.node.NodeBase;
+import mods.eln.node.DeviceTelemetry;
+import mods.eln.node.TelemetryDevice;
 import mods.eln.node.six.SixNode;
 import mods.eln.node.six.SixNodeDescriptor;
 import mods.eln.node.six.SixNodeElement;
@@ -40,7 +42,7 @@ import java.util.Map;
  * <p>
  * Wired backwards it does nothing: the converter only passes power forward, from a positive input.
  */
-public class MpptElement extends SixNodeElement {
+public class MpptElement extends SixNodeElement implements TelemetryDevice {
     final MpptDescriptor descriptor;
     final NbtElectricalLoad pvPos = new NbtElectricalLoad("pvPos"), pvNeg = new NbtElectricalLoad("pvNeg");
     final NbtElectricalLoad batPos = new NbtElectricalLoad("batPos"), batNeg = new NbtElectricalLoad("batNeg");
@@ -181,6 +183,15 @@ public class MpptElement extends SixNodeElement {
     /** Output over input power (the tier's). */
     public double efficiency() {
         return descriptor.efficiency;
+    }
+
+    @Override
+    public DeviceTelemetry telemetry() {
+        return new DeviceTelemetry(label.isEmpty() ? descriptor.name : label, Map.of(
+            "voltage_v", conv.getOutputU(), "current_a", conv.getOutputI(), "power_w", conv.getOutputP(),
+            "pv_v", conv.getInputU(), "pv_w", conv.getInputP(),
+            "loss_w", Math.max(0, conv.getInputP() - conv.getOutputP())),
+            state.name().toLowerCase(java.util.Locale.ROOT), isBurnt() || state == State.BATTERY_HIGH);
     }
 
     /** The state as players read it (Jade, screen). */

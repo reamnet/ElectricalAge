@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-04 checkpoint 2
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The wind checkpoint is `95cf1a4da`.
+- **Completed functionality.** Added shared read-only MPPT telemetry and verified the existing official PV and MPPT against the APS-03 managed LiFePO4 battery.
+- **Source reuse decisions.** The pinned official curve, tracker and charge limits already cover the donor's monocrystalline and MPPT behavior. The managed-battery case uses the existing native solver fixture.
+- **Tests passed.** Eight focused native GameTests passed. The new test charged the battery at the 5 A default and measured 250.3 W input, 242.8 W controller output and 241.8 W into the battery. Evidence is in `/tmp/eln-aps04-solar-test.log`.
+- **Pending functionality.** Diesel, inverters, combiners and integrated client demonstration.
+- **Known failures and limits.** Live vent effects, contact damage, audio and the APS-04 client visuals still need verification.
+- **Uncommitted work and active processes.** None. The solar GameTest JVM exited.
+- **Exact next action.** Adapt the donor diesel start, regulator, idle and charging logic onto the native standby alternator, tank, ATS link and device menus. Donor transparent lookups 4608–4610 are occupied by the wire machines and need new free lookups.
+
 ## APS-04 checkpoint 1
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-03 ended at `631c4e333322`.

@@ -9,6 +9,8 @@ import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.process.BuckConverterProcess;
 import mods.eln.sixnode.mppt.MpptElement;
+import mods.eln.sixnode.scada.DeviceRef;
+import mods.eln.transparentnode.battery.AdvancedBatteryElement;
 import mods.eln.transparentnode.solarpanel.SolarPanelElement;
 
 import java.util.ArrayList;
@@ -32,12 +34,40 @@ public final class MpptCases {
         cases.add(new Row("mppt_plain_charge_limit", "MPPT Charge Controller", 0, 60, 0));
         cases.add(new Row("mppt_default_on_96v", "MPPT Charge Controller", 96, 0, 0));
         cases.add(new Row("mppt_default_charge_current", "Advanced MPPT Charge Controller", 48, 57.6, -1));
+        cases.add(new Row("aps04_mppt_managed_battery", "Advanced MPPT Charge Controller", 48, 57.6, -1) {
+            AdvancedBatteryElement managed;
+            double initialEnergy;
+
+            @Override void connectBattery(TestContext ctx) {
+                managed = (AdvancedBatteryElement) ctx.placeTransparent(Ids.transparent("LiFePO4 Battery"), ctx.at(9, 1, 1));
+                managed.getBank().transfer(managed.getBank().getCapacity() * 0.3);
+                initialEnergy = managed.getBank().getEnergy();
+                parts.add(new Resistor(TestContext.field(mppt, "batPos"), managed.getPlus()).setR(0.02));
+                parts.add(new Resistor(TestContext.field(mppt, "batNeg"), managed.getMinus()).setR(0.02));
+            }
+
+            @Override public int width() { return 12; }
+
+            @Override public void measure(TestContext ctx) {
+                var telemetry = mppt.telemetry();
+                double charging = -managed.getTerminalWatts();
+                double output = telemetry.getReadings().get("power_w");
+                double input = telemetry.getReadings().get("pv_w");
+                var ref = DeviceRef.Companion.of(mppt);
+                ctx.check("the live MPPT powers an APS-03 bank within the converter and battery limits",
+                    managed.getBank().getEnergy() > initialEnergy && charging > 25 && charging <= output + 1 &&
+                        Math.abs(output - mppt.efficiency() * input) <= .01 * output &&
+                        ref != null && ref.element(ctx.level()) == mppt,
+                    telemetry + " bank input " + charging + " W");
+                super.measure(ctx);
+            }
+        });
         cases.add(new BurnCase(true));
         cases.add(new BurnCase(false));
     }
 
     /** batteryV > 0: a battery, else a 40 ohm resistor; chargeV: the charge voltage set. minShare: of the panel's peak. */
-    static final class Row implements TestCase {
+    static class Row implements TestCase {
         final String id, device;
         final double batteryV, chargeV, minShare;
         SolarPanelElement panel;
@@ -74,13 +104,8 @@ public final class MpptCases {
             parts.add(new Resistor(TestContext.field(panel, "positiveLoad"), TestContext.field(mppt, "pvPos")).setR(0.05));
             parts.add(new Resistor(TestContext.field(panel, "negativeLoad"), TestContext.field(mppt, "pvNeg")).setR(0.05));
             parts.add(new Resistor(TestContext.field(mppt, "batNeg"), null).setR(1e-3));
-            if (batteryV > 0) {
-                ElectricalLoad bat = new ElectricalLoad();
-                bat.setRs(1e-3);
-                loads.add(bat);
-                parts.add(new VoltageSource("test battery", bat, null).setU(batteryV));
-                parts.add(new Resistor(TestContext.field(mppt, "batPos"), bat).setR(0.02));
-            } else {
+            if (batteryV > 0) connectBattery(ctx);
+            else {
                 parts.add(new Resistor(TestContext.field(mppt, "batPos"), TestContext.field(mppt, "batNeg")).setR(40));
             }
             // the charge voltage, as the screen sends it (0: left at its default, a 48 V bank's)
@@ -95,6 +120,14 @@ public final class MpptCases {
             }));
             for (ElectricalLoad l : loads) Eln.simulator.addElectricalLoad(l);
             for (Component c : parts) Eln.simulator.addElectricalComponent(c);
+        }
+
+        void connectBattery(TestContext ctx) {
+            ElectricalLoad bat = new ElectricalLoad();
+            bat.setRs(1e-3);
+            loads.add(bat);
+            parts.add(new VoltageSource("test battery", bat, null).setU(batteryV));
+            parts.add(new Resistor(TestContext.field(mppt, "batPos"), bat).setR(0.02));
         }
 
         public void measure(TestContext ctx) {
