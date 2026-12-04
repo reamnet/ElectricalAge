@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:large_copper_busbar",
+    "C": "eln:industrial_sub_main_cabinet",
+    "I": "eln:iron_plate",
+    "R": "eln:overcurrent_protection_relay",
+    "S": "eln:high_voltage_cable"
+  },
+  "pattern": [
+    "ICI",
+    "SBS",
+    "IRI"
+  ],
+  "result": {
+    "id": "eln:industrial_main_distribution_board"
+  }
+}

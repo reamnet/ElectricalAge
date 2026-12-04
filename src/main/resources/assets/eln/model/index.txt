@@ -448,3 +448,8 @@ solarinverter/solarinverter.obj
 solarinverteroffgrid/solarinverteroffgrid.obj
 stringcombiner/stringcombiner.obj
 recombiner/recombiner.obj
+breakerbox50/breakerbox50.obj
+smdb/smdb.obj
+smdbtall/smdbtall.obj
+mdb/mdb.obj
+busway800/busway800.obj

@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T22:49:02.186594759	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-04T01:14:17.20522805	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -351,6 +351,7 @@ c4a9f04df72cbbe97899dedcbb2c2bccf090d703 data/eln/advancement/recipes/misc/elect
 7679f2d424bfe1d6d01d31ff3446e095965f7a2b data/eln/advancement/recipes/misc/electrical_timer.json
 38383b7a61375d6dc63982937c944d537c1cb537 data/eln/advancement/recipes/misc/electrical_weather_sensor.json
 f30a3257fe4ce49b96d213c409c08da5b7e57a6b data/eln/advancement/recipes/misc/elevator_disk.json
+19b583c64b7a41d7249799a68ea555e91c95e79c data/eln/advancement/recipes/misc/enclosed_copper_busway.json
 c95c5929d0b1534b30262ea3827c5f15d75bb044 data/eln/advancement/recipes/misc/energy_meter.json
 e09f2b8bf38f6e72748fec44315b25bcf864bccc data/eln/advancement/recipes/misc/experimental_transporter.json
 52748fd272895fedc48c5836c905d52c517c5e79 data/eln/advancement/recipes/misc/extra_large_standby_gasoline_generator.json
@@ -430,11 +431,15 @@ d198aa5f080fdcdca5072523cf2e55fe56c2d598 data/eln/advancement/recipes/misc/hot_b
 3ad8a26e80a9e2efb1423f71476772dce3c567da data/eln/advancement/recipes/misc/hybrid_solar_inverter.json
 66103a82763e2f5be503d9a4251d7ff65b7a29d8 data/eln/advancement/recipes/misc/improved_flashlight.json
 75e7584cb0dba41ae6e4830d3174afbab8686b70 data/eln/advancement/recipes/misc/indirect_cove_led_strip.json
+1f1f8ec1a625a305b5e754f6be97842b121bbd38 data/eln/advancement/recipes/misc/industrial_breaker_box.json
 7618923dd55bf93d1c10ce1e82140bf3d257e358 data/eln/advancement/recipes/misc/industrial_cage_wall_sconce.json
 26baca3846cf3c09885134d3b1f92feb7bf65a5a data/eln/advancement/recipes/misc/industrial_data_logger.json
 e56522c0a4cf8f74cc1f81dd8fc4fc347816cd4d data/eln/advancement/recipes/misc/industrial_five_block_ceiling_fan.json
 77e395395b58a84f9920da5aabf72a3d9ee73b06 data/eln/advancement/recipes/misc/industrial_five_block_fan.json
+23ce6656a2aff5f5fa815ba1fc836655206d3df8 data/eln/advancement/recipes/misc/industrial_main_distribution_board.json
 9b8601e87485588a1d3f04b45278c4988b733e06 data/eln/advancement/recipes/misc/industrial_resin_collector.json
+6a6938ed883a2339d5d891551ca48b15d618552a data/eln/advancement/recipes/misc/industrial_sub_main_board.json
+c1276b1ceae6ed9fec0b7b8d4e9e999c903e1dc6 data/eln/advancement/recipes/misc/industrial_sub_main_cabinet.json
 40dc0062de491cfe55e13089ac9491ade847ad1b data/eln/advancement/recipes/misc/industrial_wall_pack_light.json
 84588c0c40876fd86d89050792e6bf2036a73371 data/eln/advancement/recipes/misc/inert_canister.json
 23e7e1a3c03fa30b6de61225a6f5a79bb8c48b5e data/eln/advancement/recipes/misc/iron_cable.json
@@ -1198,6 +1203,7 @@ e4c4dcba3d8ecd290568206dd3348bb4f4bb4cbb data/eln/recipe/electrical_fuse_holder.
 3f68557f1332b42206ff633ce893d7517b0f80be data/eln/recipe/electrical_timer.json
 9ab60bed5336cddef50785cb434218fb6e524fda data/eln/recipe/electrical_weather_sensor.json
 af236e84c4ae8c525bae5b254e30ef5a62ada2b3 data/eln/recipe/elevator_disk.json
+55e96252e656fc0a84da6a6ec79219377b5b208a data/eln/recipe/enclosed_copper_busway.json
 fcad7ac7974a4a1f34a82d16fc8438ba71b5b019 data/eln/recipe/energy_meter.json
 c2715733a822da5ec8a2af7742a673d2fdd1699e data/eln/recipe/experimental_transporter.json
 518836055b462dd52d20c8642d58d209ea05902d data/eln/recipe/extra_large_standby_gasoline_generator.json
@@ -1277,11 +1283,15 @@ c9e720bde77a92a5daadae3b0abb00e14a5016c4 data/eln/recipe/hook_stick.json
 7f807cc1d3a90ca97be78e3e3d2f7e516a901498 data/eln/recipe/hybrid_solar_inverter.json
 820d044aff444868e33966e505a7ee17af71055b data/eln/recipe/improved_flashlight.json
 74cd17e5f81e635641959cddf61660d4e5ae6d3c data/eln/recipe/indirect_cove_led_strip.json
+775bdf9cdf32e9c2ea9408fff8e1816c4054ddf0 data/eln/recipe/industrial_breaker_box.json
 26f40030f1a38571ab68cc503ea2b0eee558fc0a data/eln/recipe/industrial_cage_wall_sconce.json
 4a6c0ad115aeb7f8a62cb0fab925aac8786d0226 data/eln/recipe/industrial_data_logger.json
 4c2cbf580f2b354c29a2e2e3bf7336f7448ad0f1 data/eln/recipe/industrial_five_block_ceiling_fan.json
 68a1353cbf0c3f8496e6c47c2a0e533f47df4eca data/eln/recipe/industrial_five_block_fan.json
+b067e0868a64b564873a527b19abb41bd9c72bcf data/eln/recipe/industrial_main_distribution_board.json
 7477e2b0fcc3a058e82c51f76fcf597019a42361 data/eln/recipe/industrial_resin_collector.json
+09476e2be729a6ae9f0f69c172a17dded559003a data/eln/recipe/industrial_sub_main_board.json
+c209d2c815ec3c05be87acb44e77eb60a97e25c0 data/eln/recipe/industrial_sub_main_cabinet.json
 203c0207cebfd39025e7abb518675baeec996377 data/eln/recipe/industrial_wall_pack_light.json
 33b69d46a4d2bb405d888336f1df7f571da5f4f4 data/eln/recipe/inert_canister.json
 441236a83e9903671ee085ecd8705c19a822f2ac data/eln/recipe/iron_cable.json

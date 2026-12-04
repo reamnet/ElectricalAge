@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 distribution implementation checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
+- **Completed functionality.** Four board profiles and the enclosed busway, native AWG and modular busbar connections, per-way switching, scheduling, lockout, alarms and telemetry. Modular transformers gained optional automatic tapping, shared switching and load-dependent sound. Existing native eight-core and four-core stock provides conduit routing.
+- **Source reuse decisions.** Direct donor thermal-magnetic algorithm and regression, shared board and tap flows, and five donor models. Indexed conduit masks use native colored-core routing and the destination connection lifecycle.
+- **Tests passed.** Two focused JUnit tests, datagen and 18 focused GameTests. Board isolation, refusal to reset a remote fault, scheduler and NBT passed. The enclosed board/busway installation supplied 9.998 A to a paid AWG feeder, dropped to zero after switching and retained native topology. Automatic tap reached +1 and 221.22 V. See `/tmp/eln-aps05-focused.log`.
+- **Pending functionality.** Client graphical inspection, integrated player placement and multiplayer utility acceptance, native restart and outstanding hazard/audio observations. Standalone qualifier changes and detailed release test plan are uncommitted.
+- **Known failures.** None in the focused run. Early development runs exposed a fixture teardown bug and missing test structure dimensions, both corrected before the passing run.
+- **Uncommitted work and active processes.** Standalone qualifier and test plan. No active Gradle or game process. Disposable world `run/aps05-native-dev` is copied from the qualified native Nuclear Controls V4 world.
+- **Exact next action.** Start the APS-05 dedicated server in that disposable world, place all four boards and the busway with the actual client, inspect menus and native paid connections, then complete the standalone qualification profile.
+
 ## APS-04 complete
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The generation and conversion code checkpoints are `95cf1a4da`, `851a26c00`, `052cdd242` and `043368ac9`. The completion checkpoint includes the native field-probe correction.

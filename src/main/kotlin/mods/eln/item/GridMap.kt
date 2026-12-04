@@ -17,6 +17,7 @@ import mods.eln.transparentnode.standby.StandbyGeneratorElement
 import mods.eln.transparentnode.renewable.SolarElement
 import mods.eln.transparentnode.renewable.StringCombinerElement
 import mods.eln.utility.DistributionPoleElement
+import mods.eln.utility.distribution.IndustrialBoardElement
 import mods.eln.utility.TransmissionElement
 import mods.eln.utility.modular.ModularRecloserElement
 import net.minecraft.server.level.ServerLevel
@@ -52,7 +53,7 @@ object GridMap {
     private const val MAX_POINTS = 256
     private const val MAX_LINKS = 512
 
-    enum class Kind { TOWER, POLE, SUBSTATION, RECLOSER, CUTOUT, OTHER, INDICATOR, STORAGE, GENERATION }
+    enum class Kind { TOWER, POLE, SUBSTATION, RECLOSER, CUTOUT, OTHER, INDICATOR, STORAGE, GENERATION, DISTRIBUTION }
     data class Point(val x: Int, val z: Int, val kind: Kind, val alarm: Boolean, val name: String)
     data class Span(val a: Int, val b: Int)
     data class Survey(val px: Int, val pz: Int, val points: List<Point>, val links: List<Span>)
@@ -66,7 +67,8 @@ object GridMap {
             else -> Kind.POLE
         }
         is TransmissionElement -> Kind.TOWER
-        is mods.eln.utility.SubstationElement -> Kind.SUBSTATION
+        is mods.eln.utility.SubstationElement, is mods.eln.utility.modular.ModularTransformerElement -> Kind.SUBSTATION
+        is mods.eln.utility.modular.BusbarElement -> Kind.DISTRIBUTION
         is mods.eln.gridnode.electricalpole.ElectricalPoleElement -> Kind.POLE
         else -> Kind.OTHER
     }
@@ -83,7 +85,7 @@ object GridMap {
             val devices: List<TelemetryDevice> = when (node) {
                 is TransparentNode -> when (val element = node.element) {
                     is AdvancedBatteryElement, is WindTurbineElement, is StandbyGeneratorElement, is SolarElement,
-                    is StringCombinerElement -> listOf(element as TelemetryDevice)
+                    is IndustrialBoardElement, is StringCombinerElement -> listOf(element as TelemetryDevice)
                     else -> emptyList()
                 }
                 is SixNode -> node.sideElementList.filterIsInstance<BatteryInstrumentElement>()
@@ -92,7 +94,11 @@ object GridMap {
             devices.asSequence().map { device -> node.coordonate.pos() to device }
         }.sortedWith(compareBy({ it.first.distSqr(origin) }, { it.first.asLong() })).take(48).map { (pos, device) ->
             val telemetry = device.telemetry()
-            val kind = if (device is AdvancedBatteryElement || device is BatteryInstrumentElement) Kind.STORAGE else Kind.GENERATION
+            val kind = when (device) {
+                is AdvancedBatteryElement, is BatteryInstrumentElement -> Kind.STORAGE
+                is IndustrialBoardElement -> Kind.DISTRIBUTION
+                else -> Kind.GENERATION
+            }
             Point(pos.x, pos.z, kind, telemetry.alarm, telemetry.name)
         }.toList()
         val elements = nodes.mapNotNull { (it as? TransparentNode)?.element as? GridElement }

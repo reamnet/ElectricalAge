@@ -28,6 +28,7 @@ final class ClientScreens {
         ElnScreens.register(mods.eln.transparentnode.laundry.MatterMachineDescriptor.class,mods.eln.transparentnode.laundry.MatterMachineScreen::new);
         ElnScreens.register(mods.eln.transparentnode.fan.FanDescriptor.class,mods.eln.transparentnode.fan.FanScreen::new);
         ElnScreens.register(mods.eln.transparentnode.festive.StringLightsDescriptor.class,mods.eln.transparentnode.festive.StringLightsScreen::new);
+        ElnScreens.register(mods.eln.utility.distribution.IndustrialBoardDescriptor.class,mods.eln.utility.distribution.IndustrialBoardScreen::new);
         ElnScreens.register(mods.eln.transparentnode.switchgear.SwitchgearDescriptor.class,mods.eln.transparentnode.switchgear.SwitchgearScreen::new);
         ElnScreens.register(mods.eln.transparentnode.utilitylight.StepDownUnitDescriptor.class,mods.eln.transparentnode.utilitylight.StepDownScreen::new);
         ElnScreens.register(mods.eln.utility.DistributionPoleDescriptor.class,mods.eln.utility.DistributionPoleScreen::new);

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:electrical_breaker",
+    "C": "eln:machine_block",
+    "P": "eln:iron_plate",
+    "R": "eln:overcurrent_protection_relay"
+  },
+  "pattern": [
+    "PBP",
+    "BCB",
+    "PRP"
+  ],
+  "result": {
+    "id": "eln:industrial_breaker_box"
+  }
+}

@@ -37,14 +37,22 @@ object ScadaLink {
         else -> null
     }
 
-    fun telemetry(owner: ScadaElement, address: Long, circuit: Int): DeviceTelemetry? =
-        (device(owner, address, circuit) as? TelemetryDevice)?.telemetry()
+    fun telemetry(owner: ScadaElement, address: Long, circuit: Int): DeviceTelemetry? = when (val target = device(owner, address, circuit)) {
+        is mods.eln.utility.distribution.IndustrialBoardElement -> target.circuitTelemetry(circuit)
+        is TelemetryDevice -> target.telemetry()
+        else -> null
+    }
 
     fun read(owner:ScadaElement,address:Long,circuit:Int):String {
         val e=device(owner,address,circuit) ?: return tr("Target unavailable or chunk unloaded")
         if(e is BreakerPanelElement) {
             val b=e.branches.getOrNull(circuit) ?: return tr("Circuit unavailable")
             return tr("Circuit %1$: %2$ V / %3$ A\nBreaker: %4$ A; %5$",circuit+1,b.load.u.toInt(),String.format(java.util.Locale.ROOT,"%.2f",b.contact.current),b.rating.toInt(),if(b.breaker.tripped)tr("Tripped") else if(b.breaker.enabled)tr("Enabled") else tr("Disabled"))
+        }
+        if (e is mods.eln.utility.distribution.IndustrialBoardElement) {
+            val snapshot = e.circuitTelemetry(circuit) ?: return tr("Circuit unavailable")
+            return tr("%1$: %2$ V / %3$ A; %4$ A, %5$", snapshot.name, e.volts(circuit).toInt(),
+                String.format(java.util.Locale.ROOT, "%.2f", e.amps(circuit)), e.rating(circuit).toInt(), snapshot.state)
         }
         val (name, readings) = when (e) {
             is TransparentNodeElement -> e.label.ifEmpty { e.descriptor.name } to e.waila
@@ -65,6 +73,7 @@ object ScadaLink {
         val accepted=when(e) {
             is mods.eln.sixnode.electricalbreaker.ElectricalBreakerElement -> e.setRemoteClosed(closed)
             is DistributionPoleElement -> if (e.kind.cutout) e.setRemoteFuseClosed(circuit, closed) else e.setRemoteClosed(closed)
+            is mods.eln.utility.distribution.IndustrialBoardElement -> e.switch(circuit, closed)
             is RemoteSwitch -> e.setRemoteClosed(closed)
             is BreakerPanelElement->e.remoteCircuit(circuit,closed)
             is HouseServiceElement->e.setRemoteDisconnect(!closed)

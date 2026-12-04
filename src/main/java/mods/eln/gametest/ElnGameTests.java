@@ -108,6 +108,10 @@ public final class ElnGameTests {
         l.add(new mods.eln.gametest.cases.ApsWindCase());
         l.addAll(mods.eln.gametest.cases.ApsDieselCases.cases());
         l.addAll(mods.eln.gametest.cases.ApsConversionCases.cases());
+        l.add(new mods.eln.gametest.cases.ApsDistributionCases());
+        l.add(new mods.eln.gametest.cases.ApsBuswayCase());
+        l.add(new mods.eln.gametest.cases.ApsTransformerTapCase());
+        l.add(new mods.eln.gametest.cases.ApsHazardProfileCase());
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft"))
             mods.eln.integration.cc.ComputerCraftCases.addTo(l);
         l.addAll(mods.eln.gametest.cases.ForkPatchWireMachineCases.cases());

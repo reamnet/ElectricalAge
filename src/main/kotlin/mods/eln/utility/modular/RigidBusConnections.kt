@@ -9,6 +9,8 @@ import mods.eln.node.NodeBase
 import mods.eln.node.NodeConnection
 import mods.eln.node.NodeManager
 import mods.eln.node.transparent.TransparentNode
+import mods.eln.node.voxel.VoxelNode
+import mods.eln.utility.distribution.IndustrialBoardElement
 import mods.eln.sim.ElectricalConnection
 import mods.eln.utility.insulator.LineInsulatorElement
 import net.minecraft.core.BlockPos
@@ -31,9 +33,16 @@ object RigidBusConnections {
                 left.industrial && BusbarColor.legacyPhase(right.color) == null && left.getElectricalLoad(sideA, edgeA) != null
             right is mods.eln.transparentnode.battery.AdvancedBatteryElement && left is BusbarElement ->
                 right.industrial && BusbarColor.legacyPhase(left.color) == null && right.getElectricalLoad(sideB, edgeB) != null
+            left is BusbarElement && left.bar.enclosed -> acceptsFeeder(left, right, b, sideB)
+            right is BusbarElement && right.bar.enclosed -> acceptsFeeder(right, left, a, sideA)
             else -> false
         }
     }
+
+    private fun acceptsFeeder(bar: BusbarElement, peer: mods.eln.node.transparent.TransparentNodeElement?,
+                              node: NodeBase, side: Direction): Boolean =
+        BusbarColor.legacyPhase(bar.color) == null &&
+            (node is VoxelNode || peer is IndustrialBoardElement && peer.rigidPort(side) != null)
 
     private fun barsMate(a: BusbarElement, b: BusbarElement): Boolean {
         if (a.color != b.color) return false
@@ -112,6 +121,7 @@ object RigidBusConnections {
         is GridElement -> available(this)
         is mods.eln.transparentnode.battery.AdvancedBatteryElement -> industrial && !node.isDestructing &&
             (node.isAdded || node.isConnecting)
+        is IndustrialBoardElement -> !node.isDestructing && (node.isAdded || node.isConnecting)
         else -> false
     }
 
@@ -129,6 +139,8 @@ object RigidBusConnections {
         val port = equipment.gridLoads(terminal).singleOrNull() ?: return
         val candidates = contacts.mapNotNull { contact ->
             val bar = barAt(equipment, contact.cell) ?: return@mapNotNull null
+            if (equipment is ModularTransformerElement && equipment.bankVoltage(terminal) > bar.bar.maximumVoltage)
+                return@mapNotNull null
             val legacy = BusbarColor.legacyPhase(bar.color)
             if (legacy != null && (legacy != contact.phase || !legacyTransformerContact(bar, equipment, terminal)))
                 return@mapNotNull null

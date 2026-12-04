@@ -10,21 +10,30 @@ import mods.eln.gridnode.GridDescriptor
 import mods.eln.gridnode.GridRender
 import mods.eln.gui.ElnNodeMenu
 import mods.eln.i18n.I18N.tr
+import mods.eln.item.Lockable
+import mods.eln.item.Lockout
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
 import mods.eln.node.NodePeriodicPublishProcess
+import mods.eln.node.DeviceControl
+import mods.eln.node.DeviceTelemetry
+import mods.eln.node.RemoteSwitch
+import mods.eln.node.TelemetryDevice
 import mods.eln.node.transparent.*
 import mods.eln.registry.ElnDeviceRegistry
 import mods.eln.sim.IProcess
 import mods.eln.sim.mna.component.Resistor
 import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
+import mods.eln.sound.LoopedSound
+import mods.eln.sound.SoundCommand
 import mods.eln.utility.ServiceTap
 import mods.eln.utility.SubstationProtection
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -146,7 +155,7 @@ class ModularTransformerDescriptor(val kind: ModularTransformerKind) :
 }
 
 class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNodeDescriptor) :
-    RigidEquipment(node,descriptor), AimedGridTerminals {
+    RigidEquipment(node,descriptor), AimedGridTerminals, Lockable, TelemetryDevice, RemoteSwitch {
     private val spec=descriptor as ModularTransformerDescriptor
     private val kind=spec.kind
     private val inventory=TransparentNodeElementInventory(0,1,this)
@@ -157,6 +166,8 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
     private val taps=inputs.zip(winding){ a,b->ServiceTap(a,b,kind.defaultOutput.toDouble()/kind.highVolts) }
     private val losses=winding.zip(outputs,::Resistor)
     private val protection=SubstationProtection()
+    private val tapRegulator = TransformerTapRegulator()
+    override val lockout = Lockout()
     private val oil=NbtThermalLoad("yardOil",0.0,65.0/(kind.kva*8),1.0,kind.kva*650.0)
     internal override val terms get()=spec.terminals(phases)
 
@@ -167,6 +178,8 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
     var phases=3
         private set
     var tap=0
+        private set
+    var autoTap = false
         private set
     var ratingPercent=100
         private set
@@ -203,6 +216,17 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
             } else {
                 protection.sample(dt,0.0,0.0)
             }
+            val active = outputs.take(phases)
+            if (autoTap && energized && active.all { abs(it.u) >= secondary * .5 }) {
+                val volts = (active.maxOf { abs(it.u) } + active.minOf { abs(it.u) }) / 2.0
+                val next = tapRegulator.step(dt, volts, secondary.toDouble(), tap)
+                if (next != tap) {
+                    tap = next
+                    applyWindings()
+                    play(SoundCommand("eln:circuit_breaker_close").smallRange().mulVolume(.25))
+                    needPublish()
+                }
+            } else tapRegulator.reset()
         })
         slowProcessList.add(NodePeriodicPublishProcess(node,.65,.2))
         applyWindings()
@@ -211,7 +235,7 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
     private fun voltageRatio()=(0 until phases).maxOf { i -> maxOf(abs(inputs[i].u)/primary,abs(outputs[i].u)/secondary) }
     private fun applyWindings() {
         for(i in taps.indices) {
-            taps[i].enabled=energized && !tripped && i<phases
+            taps[i].enabled=energized && !tripped && !lockout.isLocked && i<phases
             taps[i].ratio=ratio
             // Winding loss is calibrated at the nameplate rating of the active windings.
             losses[i].r=secondary.toDouble()*secondary/(kind.kva*1000.0/phases)*.008
@@ -225,12 +249,14 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
                 node.nodeConnectionList.isNotEmpty())) return false
         val reconnect = primary != p || secondary != s || phases != windings
         primary=p;secondary=s;phases=windings;tap=tapStep;ratingPercent=capacity;oilLimit=temperature
+        tapRegulator.reset()
         applyWindings()
         if (reconnect && node.isAdded) node.reconnect()
         needPublish()
         return true
     }
     fun toggle(): Boolean {
+        if (lockout.isLocked) return false
         if(tripped) {
             if(oilC>oilLimit-15 || !protection.reset(voltageRatio()))return false
             oilTrip=false
@@ -239,6 +265,47 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
         applyWindings()
         needPublish()
         return true
+    }
+
+    internal fun setAutoTap(auto: Boolean) {
+        autoTap = auto
+        tapRegulator.reset()
+        needPublish()
+    }
+
+    override fun setRemoteClosed(closed: Boolean): Boolean {
+        if (closed && (tripped || lockout.isLocked || isBurnt || voltageRatio() > 1.1)) return false
+        energized = closed
+        tapRegulator.reset()
+        applyWindings()
+        needPublish()
+        return true
+    }
+
+    override fun onBlockActivated(player: Player, side: Direction, x: Float, y: Float, z: Float) =
+        Lockout.tryUse(this, coordonate(), player) || super.onBlockActivated(player, side, x, y, z)
+
+    override fun lockoutChanged() {
+        if (lockout.isLocked) setRemoteClosed(false)
+        else needPublish()
+    }
+
+    override fun telemetry(): DeviceTelemetry {
+        val power = (0 until phases).sumOf { outputs[it].u * losses[it].current }
+        val readings = linkedMapOf("primary_v" to inputs.maxOf { abs(it.u) }, "secondary_v" to outputs.maxOf { abs(it.u) },
+            "power_w" to power, "oil_c" to oilC, "tap" to tap.toDouble())
+        for (i in 0 until phases) {
+            readings["phase_${i + 1}_v"] = abs(outputs[i].u)
+            readings["phase_${i + 1}_a"] = abs(losses[i].current)
+        }
+        val state = when {
+            lockout.isLocked -> "locked"
+            tripped || isBurnt -> "tripped"
+            !energized -> "isolated"
+            autoTap -> "automatic"
+            else -> "manual"
+        }
+        return DeviceTelemetry(label.ifBlank { descriptor.name }, readings, state, tripped || isBurnt)
     }
 
     internal fun bankVoltage(terminal: Int) = if (terms.bank(terminal) == 0) primary else secondary
@@ -262,8 +329,7 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
     override fun multiMeterString(side: Direction)=Utils.plotUIP(outputs[0].u,outputs[0].i)
     override fun thermoMeterString(side: Direction)=Utils.plotCelsius("Oil",oilC)
     override fun getWaila()=linkedMapOf(tr("Winding ratio") to formatRatio(ratio),
-        tr("Oil temperature") to Utils.plotCelsius("",oilC),tr("Supply") to
-            if(tripped)tr("Protection tripped") else if(energized)tr("Enabled") else tr("Disabled"))
+        tr("Oil temperature") to Utils.plotCelsius("",oilC), tr("Supply") to telemetry().state)
 
     override fun writeToNBT(tag: CompoundTag) {
         super.writeToNBT(tag)
@@ -271,6 +337,8 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
         tag.putInt("yardPrimary",primary);tag.putInt("yardSecondary",secondary)
         tag.putInt("yardWindings",phases);tag.putInt("yardTap",tap);tag.putInt("yardRating",ratingPercent)
         tag.putInt("yardOilLimit",oilLimit);tag.putBoolean("yardOilTrip",oilTrip);tag.putBoolean("yardEnergized",energized)
+        tag.putBoolean("yardAutoTap", autoTap)
+        lockout.writeToNBT(tag)
     }
     override fun readFromNBT(tag: CompoundTag) {
         super.readFromNBT(tag)
@@ -282,7 +350,10 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
         ratingPercent=tag.getIntOr("yardRating",100).takeIf { it in listOf(50,75,100) } ?: 100
         oilLimit=tag.getIntOr("yardOilLimit",110).takeIf { it in listOf(90,110,130) } ?: 110
         oilTrip=tag.getBooleanOr("yardOilTrip",false)
-        energized=!tripped && tag.getBooleanOr("yardEnergized",true)
+        lockout.readFromNBT(tag)
+        energized=!tripped && !lockout.isLocked && tag.getBooleanOr("yardEnergized",true)
+        autoTap = tag.getBooleanOr("yardAutoTap", false)
+        tapRegulator.reset()
         applyWindings()
     }
     override fun networkSerialize(out: DataOutputStream) {
@@ -290,6 +361,12 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
         out.writeInt(primary);out.writeInt(secondary);out.writeByte(phases);out.writeByte(tap)
         out.writeByte(ratingPercent);out.writeByte(oilLimit)
         out.writeBoolean(energized);out.writeBoolean(tripped);out.writeDouble(oilC);out.writeDouble(outputs[0].u)
+        out.writeBoolean(autoTap); out.writeBoolean(lockout.isLocked)
+        out.writeFloat((abs(telemetry().readings.getValue("power_w")) / (kind.kva * 1000.0)).coerceIn(0.0, 1.0).toFloat())
+    }
+    override fun networkUnserialize(input: DataInputStream, player: ServerPlayer): Byte {
+        if (!DeviceControl.authorizedMenu(player, coordonate().pos(), ElnNodeMenu.TRANSPARENT)) return 0
+        return networkUnserialize(input)
     }
     override fun networkUnserialize(input: DataInputStream): Byte {
         val action=super.networkUnserialize(input)
@@ -297,6 +374,7 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
             val valid=kind.tiers.filter { if(primaryBank)other.toDouble()/it in .02..50.0 else it.toDouble()/other in .02..50.0 }
             return valid[(valid.indexOf(value)+1)%valid.size]
         }
+        if (lockout.isLocked) return action
         when(action.toInt()) {
             80->configure(nextTier(primary,secondary,true),secondary,phases,tap,ratingPercent,oilLimit)
             81->configure(primary,nextTier(secondary,primary,false),phases,tap,ratingPercent,oilLimit)
@@ -305,6 +383,7 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
             84->configure(primary,secondary,phases,tap,if(ratingPercent==100)50 else ratingPercent+25,oilLimit)
             85->configure(primary,secondary,phases,tap,ratingPercent,if(oilLimit==130)90 else oilLimit+20)
             86->toggle()
+            87->setAutoTap(!autoTap)
         }
         return action
     }
@@ -313,12 +392,22 @@ class ModularTransformerElement(node: TransparentNode, descriptor: TransparentNo
 class ModularTransformerRender(entity: TransparentNodeEntity, descriptor: TransparentNodeDescriptor) : GridRender(entity,descriptor) {
     var primary=0;var secondary=0;var phases=3;var tap=0;var rating=100;var limit=110
     var energized=false;var tripped=false;var oil=20.0;var volts=0.0
+    var autoTap = false
+    var locked = false
+    private var load = 0f
     private var fan=0.0
+    init {
+        addLoopedSound(object : LoopedSound("eln:transformer", coordonate()) {
+            override fun getVolume() = if (energized && abs(volts) > 1.0) .08f + .24f * load else 0f
+            override fun getPitch() = .86f + .14f * load
+        })
+    }
     override fun networkUnserialize(input: DataInputStream) {
         super.networkUnserialize(input)
         primary=input.readInt();secondary=input.readInt();phases=if(input.readUnsignedByte()==1)1 else 3
         tap=input.readByte().toInt();rating=input.readUnsignedByte();limit=input.readUnsignedByte()
         energized=input.readBoolean();tripped=input.readBoolean();oil=input.readDouble();volts=input.readDouble()
+        autoTap=input.readBoolean();locked=input.readBoolean();load=input.readFloat()
     }
     override fun refresh(deltaT: Float) {
         super.refresh(deltaT)
@@ -336,7 +425,7 @@ class ModularTransformerRender(entity: TransparentNodeEntity, descriptor: Transp
     }
 }
 
-class ModularTransformerScreen(menu: ElnNodeMenu,inv: Inventory,title: Component,render: Any): ElnScreen(menu,inv,title,248,162) {
+class ModularTransformerScreen(menu: ElnNodeMenu,inv: Inventory,title: Component,render: Any): ElnScreen(menu,inv,title,248,186) {
     private val view=render as ModularTransformerRender
     override fun init() {
         super.init()
@@ -348,11 +437,12 @@ class ModularTransformerScreen(menu: ElnNodeMenu,inv: Inventory,title: Component
         button(127,75,113,{tr("Oil trip: %1$ C",view.limit)},{view.clientSendId(85)})
         button(8,101,232,{if(view.tripped)tr("Reset protection") else if(view.energized)tr("Disable windings") else tr("Enable windings")},
             {view.clientSendId(86)})
+        button(8,126,232,{if(view.autoTap) tr("Tap control: Automatic") else tr("Tap control: Manual")}, {view.clientSendId(87)})
     }
     override fun extractDevice(g: GuiGraphicsExtractor,mx: Int,my: Int,seconds: Float) {
         val ratio=if(view.primary>0)view.secondary.toDouble()/view.primary*(1+view.tap*.0125) else 0.0
-        label(g,8,129,tr("Ratio %1$   Output %2$",formatRatio(ratio),Utils.plotVolt("",view.volts)))
-        label(g,8,142,Utils.plotCelsius("Oil",view.oil))
+        label(g,8,151,tr("Ratio %1$   Output %2$",formatRatio(ratio),Utils.plotVolt("",view.volts)))
+        label(g,8,165,if (view.locked) tr("Locked out") else Utils.plotCelsius("Oil",view.oil))
     }
 }
 

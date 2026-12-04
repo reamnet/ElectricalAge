@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:advanced_machine_block",
+    "I": "eln:iron_plate",
+    "P": "eln:industrial_sub_main_board",
+    "R": "eln:medium_copper_busbar",
+    "S": "eln:medium_voltage_cable"
+  },
+  "pattern": [
+    "IPI",
+    "SCS",
+    "IRI"
+  ],
+  "result": {
+    "id": "eln:industrial_sub_main_cabinet"
+  }
+}

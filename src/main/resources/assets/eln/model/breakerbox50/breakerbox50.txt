@@ -1,0 +1,37 @@
+# Pivots of the breaker box parts, made by the Blender build of the model
+o handle0
+f originX 0.2300
+f originY 0.3850
+f originZ 0.0100
+o handle1
+f originX 0.2300
+f originY 0.2750
+f originZ 0.0100
+o handle2
+f originX 0.2300
+f originY 0.1650
+f originZ 0.0100
+o handle3
+f originX 0.2300
+f originY 0.0550
+f originZ 0.0100
+o handle4
+f originX 0.2300
+f originY -0.0550
+f originZ 0.0100
+o handle5
+f originX 0.2300
+f originY -0.1650
+f originZ 0.0100
+o handle6
+f originX 0.2300
+f originY -0.2750
+f originZ 0.0100
+o handle7
+f originX 0.2300
+f originY -0.3850
+f originZ 0.0100
+o door
+f originX 0.3000
+f originY 0.4550
+f originZ -0.0000

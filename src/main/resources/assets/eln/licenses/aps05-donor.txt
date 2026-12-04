@@ -1,0 +1,14 @@
+APS-05 donor sources and assets
+
+Electrical Age team and GrumpyDrago's Electrical Age 1.21.1 NeoForge expansion
+https://github.com/GrumpyDrago/ElectricalAge1.21.1neoforge-port/tree/aac66a367484d6a838f48b823bd08ae30142146d
+
+Breaker and tap regulator source logic and tests are LGPL v3.0.
+See docs/aps/CODE_REUSE.md for source paths and modification records.
+https://www.gnu.org/licenses/lgpl-3.0.html
+
+The breaker box, sub-main board, sub-main cabinet, main board and busway meshes,
+materials, textures, pivots and item artwork are attributed to the Electrical Age
+team under CC BY-NC-SA 3.0 Unported. The native renderer adapts the mounting,
+articulation and arms to Minecraft 26.3 models and modular busbar topology.
+https://creativecommons.org/licenses/by-nc-sa/3.0/

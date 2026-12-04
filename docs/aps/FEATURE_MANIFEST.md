@@ -75,3 +75,19 @@ The 14 standard registrations preserve all 1,006 earlier entries. The donor's ca
 The APS-04 registry comparison preserves the 1,020 APS-03 identities. The 14 new transparent identities comprise one turbine, three diesel sets, eight inverters and two combiners. The existing official panels and MPPT are the supported solar charging path. The single differential PV input on the central inverter takes combined strings through the native combiner equipment. Hybrid Export PV uses solar energy and reserves the attached battery for local service.
 
 The focused server tests covered the new electrical roles with optional integrations present and absent. The dedicated client inspected placement, models, inventory art, menus and the integrated 230 V installation. See [Test plan](TEST_PLAN.md).
+
+## APS-05 industrial distribution
+
+| Donor feature | Disposition | Native implementation |
+| --- | --- | --- |
+| Breaker Box | Adapted | Industrial Breaker Box, three adjustable ways and a separately protected incomer. The American 12-circuit split-phase equipment is retained. |
+| Sub-Main Board | Adapted | Wall-mounted board with a separately timed incomer and three adjustable ways. |
+| Sub-Main Cabinet | Adapted | Two-block floor cabinet with three higher-current ways and floor cable entries. |
+| Main Distribution Board | Adapted | Two-block floor cabinet with four ways and deliberately slower protection upstream. |
+| Enclosed busways | Adapted | Enclosed Copper Busway is a modular busbar profile. Straight runs, corners, junctions, colors and equipment sockets share the native rigid topology. |
+| Multicircuit power conduit | Consolidated | The original eight-conductor 18/20 AWG spools carry separate colored cores on the native voxel routing and paid stock path. |
+| Multicircuit feeder conduit | Consolidated | Existing 4/3, 6/3, 8/3 and other four-conductor stock provide insulated feeder circuits. Native color matching and compatible taps replace indexed donor side masks. |
+| Crossover, duplicate supply cables, bundles and spools | Already available or intentionally deferred | The voxel engine handles nonjoining crossings. Duplicate cable stock and its independent topology are excluded. |
+| Transformer adjustment and monitoring | Adapted | The existing modular transformer retains its native windings, oil heating, voltage classes and protection. Optional timed automatic tap changes, worker lockouts, shared commands, telemetry and a load-dependent sound use the same device. |
+| Compact unit substations and unqualified high-voltage variants | Intentionally deferred | Their cabinets combine functions already available on the modular yard. The solver scope and retired equipment set remain the same. |
+| Fully player-wired utility and live optional effects | Verification pending | The release gate requires same-archive evidence from the complete, normally wired multiplayer utility and affected live effects. See [Test plan](TEST_PLAN.md). |

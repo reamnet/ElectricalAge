@@ -30,6 +30,7 @@ import mods.eln.transparentnode.ups.UpsElement
 import mods.eln.transparentnode.waterturbine.WaterTurbineElement
 import mods.eln.transparentnode.windturbine.WindTurbineElement
 import mods.eln.utility.BreakerPanelElement
+import mods.eln.utility.distribution.IndustrialBoardElement
 import mods.eln.utility.DistributionKind
 import mods.eln.utility.DistributionPoleElement
 import mods.eln.utility.SubstationElement
@@ -192,6 +193,7 @@ object ScadaDevices {
         is BreakerPanelElement -> element.branches.mapIndexedNotNull { i, b ->
             if (b.rating <= 0) null else ScadaContact(i, tr("Circuit %1$", i + 1), b.breaker.enabled && !b.breaker.tripped)
         }
+        is IndustrialBoardElement -> element.circuits.map { ScadaContact(it, element.circuitName(it), element.closed(it)) }
         is AtsElement -> listOf(ScadaContact(0, tr("Enable"), element.unit.enabled))
         is SolarElement -> listOf(ScadaContact(0, tr("Inverter"), element.unit.enabled))
         is StringCombinerElement -> listOf(ScadaContact(0, tr("PV string breakers"), element.closed.any { it }))
@@ -203,6 +205,7 @@ object ScadaDevices {
             element.kind == DistributionKind.AIR_BREAK_THREE -> listOf(ScadaContact(0, tr("Switch"), element.unit.gangClosed))
             else -> emptyList()
         }
+        is ModularTransformerElement -> listOf(ScadaContact(0, tr("Windings"), element.energized))
         is ModularDisconnectElement -> listOf(ScadaContact(0, tr("Switch"), element.closed))
         is ModularRecloserElement -> listOf(ScadaContact(0, tr("Recloser"), element.control.closed))
         else -> emptyList()

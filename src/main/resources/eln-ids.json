@@ -6202,5 +6202,35 @@
   "display": "Recombiner Box",
   "kind": "transparent_node",
   "name": "recombiner_box"
+ },
+ "eln:transparent_node@4736": {
+  "descriptor": "IndustrialBoardDescriptor",
+  "display": "Industrial Breaker Box",
+  "kind": "transparent_node",
+  "name": "industrial_breaker_box"
+ },
+ "eln:transparent_node@4737": {
+  "descriptor": "IndustrialBoardDescriptor",
+  "display": "Industrial Sub-Main Board",
+  "kind": "transparent_node",
+  "name": "industrial_sub_main_board"
+ },
+ "eln:transparent_node@4738": {
+  "descriptor": "IndustrialBoardDescriptor",
+  "display": "Industrial Sub-Main Cabinet",
+  "kind": "transparent_node",
+  "name": "industrial_sub_main_cabinet"
+ },
+ "eln:transparent_node@4739": {
+  "descriptor": "IndustrialBoardDescriptor",
+  "display": "Industrial Main Distribution Board",
+  "kind": "transparent_node",
+  "name": "industrial_main_distribution_board"
+ },
+ "eln:transparent_node@14094": {
+  "descriptor": "BusbarDescriptor",
+  "display": "Enclosed Copper Busway",
+  "kind": "transparent_node",
+  "name": "enclosed_copper_busway"
  }
 }

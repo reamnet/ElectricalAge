@@ -1649,6 +1649,23 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeForkPatchSolar() {
+        addRecipe(findItemStack("Enclosed Copper Busway", 3), "PPP", "BBB", "PPP",
+            'P', findItemStack("Iron Plate"), 'B', findItemStack("Small Copper Busbar"));
+        addRecipe(findItemStack("Industrial Breaker Box"), "PBP", "BCB", "PRP",
+            'P', findItemStack("Iron Plate"), 'B', findItemStack("Electrical Breaker"),
+            'C', findItemStack("Machine Block"), 'R', findItemStack("Overcurrent Protection Relay"));
+        addRecipe(findItemStack("Industrial Sub-Main Board"), "IBI", "PCP", "IRI",
+            'I', findItemStack("Iron Plate"), 'B', findItemStack("Industrial Breaker Box"),
+            'P', findItemStack("Electrical Breaker"), 'C', findItemStack("Small Copper Busbar"),
+            'R', findItemStack("Overcurrent Protection Relay"));
+        addRecipe(findItemStack("Industrial Sub-Main Cabinet"), "IPI", "SCS", "IRI",
+            'I', findItemStack("Iron Plate"), 'P', findItemStack("Industrial Sub-Main Board"),
+            'S', findItemStack("Medium Voltage Cable"), 'C', findItemStack("Advanced Machine Block"),
+            'R', findItemStack("Medium Copper Busbar"));
+        addRecipe(findItemStack("Industrial Main Distribution Board"), "ICI", "SBS", "IRI",
+            'I', findItemStack("Iron Plate"), 'C', findItemStack("Industrial Sub-Main Cabinet"),
+            'S', findItemStack("High Voltage Cable"), 'B', findItemStack("Large Copper Busbar"),
+            'R', findItemStack("Overcurrent Protection Relay"));
         addRecipe(findItemStack("MPPT Solar Controller"), "IPI", "RCR", "IPI",
             'I', findItemStack("Iron Plate"), 'P', Items.COMPARATOR, 'R', Items.REDSTONE,
             'C', findItemStack("Small Solar Panel"));

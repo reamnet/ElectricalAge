@@ -19,6 +19,8 @@ import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
 import mods.eln.node.NodeBase
 import mods.eln.node.NodePeriodicPublishProcess
+import mods.eln.node.DeviceTelemetry
+import mods.eln.node.TelemetryDevice
 import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeDescriptor
 import mods.eln.node.transparent.TransparentNodeEntity
@@ -34,6 +36,7 @@ import mods.eln.sixnode.electricalcable.WirePhysics
 import mods.eln.sixnode.electricalcable.WireThermalLoad
 import mods.eln.sixnode.electricalcable.WireThermalPhysics
 import mods.eln.utility.insulator.LineInsulatorElement
+import mods.eln.utility.distribution.IndustrialBoardElement
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
@@ -49,6 +52,7 @@ import net.minecraft.world.phys.shapes.Shapes
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.Locale
+import kotlin.math.abs
 
 enum class BusbarSize(val label: String, val width: Double, val areaMm2: Double, val copperAmps: Int) {
     SMALL("Small", .12, 60.0, 180),
@@ -81,10 +85,16 @@ internal object BusbarColor {
 }
 
 class BusbarDescriptor(
-    val size: BusbarSize, val material: UtilityCableMaterial, title: String
+    val size: BusbarSize, val material: UtilityCableMaterial, title: String, val enclosed: Boolean = false
 ) : GridDescriptor(title, SubstationStock.model, BusbarElement::class.java, BusbarRender::class.java,
     "textures/wire.png", ElnDeviceRegistry.veryHighVoltageCableDescriptor) {
-    val ratedAmps = if (material == UtilityCableMaterial.COPPER) size.copperAmps else size.copperAmps * 4 / 5
+    val ratedAmps = when {
+        enclosed -> 125
+        material == UtilityCableMaterial.COPPER -> size.copperAmps
+        else -> size.copperAmps * 4 / 5
+    }
+    val maximumVoltage = if (enclosed) 800 else Int.MAX_VALUE
+    private val enclosure = if (enclosed) requireNotNull(Eln.obj.getObj("busway800")) else null
     val ratedName get() = "${size.label} ${material.label} Busbar — $ratedAmps A"
     private val metal = if (material == UtilityCableMaterial.COPPER) 0xc97b46 else 0xb4c3cf
     private val shapes = Array(64) { mask ->
@@ -93,7 +103,7 @@ class BusbarDescriptor(
             result = Shapes.or(result, Shapes.create(arm(dir).move(.5, .5, .5)))
         result
     }
-    private val hub: AABB get() = (size.width * .59).let { AABB(-it, -it, -it, it, it, it) }
+    private val hub: AABB get() = (if (enclosed) .27 else size.width * .59).let { AABB(-it, -it, -it, it, it, it) }
 
     override fun rotationIsFixed() = true
     override fun mustHaveFloor() = false
@@ -102,8 +112,8 @@ class BusbarDescriptor(
 
     private fun arm(side: Direction): AABB {
         val end = Vec3.atLowerCornerOf(side.toEnumFacing().unitVec3i)
-        val h = size.width / 2
-        val middle = end.scale(size.width * .59)
+        val h = if (enclosed) .24 else size.width / 2
+        val middle = end.scale(if (enclosed) .25 else size.width * .59)
         val rim = end.scale(.5)
         return AABB(
             minOf(middle.x, rim.x) - if (end.x == 0.0) h else 0.0,
@@ -134,12 +144,61 @@ class BusbarDescriptor(
         return shape
     }
 
-    fun drawBusbar(mask: Int, color: Int, supports: Int = 0, contacts: Map<Direction, Vec3> = emptyMap()) = SubstationStock.draw {
+    fun drawBusbar(mask: Int, color: Int, supports: Int = 0, contacts: Map<Direction, Vec3> = emptyMap()) {
+        if (enclosure != null) drawEnclosure(mask, color)
+        drawStock(mask, color, supports, contacts)
+    }
+
+    // The donor BuswayRender stretches one shared duct mesh per connected arm, with a joint at its end.
+    private fun drawEnclosure(mask: Int, color: Int) {
+        val model = requireNotNull(enclosure)
+        fun pair(part: String) {
+            model.getPart(part)?.draw()
+            glPushMatrix()
+            glRotatef(180f, 0f, 0f, 1f)
+            model.getPart(part)?.draw()
+            glPopMatrix()
+        }
+        val marker = BusbarColor.marker(color)
+        fun paint() {
+            if (marker != null) glColor3f((marker shr 16 and 255) / 255f, (marker shr 8 and 255) / 255f,
+                (marker and 255) / 255f)
+        }
+        for (side in Direction.values()) if (mask and (1 shl side.int) != 0) {
+            glPushMatrix()
+            when (side) {
+                Direction.XN -> glRotatef(-90f, 0f, 1f, 0f)
+                Direction.XP -> glRotatef(90f, 0f, 1f, 0f)
+                Direction.ZN -> glRotatef(180f, 0f, 1f, 0f)
+                Direction.YN -> glRotatef(90f, 1f, 0f, 0f)
+                Direction.YP -> glRotatef(-90f, 1f, 0f, 0f)
+                else -> Unit
+            }
+            glPushMatrix()
+            glScalef(1f, 1f, .5f)
+            pair("duct")
+            glPopMatrix()
+            glTranslatef(0f, 0f, .5f)
+            paint()
+            pair("joint")
+            glColor3f(1f, 1f, 1f)
+            glPopMatrix()
+        }
+        val straight = Direction.values().any { mask == ((1 shl it.int) or (1 shl it.inverse.int)) }
+        if (!straight) {
+            paint()
+            pair("box")
+            glColor3f(1f, 1f, 1f)
+            pair("boxlabel")
+        }
+    }
+
+    private fun drawStock(mask: Int, color: Int, supports: Int, contacts: Map<Direction, Vec3>) = SubstationStock.draw {
         val h = size.width / 2
-        box(hub, metal)
+        if (!enclosed) box(hub, metal)
         for (side in Direction.values()) if (supports and (1 shl side.int) != 0)
             box(mountingStem(side), 0x6d777c)
-        for (dir in Direction.values()) if (mask and (1 shl dir.int) != 0) box(arm(dir), metal)
+        if (!enclosed) for (dir in Direction.values()) if (mask and (1 shl dir.int) != 0) box(arm(dir), metal)
         for ((side, clamp) in contacts) {
             val axis = Vec3.atLowerCornerOf(side.toEnumFacing().unitVec3i)
             val rim = axis.scale(.5)
@@ -162,7 +221,7 @@ class BusbarDescriptor(
             section(aligned, clamp)
         }
         // Identification strips wrap the splice and leave the metal and profile visible.
-        BusbarColor.marker(color)?.let { marker ->
+        BusbarColor.marker(color)?.takeUnless { enclosed }?.let { marker ->
             val edge = hub.maxY
             val strip = h * .36
             val end = h * .91
@@ -208,6 +267,7 @@ class BusbarDescriptor(
     override fun addInformation(stack: ItemStack, player: Player?, list: MutableList<String>, advanced: Boolean) {
         list.add(tr("Material: %1$ · %2$ mm²", tr(material.label), CableSpec.mm2Number(size.areaMm2)))
         list.add(tr("Continuous current: %1$", Meters.amps(ratedAmps.toDouble())))
+        if (enclosed) list.add(tr("Maximum service: 800 V. Enclosure thermal limit: 105 °C."))
         list.add(tr("Resistance per section at 20 °C: %1$", Meters.ohms(WirePhysics.resistance(material, size.areaMm2))))
         list.add(tr("Melting point: %1$", Meters.celsius(material.meltingPointCelsius)))
         list.add(tr("Circuit color: %1$", BusbarColor.label(BusbarColor.read(ItemNbt.get(stack)))))
@@ -218,7 +278,7 @@ class BusbarDescriptor(
 
 /** One centre bus per block. Opposite half-sections supply the two terminal resistances of a rigid joint. */
 class BusbarElement(node: TransparentNode, descriptor: TransparentNodeDescriptor) :
-    GridElement(node, descriptor, 192) {
+    GridElement(node, descriptor, 192), TelemetryDevice {
     val bar = descriptor as BusbarDescriptor
     val load = NbtElectricalLoad("rigidBus")
     val heat = WireThermalLoad("rigidBusHeat", WireThermalPhysics(bar.material, bar.size.areaMm2))
@@ -250,21 +310,27 @@ class BusbarElement(node: TransparentNode, descriptor: TransparentNodeDescriptor
         electricalProcessList.add(IProcess { dt -> heat.moveEnergyTo(load.serialPower * dt) })
         slowProcessList.add(IProcess {
             val air = ambient + 20.0
-            heat.updateProperties(air, air, false)
+            heat.updateProperties(air, air, bar.enclosed)
             load.rs = WirePhysics.resistance(bar.material, bar.size.areaMm2, .5, heat.absoluteCelsius)
-            if (heat.failed && !failureQueued) queueThermalFailure()
+            if (!failureQueued) failureCause()?.let(::queueFailure)
         })
         slowProcessList.add(NodePeriodicPublishProcess(node, 1.0, .5))
     }
 
-    private fun queueThermalFailure() {
+    private fun failureCause(): FailureCause? = when {
+        bar.enclosed && abs(load.u) > bar.maximumVoltage * 1.1 -> FailureCause.OVERVOLTAGE
+        heat.failed || bar.enclosed && heat.absoluteCelsius >= 105.0 -> FailureCause.OVERHEAT
+        else -> null
+    }
+
+    private fun queueFailure(cause: FailureCause) {
         val at = node.coordonate ?: return
         val world = at.world() as? ServerLevel ?: return
         failureQueued = true
         world.server.schedule(TickTask(world.server.tickCount) {
             failureQueued = false
-            if (GridLink.getElementFromCoordinate(at) === this && gridReady() && heat.failed)
-                burn(FailureCause.OVERHEAT,Failure.Kind.CABLE)
+            if (GridLink.getElementFromCoordinate(at) === this && gridReady() && failureCause() == cause)
+                burn(cause, Failure.Kind.CABLE)
         })
     }
 
@@ -280,7 +346,8 @@ class BusbarElement(node: TransparentNode, descriptor: TransparentNodeDescriptor
     override fun getElectricalLoad(side: Direction, lrdu: LRDU): NbtElectricalLoad? {
         if (lrdu != LRDU.Down || node.coordonate == null) return null
         val peer = (node.getNeighbor(side) as? TransparentNode)?.element
-        return load.takeIf { peer is BusbarElement || peer is LineInsulatorElement ||
+        return load.takeIf { bar.enclosed && (peer == null || peer is IndustrialBoardElement) ||
+            peer is BusbarElement || peer is LineInsulatorElement ||
             peer is mods.eln.transparentnode.battery.AdvancedBatteryElement && peer.industrial }
     }
     override fun getConnectionMask(side: Direction, lrdu: LRDU) =
@@ -304,6 +371,11 @@ class BusbarElement(node: TransparentNode, descriptor: TransparentNodeDescriptor
 
     override fun multiMeterString(side: Direction) = Utils.plotUIP(load.u, load.i)
     override fun thermoMeterString(side: Direction) = Meters.celsius(heat.absoluteCelsius)
+    override fun telemetry() = DeviceTelemetry(label.ifBlank { descriptor.name },
+        mapOf("voltage_v" to load.u, "current_a" to load.i, "temperature_c" to heat.absoluteCelsius,
+            "rating_a" to bar.ratedAmps.toDouble()),
+        if (isBurnt) "failed" else if (abs(load.i) > bar.ratedAmps) "overloaded" else "ready",
+        isBurnt || abs(load.i) > bar.ratedAmps)
     override fun getWaila() = linkedMapOf(tr("Circuit color") to BusbarColor.label(color),
         tr("Voltage") to Meters.volts(load.u), tr("Current") to Meters.amps(load.i)).apply {
         val sockets = node.nodeConnectionList.filterIsInstance<EquipmentJoint>().map { joint ->
@@ -383,11 +455,14 @@ class BusbarRender(entity: TransparentNodeEntity, descriptor: TransparentNodeDes
 
 object Busbars {
     const val FIRST_ID = 14080
+    const val ENCLOSED_ID = 14094
     @JvmStatic fun register() {
         for (size in BusbarSize.entries) for (metal in UtilityCableMaterial.entries) {
             val title = I18N.TR_NAME(I18N.Type.NONE, "${size.name.lowercase(Locale.ROOT).replaceFirstChar(Char::uppercase)} ${metal.label} Busbar")
             Eln.transparentNodeItem.addDescriptor(FIRST_ID + size.ordinal * 2 + metal.ordinal,
                 BusbarDescriptor(size, metal, title))
         }
+        Eln.transparentNodeItem.addDescriptor(ENCLOSED_ID, BusbarDescriptor(BusbarSize.SMALL,
+            UtilityCableMaterial.COPPER, I18N.TR_NAME(I18N.Type.NONE, "Enclosed Copper Busway"), enclosed = true))
     }
 }

@@ -138,7 +138,7 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
     }
     /** Each in-game hour runs once while loaded. The first hour only initializes the schedule. */
     internal fun schedule(time: Long) {
-        val hour = (Math.floorMod(time, 24000L) + 6000).rem(24000).toInt() / 1000
+        val hour = breakerScheduleHour(time)
         if (hour == lastScheduleHour) return
         val first = lastScheduleHour < 0
         lastScheduleHour = hour
@@ -225,3 +225,5 @@ class BreakerPanelElement(node: TransparentNode, descriptor: TransparentNodeDesc
         }
     }
 }
+
+internal fun breakerScheduleHour(time: Long) = (Math.floorMod(time, 24000L) + 6000).rem(24000).toInt() / 1000
