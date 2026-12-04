@@ -90,7 +90,7 @@ The focused server tests covered the new electrical roles with optional integrat
 | Crossover, duplicate supply cables, bundles and spools | Already available or intentionally deferred | The voxel engine handles nonjoining crossings. Duplicate cable stock and its independent topology are excluded. |
 | Transformer adjustment and monitoring | Adapted | The existing modular transformer retains its native windings, oil heating, voltage classes and protection. Optional timed automatic tap changes, worker lockouts, shared commands, telemetry and a load-dependent sound use the same device. |
 | Compact unit substations and unqualified high-voltage variants | Intentionally deferred | Their cabinets combine functions already available on the modular yard. The solver scope and retired equipment set remain the same. |
-| Fully player-wired utility and live optional effects | Verification pending | The release gate requires same-archive evidence from the complete, normally wired multiplayer utility and affected live effects. See [Test plan](TEST_PLAN.md). |
+| Fully player-wired utility and live optional effects | Adapted, with final verification open | The player-wired 400 V diesel/ATS branch, board, enclosed busway, load and SCADA passed native operation. A packaged client captured a battery vent and measured configured contact damage. The combined nuclear/renewable/storage/overhead installation and audible playback still need release evidence. See [Test plan](TEST_PLAN.md). |
 
 ### Cross-phase disposition
 

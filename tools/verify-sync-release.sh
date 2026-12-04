@@ -301,7 +301,7 @@ if [[ -f "$run_dir/archive.exit" && $(cat "$run_dir/archive.exit") == 0 ]]; then
         for hazard in on off; do
             required "aps-hazards-$hazard" python3 "$checkout/tools/run-aps-packaged-hazards.py" \
                 "$run_dir/test-package.py" "$artifact" "$hazard"
-            required "aps-hazards-$hazard-count" exact_games "aps-hazards-$hazard" 2
+            required "aps-hazards-$hazard-count" exact_games "aps-hazards-$hazard" 3
         done
     elif [[ "$profile" == nuclear-controls-v4 ]]; then
         required native-advanced v4_native native-nuclear-controls.py native-advanced native-reactor-v4.py

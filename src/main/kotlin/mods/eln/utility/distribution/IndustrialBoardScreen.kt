@@ -1,9 +1,9 @@
 package mods.eln.utility.distribution
 
 import mods.eln.client.gui.ElnScreen
+import mods.eln.api.Meters
 import mods.eln.gui.ElnNodeMenu
 import mods.eln.i18n.I18N.tr
-import mods.eln.misc.Utils
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
@@ -42,8 +42,8 @@ class IndustrialBoardScreen(menu: ElnNodeMenu, inventory: Inventory, title: Comp
         label(g, 8, 27, if (board.locked) tr("Locked out") else tr("Selected: %1$", if (selected == 0) tr("Incomer")
             else board.names[selected].ifBlank { tr("Way %1$", selected) }))
         for (i in board.states.indices) {
-            label(g, 114, 54 + i * 20, tr("%1$ / %2$ A", Utils.plotUIP(board.volts[i].toDouble(),
-                board.amps[i].toDouble()).trim().substringBefore(" - "), board.ratings[i].toInt()))
+            label(g, 114, 54 + i * 20, tr("%1$ · %2$ / %3$ A", Meters.volts(board.volts[i].toDouble()),
+                Meters.amps(board.amps[i].toDouble()), board.ratings[i].toInt()))
         }
     }
 

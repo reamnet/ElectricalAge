@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 player-wired transfer and live hazard checkpoint
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The standalone verifier group is `70f3efde56c7795b3020ccc5ed116c09e2c2d29c`.
+- **Completed functionality.** The player-wired Survival branch now includes native AWG mains and backup feeds, the 400 V ATS, industrial switchboard, enclosed ducts and a 3.20 kW programmable load. The two actual source transitions and native SCADA switching were observed. An authorized linker bound the qualified reactor to the monitor as a read-only row. Cabinet facing and readings layout corrections are part of this checkpoint.
+- **Source reuse decisions.** The floor models use the donor control-side orientation, and the native wall mounts rotate their shallow cases against the supporting face. The native screen uses compact meter units to fit the current and pickup in each donor-style circuit row.
+- **Tests passed.** The packaged APS archive audit and three focused packaged tests per electrical hazard profile passed. The live optional battery vent cloud and fault were observed at 115 °C with a lab heat trigger. A real 23.9 kW load opened one set of contacts and reduced the nearby player's health from 20 to 16.02 with damage enabled. The vanilla site chunk unloaded during travel and the cabinet topology and 3.20 kW load were recovered on return. The native evidence is under `build/aps05-native/`.
+- **Pending functionality.** Reopen the exact corrected cabinet release resources, exercise the same contact fault with live hazards disabled, and retain the latest archive provenance. Complete utility-wide source wiring, full release qualification and audible playback remain open.
+- **Known failures and limits.** Both native clients failed to open an OpenAL device, including forced PulseAudio. The first client inspection found the floor cabinet facing and measurement row width defects that this checkpoint corrects. The two packaged clients joined simultaneously. The remaining live multiplayer lockout replay should begin with the owner lock already fitted.
+- **Uncommitted work and active processes.** None at this commit. The disposable packaged server saved and shut down. The local site uses the ATS at `1219 96 1201`, main board at `1222 96 1201` and SCADA at `1235 97 1190`.
+- **Exact next action.** Build the clean checkpoint, verify the focused distribution tests, open `run/aps05-native-dev` with the packaged client and inspect the floor board, compact readout and transformer. Repeat the live contact check with defaults restored.
+
 ## APS-05 standalone verification checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve this checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The acquisition and renderer group is `fb49ebad390f9b5ef58673d1cb5551f3d20f3657`.

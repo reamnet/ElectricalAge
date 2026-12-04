@@ -52,6 +52,13 @@ def stage(term_in, terminal, text):
         raise RuntimeError("The APS native run requires either an operator terminal or same-archive acceptance evidence")
 
 
+def hazards(settings, enabled):
+    config = re.sub(r"(?ms)^\[electricalHazards\]\s*\n.*?(?=^\[|\Z)", "", settings.read_text())
+    flag = str(enabled).lower()
+    settings.write_text(config + "\n[electricalHazards]\n" +
+                        "".join(f"{key} = {flag}\n" for key in ("contactArcEffects", "contactArcDamage", "batteryVentEffects")))
+
+
 def main():
     evidence = run / "acceptance.json"
     with archive.open("rb") as stream:
@@ -61,8 +68,7 @@ def main():
         terminal.flush()
         install(server)
         settings = server / "config/eln-synced.toml"
-        config = re.sub(r"(?ms)^\[electricalHazards\]\s*\n.*?(?=^\[|\Z)", "", settings.read_text())
-        settings.write_text(config + "\n[electricalHazards]\ncontactArcEffects = true\ncontactArcDamage = true\nbatteryVentEffects = true\n")
+        hazards(settings, True)
         child = dedicated("aps-initial")
         try:
             connect_players()
@@ -72,11 +78,12 @@ def main():
         finally:
             stop_clients()
             stop_server(child, "APS initial server")
+        hazards(settings, False)
         child = dedicated("aps-restarted")
         try:
             start_client(builder, "restart-builder")
             start_client(observer, "restart-observer")
-            stage(term_in, terminal, f"Both clients rejoined the dedicated restart. Recheck readings, saved controls and layout. Write {evidence} before continuing.")
+            stage(term_in, terminal, f"Both clients rejoined with electrical effects disabled. Recheck the saved installation and repeat the contact check. Write {evidence} before continuing.")
         finally:
             stop_clients()
             stop_server(child, "APS restarted server")
