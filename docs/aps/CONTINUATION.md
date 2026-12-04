@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-05 final native integration and PV restart investigation
+
+- **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The latest verified implementation is `16559a668e136be4f099fa82a4edd092e130de08`.
+- **Completed functionality.** The player-wired solar, battery, hybrid, ATS, diesel, industrial board and overhead branch ran as one 400 V yard. SCADA drove the ATS transfer by opening and restoring the hybrid. The retained reactor and the permanent-magnet turbine powered separate native branches and joined the same SCADA station. The saved yard retained its paths, reserve and identifiers through another dedicated restart.
+- **Source reuse decisions.** The latest native links use the established AWG spool path, rigid duct joints, optional controls and original reactor interfaces.
+- **Tests passed.** The player-wired ATS restored its mains, backup and 30 W remote load while serving 110 W total. The native wind branch delivered 47.4 W through a metre of paid AWG. The existing nuclear turbine reached a measured 326 W during a legitimate grade-three charge and its original controls initiated cooldown. Snapshot, transfer and restart logs are under `build/aps05-native/`.
+- **Pending functionality.** Resolve the misleading battery protection states when a 400 V PV/hybrid and container boot together under load. The separate wind and nuclear power paths still need voltage conversion and wiring into the common protected yard for complete utility acceptance. Full release qualification remains pending.
+- **Known failures and limits.** After restart both loads returned at 400 V, but at a measured 452 V the bank reported OVERVOLTAGE and later REVERSE POLARITY in the same installation. The real diesel charge and battery discharge test passed before this replay. Audible equipment output was captured digitally, while the independent SCADA alarm and prolonged playback were not verified. Unsupported AWG approaches still need suitable support at the port.
+- **Uncommitted work and active processes.** A focused PV and managed-bank reproduction in `ApsConversionCases.kt` is uncommitted. The dedicated regression is writing `build/aps05-native/pv-bank-reproduction.log`. The real clients and packaged world are saved and stopped. Developer server properties were restored.
+- **Exact next action.** Check the new PV/400 V container case against the native restart transcript in `native-yard-after-restart.log` and `native-restart-pv-bms-diagnostics.log`. Trace the battery's open-port voltage during coupled solar/inverter solving, keep genuine protection behavior and rerun the acceptance on the saved yard.
+
 ## APS-05 native storage and protected overhead checkpoint
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`.
