@@ -1,5 +1,16 @@
 # Advanced Power Systems V1 continuation
 
+## APS-03 checkpoint 1
+
+- **Current commit.** Branch `feature/advanced-power-systems-v1`. Resolve the checkpoint with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. APS-02 ended at `4cdf014cd`.
+- **Completed functionality.** Four shared chemistry curves, donor specialization multipliers, exact energy integration, aging and venting state, and the donor series BMS state machine with native save reads.
+- **Source reuse decisions.** Kept the donor OCV curves, resistance, extra wear, runaway response, BMS hysteresis and five-second retry. Integrating the same curve exactly permits the destination's solver to debit accepted work. Existing batteries retain their own solver and saves. [Code reuse](CODE_REUSE.md)
+- **Tests passed.** Seven focused JUnit cases in `/tmp/eln-aps03-model.log` passed, including the donor chemistry and BMS regressions, energy endpoints, variants and persistence.
+- **Pending functionality.** Native terminals, management and shunt devices, inventory, telemetry, fan cooling, gameplay and visual verification.
+- **Known failures and limits.** APS-02 live contact damage and audio remain unverified. No APS-03 client run yet.
+- **Uncommitted work and active processes.** The draft `BatteryBankPort.kt` adapts the verified model to the native solver. The focused run exited.
+- **Exact next action.** Wire the conservative source to transparent devices, register the donor standard batteries and container assets and run focused native charge and discharge cases.
+
 ## APS-02 complete
 
 - **Branch and current checkpoint.** `feature/advanced-power-systems-v1`. Resolve the completion commit with `git log -1 --format=%H -- docs/aps/CONTINUATION.md`. The final gameplay source is `24e6b1069`.

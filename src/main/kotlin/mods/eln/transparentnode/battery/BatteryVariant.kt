@@ -1,0 +1,15 @@
+// Ported from Electrical Age's 1.21.1 expansion, aac66a367484d6a838f48b823bd08ae30142146d. LGPL-3.0.
+package mods.eln.transparentnode.battery
+
+/**
+ * The variants of the chemistry batteries, as multiples of the standard one: the capacity oriented has half the voltage
+ * and twice the energy, the voltage oriented twice the voltage, the current oriented twice the power for half the
+ * energy, and the life oriented does not wear out. (Energy is power times discharge time.)
+ */
+enum class BatteryVariant(val voltage: Double, val power: Double, val time: Double, val life: Double, val wears: Boolean) {
+    STANDARD(1.0, 1.0, 1.0, 1.0, true),
+    CAPACITY(0.5, 0.5, 4.0, 1.0, true),
+    VOLTAGE(2.0, 1.0, 1.0, 1.0, true),
+    CURRENT(1.0, 2.0, 0.25, 1.0, true),
+    LIFE(1.0, 1.0, 1.0, 8.0, false),
+}
