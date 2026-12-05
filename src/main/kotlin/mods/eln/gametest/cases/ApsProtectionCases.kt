@@ -127,9 +127,9 @@ object ApsProtectionCases {
 
     private class MountedIndicator : TestCase {
         override fun id() = "aps_fault_indicator_mounted_service_isolation"
-        override fun width() = 22
+        override fun width() = 24
         override fun height() = 12
-        override fun depth() = 12
+        override fun depth() = 24
         override fun floorDepth() = 12
         override fun ticks() = 62
         private val components = mutableListOf<Component>()

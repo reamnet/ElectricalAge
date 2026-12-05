@@ -15,7 +15,7 @@ import java.util.Locale;
 
 public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoardMenu> {
     private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, TOTALS, HISTORY, EQUIPMENT }
-    private static final int[] TAB_WIDTHS = {29, 28, 39, 29, 36, 38, 33, 29, 28};
+    private static final int[] TAB_WIDTHS = {28, 27, 39, 29, 36, 38, 32, 28, 32};
     private static final int TEXT = 0xffe8ded0;
     private static final int MUTED = 0xffb4c4c3;
     private static final int GREEN = 0xff9ed4a7;

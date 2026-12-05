@@ -15,7 +15,7 @@ BOARD = game.packed(control.BOARD)
 TAB = {}
 tab_x = 134
 for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "totals", "history", "equipment"),
-                      (29, 28, 39, 29, 36, 38, 33, 29, 28), strict=True):
+                      (28, 27, 39, 29, 36, 38, 32, 28, 32), strict=True):
     TAB[tab] = tab_x + width
     tab_x += 2 * (width + 1)
 SANDBOX = os.environ.get("ELN_RUV2_SANDBOX") == "1"
