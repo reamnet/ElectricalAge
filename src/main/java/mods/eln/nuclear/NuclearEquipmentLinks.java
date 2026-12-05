@@ -103,7 +103,7 @@ public final class NuclearEquipmentLinks {
             return switch (device) {
                 case ValvePart valve -> valve.signalled();
                 case SubmersiblePumpElement pump -> pump.wiredSpeed();
-                case LoadBankElement bank -> bank.getSignal().isConnected();
+                case LoadBankElement bank -> bank.wiredInhibit();
                 default -> steamControl().controlExternal || steamControl().hasRegulator();
             };
         }

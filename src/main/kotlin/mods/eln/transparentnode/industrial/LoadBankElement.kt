@@ -27,6 +27,7 @@ class LoadBankElement(node: TransparentNode,d: TransparentNodeDescriptor):Transp
         slowProcessList.add(NodePeriodicPublishProcess(node,.5,0.0))
     }
     override fun initialize() { unit.prepare();connect() }
+    fun wiredInhibit() = node?.lrduCubeMask?.get(front, LRDU.Down) == true
     override fun hasGui()=true
     override fun onBlockActivated(p: net.minecraft.world.entity.player.Player,side: Direction,x: Float,y: Float,z: Float)=false
     override fun getElectricalLoad(side: Direction,lrdu: LRDU)=when {

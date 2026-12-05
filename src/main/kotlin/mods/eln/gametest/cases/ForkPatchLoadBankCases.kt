@@ -82,6 +82,12 @@ object ForkPatchLoadBankCases {
         override fun build(c: TestContext) { place(c);feed() }
         override fun measure(c: TestContext) {
             try {
+                c.check("load bank: the internal signal resistor does not count as wired inhibit",!e.wiredInhibit(),"")
+                val beside=e.node.coordonate.pos().relative(e.front.toEnumFacing())
+                val converter=c.placeSix(Ids.six("Redstone-to-Voltage Converter"),beside)
+                converter.front=Direction.YN.getLRDUGoingTo(e.front.inverse).left()
+                converter.sixNode.reconnect()
+                c.check("load bank: the attached native signal port counts as wired inhibit",e.wiredInhibit(),"")
                 fun send(writer:(DataOutputStream)->Unit) {
                     val b=ByteArrayOutputStream();DataOutputStream(b).use(writer)
                     e.networkUnserialize(DataInputStream(ByteArrayInputStream(b.toByteArray())))
