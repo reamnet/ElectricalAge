@@ -2741,6 +2741,12 @@
   "kind": "shared_item",
   "name": "pole_streetlight_attachment"
  },
+ "eln:shared_item@7897": {
+  "descriptor": "FaultIndicatorItem",
+  "display": "Fault Indicator",
+  "kind": "shared_item",
+  "name": "fault_indicator"
+ },
  "eln:shared_item_stack_one@1152": {
   "descriptor": "TurbineBladeItem",
   "display": "Iron Turbine Blade",

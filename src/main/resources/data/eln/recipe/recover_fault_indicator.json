@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": ["eln:fault_indicator_pole"],
+  "result": {"id": "eln:fault_indicator"}
+}

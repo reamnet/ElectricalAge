@@ -10,6 +10,10 @@ class DistributionDisplay {
     var line=doubleArrayOf();var output=doubleArrayOf();var service=DoubleArray(3);var ratios=doubleArrayOf()
     var fuseClosed=booleanArrayOf();var fuseBlown=booleanArrayOf()
     var faultCurrent=0.0
+    var indicatorCircuit = -1
+    var indicatorFacing = -1
+    var indicatorEnergized = false
+    var indicatorAcknowledged = false
     val faultSeen get() = faultCurrent > 0.0
     fun capture(e: DistributionPoleElement) {
         arresterFitted=e.arrester.fitted;arresterRemaining=e.arrester.remaining
@@ -17,7 +21,12 @@ class DistributionDisplay {
         failures=u.recloser.failures;maxFailures=u.recloser.maxFailures;remaining=u.recloser.remaining;pickup=u.recloser.pickupAmps;delay=u.recloser.retrySeconds;target=u.regulatorTarget
         line=if(e.kind.lvOnly)doubleArrayOf() else u.lines.map { it.u }.toDoubleArray();output=if(e.kind.lvOnly)doubleArrayOf() else u.outs.map { it.u }.toDoubleArray();service=u.services.map { it.u }.toDoubleArray();ratios=u.regulatorTaps.map { it.ratio }.toDoubleArray()
         fuseClosed=u.fuses.map { it.closed }.toBooleanArray();fuseBlown=u.fuses.map { it.blown }.toBooleanArray()
-        faultCurrent=e.faultIndicator?.faultCurrent ?: 0.0
+        val attached = e.faultAttachment
+        faultCurrent = attached?.detector?.faultCurrent ?: e.faultIndicator?.faultCurrent ?: 0.0
+        indicatorCircuit = attached?.circuit ?: -1
+        indicatorFacing = attached?.facing?.int ?: -1
+        indicatorEnergized = attached?.detector?.energized ?: false
+        indicatorAcknowledged = attached?.detector?.acknowledged ?: false
     }
     fun write(s: DataOutputStream) {
         s.writeBoolean(arresterFitted);s.writeDouble(arresterRemaining)
@@ -28,6 +37,7 @@ class DistributionDisplay {
         for(a in arrayOf(line,output,service,ratios)) { s.writeInt(a.size);a.forEach(s::writeDouble) }
         s.writeInt(fuseClosed.size);for(i in fuseClosed.indices) { s.writeBoolean(fuseClosed[i]);s.writeBoolean(fuseBlown[i]) }
         s.writeDouble(faultCurrent)
+        s.writeByte(indicatorCircuit); s.writeByte(indicatorFacing); s.writeBoolean(indicatorEnergized); s.writeBoolean(indicatorAcknowledged)
     }
     fun read(s: DataInputStream) {
         arresterFitted=s.readBoolean();arresterRemaining=s.readDouble()
@@ -40,5 +50,7 @@ class DistributionDisplay {
         line=values();output=values();service=values();ratios=values();val n=count();fuseClosed=BooleanArray(n);fuseBlown=BooleanArray(n)
         for(i in 0 until n) { fuseClosed[i]=s.readBoolean();fuseBlown[i]=s.readBoolean() }
         faultCurrent=s.readDouble()
+        indicatorCircuit = s.readByte().toInt(); indicatorFacing = s.readByte().toInt()
+        indicatorEnergized = s.readBoolean(); indicatorAcknowledged = s.readBoolean()
     }
 }

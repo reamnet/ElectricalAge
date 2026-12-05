@@ -9,8 +9,24 @@ import net.minecraft.world.entity.player.Inventory
 
 class DistributionPoleScreen(m: ElnNodeMenu,i: Inventory,t: Component,r: Any): ElnScreen(m,i,t,m.spec.width(),m.spec.height()) {
     private val render=r as DistributionPoleRender
+    private var indicatorPage = false
+    override fun fitsGuiScale() = true
     override fun init() {
         super.init();val k=render.desc.kind
+        if (!k.underground && !k.faultIndicator) {
+            val y = if (indicatorPage) 30 else if (k.transformer || k.twinLight) 333 else 326
+            button(225, y, 135, { if (indicatorPage) tr("Pole controls") else tr("Fault indicator") }, {
+                indicatorPage = !indicatorPage
+                clearWidgets()
+                init()
+            })
+        }
+        if (indicatorPage) {
+            button(8, 110, 112, { tr("Acknowledge") }, { render.clientSendId(PoleFaultAttachment.ACKNOWLEDGE.toByte()) })
+            button(125, 110, 112, { tr("Reset fault") }, { render.clientSendId(PoleFaultAttachment.RESET.toByte()) })
+            button(242, 110, 118, { tr("Remove indicator") }, { render.clientSendId(PoleFaultAttachment.REMOVE.toByte()) })
+            return
+        }
         val terminals=buildList { if(!k.lvOnly) { repeat(k.phases) { add(32+it) };if(k.phases==3)add(52);if(k.protectedLine) { repeat(k.outputPhases) { add(36+it) };if(k.phases==3 && !k.singlePhaseTap)add(53) } };add(50);addAll(40..42) }
         if(!k.underground)button(8,30,if (k.faultIndicator) 232 else 352,{tr("Cable terminal: %1$",terminalLabel(render.display.terminal))},{render.clientSendInt(87.toByte(),terminals[(terminals.indexOf(render.display.terminal)+1)%terminals.size])})
         if (k.faultIndicator) return
@@ -52,6 +68,22 @@ class DistributionPoleScreen(m: ElnNodeMenu,i: Inventory,t: Component,r: Any): E
     private fun terminalLabel(t: Int)=when(t) { 50->tr("120/240 V service bundle");52->tr("Three-phase line");53->tr("Three-phase load");40->tr("Service L1");41->tr("Service L2");42->tr("Service 240 V");else->tr("Phase %1$ %2$",listOf("A","B","C")[((t-32)%4).coerceIn(0,2)],if(t>=36)tr("load") else tr("line")) }
     override fun extractDevice(g: GuiGraphicsExtractor,mx: Int,my: Int,dt: Float) {
         val d=render.display;val k=render.desc.kind
+        if (indicatorPage) {
+            if (d.indicatorCircuit !in 40..42) {
+                label(g, 8, 60, tr("No Fault Indicator installed."))
+                label(g, 8, 75, tr("Select a single service circuit and use the item on the pole."))
+                return
+            }
+            label(g, 8, 57, tr("Monitored circuit: %1$ / %2$", PoleFaultAttachment.circuitName(d.indicatorCircuit),
+                mods.eln.api.Meters.volts(d.service[d.indicatorCircuit - 40])))
+            label(g, 8, 76, when {
+                d.faultSeen -> tr("Fault passed: %1$", mods.eln.api.Meters.amps(d.faultCurrent))
+                d.indicatorEnergized -> tr("Energized")
+                else -> tr("De-energized")
+            })
+            if (d.indicatorAcknowledged) label(g, 8, 91, tr("Fault acknowledged"))
+            return
+        }
         if (k.faultIndicator) {
             label(g,8,18,if (d.faultSeen) tr("Fault passed: %1$", mods.eln.api.Meters.amps(d.faultCurrent)) else tr("Normal"))
             for (n in d.service.indices) label(g,8,57+n*13,tr("Service %1$: %2$", n+1, mods.eln.api.Meters.volts(d.service[n])))

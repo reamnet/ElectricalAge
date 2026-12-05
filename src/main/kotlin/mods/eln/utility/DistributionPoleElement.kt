@@ -21,6 +21,8 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.Container
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.network.chat.Component
 import java.io.*
 
 class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor): GridElement(node,d,64), Lockable, TelemetryDevice, RemoteSwitch {
@@ -28,6 +30,9 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     val unit=DistributionPoleUnit(kind,electricalLoadList,electricalComponentList,electricalProcessList)
     override val lockout = Lockout()
     val faultIndicator = if (kind.faultIndicator) FaultIndicator() else null
+    var faultAttachment: PoleFaultAttachment? = null
+        private set
+    val supportsFaultAttachment get() = !kind.underground && !kind.faultIndicator
     val arrester=mods.eln.transparentnode.industrial.PoleSurgeUpgrade(this,unit.lines,!kind.lvOnly && !kind.underground)
     val hardware=object: TransparentNodeElementInventory(if(kind.twinLight)2 else if(kind.transformer)1 else 0,1,this) {
         override fun getAccessibleSlotsFromSide(side: Int)=if(kind.twinLight)intArrayOf(0,1) else if(kind.transformer)intArrayOf(0) else intArrayOf()
@@ -48,6 +53,12 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
             val volts = unit.services.maxOf { kotlin.math.abs(it.u) }
             if (indicator.step(dt, amps, volts)) needPublish()
         }) }
+        if (supportsFaultAttachment) electricalProcessList.add(IProcess { dt ->
+            val attachment = faultAttachment ?: return@IProcess
+            val load = unit.services[attachment.circuit - 40]
+            val current = gridLinkList.maxOfOrNull { it.currentAt(load) } ?: 0.0
+            if (attachment.detector.step(dt, current, load.u)) needPublish()
+        })
     }
     override fun lockoutChanged() {
         unit.setPadlocked(lockout.isLocked)
@@ -63,19 +74,27 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
     }
 
     override fun telemetry(): DeviceTelemetry {
+        val attachment = faultAttachment
+        val detector = attachment?.detector ?: faultIndicator
         val state = when {
             lockout.isLocked -> "padlocked"
             unit.recloser.locked -> "locked_out"
             unit.fuses.any { it.blown } -> "fuse_blown"
-            faultIndicator?.faultSeen == true -> "fault_indicated"
+            detector?.faultSeen == true -> "fault_indicated"
+            attachment != null && !attachment.detector.energized -> "de_energized"
             kind.recloser && !unit.recloser.closed -> "open"
             kind.cutout && unit.fuses.none { it.closed } -> "open"
             else -> "ready"
         }
         val amps = gridLinkList.maxOfOrNull(GridLink::peakCurrent) ?: 0.0
-        return DeviceTelemetry(label.ifEmpty { descriptor.name },
-            mapOf("span_peak_a" to amps, "fault_a" to (faultIndicator?.faultCurrent ?: 0.0)), state,
-            unit.recloser.locked || unit.fuses.any { it.blown } || faultIndicator?.faultSeen == true)
+        val readings = mutableMapOf("span_peak_a" to amps, "fault_a" to (detector?.faultCurrent ?: 0.0))
+        if (attachment != null) {
+            readings["indicator_circuit"] = attachment.circuit.toDouble()
+            readings["indicator_voltage_v"] = kotlin.math.abs(unit.services[attachment.circuit - 40].u)
+            readings["indicator_acknowledged"] = if (attachment.detector.acknowledged) 1.0 else 0.0
+        }
+        return DeviceTelemetry(label.ifEmpty { descriptor.name }, readings, state,
+            unit.recloser.locked || unit.fuses.any { it.blown } || detector?.faultSeen == true)
     }
     private fun refreshLight() {
         val lamp=unit.lamp ?: return
@@ -251,6 +270,25 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
         val changed=unit.selectPhase(value);if(changed)needPublish();return changed
     }
     override fun onBlockActivated(p: Player,side: Direction,x: Float,y: Float,z: Float): Boolean {
+        val indicator = GenericItemUsingDamageDescriptor.getDescriptor(p.mainHandItem)?.parentItemDamage == PoleFaultAttachment.ID
+        if (indicator && p is ServerPlayer) {
+            val world = p.level()
+            val message = when {
+                !supportsFaultAttachment -> tr("This pole cannot mount a Fault Indicator.")
+                p.isSpectator || !p.mayBuild() || !world.mayInteract(p, coordonate().pos()) -> tr("Cannot install equipment here.")
+                faultAttachment != null -> tr("A Fault Indicator is already installed.")
+                terminal !in 40..42 -> tr("Select Service L1, L2 or 240 V in the pole menu first.")
+                else -> {
+                    faultAttachment = PoleFaultAttachment.install(terminal, if (side.isY) front else side, p)
+                    if (!p.hasInfiniteMaterials()) p.mainHandItem.shrink(1)
+                    p.inventory.setChanged()
+                    needPublish()
+                    tr("Fault Indicator installed on %1$.", PoleFaultAttachment.circuitName(terminal))
+                }
+            }
+            p.sendOverlayMessage(Component.literal(message))
+            return true
+        }
         if ((kind.recloser || kind.cutout || kind == DistributionKind.AIR_BREAK_THREE) && Lockout.tryUse(this, coordonate(), p)) return true
         val hook = GenericItemUsingDamageDescriptor.getDescriptor(p.mainHandItem) as? HookStickDescriptor
         if (kind.cutout && hook != null) {
@@ -288,21 +326,75 @@ class DistributionPoleElement(node: TransparentNode,d: TransparentNodeDescriptor
             if (lockout.isLocked) readings[tr("Lockout")] = lockout.describe()
             faultIndicator?.let { readings[tr("Fault indicator")] = if (it.faultSeen)
                 tr("Fault passed: %1$", mods.eln.api.Meters.amps(it.faultCurrent)) else tr("Normal") }
+            faultAttachment?.let { attachment ->
+                val detector = attachment.detector
+                readings[tr("Fault indicator")] = when {
+                    detector.faultSeen -> tr("Fault passed: %1$", mods.eln.api.Meters.amps(detector.faultCurrent))
+                    detector.energized -> tr("Energized")
+                    else -> tr("De-energized")
+                }
+                readings[tr("Monitored circuit")] = PoleFaultAttachment.circuitName(attachment.circuit)
+            }
         }
     private fun settings(t: CompoundTag) { unit.write(t);t.putInt("utilityTerminal",terminal) }
     private fun readSettings(t: CompoundTag) { val settings=TwinPoleMigration.settings(kind,t);unit.read(settings);terminal=settings.getIntOr("utilityTerminal",if(kind.lvOnly)50 else 32).takeIf { it in terminals() } ?: terminals().first() }
     override fun writeToNBT(t: CompoundTag) {
         super.writeToNBT(t); settings(t); arrester.write(t)
         lockout.writeToNBT(t); faultIndicator?.write(t)
+        faultAttachment?.let { t.put("poleFaultAttachment", it.write()) }
     }
     override fun readFromNBT(t: CompoundTag) {
         super.readFromNBT(t); arrester.read(t); recoverTwinHardware(t)
         if (kind.transformer) PoleHardware.migrate(hardware,t.getIntOr("mainsRatedWatts",10000))
         readSettings(t); installTransformer()
         lockout.readFromNBT(t); unit.setPadlocked(lockout.isLocked); faultIndicator?.read(t)
+        faultAttachment = if (supportsFaultAttachment) t.getCompound("poleFaultAttachment").orElse(null)?.let(PoleFaultAttachment::read) else null
     }
     override fun getItemStackNBT()=CompoundTag().also { settings(it);if(!kind.light)it.getCompoundOrEmpty("poleStreetlightAttachment").putBoolean("installed",false) }
-    override fun onBreakElement() { arrester.drop();if(unit.lamp?.remove()==true)node.dropItem(Eln.findItemStack(UtilityItems.STREETLIGHT_NAME,1));super.onBreakElement() }
+    override fun onBreakElement() {
+        arrester.drop()
+        if (unit.lamp?.remove() == true) node.dropItem(Eln.findItemStack(UtilityItems.STREETLIGHT_NAME, 1))
+        node.dropItem(removeFaultAttachment())
+        super.onBreakElement()
+    }
+
+    private fun removeFaultAttachment(): ItemStack {
+        val installed = faultAttachment ?: return ItemStack.EMPTY
+        faultAttachment = null
+        needPublish()
+        return installed.item()
+    }
+
+    override fun networkUnserialize(stream: DataInputStream, player: ServerPlayer): Byte {
+        stream.mark(1)
+        val action = stream.read()
+        if (action !in PoleFaultAttachment.ACKNOWLEDGE..PoleFaultAttachment.REMOVE) {
+            stream.reset()
+            return super.networkUnserialize(stream, player)
+        }
+        val installed = faultAttachment ?: return action.toByte()
+        val menu = player.containerMenu
+        if (menu !is mods.eln.gui.ElnNodeMenu || menu.getNode() !== node || !menu.stillValid(player)
+            || player.isSpectator || !player.mayBuild() || !player.level().mayInteract(player, coordonate().pos())
+            || !installed.accepts(player)) {
+            player.sendOverlayMessage(Component.literal(tr("Fault Indicator installer access required.")))
+            return action.toByte()
+        }
+        when (action) {
+            PoleFaultAttachment.ACKNOWLEDGE -> installed.detector.acknowledge()
+            PoleFaultAttachment.RESET -> {
+                if (!installed.detector.reset() && installed.detector.faultSeen)
+                    player.sendOverlayMessage(Component.literal(tr("Fault current is still above pickup.")))
+            }
+            PoleFaultAttachment.REMOVE -> {
+                val item = removeFaultAttachment()
+                if (!item.isEmpty && !player.inventory.add(item))
+                    net.minecraft.world.level.block.Block.popResource(player.level(), coordonate().pos(), item)
+            }
+        }
+        needPublish()
+        return action.toByte()
+    }
     override fun readItemStackNBT(t: CompoundTag?) { if(t!=null) { recoverTwinHardware(t);readSettings(t) } }
     private fun recoverTwinHardware(t: CompoundTag) {
         if(twinRecovered || !TwinPoleMigration.legacy(kind,t))return

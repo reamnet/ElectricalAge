@@ -114,7 +114,7 @@ data class ScadaContact(val circuit: Int, val label: String, val closed: Boolean
 /** Donor monitor names, measurement rows and alarm classification, backed by native devices. */
 object ScadaDevices {
     fun supported(element: Any): Boolean = when (element) {
-        is DistributionPoleElement -> element.kind.faultIndicator || element.kind.recloser ||
+        is DistributionPoleElement -> element.faultAttachment != null || element.kind.faultIndicator || element.kind.recloser ||
             element.kind.cutout || element.kind == DistributionKind.AIR_BREAK_THREE
         is TelemetryDevice, is ElectricalBreakerElement, is BreakerPanelElement, is SubstationElement,
         is ModularDisconnectElement, is ModularTransformerElement, is ModularRecloserElement, is BusbarElement,

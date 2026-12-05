@@ -35,14 +35,20 @@ class DistributionPoleDescriptor(val kind: DistributionKind): GridDescriptor(kin
             GL11.glDisable(GL11.GL_TEXTURE_2D)
             fun p(name: String,r: Float,g: Float,b: Float) { GL11.glColor3f(r,g,b);model.getPart(name)?.drawNoBind() }
             p("main",.39f,.27f,.14f)
-            if (kind.faultIndicator) {
-                GL11.glEnable(GL11.GL_TEXTURE_2D)
-                GL11.glColor3f(1f, 1f, 1f)
-                indicator.getPart("body")?.draw()
-                indicator.getPart("lens")?.draw()
-                if (d?.faultSeen == true && System.currentTimeMillis() / 400 % 2 == 0L)
-                    UtilsClient.drawLight(indicator.getPart("lamp"))
-                GL11.glDisable(GL11.GL_TEXTURE_2D)
+            if (kind.faultIndicator || d?.indicatorCircuit in 40..42) {
+                GL11.glPushMatrix()
+                try {
+                    val facing = d?.indicatorFacing?.let(Direction::fromInt)
+                    if (facing != null)
+                        GL11.glRotatef(PoleSpanAlignment.frontAngle(facing) - PoleSpanAlignment.frontAngle(front), 0f, 1f, 0f)
+                    GL11.glEnable(GL11.GL_TEXTURE_2D)
+                    GL11.glColor3f(1f, 1f, 1f)
+                    indicator.getPart("body")?.draw()
+                    indicator.getPart("lens")?.draw()
+                    if (d?.faultSeen == true && (d.indicatorAcknowledged || System.currentTimeMillis() / 400 % 2 == 0L))
+                        UtilsClient.drawLight(indicator.getPart("lamp"))
+                    GL11.glDisable(GL11.GL_TEXTURE_2D)
+                } finally { GL11.glPopMatrix() }
             }
             val base = PoleSpanAlignment.frontAngle(front)
             GL11.glPushMatrix()

@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:120_240v_secondary_utility_pole",
+    "eln:iron_plate",
     "minecraft:redstone_lamp",
     "eln:electrical_probe_chip"
   ],
   "result": {
-    "id": "eln:fault_indicator_pole"
+    "id": "eln:fault_indicator"
   }
 }

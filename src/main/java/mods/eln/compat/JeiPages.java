@@ -304,7 +304,7 @@ public final class JeiPages {
             "mini_deep_baffle_dot_light", "offset_twin_arm_parking_lot_light", "multicolor_party_wash_light",
             "69_kv_to_12_5_kv_substation_transformer", "230_kv_to_69_kv_substation_transformer", "69_kv_three_phase_substation_disconnect",
             "230_kv_three_phase_substation_disconnect", "fused_underground_120_240v_service_pedestal", "12_5kv_single_phase_fused_underground_feeder",
-            "variable_frequency_motor_drive", "underground_service_entrance_riser", "120_240v_underground_service_handhole",
+            "variable_frequency_motor_drive", "underground_service_entrance_riser", "120_240v_underground_service_handhole", "fault_indicator_pole",
             "240v_led_light_bulb", "240v_incandescent_light_bulb", "240v_fluorescent_light_bulb",
             // the old six-node power cables: nothing makes or takes them, cable is laid from kits (AdventurAgent, the
             // handbook play-through: "Low Voltage Cable" was a dead end in JEI)

@@ -1,4 +1,4 @@
-// 26.3	2026-12-04T01:32:52.944195451	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-05T16:15:39.413105989	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -359,7 +359,7 @@ c489587306fb77c3b4c1d28fb1b411fe5862b610 data/eln/advancement/recipes/misc/extre
 2c2fad90d8eb00effc4111c696bd4885f684c912 data/eln/advancement/recipes/misc/fabric_shade_wall_sconce.json
 086c751c02216f1bde74f860e493cad91f6c154d data/eln/advancement/recipes/misc/fabricator.json
 e6626b81782dcf21944212f0e22b7ebca4a2ce5b data/eln/advancement/recipes/misc/fast_electrical_drill.json
-9a2018eda96c12fc4917fdc4a602fcda70ddce9d data/eln/advancement/recipes/misc/fault_indicator_pole.json
+f1ad0fbf6b68a11bf96e0368a66eb249fa435fbf data/eln/advancement/recipes/misc/fault_indicator.json
 7cc5812c49b47ab69555098d564e91a30828e9d7 data/eln/advancement/recipes/misc/field_bus_cable.json
 89eed8e20702c76517313a3828f917c6e1e00467 data/eln/advancement/recipes/misc/fire_alarm_bell.json
 57f6c97f492b41e0c76e7d33dd4d920993f54fc2 data/eln/advancement/recipes/misc/fire_alarm_control_panel.json
@@ -1211,7 +1211,7 @@ bd50930da857ef199e662908e257fd731183e9f8 data/eln/recipe/extreme_standby_gasolin
 7ab309ed216d89a63c15fffd5caa3b24c2e4282e data/eln/recipe/fabric_shade_wall_sconce.json
 b13cb4968a13618baac1a0b74594a0fc79a51c95 data/eln/recipe/fabricator.json
 578f4c90700882a789008dc7d51958f37b2cd362 data/eln/recipe/fast_electrical_drill.json
-495cb439908a5bc10e3b874728f60713d698ae59 data/eln/recipe/fault_indicator_pole.json
+13820ab398ccc9ccae0156b927bc1a6fbc4601fe data/eln/recipe/fault_indicator.json
 c69701fc0715e23ae06919546a43dbd77b2991b2 data/eln/recipe/field_bus_cable.json
 59acb92a46f2c29fe7071040655a6a75d13195d5 data/eln/recipe/fire_alarm_bell.json
 53719d9098fac2f67bc74ce8d4fdd3977dc06838 data/eln/recipe/fire_alarm_control_panel.json

@@ -32,6 +32,7 @@ object UtilityItems {
         link=GenericItemUsingDamageDescriptor(I18N.TR_NAME(I18N.Type.NONE,"Pole Fuse Link"),"polefuselink")
         Eln.sharedItem.addElement(FUSE_ID,link)
         PoleHardware.register()
+        PoleFaultAttachment.register()
         Eln.sharedItem.addElement(STREETLIGHT_ID,UtilityPartDescriptor(I18N.TR_NAME(I18N.Type.NONE,"Pole Streetlight Attachment"),3))
         Eln.sharedItem.addElement(ANALOG_ID,UtilityPartDescriptor(I18N.TR_NAME(I18N.Type.NONE,"Analog Glass Service Meter"),1))
         Eln.sharedItem.addElement(SMART_ID,UtilityPartDescriptor(I18N.TR_NAME(I18N.Type.NONE,"Smart Digital Service Meter"),2))

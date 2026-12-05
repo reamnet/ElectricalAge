@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "eln:120_240v_secondary_utility_pole"
+            "items": "eln:iron_plate"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:fault_indicator_pole"
+        "recipes": "eln:fault_indicator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "eln:fault_indicator_pole"
+      "eln:fault_indicator"
     ]
   }
 }

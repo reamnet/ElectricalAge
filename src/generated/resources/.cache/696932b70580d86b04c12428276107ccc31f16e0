@@ -1,4 +1,4 @@
-// 26.3	2026-12-04T01:11:55.238953846	eln-global/EA models
+// 26.3	2026-12-05T16:15:39.377365989	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_cable_feed_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/12.5_kv_line_insulator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/120_240v_secondary_street_light_pole.json
@@ -886,6 +886,7 @@ aa476875e0da4c7350716d63bcec9beac434d557 assets/eln/items/extra_large_standby_ga
 3c2a945a3a953b795e92bf51017e863fb6231773 assets/eln/items/fabric_shade_wall_sconce.json
 c6669cdedad562704c28b6088ec2033eff3eda21 assets/eln/items/fabricator.json
 33ba2ebe0b92001716aeee68db4dcacaf11f90f7 assets/eln/items/fast_electrical_drill.json
+6db0600a27a979c72e8dc18466348165ede39177 assets/eln/items/fault_indicator.json
 b33e217e86013f026c3e745b8dc8c0d1306cc8a6 assets/eln/items/fault_indicator_pole.json
 d579fd2af476ff519ec84e7e704251ce31b104ab assets/eln/items/ferrite_ingot.json
 f231450e1ec972989bf51336e77fc68029b7f993 assets/eln/items/field_bus_cable.json
@@ -2154,6 +2155,7 @@ a25d1f43de95a2951b8f08cf60ca245f99d02b64 assets/eln/models/item/fabric_shade_wal
 fd55625e22d95f9aa7d788b84214ba12a53659c4 assets/eln/models/item/fabricator.json
 942272edbe95f79deef540c6b09adda400f91580 assets/eln/models/item/fabricator_3d.json
 37a1c402bfab093031ed4dd591bd46c078560c92 assets/eln/models/item/fast_electrical_drill.json
+1df599fc8185afd801905925721ca43c9f5c2075 assets/eln/models/item/fault_indicator.json
 e8d7245db447967b67ddd0776744e82815f0c28f assets/eln/models/item/fault_indicator_pole.json
 fb5f3b7764e23dd01d1f656b0bbaa8ec97f4e535 assets/eln/models/item/fault_indicator_pole_3d.json
 501c2a5d165ccbd6a0f21052851864ca2a57e5dd assets/eln/models/item/ferrite_ingot.json
