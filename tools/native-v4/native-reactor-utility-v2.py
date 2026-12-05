@@ -12,8 +12,12 @@ control = importlib.import_module("native-nuclear-controls")
 plant = control.plant
 REACTOR = game.packed(plant.reactor)
 BOARD = game.packed(control.BOARD)
-TAB = {name: 166 + index * 66 for index, name in enumerate(
-    ("main", "rods", "manual", "auto", "supply", "alarms", "totals", "history", "equipment"))}
+TAB = {}
+tab_x = 134
+for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "totals", "history", "equipment"),
+                      (29, 28, 39, 29, 36, 38, 33, 29, 28), strict=True):
+    TAB[tab] = tab_x + width
+    tab_x += 2 * (width + 1)
 SANDBOX = os.environ.get("ELN_RUV2_SANDBOX") == "1"
 RESTART = os.environ.get("ELN_RUV2_RESTART") == "1"
 RESULTS = {"jar_sha256": hashlib.sha256(game.archive.read_bytes()).hexdigest()}
@@ -127,7 +131,7 @@ def emergency(child, window, observer):
 def pair(window, index, feet, point):
     open_board(window)
     page(window, "equipment")
-    click(window, 204 + 148 * index, 172)
+    click(window, 196 + 118 * index, 172)
     click(window, 220, 360)
     game.stock(game.builder, 7, "eln:scada_linker")
     game.use(game.builder, window, feet, point, ["7", "USE"])
@@ -138,7 +142,7 @@ def pump(window):
     pair(window, 1, (1205.5, 96, 1193.6), (1205.5, 96.35, 1196.1))
     open_board(window)
     page(window, "equipment")
-    click(window, 352, 172)
+    click(window, 314, 172)
     click(window, 430, 310)
     report = game.rcon("eln describe 1205 96 1196 json")
     speed = re.search(r"Speed: ([0-9.]+)%", report)

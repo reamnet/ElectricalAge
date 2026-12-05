@@ -12,6 +12,8 @@ import mods.eln.oil.SubmersiblePumpElement;
 import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.transparentnode.industrial.ScadaLink;
+import mods.eln.transparentnode.industrial.LoadBankElement;
+import mods.eln.transparentnode.battery.BatteryTerminal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
@@ -30,7 +32,7 @@ import java.util.WeakHashMap;
 /** Field links reuse the SCADA Linker and the destination's live fluid and control interfaces. */
 public final class NuclearEquipmentLinks {
     enum Role {
-        INLET, PUMP, OUTLET, TURBINE;
+        INLET, PUMP, OUTLET, TURBINE, LOAD;
         String key() { return name().toLowerCase(Locale.ROOT); }
     }
 
@@ -38,7 +40,7 @@ public final class NuclearEquipmentLinks {
     record Reading(Status status, int requested, int actual, int watts, boolean automatic, boolean switchOnly) {
         static final Reading UNLINKED = new Reading(Status.UNLINKED, 0, 0, 0, false, false);
     }
-    private record Link(BlockPos position, UUID identity, int part, UUID automaticOperator) {
+    private record Link(BlockPos position, UUID identity, int part, UUID automaticOperator, double loadCeiling) {
         boolean automatic() { return automaticOperator != null; }
     }
     private record Pairing(NuclearBoardEntity board, NuclearReactorBinding reactor, Role role, long until) { }
@@ -60,21 +62,23 @@ public final class NuclearEquipmentLinks {
             };
         }
 
-        double requested() {
+        double requested(double ceiling) {
             return switch (device) {
                 case ValvePart valve -> valve.mode == ValvePart.CONTROL && Double.isFinite(valve.localSetting)
                     ? valve.localSetting : valve.opening();
                 case SubmersiblePumpElement pump -> pump.localSpeed();
+                case LoadBankElement bank -> bank.getUnit().getEnabled() ? bank.getUnit().getDemand() / ceiling : 0;
                 default -> steamControl().throttle;
             };
         }
 
-        double actual() {
+        double actual(double ceiling) {
             return switch (device) {
                 case ValvePart valve -> valve.opening();
                 case SubmersiblePumpElement pump -> pump.driveSpeed();
                 case SteamGeneratorElement turbine -> turbine.gate;
                 case ShaftSteamTurbineElement turbine -> turbine.tripped ? 0 : Math.min(turbine.gate, turbine.controls.limit);
+                case LoadBankElement bank -> bank.getUnit().getWatts() / ceiling;
                 default -> 0;
             };
         }
@@ -84,6 +88,7 @@ public final class NuclearEquipmentLinks {
                 case SubmersiblePumpElement pump -> pump.motor.getP();
                 case SteamGeneratorElement turbine -> turbine.source.getEffectiveP();
                 case ShaftSteamTurbineElement turbine -> turbine.shaftW;
+                case LoadBankElement bank -> bank.getUnit().getWatts();
                 default -> 0;
             };
             return (int) Math.round(Math.clamp(watts, 0, Integer.MAX_VALUE));
@@ -97,14 +102,22 @@ public final class NuclearEquipmentLinks {
             return switch (device) {
                 case ValvePart valve -> valve.signalled();
                 case SubmersiblePumpElement pump -> pump.wiredSpeed();
+                case LoadBankElement bank -> bank.getSignal().isConnected();
                 default -> steamControl().controlExternal || steamControl().hasRegulator();
             };
         }
 
-        boolean set(double value, boolean auto) {
+        boolean set(double value, boolean auto, double ceiling) {
             return switch (device) {
                 case ValvePart valve -> ((VoxelNode) node).setValveOpening(valve, value);
                 case SubmersiblePumpElement pump -> pump.setLocalSpeed(value);
+                case LoadBankElement bank -> {
+                    var unit = bank.getUnit();
+                    if (!unit.applySettings(new double[] { unit.getNominal(), ceiling * value })) yield false;
+                    unit.setEnabled(value > 0);
+                    bank.needPublish();
+                    yield true;
+                }
                 default -> {
                     var controls = steamControl();
                     if (auto) controls.manual = false;
@@ -140,7 +153,12 @@ public final class NuclearEquipmentLinks {
             player.sendOverlayMessage(NuclearCommandFeedback.UNSUPPORTED.text());
             return true;
         }
-        board.equipment().links.put(role, new Link(position.immutable(), target.node().bindFieldLink(), target.part(), null));
+        double ceiling = target.device() instanceof LoadBankElement bank ? bank.getUnit().getDemand() : 0;
+        if (role == Role.LOAD && ceiling <= 0) {
+            player.sendOverlayMessage(Component.translatable("eln.nuclear.board.equipment.load_ceiling"));
+            return true;
+        }
+        board.equipment().links.put(role, new Link(position.immutable(), target.node().bindFieldLink(), target.part(), null, ceiling));
         board.equipmentChanged();
         player.sendOverlayMessage(Component.translatable("eln.nuclear.board.equipment.paired"));
         return true;
@@ -160,6 +178,8 @@ public final class NuclearEquipmentLinks {
                 ? new Target(pump, pump.element) : null;
             case TURBINE -> node instanceof TransparentNode turbine && (turbine.element instanceof SteamGeneratorElement
                 || turbine.element instanceof ShaftSteamTurbineElement) ? new Target(turbine, turbine.element) : null;
+            case LOAD -> node instanceof TransparentNode bank && bank.element instanceof LoadBankElement
+                ? new Target(bank, bank.element) : null;
         };
     }
 
@@ -171,7 +191,13 @@ public final class NuclearEquipmentLinks {
             && target.available() ? target : null;
     }
 
-    private static boolean connected(NuclearReactorController reactor, Role role, Target target) {
+    private boolean connected(ServerLevel world, NuclearReactorController reactor, Role role, Target target) {
+        if (role == Role.LOAD) {
+            var turbine = resolve(world, Role.TURBINE);
+            return turbine != null && turbine.device() instanceof SteamGeneratorElement generator
+                && connected(world, reactor, Role.TURBINE, turbine)
+                && BatteryTerminal.hasConductorPath(generator.load, ((LoadBankElement) target.device()).getUnit().getInput());
+        }
         var circuit = FluidWorld.networkOf(reactor.equipmentPort(role == Role.INLET || role == Role.PUMP));
         return circuit != null && target.ports().stream().anyMatch(port -> FluidWorld.networkOf(port) == circuit);
     }
@@ -181,10 +207,11 @@ public final class NuclearEquipmentLinks {
         var target = resolve(player.level(), role);
         if (link == null || target == null) return NuclearCommandFeedback.UNAVAILABLE;
         if (!canControlAt(player, link.position())) return NuclearCommandFeedback.UNAUTHORIZED;
-        if (!connected(reactor, role, target)) return NuclearCommandFeedback.DISCONNECTED;
+        if (!connected(player.level(), reactor, role, target)) return NuclearCommandFeedback.DISCONNECTED;
         if (target.external()) return NuclearCommandFeedback.EXTERNAL;
-        if (!target.set(value / 100.0, auto)) return NuclearCommandFeedback.UNSUPPORTED;
-        links.put(role, new Link(link.position(), link.identity(), link.part(), auto ? player.getUUID() : null));
+        double setting = auto && role == Role.LOAD ? reactor.instruments().output() / 100.0 : value / 100.0;
+        if (!target.set(setting, auto, link.loadCeiling())) return NuclearCommandFeedback.UNSUPPORTED;
+        links.put(role, new Link(link.position(), link.identity(), link.part(), auto ? player.getUUID() : null, link.loadCeiling()));
         return NuclearCommandFeedback.ACCEPTED;
     }
 
@@ -201,15 +228,21 @@ public final class NuclearEquipmentLinks {
             if (player == null || !reactor.authorized(player) || !canControlAt(player, link.position())) continue;
             var role = entry.getKey();
             var target = resolve(world, role);
-            if (target == null || target.external() || !connected(reactor, role, target)) continue;
+            if (target == null || target.external() || !connected(world, reactor, role, target)) continue;
+            double requested = target.requested(link.loadCeiling());
+            if (role == Role.LOAD) {
+                double setting = reactor.instruments().output() / 100.0;
+                if (Math.abs(requested - setting) > .005) target.set(setting, true, link.loadCeiling());
+                continue;
+            }
             if (role == Role.PUMP || role == Role.INLET) {
                 // Idle fills use a reserve band. Generation and cooldown keep the entire native feed available.
                 if (status.state() == NuclearReactorState.RUNNING || status.state() == NuclearReactorState.COOLDOWN
                     || status.water() < .75) {
-                    if (target.requested() != 1) target.set(1, true);
-                } else if (status.water() >= .95 && target.requested() != 0) target.set(0, true);
-            } else if (target.requested() != 1) {
-                target.set(1, true);
+                    if (requested != 1) target.set(1, true, 0);
+                } else if (status.water() >= .95 && requested != 0) target.set(0, true, 0);
+            } else if (requested != 1) {
+                target.set(1, true, 0);
             }
         }
     }
@@ -220,9 +253,10 @@ public final class NuclearEquipmentLinks {
             if (link == null) return Reading.UNLINKED;
             var target = resolve(world, role);
             if (target == null || reactor == null) return new Reading(Status.UNAVAILABLE, 0, 0, 0, link.automatic(), false);
-            var status = !connected(reactor, role, target) ? Status.DISCONNECTED : target.external() ? Status.EXTERNAL : Status.READY;
+            var status = !connected(world, reactor, role, target) ? Status.DISCONNECTED : target.external() ? Status.EXTERNAL : Status.READY;
             boolean toggle = target.device() instanceof ValvePart valve && valve.mode == ValvePart.ON_OFF;
-            return new Reading(status, percent(target.requested()), percent(target.actual()), target.watts(), link.automatic(), toggle);
+            return new Reading(status, percent(target.requested(link.loadCeiling())), percent(target.actual(link.loadCeiling())),
+                target.watts(), link.automatic(), toggle);
         }).toList();
     }
 
@@ -236,6 +270,7 @@ public final class NuclearEquipmentLinks {
             entry.store("id", UUIDUtil.CODEC, link.identity());
             entry.putInt("part", link.part());
             if (link.automatic()) entry.store("automatic_operator", UUIDUtil.CODEC, link.automaticOperator());
+            if (role == Role.LOAD) entry.putDouble("load_ceiling", link.loadCeiling());
             saved.put(role.key(), entry);
         });
         return saved;
@@ -247,8 +282,10 @@ public final class NuclearEquipmentLinks {
             var position = entry.read("pos", BlockPos.CODEC).orElse(null);
             var id = entry.read("id", UUIDUtil.CODEC).orElse(null);
             int part = entry.getIntOr("part", -1);
-            if (position != null && position.distSqr(board) <= 64 * 64 && id != null && part >= -1)
-                links.put(role, new Link(position, id, part, entry.read("automatic_operator", UUIDUtil.CODEC).orElse(null)));
+            double ceiling = entry.getDoubleOr("load_ceiling", 0);
+            if (position != null && position.distSqr(board) <= 64 * 64 && id != null && part >= -1
+                && (role != Role.LOAD || Double.isFinite(ceiling) && ceiling > 0 && ceiling <= 1e6))
+                links.put(role, new Link(position, id, part, entry.read("automatic_operator", UUIDUtil.CODEC).orElse(null), ceiling));
         });
     }
 

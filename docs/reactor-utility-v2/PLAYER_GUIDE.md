@@ -16,6 +16,8 @@ Use the slider or the plus and minus buttons. A two-position valve uses the butt
 
 **Native automatic** commissions pumps and water valves to keep the feed available during generation and residual cooldown. While idle it refills below 75% and pauses at 95%. It fully opens the linked ordinary steam valve and returns the turbine to full available throttle with its native governor. Automatic writes require the commissioning operator to be online in the same level and authorized at the reactor and equipment. Unlink or set a manual value to leave automatic operation. Set the equipment locally to resume control after unlinking. Pressure and safety valves keep their existing independent functions.
 
+**Load bank** controls a Programmable Load Bank connected to the linked electrical turbine's output. Set its nominal voltage and maximum test load in the bank's native menu before linking. The board adjusts a share of that commissioned load. In automatic mode it follows the reactor's measured generation setting. The bank still applies its own voltage, temperature and wired inhibit conditions. Read actual watts on Equip.
+
 ## Optional fictional meltdown sandbox
 
 Stop the dedicated server to edit its local synced configuration. Set both `nuclear.hazards.enabled` and `nuclear.hazards.sandbox.enabled` to enable the additional sandbox rules. Existing fictional stability warnings follow deliberately uneven game rod banks under load. The reactor emits escalating warning sounds, steam and smoke. Sustained instability can trigger a one-time meltdown and irreparably damage that installed chassis. Dismantle it to retrieve its available inventory and install a replacement kit.

@@ -17,16 +17,22 @@ class BatteryTerminal(name: String, val owner: Any, private val reader: Supplier
         fun connected(start: State, stop: State, exclude: Bipole): List<BatteryReadout> =
             connectedTerminals(start, stop, exclude).distinctBy { it.owner }.map { it.sample() }
 
-        fun connectedTerminals(start: State, stop: State? = null, exclude: Bipole? = null): List<BatteryTerminal> {
+        fun connectedTerminals(start: State, stop: State? = null, exclude: Bipole? = null): List<BatteryTerminal> =
+            conductors(start, stop, exclude).filterIsInstance<BatteryTerminal>().take(256).toList()
+
+        @JvmStatic
+        fun hasConductorPath(start: State, destination: State): Boolean =
+            conductors(start, null, null).any { it === destination }
+
+        private fun conductors(start: State, stop: State?, exclude: Bipole?): Sequence<State> = sequence {
             val queue = ArrayDeque<State>()
             val visited = hashSetOf(start)
             if (stop != null) visited.add(stop)
-            val batteries = mutableListOf<BatteryTerminal>()
-            if (start.subSystem == null) return emptyList()
+            if (start.subSystem == null) return@sequence
             queue.add(start)
-            while (queue.isNotEmpty() && batteries.size < 256) {
+            while (queue.isNotEmpty()) {
                 val state = queue.removeFirst()
-                if (state is BatteryTerminal) batteries.add(state)
+                yield(state)
                 for (edge in state.connectedComponents) {
                     if (edge === exclude || visited.size >= 2048) continue
                     val joins = when (edge) {
@@ -41,7 +47,6 @@ class BatteryTerminal(name: String, val owner: Any, private val reader: Supplier
                     if (other?.subSystem != null && visited.add(other)) queue.add(other)
                 }
             }
-            return batteries
         }
     }
 }

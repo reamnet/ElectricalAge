@@ -15,6 +15,7 @@ import java.util.Locale;
 
 public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoardMenu> {
     private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, TOTALS, HISTORY, EQUIPMENT }
+    private static final int[] TAB_WIDTHS = {29, 28, 39, 29, 36, 38, 33, 29, 28};
     private static final int TEXT = 0xffe8ded0;
     private static final int MUTED = 0xffb4c4c3;
     private static final int GREEN = 0xff9ed4a7;
@@ -40,14 +41,21 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         super.init();
         controls.clear();
         equipmentSetting = null;
-        int tab = 0;
+        int tabX = 8;
         for (Page candidate : Page.values()) {
-            var widget = addRenderableWidget(Button.builder(textKey(candidate), ignored -> {
+            Component label = textKey(candidate);
+            Component shortLabel = switch (candidate) {
+                case HISTORY -> Component.translatable("eln.nuclear.board.page.history_short");
+                case EQUIPMENT -> Component.translatable("eln.nuclear.board.page.equipment_short");
+                default -> label;
+            };
+            int tabWidth = TAB_WIDTHS[candidate.ordinal()];
+            var widget = addRenderableWidget(Button.builder(shortLabel, ignored -> {
                 page = candidate;
                 rebuildBoardWidgets();
-            }).bounds(leftPos + 8 + tab * 33, topPos + 28, 32, 19).build());
+            }).bounds(leftPos + tabX, topPos + 28, tabWidth, 19).tooltip(Tooltip.create(label)).build());
             widget.active = candidate != page;
-            tab++;
+            tabX += tabWidth + 1;
         }
         if (menu.device().board() || menu.device() == NuclearBoardContent.Device.EMERGENCY) {
             command(NuclearOperatorCommand.AZ5, 251, 193, 54);
@@ -120,9 +128,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             var button = addRenderableWidget(Button.builder(equipmentText(role.key()), ignored -> {
                 equipmentRole = role;
                 rebuildBoardWidgets();
-            }).bounds(leftPos + x, topPos + 67, 71, 18).build());
+            }).bounds(leftPos + x, topPos + 67, 58, 18).build());
             button.active = role != equipmentRole;
-            x += 74;
+            x += 59;
         }
         int role = equipmentRole.ordinal();
         equipmentSetting = addRenderableWidget(new EaSlider(leftPos + 42, topPos + 135, 229, 0, 100, 1,
@@ -393,8 +401,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         draw(g, Component.translatable("eln.nuclear.board.equipment.status", equipmentText(key(reading.status()))),
             10, 92, 292, reading.status() == NuclearEquipmentLinks.Status.READY ? GREEN : AMBER);
         if (reading.status() == NuclearEquipmentLinks.Status.READY || reading.status() == NuclearEquipmentLinks.Status.EXTERNAL) {
-            row(g, "equipment_actual", reading.actual() + "%", 107);
-            if (equipmentRole == NuclearEquipmentLinks.Role.TURBINE || equipmentRole == NuclearEquipmentLinks.Role.PUMP)
+            row(g, equipmentRole == NuclearEquipmentLinks.Role.LOAD ? "equipment_load" : "equipment_actual",
+                reading.actual() + "%", 107);
+            if (equipmentRole != NuclearEquipmentLinks.Role.INLET && equipmentRole != NuclearEquipmentLinks.Role.OUTLET)
                 row(g, "equipment_power", reading.watts() + " W", 119);
             draw(g, equipmentText(reading.automatic() ? "auto_mode" : "manual_mode"), 188, 107, 116, MUTED);
         }
