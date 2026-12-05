@@ -22,6 +22,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.UUID;
+import java.util.List;
 
 public final class NuclearBoardEntity extends BlockEntity {
     private UUID identity;
@@ -34,6 +35,8 @@ public final class NuclearBoardEntity extends BlockEntity {
     private int pressSerial;
     private NuclearInstrumentation instruments = NuclearInstrumentation.OFFLINE;
     private NuclearPanelEntity.Link link = NuclearPanelEntity.Link.UNLINKED;
+    private final NuclearEquipmentLinks equipment = new NuclearEquipmentLinks();
+    private List<NuclearEquipmentLinks.Reading> equipmentReadings = NuclearEquipmentLinks.readReadings(new CompoundTag());
 
     NuclearBoardEntity(BlockPos pos, BlockState state) { super(NuclearBoardContent.ENTITY.get(), pos, state); }
 
@@ -45,6 +48,8 @@ public final class NuclearBoardEntity extends BlockEntity {
     NuclearReactorBinding target() { return target; }
     NuclearInstrumentation instruments() { return instruments; }
     NuclearPanelEntity.Link link() { return link; }
+    NuclearEquipmentLinks equipment() { return equipment; }
+    List<NuclearEquipmentLinks.Reading> equipmentReadings() { return equipmentReadings; }
     boolean lampTest() { return lampTest; }
     int pressed() { return pressed; }
     int pressSerial() { return pressSerial; }
@@ -105,6 +110,11 @@ public final class NuclearBoardEntity extends BlockEntity {
 
     NuclearReactorController operator(ServerPlayer player, BlockPos access) {
         if (!access(player, access)) return null;
+        return operatorAtDistance(player);
+    }
+
+    NuclearReactorController operatorAtDistance(ServerPlayer player) {
+        if (level != player.level() || player.isSpectator()) return null;
         var reactor = NuclearReactorControls.linked(player.level(), worldPosition, target);
         return reactor != null && reactor.authorized(player) && reactor.status().available() ? reactor : null;
     }
@@ -114,10 +124,24 @@ public final class NuclearBoardEntity extends BlockEntity {
     }
 
     void bind(NuclearReactorBinding binding) {
+        if (!java.util.Objects.equals(binding, target)) equipment.clear();
         target = binding;
         setChanged();
         serverTick();
         changed();
+    }
+
+    void equipmentChanged() {
+        setChanged();
+        refreshEquipment((ServerLevel) level, NuclearReactorControls.linked((ServerLevel) level, worldPosition, target));
+    }
+
+    private void refreshEquipment(ServerLevel server, NuclearReactorController reactor) {
+        var readings = equipment.sample(server, reactor);
+        if (!equipmentReadings.equals(readings)) {
+            equipmentReadings = readings;
+            changed();
+        }
     }
 
     void serverTick() {
@@ -134,6 +158,10 @@ public final class NuclearBoardEntity extends BlockEntity {
         var reactor = structure == NuclearReactorFootprint.Recognition.FORMED
             ? NuclearReactorControls.linked(server, worldPosition, target) : null;
         var next = reactor == null ? NuclearInstrumentation.OFFLINE : reactor.instruments();
+        if (device().board() && server.getGameTime() % NuclearReactorStatus.TELEMETRY_INTERVAL == 0) {
+            equipment.tickAutomatic(server, reactor);
+            refreshEquipment(server, reactor);
+        }
         NuclearPanelEntity.Link nextLink;
         if (target == null) nextLink = NuclearPanelEntity.Link.UNLINKED;
         else if (!target.dimension().equals(server.dimension().identifier())) nextLink = NuclearPanelEntity.Link.WRONG_DIMENSION;
@@ -160,6 +188,7 @@ public final class NuclearBoardEntity extends BlockEntity {
 
     void press(ServerPlayer player, BlockPos access, Control control) {
         var reactor = operator(player, access);
+        var feedback = NuclearCommandFeedback.UNAUTHORIZED;
         boolean accepted = false;
         if (control == Control.LAMP_TEST && canManage(player, access)) {
             lampTest = true;
@@ -197,16 +226,19 @@ public final class NuclearBoardEntity extends BlockEntity {
                     case A_DOWN, B_DOWN, C_DOWN, D_DOWN -> Math.min(100, readings.target(command.bank()) + 10);
                     default -> 0;
                 };
-                accepted = NuclearReactorControls.tryOperatorAction(player, command) && switch (control) {
-                    case MASTER_UP -> reactor.nudgeBankGroup(-10);
-                    case MASTER_DOWN -> reactor.nudgeBankGroup(10);
-                    default -> reactor.apply(command, value, true);
-                };
+                if (NuclearReactorControls.tryOperatorAction(player, command)) {
+                    accepted = switch (control) {
+                        case MASTER_UP -> reactor.nudgeBankGroup(-10);
+                        case MASTER_DOWN -> reactor.nudgeBankGroup(10);
+                        default -> reactor.apply(command, value, true);
+                    };
+                    if (!accepted) feedback = reactor.rejection(command);
+                } else feedback = NuclearCommandFeedback.RATE_LIMIT;
             }
         }
         if (!accepted) {
             player.sendOverlayMessage(reactor == null && link != NuclearPanelEntity.Link.LINKED ? feedback()
-                : Component.translatable("eln.nuclear.link.action_denied"));
+                : feedback.text());
             return;
         }
         pressSerial++;
@@ -248,6 +280,8 @@ public final class NuclearBoardEntity extends BlockEntity {
         if (identity != null) output.store("identity", UUIDUtil.CODEC, identity);
         if (installer != null) output.store("installer", UUIDUtil.CODEC, installer);
         if (target != null) output.store("target", NuclearReactorBinding.CODEC, target);
+        var linked = equipment.save();
+        if (!linked.isEmpty()) output.store("equipment", CompoundTag.CODEC, linked);
     }
 
     @Override
@@ -256,6 +290,7 @@ public final class NuclearBoardEntity extends BlockEntity {
         identity = input.read("identity", UUIDUtil.CODEC).orElse(null);
         installer = input.read("installer", UUIDUtil.CODEC).orElse(null);
         target = input.read("target", NuclearReactorBinding.CODEC).orElse(null);
+        equipment.load(input.read("equipment", CompoundTag.CODEC).orElseGet(CompoundTag::new), worldPosition);
     }
 
     @Override
@@ -266,6 +301,7 @@ public final class NuclearBoardEntity extends BlockEntity {
             .ifPresent(value -> tag.put("target", value));
         tag.putString("link", link.key);
         tag.put("readings", instruments.write());
+        if (device().board()) tag.put("equipment_readings", NuclearEquipmentLinks.writeReadings(equipmentReadings));
         tag.putBoolean("lamp_test", lampTest);
         tag.putInt("pressed", pressed);
         tag.putInt("press_serial", pressSerial);
@@ -283,6 +319,8 @@ public final class NuclearBoardEntity extends BlockEntity {
         target = input.read("target", NuclearReactorBinding.CODEC).orElse(null);
         link = NuclearPanelEntity.Link.read(input.getStringOr("link", "unlinked"));
         instruments = input.read("readings", CompoundTag.CODEC).map(NuclearInstrumentation::read).orElse(NuclearInstrumentation.OFFLINE);
+        equipmentReadings = NuclearEquipmentLinks.readReadings(input.read("equipment_readings", CompoundTag.CODEC)
+            .orElseGet(CompoundTag::new));
         lampTest = input.getBooleanOr("lamp_test", false);
         pressed = input.getIntOr("pressed", -1);
         pressSerial = input.getIntOr("press_serial", 0);

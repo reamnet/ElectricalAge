@@ -79,6 +79,7 @@ public final class NuclearHazards {
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, NuclearHazards::syncStoredExposure);
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerRespawnEvent.class, NuclearHazards::syncStoredExposure);
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, NuclearHazards::syncStoredExposure);
+        NuclearSandbox.register();
     }
 
     private static void syncStoredExposure(PlayerEvent event) {

@@ -54,6 +54,17 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
     /** In water (waterlogged), and the speed asked for (0..1; no cable on the front: 1). */
     public boolean submerged;
     public double speed;
+    private double localSpeed = 1;
+
+    public boolean wiredSpeed() { return node.lrduCubeMask.get(front, LRDU.Down); }
+    public double localSpeed() { return localSpeed; }
+    public double driveSpeed() { return pumpEdge == null ? 0 : pumpEdge.speed; }
+    public boolean setLocalSpeed(double setting) {
+        if (!Double.isFinite(setting) || setting < 0 || setting > 1 || wiredSpeed()) return false;
+        localSpeed = setting;
+        needPublish();
+        return true;
+    }
     /** mB/s pumped, for WAILA. */
     public double rate;
     double meter, meterTime;
@@ -69,7 +80,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
         slowProcessList.add((IProcess) t -> {
             var state = node.coordonate.world().getBlockState(node.coordonate.pos());
             submerged = state.hasProperty(TransparentNodeBlock.WATERLOGGED) && state.getValue(TransparentNodeBlock.WATERLOGGED);
-            speed = node.lrduCubeMask.get(front, LRDU.Down) ? control.getNormalized() : 1;
+            speed = wiredSpeed() ? control.getNormalized() : localSpeed;
             motor.setR(submerged && speed > 0.01 ? desc.resistorR / speed : MnaConst.highImpedance);
         });
     }
@@ -175,6 +186,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
     @Override
     public void writeToNBT(CompoundTag nbt) {
         super.writeToNBT(nbt);
+        nbt.putDouble("localSpeed", localSpeed);
         if (outlet != null) {
             mods.eln.fluid.FluidSaves.put(nbt, "outlet", outlet);
             nbt.putDouble("outletV", OUTLET_VOLUME);
@@ -184,6 +196,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
     @Override
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
+        localSpeed = mods.eln.network.ClientValues.load(nbt.getDoubleOr("localSpeed", 1), 0, 1, 1);
         // (saved for an outlet of another size, e.g. the first 0.5 L one: its contents would not fit; it starts empty)
         if (nbt.contains("outletW") && nbt.getDoubleOr("outletV", 0) == OUTLET_VOLUME)
             loaded = mods.eln.fluid.FluidSaves.array(nbt, "outlet");

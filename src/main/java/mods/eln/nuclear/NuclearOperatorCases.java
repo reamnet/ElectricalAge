@@ -37,6 +37,7 @@ public final class NuclearOperatorCases {
         cases.add(new Formation(Direction.ZN, 0));
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Controls());
+        cases.add(new SpentOutput());
         cases.add(new Hazards());
         cases.add(new ScadaTelemetry());
     }
@@ -223,6 +224,15 @@ public final class NuclearOperatorCases {
                 var after = reactor.instruments();
                 ctx.check("remote AZ-5 stops and immediately refuses Start", after.mode() == NuclearOperation.Mode.EMERGENCY_SHUTDOWN
                     && after.charge() == before.charge() && after.output() == 0 && after.has(NuclearInstrumentation.EMERGENCY), after.toString());
+                int reset = after.diagnostics().resetBlocks();
+                ctx.check("AZ-5 reports simultaneous hold, rod insertion and residual work blockers",
+                    (reset & NuclearDiagnostics.ResetBlock.RODS.bit()) != 0
+                        && (reset & NuclearDiagnostics.ResetBlock.HOLD.bit()) != 0
+                        && (reset & NuclearDiagnostics.ResetBlock.RESIDUAL.bit()) != 0
+                        && after.trip() == NuclearOperation.Trip.EMERGENCY_BUTTON, after.toString());
+                ctx.check("acknowledging alarms leaves the emergency latch and paid work",
+                    reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true)
+                        && reactor.instruments().has(NuclearInstrumentation.EMERGENCY), "");
                 var saved = reactor.saveWithFullMetadata(ctx.level().registryAccess());
                 var position = reactor.getBlockPos();
                 ctx.level().removeBlockEntity(position);
@@ -247,6 +257,40 @@ public final class NuclearOperatorCases {
                     new NuclearBoardMenu.Request(menu.containerId, menu.session(), NuclearOperatorCommand.RESET.ordinal(), 0))
                     && !reactor.instruments().has(NuclearInstrumentation.EMERGENCY)
                     && reactor.status().state() != NuclearReactorState.RUNNING, reactor.instruments().toString());
+                ctx.check("reset retains the shutdown cause and the alarm transition history",
+                    reactor.instruments().trip() == NuclearOperation.Trip.EMERGENCY_BUTTON
+                        && reactor.instruments().diagnostics().history().stream()
+                            .anyMatch(event -> (event.raised() & NuclearOperation.bit(NuclearOperation.Alarm.EMERGENCY)) != 0),
+                    reactor.instruments().toString());
+            });
+            ctx.after(122, () -> {
+                var running = reactor.apply(NuclearOperatorCommand.START, 0, true);
+                ctx.check("deliberate Start resumes the paid charge after reset",
+                    running && reactor.status().state() == NuclearReactorState.RUNNING && reactor.inventory().getItem(0).getCount() == 1,
+                    reactor.instruments().toString());
+            });
+        }
+    }
+
+    private static final class SpentOutput extends Plant {
+        @Override public String id() { return "nuclear_operator_spent_output_cause"; }
+        @Override public int ticks() { return 30; }
+
+        @Override public void build(TestContext ctx) {
+            install(ctx);
+            ctx.after(2, () -> ctx.check("the advanced reactor starts wet with one paid assembly",
+                reactor.apply(NuclearOperatorCommand.START, 0, true), reactor.instruments().toString()));
+            ctx.after(12, () -> reactor.inventory().setItem(NuclearReactorInventory.SPENT,
+                NuclearReactorContent.SPENT_ASSEMBLY.toStack().copyWithCount(NuclearReactorContent.SPENT_ASSEMBLY.toStack().getMaxStackSize())));
+            ctx.after(20, () -> {
+                var reading = reactor.instruments();
+                ctx.check("full spent storage reports the actual stop cause with adequate water and retained work",
+                    reading.trip() == NuclearOperation.Trip.SPENT_OUTPUT && reading.has(NuclearInstrumentation.WATER_READY)
+                        && !reading.has(NuclearInstrumentation.WASTE_ROOM) && reading.charge() > 0
+                        && !reading.has(NuclearInstrumentation.EMERGENCY), reading.toString());
+                var saved = reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("last_shutdown");
+                ctx.check("the persisted shutdown snapshot records the authoritative protection condition",
+                    saved.getStringOr("reason", "").equals("SPENT_OUTPUT") && saved.getDoubleOr("liquid_reserve", 0) > .15, saved.toString());
             });
         }
     }
@@ -271,6 +315,13 @@ public final class NuclearOperatorCases {
                 reactor.instruments().toString()));
             ctx.after(139, () -> ctx.check("only enabled hazards can permanently fault the chassis", reactor.hasFailed() == enabled
                 && reactor.instruments().has(NuclearInstrumentation.EMERGENCY) == enabled, reactor.instruments().toString()));
+            ctx.after(148, () -> {
+                boolean sandbox = ElnConfig.nuclearSandbox();
+                ctx.check("meltdown requires the explicit sandbox and permanently blocks reset",
+                    reactor.sandboxDamage() == sandbox && (reactor.instruments().trip() == NuclearOperation.Trip.MELTDOWN) == sandbox
+                        && (!enabled || (reactor.instruments().diagnostics().resetBlocks()
+                            & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0), reactor.sandboxStatus().getString());
+            });
         }
     }
 

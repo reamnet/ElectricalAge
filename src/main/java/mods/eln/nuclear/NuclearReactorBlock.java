@@ -114,6 +114,8 @@ public final class NuclearReactorBlock extends Block implements EntityBlock {
 
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        if (params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
+            instanceof NuclearReactorController reactor && reactor.sandboxDamage()) return List.of();
         return controller ? List.of(NuclearReactorContent.KIT.toStack()) : List.of();
     }
 

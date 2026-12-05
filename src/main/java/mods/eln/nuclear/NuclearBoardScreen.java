@@ -14,7 +14,7 @@ import java.util.EnumMap;
 import java.util.Locale;
 
 public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoardMenu> {
-    private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, TOTALS }
+    private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, TOTALS, HISTORY, EQUIPMENT }
     private static final int TEXT = 0xffe8ded0;
     private static final int MUTED = 0xffb4c4c3;
     private static final int GREEN = 0xff9ed4a7;
@@ -22,6 +22,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private static final int RED = 0xffff8c82;
     private final EnumMap<NuclearOperatorCommand, AbstractWidget> controls = new EnumMap<>(NuclearOperatorCommand.class);
     private Page page;
+    private NuclearEquipmentLinks.Role equipmentRole = NuclearEquipmentLinks.Role.INLET;
+    private Button linkEquipment, unlinkEquipment, automaticEquipment, lessEquipment, moreEquipment;
+    private EaSlider equipmentSetting;
 
     public NuclearBoardScreen(NuclearBoardMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 314, 222);
@@ -36,12 +39,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     protected void init() {
         super.init();
         controls.clear();
+        equipmentSetting = null;
         int tab = 0;
         for (Page candidate : Page.values()) {
             var widget = addRenderableWidget(Button.builder(textKey(candidate), ignored -> {
                 page = candidate;
                 rebuildBoardWidgets();
-            }).bounds(leftPos + 8 + tab * 43, topPos + 28, 42, 19).build());
+            }).bounds(leftPos + 8 + tab * 33, topPos + 28, 32, 19).build());
             widget.active = candidate != page;
             tab++;
         }
@@ -69,8 +73,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     slider(NuclearOperatorCommand.LIMIT, 160, 94, 144);
                     command(NuclearOperatorCommand.TOGGLE_FUEL, 10, 124, 144);
                     command(NuclearOperatorCommand.TOGGLE_WASTE, 160, 124, 144);
-                    command(NuclearOperatorCommand.MANUAL, 10, 154, 75);
-                    slider(NuclearOperatorCommand.AUXILIARY, 96, 154, 155);
+                    command(NuclearOperatorCommand.LOAD_ASSEMBLY, 10, 147, 144);
+                    command(NuclearOperatorCommand.TAKE_SPENT, 160, 147, 144);
+                    slider(NuclearOperatorCommand.AUXILIARY, 10, 169, 144);
                 }
                 case AUTO -> {
                     slider(NuclearOperatorCommand.DEMAND, 10, 112, 144);
@@ -84,6 +89,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     command(NuclearOperatorCommand.RESET, 99, 166, 82);
                     command(NuclearOperatorCommand.LAMP_TEST, 185, 166, 89);
                 }
+                case EQUIPMENT -> equipmentWidgets();
                 default -> { }
             }
         }
@@ -101,6 +107,47 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             .bounds(leftPos + x, topPos + y, width, 20)
             .tooltip(Tooltip.create(Component.translatable("eln.nuclear.board.tip." + key(command)))).build();
         controls.put(command, addRenderableWidget(button));
+    }
+
+    private NuclearEquipmentLinks.Reading equipmentReading() {
+        var panel = menu.panel();
+        return panel == null ? NuclearEquipmentLinks.Reading.UNLINKED : panel.equipmentReadings().get(equipmentRole.ordinal());
+    }
+
+    private void equipmentWidgets() {
+        int x = 10;
+        for (var role : NuclearEquipmentLinks.Role.values()) {
+            var button = addRenderableWidget(Button.builder(equipmentText(role.key()), ignored -> {
+                equipmentRole = role;
+                rebuildBoardWidgets();
+            }).bounds(leftPos + x, topPos + 67, 71, 18).build());
+            button.active = role != equipmentRole;
+            x += 74;
+        }
+        int role = equipmentRole.ordinal();
+        equipmentSetting = addRenderableWidget(new EaSlider(leftPos + 42, topPos + 135, 229, 0, 100, 1,
+            equipmentReading().requested(), value -> Component.translatable("eln.nuclear.board.equipment.request", (int) value),
+            value -> send(NuclearOperatorCommand.EQUIPMENT_SET, role * 101 + (int) value)));
+        lessEquipment = equipmentButton("less", 10, 135, 30, () -> adjustEquipment(-5));
+        moreEquipment = equipmentButton("more", 273, 135, 30, () -> adjustEquipment(5));
+        linkEquipment = equipmentButton("link", 10, 161, 81, () -> send(NuclearOperatorCommand.EQUIPMENT_LINK, role));
+        unlinkEquipment = equipmentButton("unlink", 94, 161, 81, () -> send(NuclearOperatorCommand.EQUIPMENT_UNLINK, role));
+        automaticEquipment = equipmentButton("auto", 178, 161, 125, () -> send(NuclearOperatorCommand.EQUIPMENT_AUTO, role));
+    }
+
+    private Button equipmentButton(String name, int x, int y, int width, Runnable action) {
+        return addRenderableWidget(Button.builder(equipmentText(name), ignored -> action.run())
+            .bounds(leftPos + x, topPos + y, width, 19).build());
+    }
+
+    private void adjustEquipment(int delta) {
+        var reading = equipmentReading();
+        int target = reading.switchOnly() ? delta < 0 ? 0 : 100 : Math.clamp(reading.requested() + delta, 0, 100);
+        send(NuclearOperatorCommand.EQUIPMENT_SET, equipmentRole.ordinal() * 101 + target);
+    }
+
+    private static Component equipmentText(String key) {
+        return Component.translatable("eln.nuclear.board.equipment." + key);
     }
 
     private void slider(NuclearOperatorCommand command, int x, int y, int width) {
@@ -147,18 +194,36 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case LAMP_TEST -> menu.installer();
                 case START -> menu.operator() && state.has(NuclearInstrumentation.READY);
                 case RESET -> menu.operator() && state.has(NuclearInstrumentation.CAN_RESET);
-                case AZ5, ACKNOWLEDGE, STOP -> menu.operator() && state.available();
+                case AZ5, ACKNOWLEDGE, STOP, LOAD_ASSEMBLY, TAKE_SPENT -> menu.operator() && state.available();
                 case BANK_A, BANK_B, BANK_C, BANK_D, MASTER, HOLD, AUXILIARY -> menu.operator() && !emergency
                     && state.selected() == NuclearOperation.Mode.MANUAL;
                 default -> menu.operator() && state.available() && !emergency;
             };
             if (widget instanceof EaSlider slider) slider.setFromDevice(sliderValue(command, state));
+            if (command == NuclearOperatorCommand.RESET) {
+                var hint = !state.available() ? NuclearCommandFeedback.UNAVAILABLE.text()
+                    : !menu.operator() ? NuclearCommandFeedback.UNAUTHORIZED.text()
+                    : state.has(NuclearInstrumentation.CAN_RESET) ? Component.translatable("eln.nuclear.board.tip.reset")
+                    : NuclearCommandFeedback.RESET.text();
+                widget.setTooltip(Tooltip.create(hint));
+            }
             if (command == NuclearOperatorCommand.TOGGLE_FUEL || command == NuclearOperatorCommand.TOGGLE_WASTE) {
                 int flag = command == NuclearOperatorCommand.TOGGLE_FUEL ? NuclearInstrumentation.FUEL_LOADING
                     : NuclearInstrumentation.WASTE_EXTRACTION;
                 widget.setMessage(Component.translatable("eln.nuclear.board.toggle", commandLabel(command),
                     Component.translatable(state.has(flag) ? "eln.nuclear.board.enabled" : "eln.nuclear.board.disabled")));
             }
+        }
+        if (equipmentSetting != null) {
+            var reading = equipmentReading();
+            boolean adjustable = menu.operator() && reading.status() == NuclearEquipmentLinks.Status.READY;
+            equipmentSetting.active = adjustable && !reading.switchOnly();
+            equipmentSetting.setFromDevice(reading.requested());
+            lessEquipment.active = adjustable && reading.requested() > 0;
+            moreEquipment.active = adjustable && reading.requested() < 100;
+            automaticEquipment.active = adjustable;
+            linkEquipment.active = menu.installer() && menu.operator();
+            unlinkEquipment.active = linkEquipment.active && reading.status() != NuclearEquipmentLinks.Status.UNLINKED;
         }
     }
 
@@ -205,7 +270,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case MANUAL -> {
                     row(g, "mode", enumKey("mode", state.selected()), 72);
                     draw(g, Component.translatable("eln.nuclear.board.manual_help"), 10, 82, 288, MUTED);
-                    draw(g, Component.translatable("eln.nuclear.board.aux_signal", state.auxiliarySignal()), 10, 177, 288, MUTED);
+                    draw(g, Component.translatable("eln.nuclear.board.aux_signal", state.auxiliarySignal()), 160, 174, 143, MUTED);
                 }
                 case AUTO -> {
                     row(g, "mode", enumKey("mode", state.mode()), 70);
@@ -214,17 +279,21 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     draw(g, Component.translatable("eln.nuclear.board.auto_help"), 10, 176, 288, MUTED);
                 }
                 case SUPPLIES -> {
-                    row(g, "water", state.water() + "%", 70);
-                    row(g, "coolant", state.coolant() + " g/s", 82);
-                    row(g, "shell", state.temperature() + " K", 94);
-                    row(g, "pressure", decimal(state.pressure()) + " bar", 106);
-                    row(g, "steam", decimal(state.steam()) + " mB/s", 118);
-                    row(g, "grade", state.grade(), 130);
-                    row(g, "charge", state.charge(), 142);
-                    row(g, "input", state.has(NuclearInstrumentation.FUEL_PRESENT) ? yes() : no(), 154);
-                    row(g, "waste", state.has(NuclearInstrumentation.WASTE_ROOM) ? yes() : no(), 166);
+                    var supply = state.diagnostics();
+                    row(g, "water_minimum", state.water() + "% / " + supply.minimumWater() + "%", 70);
+                    row(g, "inlet_connection", connection(supply.inletConnected()), 82);
+                    row(g, "coolant", state.coolant() + " g/s", 94);
+                    row(g, "shell", state.temperature() + " K", 106);
+                    row(g, "outlet_connection", connection(supply.outletConnected()), 118);
+                    row(g, "pressure", decimal(state.pressure()) + " bar", 130);
+                    row(g, "steam", decimal(state.steam()) + " mB/s", 142);
+                    row(g, "grade", state.grade(), 154);
+                    row(g, "input", state.has(NuclearInstrumentation.FUEL_PRESENT) ? yes() : no(), 166);
+                    row(g, "waste", state.has(NuclearInstrumentation.WASTE_ROOM) ? yes() : no(), 178);
                 }
                 case ALARMS -> alarms(g, state);
+                case HISTORY -> history(g, state);
+                case EQUIPMENT -> equipment(g);
                 case TOTALS -> {
                     row(g, "lifetime", state.totalWork(), 73);
                     row(g, "charge", state.charge(), 89);
@@ -234,15 +303,18 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             }
         }
         int result = menu.result();
-        draw(g, Component.translatable(result > 0 ? "eln.nuclear.board.accepted" : result < 0 ? "eln.nuclear.link.action_denied"
-            : menu.operator() ? "eln.nuclear.board.authorized" : "eln.nuclear.board.read_only"), 10, 200, 233, result < 0 ? RED : MUTED);
+        draw(g, result != 0 ? menu.feedback()
+            : Component.translatable(menu.operator() ? "eln.nuclear.board.authorized" : "eln.nuclear.board.read_only"),
+            10, 200, 233, result < 0 ? RED : MUTED);
     }
 
     private static Component automaticStatus(NuclearInstrumentation state) {
         String key;
         if (state.has(NuclearInstrumentation.EMERGENCY)) key = "tripped";
         else if (state.mode() != NuclearOperation.Mode.AUTOMATIC) key = "idle";
-        else if (100 - state.target(0) < Math.min(state.demand(), state.limit())) key = "supply_limit";
+        else if (state.diagnostics().autoLimit() != NuclearOperation.AutoLimit.NONE)
+            key = key(state.diagnostics().autoLimit());
+        else if (state.demand() == 0 || state.limit() == 0) key = "zero_demand";
         else if (state.positions() != state.targets()) key = "positioning";
         else key = "tracking";
         return Component.translatable("eln.nuclear.board.automatic." + key);
@@ -271,15 +343,71 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private void alarms(GuiGraphicsExtractor g, NuclearInstrumentation state) {
-        int y = 71;
+        int y = 81;
+        draw(g, Component.translatable("eln.nuclear.board.active_protection"), 10, 69, 145, TEXT);
         for (var alarm : NuclearOperation.Alarm.values()) {
             int bit = NuclearOperation.bit(alarm);
             if ((state.alarms() & bit) == 0) continue;
-            draw(g, enumKey("alarm", alarm), 10, y, 205, (state.acknowledged() & bit) == 0 ? AMBER : MUTED);
+            draw(g, enumKey("alarm", alarm), 10, y, 145, (state.acknowledged() & bit) == 0 ? AMBER : MUTED);
             y += 10;
         }
-        if (y == 71) draw(g, Component.translatable("eln.nuclear.board.no_alarms"), 10, y, 205, GREEN);
-        row(g, "trip", enumKey("trip", state.trip()), 148);
+        if (y == 81) draw(g, Component.translatable("eln.nuclear.board.no_alarms"), 10, y, 145, GREEN);
+        row(g, "trip", enumKey("trip", state.trip()), 154);
+        var status = state.diagnostics();
+        int blockers = status.resetBlocks();
+        draw(g, Component.translatable(!menu.operator() ? "eln.nuclear.board.reset.read_only"
+            : blockers == 0 ? "eln.nuclear.board.reset.ready" : "eln.nuclear.board.reset.blocked"),
+            155, 69, 143, blockers == 0 && menu.operator() ? GREEN : AMBER);
+        y = 81;
+        for (var block : NuclearDiagnostics.ResetBlock.values()) {
+            if ((blockers & block.bit()) == 0) continue;
+            Component text = switch (block) {
+                case RESIDUAL -> block.text().copy().append(" · " + time(status.residualTicks()));
+                case HOLD -> block.text().copy().append(" · " + time(status.holdTicks()));
+                case HOT -> block.text().copy().append(" · " + state.temperature() + " K");
+                case LOW_WATER -> block.text().copy().append(" · " + state.water() + "%");
+                default -> block.text();
+            };
+            draw(g, text, 155, y, 143, MUTED);
+            y += 8;
+        }
+    }
+
+    private void history(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        var events = state.diagnostics().history();
+        if (events.isEmpty()) {
+            draw(g, Component.translatable("eln.nuclear.board.no_history"), 10, 71, 288, MUTED);
+            return;
+        }
+        int y = 71;
+        for (var event : events) {
+            draw(g, Component.literal(Long.toString(event.tick())), 10, y, 53, MUTED);
+            draw(g, alarmChanges(event.raised(), "+"), 65, y, 115, AMBER);
+            draw(g, alarmChanges(event.cleared(), "−"), 183, y, 119, GREEN);
+            y += 13;
+        }
+    }
+
+    private void equipment(GuiGraphicsExtractor g) {
+        var reading = equipmentReading();
+        draw(g, Component.translatable("eln.nuclear.board.equipment.status", equipmentText(key(reading.status()))),
+            10, 92, 292, reading.status() == NuclearEquipmentLinks.Status.READY ? GREEN : AMBER);
+        if (reading.status() == NuclearEquipmentLinks.Status.READY || reading.status() == NuclearEquipmentLinks.Status.EXTERNAL) {
+            row(g, "equipment_actual", reading.actual() + "%", 107);
+            if (equipmentRole == NuclearEquipmentLinks.Role.TURBINE || equipmentRole == NuclearEquipmentLinks.Role.PUMP)
+                row(g, "equipment_power", reading.watts() + " W", 119);
+            draw(g, equipmentText(reading.automatic() ? "auto_mode" : "manual_mode"), 188, 107, 116, MUTED);
+        }
+    }
+
+    private static Component alarmChanges(int mask, String prefix) {
+        var changes = Component.empty();
+        for (var alarm : NuclearOperation.Alarm.values()) {
+            if ((mask & NuclearOperation.bit(alarm)) == 0) continue;
+            if (!changes.getSiblings().isEmpty()) changes.append(", ");
+            changes.append(prefix).append(enumKey("alarm_short", alarm));
+        }
+        return changes;
     }
 
     private void row(GuiGraphicsExtractor g, String key, Object value, int y) {
@@ -287,6 +415,10 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private static String decimal(int value) { return String.format(Locale.ROOT, "%.2f", value / 100.0); }
+    private static String time(int ticks) { return String.format(Locale.ROOT, "%.1f s", ticks / 20.0); }
+    private static Component connection(boolean connected) {
+        return Component.translatable("eln.nuclear.board." + (connected ? "connected" : "disconnected"));
+    }
     private static Component yes() { return Component.translatable("eln.nuclear.board.available"); }
     private static Component no() { return Component.translatable("eln.nuclear.board.unavailable_short"); }
     private static String key(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }

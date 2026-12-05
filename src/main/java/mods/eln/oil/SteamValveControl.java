@@ -90,6 +90,13 @@ public final class SteamValveControl {
         return limit;
     }
 
+    public boolean setLocalThrottle(double setting) {
+        if (controlExternal || hasRegulator() || !Double.isFinite(setting) || setting < 0 || setting > 1) return false;
+        throttle = setting;
+        element.needPublish();
+        return true;
+    }
+
     /** A screen event; true if it was one of these (the element then publishes). */
     public boolean unserialize(byte type, DataInputStream stream) throws IOException {
         switch (type) {

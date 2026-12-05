@@ -31,6 +31,7 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
     private final NuclearReactorBinding binding;
     private final DataSlot permissions = DataSlot.standalone();
     private final DataSlot result = DataSlot.standalone();
+    private final DataSlot feedback = DataSlot.standalone();
 
     NuclearBoardMenu(int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
         this(id, inventory, extra.readBlockPos(), extra.readBlockPos(), extra.readEnum(NuclearBoardContent.Device.class),
@@ -49,6 +50,7 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
         this.viewer = inventory.player;
         addDataSlot(permissions);
         addDataSlot(result);
+        addDataSlot(feedback);
         updatePermissions();
     }
 
@@ -77,6 +79,10 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
     boolean operator() { return (permissions.get() & 1) != 0; }
     boolean installer() { return (permissions.get() & 2) != 0; }
     int result() { return Integer.compare(result.get(), 0); }
+    Component feedback() {
+        var values = NuclearCommandFeedback.values();
+        return values[Math.clamp(feedback.get(), 0, values.length - 1)].text();
+    }
 
     private void updatePermissions() {
         if (owner == null || !(viewer instanceof ServerPlayer player)) return;
@@ -102,23 +108,54 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
         if (!(player.containerMenu instanceof NuclearBoardMenu menu) || menu.owner == null
             || menu.containerId != request.window() || !menu.session.equals(request.session()) || !menu.stillValid(player)) return false;
         var command = NuclearOperatorCommand.read(request.command());
-        boolean accepted = command != null && command.valid(request.value()) && menu.apply(player, command, request.value());
+        var status = command == null || !command.valid(request.value()) ? NuclearCommandFeedback.INVALID
+            : menu.apply(player, command, request.value());
+        boolean accepted = status == NuclearCommandFeedback.ACCEPTED;
         int sequence = Math.abs(menu.result.get()) % 16000 + 1;
         menu.result.set(accepted ? sequence : -sequence);
+        menu.feedback.set(status.ordinal());
         return accepted;
     }
 
-    private boolean apply(ServerPlayer player, NuclearOperatorCommand command, int value) {
-        if (!device.board() && !(device == NuclearBoardContent.Device.EMERGENCY && command == NuclearOperatorCommand.AZ5)) return false;
+    private NuclearCommandFeedback apply(ServerPlayer player, NuclearOperatorCommand command, int value) {
+        if (!device.board() && !(device == NuclearBoardContent.Device.EMERGENCY && command == NuclearOperatorCommand.AZ5))
+            return NuclearCommandFeedback.UNSUPPORTED;
         if (command == NuclearOperatorCommand.LAMP_TEST && owner.canManage(player, access)) {
             owner.press(player, access, Control.LAMP_TEST);
-            return true;
+            return NuclearCommandFeedback.ACCEPTED;
         }
         var reactor = owner.operator(player, access);
-        if (reactor == null || !NuclearReactorControls.tryOperatorAction(player, command) || !reactor.apply(command, value, true)) return false;
+        if (reactor == null) return owner.link() == NuclearPanelEntity.Link.LINKED
+            ? NuclearCommandFeedback.UNAUTHORIZED : NuclearCommandFeedback.UNAVAILABLE;
+        if (!NuclearReactorControls.tryOperatorAction(player, command)) return NuclearCommandFeedback.RATE_LIMIT;
+        switch (command) {
+            case LOAD_ASSEMBLY, TAKE_SPENT -> {
+                return reactor.transferAssembly(player, command == NuclearOperatorCommand.LOAD_ASSEMBLY);
+            }
+            case EQUIPMENT_LINK, EQUIPMENT_UNLINK -> {
+                if (!owner.canManage(player, access)) return NuclearCommandFeedback.UNAUTHORIZED;
+                var role = NuclearEquipmentLinks.Role.values()[value];
+                if (command == NuclearOperatorCommand.EQUIPMENT_LINK) NuclearEquipmentLinks.arm(player, owner, role);
+                else {
+                    owner.equipment().unlink(role);
+                    owner.equipmentChanged();
+                }
+                return NuclearCommandFeedback.ACCEPTED;
+            }
+            case EQUIPMENT_SET, EQUIPMENT_AUTO -> {
+                boolean auto = command == NuclearOperatorCommand.EQUIPMENT_AUTO;
+                int role = auto ? value : value / 101;
+                var response = owner.equipment().command(player, reactor, NuclearEquipmentLinks.Role.values()[role],
+                    auto ? 100 : value % 101, auto);
+                if (response == NuclearCommandFeedback.ACCEPTED) owner.equipmentChanged();
+                return response;
+            }
+            default -> { }
+        }
+        if (!reactor.apply(command, value, true)) return reactor.rejection(command);
         player.level().playSound(null, access, ElnSounds.event("eln:nuclear_control_click"), SoundSource.BLOCKS, .4f, 1);
         owner.serverTick();
-        return true;
+        return NuclearCommandFeedback.ACCEPTED;
     }
 
     public record Request(int window, UUID session, int command, int value) implements CustomPacketPayload {

@@ -3,6 +3,8 @@ package mods.eln.nuclear;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.ArrayList;
 
 /** Server-owned operator settings. All output and risk values are fictional game percentages. */
 final class NuclearOperation {
@@ -13,14 +15,17 @@ final class NuclearOperation {
     private static final int SHUTDOWN_TICKS = 12;
 
     enum Mode { OFF, STANDBY, MANUAL, AUTOMATIC, NORMAL_SHUTDOWN, EMERGENCY_SHUTDOWN, COOLDOWN, FAULTED }
-    enum Trip { NONE, EMERGENCY_BUTTON, COOLANT, SPENT_OUTPUT, CHARGE_COMPLETE, INSTABILITY }
+    enum Trip { NONE, EMERGENCY_BUTTON, COOLANT, SPENT_OUTPUT, CHARGE_COMPLETE, INSTABILITY,
+        OPERATOR_STOP, STRUCTURE_UNAVAILABLE, STRUCTURE_DAMAGED, WORLD_RELOADED, MELTDOWN }
     enum Alarm { LOW_WATER, NO_FUEL, SPENT_BLOCKED, WARNING, CRITICAL, EMERGENCY, FAULT }
+    enum AutoLimit { NONE, WATER, STEAM, BOTH }
 
     private final int[] positions = new int[BANKS];
     private final int[] targets = new int[BANKS];
     private Mode selected = Mode.AUTOMATIC;
     private boolean advancedAutomatic;
     private int demand = FULL;
+    private AutoLimit automaticLimit = AutoLimit.NONE;
     private int limit = FULL;
     private int auxiliary;
     private boolean auxiliaryArmed;
@@ -32,6 +37,8 @@ final class NuclearOperation {
     private long stoppingUntil;
     private long resetAfter;
     private int acknowledged;
+    private int previousAlarms;
+    private final List<NuclearDiagnostics.AlarmEvent> history = new ArrayList<>(NuclearDiagnostics.HISTORY_LIMIT);
     private long generatedWork;
 
     NuclearOperation() {
@@ -47,11 +54,6 @@ final class NuclearOperation {
             auxiliaryArmed = false;
         }
         return true;
-    }
-
-    void started() {
-        acknowledged = 0;
-        trip = Trip.NONE;
     }
 
     void stop(long now) {
@@ -79,18 +81,21 @@ final class NuclearOperation {
         if (!emergency || !eligible) return false;
         emergency = false;
         risk = 0;
-        acknowledged = 0;
-        trip = Trip.NONE;
         return true;
     }
 
     void tick(boolean running, boolean hazardsEnabled, double waterHeadroom, double steamBar) {
+        automaticLimit = AutoLimit.NONE;
         if (running && selected == Mode.AUTOMATIC) {
             int output = Math.min(demand, limit);
             if (advancedAutomatic) {
                 // The automatic position changes continuously with native supplies. The existing interlocks can still stop work.
-                output = Math.min(output, (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL));
-                output = Math.min(output, (int) Math.clamp((14 - steamBar) * 25, 0, FULL));
+                int waterLimit = (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL);
+                int steamLimit = (int) Math.clamp((14 - steamBar) * 25, 0, FULL);
+                int limited = Math.min(waterLimit, steamLimit);
+                if (limited < output) automaticLimit = waterLimit == steamLimit ? AutoLimit.BOTH
+                    : waterLimit < steamLimit ? AutoLimit.WATER : AutoLimit.STEAM;
+                output = Math.min(output, limited);
             }
             Arrays.fill(targets, FULL - output);
         }
@@ -196,6 +201,15 @@ final class NuclearOperation {
     static int bit(Alarm alarm) { return 1 << alarm.ordinal(); }
     void acknowledge(int alarms) { acknowledged = alarms; }
 
+    void recordAlarms(long tick, int alarms) {
+        if (previousAlarms == alarms) return;
+        if (history.size() == NuclearDiagnostics.HISTORY_LIMIT) history.removeLast();
+        history.addFirst(new NuclearDiagnostics.AlarmEvent(tick, alarms & ~previousAlarms, previousAlarms & ~alarms));
+        previousAlarms = alarms;
+    }
+
+    List<NuclearDiagnostics.AlarmEvent> history() { return List.copyOf(history); }
+
     Mode mode(NuclearReactorState state, boolean ready, long now) {
         if (state == NuclearReactorState.FAILED) return Mode.FAULTED;
         if (emergency) return Mode.EMERGENCY_SHUTDOWN;
@@ -208,12 +222,14 @@ final class NuclearOperation {
 
     boolean advanced() { return advancedAutomatic || selected == Mode.MANUAL; }
     boolean emergency() { return emergency; }
-    boolean settled(long tick) { return tick >= resetAfter && positions() == INSERTED; }
+    boolean rodsInserted() { return positions() == INSERTED; }
+    int holdTicks(long tick) { return (int) Math.clamp(resetAfter - tick, 0, 20); }
     boolean fuelLoading() { return fuelLoading; }
     boolean wasteExtraction() { return wasteExtraction; }
     int risk() { return risk; }
     int demand() { return demand; }
     int limit() { return limit; }
+    AutoLimit automaticLimit() { return automaticLimit; }
     Mode selected() { return selected; }
     Trip trip() { return trip; }
     int acknowledged() { return acknowledged; }
@@ -242,6 +258,10 @@ final class NuclearOperation {
         tag.putBoolean("fuel_loading", fuelLoading);
         tag.putBoolean("waste_extraction", wasteExtraction);
         tag.putString("trip", trip.name());
+        tag.putLong("reset_after", resetAfter);
+        tag.putInt("acknowledged", acknowledged);
+        tag.putInt("previous_alarms", previousAlarms);
+        NuclearDiagnostics.writeHistory(tag, history);
         tag.putLong("generated_work", generatedWork);
         return tag;
     }
@@ -266,6 +286,11 @@ final class NuclearOperation {
         state.fuelLoading = tag.getBooleanOr("fuel_loading", true);
         state.wasteExtraction = tag.getBooleanOr("waste_extraction", true);
         state.generatedWork = Math.max(0, tag.getLongOr("generated_work", 0));
+        state.resetAfter = Math.max(0, tag.getLongOr("reset_after", 0));
+        int alarmMask = (1 << Alarm.values().length) - 1;
+        state.acknowledged = tag.getIntOr("acknowledged", 0) & alarmMask;
+        state.previousAlarms = tag.getIntOr("previous_alarms", 0) & alarmMask;
+        state.history.addAll(NuclearDiagnostics.readHistory(tag));
         String trip = tag.getStringOr("trip", "");
         for (Trip cause : Trip.values()) if (cause.name().equals(trip)) state.trip = cause;
         return state;

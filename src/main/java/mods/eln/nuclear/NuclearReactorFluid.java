@@ -54,6 +54,9 @@ final class NuclearReactorFluid {
     double steamRate() { return steamRate; }
     double steamBar() { return dome.pressureAt(1) / 100_000; }
     double coolantRate() { return coolantRate; }
+    boolean inletConnected() { return !FluidWorld.edgesOf(feed).isEmpty(); }
+    boolean outletConnected() { return FluidWorld.edgesOf(dome).stream().anyMatch(edge -> edge != steamCheck.edge); }
+    FluidNode equipmentPort(boolean inlet) { return inlet ? feed : dome; }
 
     boolean fillWaterBucket() {
         double kg = 1000 * EaUnits.KG_PER_MB_WATER;

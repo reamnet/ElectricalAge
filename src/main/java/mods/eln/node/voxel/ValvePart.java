@@ -38,6 +38,8 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
     public boolean open = true;
     /** THROTTLE: its setting (0 shut .. 1 open). */
     public double setting = 1;
+    /** Local set point when the actuator is commissioned without a wired signal. */
+    public double localSetting = Double.NaN;
     /** CONTROL: its signal input (server; in the simulation while the block is), and its opening from it. */
     public mods.eln.sim.nbt.NbtElectricalGateInput signal;
     /** CONTROL (client): the opening last published, for the drawing. */
@@ -134,7 +136,8 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
     /** How far open (0..1) it is now. */
     public double opening() {
         return switch (mode) {
-            case CONTROL -> signal == null ? shown : Math.max(0, Math.min(1, signal.getU() / mods.eln.Eln.SVU));
+            case CONTROL -> signal == null ? shown : signalled() || !Double.isFinite(localSetting)
+                ? Math.clamp(signal.getU() / mods.eln.Eln.SVU, 0, 1) : localSetting;
             case THROTTLE -> Math.max(0, Math.min(1, setting));
             case PRESSURE -> signal == null ? shown : lift;
             default -> open ? 1 : 0;
@@ -228,6 +231,7 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
         t.putBoolean("open", open);
         if (mode != ON_OFF) t.putInt("mode", mode);
         if (mode == THROTTLE) t.putDouble("setting", setting);
+        if (mode == CONTROL && Double.isFinite(localSetting)) t.putDouble("localOpening", localSetting);
         if (mode == PRESSURE) {
             t.putInt("pmode", pmode);
             t.putDouble("set", setPa);
@@ -244,6 +248,8 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
         ValvePart v = new ValvePart(a[0], a[1], a[2], a[3], t.getBooleanOr("g", false) ? a[4] : PipePart.oldBore(a[4]), t.getIntOr("mode", ON_OFF));
         v.open = t.getBooleanOr("open", true);
         v.setting = t.getDoubleOr("setting", 1);
+        double local = t.getDoubleOr("localOpening", Double.NaN);
+        v.localSetting = Double.isFinite(local) ? Math.clamp(local, 0, 1) : Double.NaN;
         v.pmode = t.getIntOr("pmode", RELIEF);
         v.setPa = t.getDoubleOr("set", 10e5);
         v.flow = t.getIntOr("flow", 1) < 0 ? -1 : 1;

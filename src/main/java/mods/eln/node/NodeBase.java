@@ -28,6 +28,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 public abstract class NodeBase {
+    private java.util.UUID fieldLinkIdentity;
+
+    public java.util.UUID fieldLinkIdentity() { return fieldLinkIdentity; }
+
+    public java.util.UUID bindFieldLink() {
+        if (fieldLinkIdentity == null) fieldLinkIdentity = java.util.UUID.randomUUID();
+        return fieldLinkIdentity;
+    }
 
     public static final int maskElectricalPower = 1 << 0;
     public static final int maskThermal = 1 << 1;
@@ -599,6 +607,7 @@ public abstract class NodeBase {
     }
 
     public void readFromNBT(CompoundTag nbt) {
+        fieldLinkIdentity = nbt.read("fieldLinkIdentity", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
 
         coordonate.readFromNBT(nbt, "c");
 
@@ -609,6 +618,7 @@ public abstract class NodeBase {
     }
 
     public void writeToNBT(CompoundTag nbt) {
+        if (fieldLinkIdentity != null) nbt.store("fieldLinkIdentity", net.minecraft.core.UUIDUtil.CODEC, fieldLinkIdentity);
 
         coordonate.writeToNBT(nbt, "c");
 

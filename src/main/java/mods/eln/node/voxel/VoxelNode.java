@@ -995,6 +995,33 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     private java.util.Map<Link, ValvePart> valveLinks;
 
+    public List<mods.eln.sim.fluid.FluidNode> valveTerminals(ValvePart valve) {
+        if (valveLinks != null) for (var entry : valveLinks.entrySet()) {
+            if (entry.getValue() == valve) return List.of(entry.getKey().a, entry.getKey().b);
+        }
+        return List.of();
+    }
+
+    public boolean setValveOpening(ValvePart valve, double setting) {
+        if (!parts.contains(valve) || !Double.isFinite(setting) || setting < 0 || setting > 1) return false;
+        switch (valve.mode) {
+            case ValvePart.ON_OFF -> {
+                boolean open = setting >= 0.5;
+                if (valve.open == open) return true;
+                valve.open = open;
+                changed();
+            }
+            case ValvePart.THROTTLE -> valve.setting = setting;
+            case ValvePart.CONTROL -> {
+                if (valve.signalled()) return false;
+                valve.localSetting = setting;
+            }
+            default -> { return false; }
+        }
+        setNeedPublish(true);
+        return true;
+    }
+
     /** Where on pipe's node a valve at v draws (0..1): the bottom of the bore at the valve on a level run, the valve's
      *  own height on an upright one. */
     double valveDraw(PipePart pipe, ValvePart v) {
@@ -1770,9 +1797,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.ON_OFF) {
-                v.open = !v.open;
+                setValveOpening(v, v.open ? 0 : 1);
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr(v.open ? "Valve open" : "Valve shut")));
-                changed();
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.CONTROL) {
@@ -1839,8 +1865,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 int i = stream.readByte();
                 float f = stream.readFloat();
                 if (i >= 0 && i < parts.size() && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.THROTTLE && Float.isFinite(f)) {
-                    v.setting = Math.max(0, Math.min(1, f));
-                    setNeedPublish(true);
+                    setValveOpening(v, Math.clamp(f, 0, 1));
                 }
                 if (i >= 0 && i < parts.size() && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.PRESSURE && Float.isFinite(f)) {
                     if (f == TOGGLE_PRESSURE_MODE) v.pmode = v.pmode == ValvePart.RELIEF ? ValvePart.REDUCING : ValvePart.RELIEF;

@@ -29,6 +29,8 @@ public final class ElnConfig {
     static final ModConfigSpec.DoubleValue BANK_FARADS, BANK_VOLTS, BANK_LEAK, POWER_CAP_LEAK;
     private static final ModConfigSpec.DoubleValue ROD_FORMER_JOULES;
     private static final ModConfigSpec.BooleanValue NUCLEAR_HAZARDS, NUCLEAR_FAILURE_MARKERS;
+    private static final ModConfigSpec.BooleanValue NUCLEAR_SANDBOX, NUCLEAR_SANDBOX_BLAST;
+    private static final ModConfigSpec.IntValue NUCLEAR_SANDBOX_BLOCKS;
     private static final ModConfigSpec.IntValue NUCLEAR_SAMPLE_INTERVAL, NUCLEAR_POINT_CAP, NUCLEAR_RADIUS_CAP;
     static final ModConfigSpec.DoubleValue LAKE_SIZE, FULL_AT, SEEP_SHARE, STEAM_SHARE, STEAM_PER_BUCKET;
 
@@ -198,6 +200,14 @@ public final class ElnConfig {
             NuclearHazardSettings.POINT_CAP_MIN, NuclearHazardSettings.POINT_CAP_MAX);
         NUCLEAR_RADIUS_CAP = b.defineInRange("radiusCap", hazards.radiusCap(),
             NuclearHazardSettings.RADIUS_CAP_MIN, NuclearHazardSettings.RADIUS_CAP_MAX);
+        b.push("sandbox");
+        NUCLEAR_SANDBOX = b.comment("Enable fictional meltdown effects with nuclear.hazards.enabled.")
+            .define("enabled", false);
+        NUCLEAR_SANDBOX_BLAST = b.comment("Enable a cosmetic blast on meltdown. No entity damage, fire or knockback.")
+            .define("blastEffects", false);
+        NUCLEAR_SANDBOX_BLOCKS = b.comment("Maximum nearby tagged decoration blocks removed, without drops, per meltdown.")
+            .defineInRange("blockDamageLimit", 0, 0, mods.eln.nuclear.hazard.NuclearSandbox.MAX_BLOCKS);
+        b.pop();
         b.pop();
         b.pop();
 
@@ -229,6 +239,13 @@ public final class ElnConfig {
         return new NuclearHazardSettings(NUCLEAR_HAZARDS.get(), NUCLEAR_FAILURE_MARKERS.get(),
             NUCLEAR_SAMPLE_INTERVAL.get(), NUCLEAR_POINT_CAP.get(), NUCLEAR_RADIUS_CAP.get());
     }
+
+    public static boolean nuclearSandbox() {
+        return SPEC.isLoaded() && NUCLEAR_HAZARDS.get() && NUCLEAR_SANDBOX.get();
+    }
+
+    public static boolean nuclearSandboxBlast() { return nuclearSandbox() && NUCLEAR_SANDBOX_BLAST.get(); }
+    public static int nuclearSandboxBlocks() { return nuclearSandbox() ? NUCLEAR_SANDBOX_BLOCKS.get() : 0; }
 
     static void refresh() {
         batteryLifeFactor = BATTERY_LIFE_FACTOR.get();
