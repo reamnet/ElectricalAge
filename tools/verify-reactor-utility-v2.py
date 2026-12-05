@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Inspect, launch, and verify a packaged Reactor and Utility Refinement V2 candidate."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from zipfile import ZipFile
+
+APS = "74c545dee0fe2e801458bd49ebc7cd18f4271dfb"
+APS_HASH = "b572c52b08516b59e26379d1ddef70a3d3df137418565e131ed5bdc35da6eb24"
+RETIRED_RECIPES = {
+    "data/eln/recipe/fault_indicator_pole.json",
+    "data/eln/advancement/recipes/misc/fault_indicator_pole.json",
+}
+
+
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_archive(candidate, prior):
+    assert digest(prior) == APS_HASH, "APS input checksum mismatch"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    subprocess.run(["git", "merge-base", "--is-ancestor", APS, revision], check=True)
+    with ZipFile(candidate) as jar, ZipFile(prior) as aps:
+        assert jar.testzip() is None and len(jar.namelist()) == len(set(jar.namelist()))
+        assert f"commit={revision[:12]}\n".encode() in jar.read("eln-build.properties")
+        assert f"commit={APS[:12]}\n".encode() in aps.read("eln-build.properties")
+        before = json.loads(aps.read("eln-ids.json"))
+        after = json.loads(jar.read("eln-ids.json"))
+        source = json.loads(Path("src/main/resources/eln-ids.json").read_text())
+        assert after == source and all(after.get(key) == value for key, value in before.items())
+        assert set(after) - set(before) == {"eln:shared_item@7897"}
+        paths = set(jar.namelist())
+        protected = {name for name in aps.namelist() if re.match(r"(?:data/eln/|assets/eln/(?:items|blockstates)/)", name)}
+        assert protected - paths == RETIRED_RECIPES, sorted(protected - paths)
+        assert not RETIRED_RECIPES & paths
+        for path in ("assets/eln/items/fault_indicator.json", "assets/eln/items/fault_indicator_pole.json",
+                     "data/eln/recipe/fault_indicator.json", "data/eln/recipe/recover_fault_indicator.json",
+                     "data/eln/tags/block/nuclear_sandbox_breakable.json", "META-INF/neoforge.mods.toml"):
+            assert jar.read(path), path
+        assert not any(name.startswith(("world/", "run/", "logs/")) or name.endswith("server.properties") for name in paths)
+        for path in sorted(name for name in aps.namelist() if re.fullmatch(r"assets/eln/licenses/aps0[1-5]-donor.txt", name)):
+            assert jar.read(path) == aps.read(path)
+    print(f"Source {revision}")
+    print(f"Preserved {len(before)} APS registry identities, including the standalone fault pole")
+    print(f"Archive {candidate}\nSHA-256 {digest(candidate)}")
+
+
+def packaged(candidate, fixtures, output, selection, sandbox):
+    output.mkdir()
+    mods = output / "mods"
+    mods.mkdir()
+    shutil.copyfile(candidate, mods / "eln.jar")
+    config = output / "config"
+    config.mkdir()
+    enabled = "true" if sandbox == "on" else "false"
+    (config / "eln-synced.toml").write_text(
+        f"[nuclear.hazards]\nenabled = {enabled}\nfailureMarkers = {enabled}\n"
+        f"[nuclear.hazards.sandbox]\nenabled = {enabled}\nblastEffects = {enabled}\nblockDamageLimit = 2\n"
+    )
+    args = json.loads((fixtures / "build/nuclear-queue-b/package-runtime.json").read_text())
+    assert all(Path(path).is_file() and "/build/classes/" not in path and "/build/resources/" not in path
+               for path in args[args.index("-cp") + 1].split(os.pathsep))
+    args = [arg for arg in args if not arg.startswith("-XX:ActiveProcessorCount=")]
+    args[1:1] = ["-XX:ActiveProcessorCount=2", "-Dneoforge.enableGameTest=true", "-Dneoforge.enabledGameTestNamespaces=eln",
+                 f"-Deln.gametests={selection}", f"-Deln.golden={Path('golden/1.12').resolve()}"]
+    program = output / "program.txt"
+    program.write_text("net.neoforged.fml.startup.GameTestServer\n")
+    return subprocess.call(args + ["@" + str(program.resolve())], cwd=output)
+
+
+def verify_evidence(candidate, native, sandbox, restart):
+    sha = digest(candidate)
+    reports = [json.loads((directory / "reactor-utility-results.json").read_text()) for directory in (native, sandbox, restart)]
+    assert all(report["jar_sha256"] == sha for report in reports)
+    general, hazard, restored = reports
+    for grade in range(1, 4):
+        samples = general[f"grade_{grade}"]
+        assert len([sample for sample in samples if sample["load_w"] > 10]) >= 2
+        assert 'reason: "CHARGE_COMPLETE"' in samples[-1]["server_state"]
+    assert general["observer_denied_start"] and 'reason: "EMERGENCY_BUTTON"' in general["emergency_stop"]
+    assert 'reason: "OPERATOR_STOP"' in general["restart_then_stop"] and general["pump_manual"]
+    assert "De-energized" in general["pole_attachment"]
+    for key in ("evicted_charge", "reactor_identity", "equipment_links"):
+        assert general[key] == restored[key], key
+    assert 'reason: "MELTDOWN"' in hazard["sandbox"]
+    for directory, captures in (
+        (native, ("az5-reset-blockers", "az5-reset-eligible", "pump-commanded-and-measured", "mounted-fault-indicator")),
+        (sandbox, ("sandbox-failed-chassis",)),
+        (restart, ("dedicated-restart-retained-board",)),
+    ):
+        for name in captures:
+            assert any(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for path in directory.glob(f"*-{name}.png")), name
+    print(f"Native reactor, pump, AZ-5, multiplayer and sandbox evidence matches {sha}")
+
+
+if __name__ == "__main__":
+    action, *args = sys.argv[1:]
+    if action == "archive":
+        verify_archive(*map(Path, args))
+    elif action == "packaged":
+        raise SystemExit(packaged(*map(Path, args[:3]), *args[3:]))
+    elif action == "evidence":
+        verify_evidence(*map(Path, args))
+    else:
+        raise SystemExit("Expected archive, packaged or evidence")

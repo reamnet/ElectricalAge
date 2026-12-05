@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Run the V2 production gates from a clean local checkout. Evidence is retained even if a gate fails.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+checkout="$PWD"
+if [[ -n "$(git status --porcelain=v1)" ]]; then
+    printf "Commit tracked changes before production verification.\n" >&2
+    exit 1
+fi
+git merge-base --is-ancestor 74c545dee0fe HEAD
+if [[ -r "${ELN_JAVA_ENV:-$HOME/.config/eln/java-env.sh}" ]]; then
+    source "${ELN_JAVA_ENV:-$HOME/.config/eln/java-env.sh}"
+fi
+
+aps_root="$(dirname "$checkout")/ElectricalAge-advanced-power-systems-v1"
+aps_run="${ELN_RUV2_APS_RESULTS:-$aps_root/.gradle/eln-advanced-power-systems-v1/run.74c545dee0fe.uF7mkQ}"
+baseline="$aps_run/eln-26.3-0.1.0-port.jar"
+fixtures="$(realpath "${ELN_NUCLEAR_FIXTURES:-$(dirname "$checkout")/ElectricalAge-nuclear}")"
+nuclear_v4="${ELN_APS_BASELINE_RESULTS:-$(dirname "$checkout")/ElectricalAge-nuclear-advanced-controls-v4/.gradle/eln-nuclear-controls-v4/run.699f09e50edb.r8Ag0n}"
+root="$checkout/.gradle/eln-reactor-utility-refinement-v2"
+mkdir -p "$root"
+results="$(mktemp -d "$root/run.$(git rev-parse --short=12 HEAD).XXXXXX")"
+summary="$results/SUMMARY.txt"
+artifact="$results/eln-26.3-0.1.0-port.jar"
+source_commit="$(git rev-parse HEAD)"
+gradle=(./gradlew --offline --no-parallel --max-workers=2)
+verify=(python3 tools/verify-reactor-utility-v2.py)
+printf 'Reactor and Utility Refinement V2\nSource %s\nAPS baseline %s\nResults %s\n' "$source_commit" "$baseline" "$results" | tee "$summary"
+failures=()
+stage() {
+    local name="$1" status=0
+    shift
+    "$@" > "$results/$name.log" 2>&1 || status=$?
+    printf '%s exit %s\n' "$name" "$status" | tee -a "$summary"
+    printf '%s\n' "$status" > "$results/$name.exit"
+    # The APS comparator checks the complete transcript and its known inherited exceptions.
+    if (( status )) && [[ "$name" != dedicated-full ]]; then failures+=("$name"); fi
+}
+generated() {
+    git status --porcelain=v1 -- src/generated/resources
+    [[ -z "$(git status --porcelain=v1 -- src/generated/resources)" ]]
+}
+
+stage clean-build "${gradle[@]}" :clean :build :cad:test :fluidcore:test
+if [[ ! -s build/libs/eln-26.3-0.1.0-port.jar ]]; then exit 1; fi
+cp build/libs/eln-26.3-0.1.0-port.jar "$artifact"
+stage archive "${verify[@]}" archive "$artifact" "$baseline"
+cat "$results/archive.log" >> "$summary"
+selection='nuclear_*,aps*,forkpatch_pole_attachment*,forkpatch_distribution*'
+stage dedicated-focused "${gradle[@]}" runGameTestServer "-PelnGameTests=$selection"
+stage dedicated-full "${gradle[@]}" runGameTestServer
+stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
+stage packaged-focused "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-focused" "$selection" off
+stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' on
+stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' off
+stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer '-PelnGameTests=aps02_cc*,aps05_cc*'
+
+export ELN_NUCLEAR_FIXTURES="$fixtures" ELN_NATIVE_OUTPUT_ROOT="$results"
+export ELN_NATIVE_X11_CLICKS="${ELN_NATIVE_X11_CLICKS:-1}"
+if [[ -n "${ELN_RUV2_NATIVE_EVIDENCE:-}" && -n "${ELN_RUV2_SANDBOX_EVIDENCE:-}" && -n "${ELN_RUV2_RESTART_EVIDENCE:-}" ]]; then
+    stage native "${verify[@]}" evidence "$artifact" "$ELN_RUV2_NATIVE_EVIDENCE" \
+        "$ELN_RUV2_SANDBOX_EVIDENCE" "$ELN_RUV2_RESTART_EVIDENCE"
+else
+    stage native-normal env -u ELN_V4_RESUME_WORLD python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-normal
+    if [[ -f "$results/native-normal/reactor-utility-results.json" ]]; then
+        stage native-sandbox env ELN_RUV2_SANDBOX=1 ELN_V4_RESUME_WORLD="$results/native-normal/server/world" \
+            python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-sandbox
+        stage native-restart env ELN_RUV2_RESTART=1 ELN_V4_RESUME_WORLD="$results/native-normal/server/world" \
+            python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-restart
+        stage native "${verify[@]}" evidence "$artifact" "$results/native-normal" "$results/native-sandbox" "$results/native-restart"
+    fi
+fi
+
+stage datagen "${gradle[@]}" runClientData
+stage generated generated
+stage rebuild "${gradle[@]}" --no-build-cache :clean :jar
+stage reproducible cmp "$artifact" build/libs/eln-26.3-0.1.0-port.jar
+stage source-clean test -z "$(git status --porcelain=v1)"
+stage source-unchanged test "$(git rev-parse HEAD)" = "$source_commit"
+if (( ${#failures[@]} )); then
+    printf 'Failed gates %s\n' "${failures[*]}" | tee -a "$summary"
+    exit 1
+fi
+sha256sum "$artifact" | tee "$results/SHA256SUMS" | tee -a "$summary"

@@ -102,6 +102,35 @@ def minecraft_windows():
     return {line.split()[0] for line in windows.splitlines() if "Minecraft NeoForge" in line and "Multiplayer" in line}
 
 def keys(window, actions):
+    if os.environ.get("ELN_NATIVE_X11_CLICKS") == "1" and any(action.startswith("CLICK:") for action in actions):
+        pending = []
+        for action in actions:
+            if not action.startswith("CLICK:"):
+                pending.append(action)
+                continue
+            windows_keys(window, pending)
+            pending.clear()
+            active = subprocess.check_output(["xdotool", "getactivewindow"], text=True).strip()
+            x, y, click = action[6:].split(",")
+            subprocess.run(["xdotool", "mousemove", "--window", active, x, y], check=True)
+            time.sleep(.15)
+            shifted = click == "shiftleft"
+            if shifted:
+                subprocess.run(["xdotool", "keydown", "Shift_L"], check=True)
+                time.sleep(.15)
+            try:
+                subprocess.run(["xdotool", "click", "3" if click == "right" else "1"], check=True)
+            finally:
+                if shifted:
+                    subprocess.run(["xdotool", "keyup", "Shift_L"], check=True)
+            time.sleep(.2)
+        if pending:
+            windows_keys(window, pending)
+        return
+    windows_keys(window, actions)
+
+
+def windows_keys(window, actions):
     powershell(qualified / "window-input.ps1", {
         "ELN_NUCLEAR_PLAYER": window, "ELN_NUCLEAR_CLICK": "",
         "ELN_NUCLEAR_SEQUENCE": json.dumps(actions),
