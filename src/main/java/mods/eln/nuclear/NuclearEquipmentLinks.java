@@ -4,6 +4,7 @@ import mods.eln.fluid.FluidWorld;
 import mods.eln.mechanical.ShaftSteamTurbineElement;
 import mods.eln.node.NodeBase;
 import mods.eln.node.transparent.TransparentNode;
+import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.voxel.ValvePart;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.oil.SteamGeneratorElement;
@@ -137,14 +138,17 @@ public final class NuclearEquipmentLinks {
             Component.translatable("eln.nuclear.board.equipment." + role.key())));
     }
 
-    public static boolean pair(ServerPlayer player, BlockPos position) {
+    public static boolean pair(ServerPlayer player, BlockPos clicked, Object picked) {
         var pairing = PAIRINGS.remove(player);
         if (pairing == null || player.level().getGameTime() > pairing.until()) return false;
         var world = player.level();
         var board = pairing.board();
         var role = pairing.role();
+        var position = picked instanceof TransparentNodeElement transparent
+            ? transparent.coordonate().pos() : clicked;
         if (!board.isAvailable(world) || !pairing.reactor().equals(board.target()) || board.operatorAtDistance(player) == null
-            || !canControlAt(player, position) || position.distSqr(board.getBlockPos()) > 64 * 64) {
+            || !canControlAt(player, clicked) || !canControlAt(player, position)
+            || position.distSqr(board.getBlockPos()) > 64 * 64) {
             player.sendOverlayMessage(NuclearCommandFeedback.UNAUTHORIZED.text());
             return true;
         }

@@ -322,6 +322,19 @@ public final class NuclearOperatorCases {
                         && (!enabled || (reactor.instruments().diagnostics().resetBlocks()
                             & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0), reactor.sandboxStatus().getString());
             });
+            ctx.after(156, () -> {
+                if (!ElnConfig.nuclearSandbox()) return;
+                var at = reactor.getBlockPos();
+                var stored = reactor.saveWithFullMetadata(ctx.level().registryAccess());
+                ctx.check("the chassis damage is durable", stored.getBooleanOr("sandbox_damage", false), stored.toString());
+                ctx.level().destroyBlock(at, true);
+                var salvage = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3));
+                ctx.check("dismantling a sandbox-failed chassis salvages the unspent inventory without returning its kit",
+                    salvage.stream().noneMatch(item -> item.getItem().is(NuclearReactorContent.KIT.get()))
+                        && salvage.stream().mapToInt(item -> item.getItem().is(NuclearContent.FUEL_ASSEMBLY.get())
+                            ? item.getItem().getCount() : 0).sum() == 1, salvage.toString());
+                salvage.forEach(ItemEntity::discard);
+            });
         }
     }
 

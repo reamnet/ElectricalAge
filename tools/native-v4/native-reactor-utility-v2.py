@@ -135,7 +135,8 @@ def pair(window, index, feet, point):
     click(window, 220, 360)
     game.stock(game.builder, 7, "eln:scada_linker")
     game.use(game.builder, window, feet, point, ["7", "USE"])
-    assert "equipment" in game.rcon(f"data get block {BOARD}"), "Board did not receive the native field link"
+    role = ("inlet", "pump", "outlet", "turbine", "load")[index]
+    assert "id:" in game.rcon(f"data get block {BOARD} equipment.{role}"), f"Board did not receive the {role} field link"
 
 
 def pump(window):
@@ -212,10 +213,10 @@ def chunk_round_trip(child, observer):
 def sandbox(child, window):
     control.wait_cooled(child)
     glass = [(1201, 96, 1199), (1203, 96, 1195), (1203, 96, 1201)]
-    game.stock(game.builder, 8, "minecraft:glass 3")
-    for x, y, z in glass:
-        game.use(game.builder, window, (x - 1.8, y, z + .5), game.hit((x, y - 1, z), dy=1), ["8", "USE"])
-        game.check_block((x, y, z), "minecraft:glass")
+    # Match the other terrain scaffolding. Granting vanilla glass to this client triggers recipe-book decoding errors.
+    for position in glass:
+        game.rcon(f"setblock {game.packed(position)} minecraft:glass")
+        game.check_block(position, "minecraft:glass")
     open_board(window)
     load_held(window, 3)
     page(window, "main")
@@ -233,7 +234,11 @@ def sandbox(child, window):
     assert "sandbox_blocks_removed: 2" in failed, failed
     assert sum("Test passed" in game.rcon(f"execute if block {game.packed(at)} minecraft:glass") for at in glass) == 1
     game.capture(game.builder, window, "sandbox-failed-chassis")
-    game.rcon(f"eln reactorSandbox status {REACTOR}")
+    status = game.rcon(f"eln reactorSandbox status {REACTOR}")
+    identity = re.search(r"Identity ([0-9a-f-]{36})", status)
+    assert identity and "Cleared the reactor" in game.rcon(f"eln reactorSandbox clearMarker {identity[1]}")
+    assert "No active marker" in game.rcon(f"eln reactorSandbox clearMarker {identity[1]}")
+    assert "sandbox_damage: 1b" in data()
     RESULTS["sandbox"] = failed
     game.keys(window, ["{ESC}"])
 

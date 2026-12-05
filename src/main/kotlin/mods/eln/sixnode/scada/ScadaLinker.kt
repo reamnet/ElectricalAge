@@ -40,8 +40,8 @@ class ScadaLinkerDescriptor(name: String) : GenericItemUsingDamageDescriptor(nam
         if (world !is ServerLevel || player !is ServerPlayer) return false
         val pos = BlockPos(x, y, z)
         if (player.isSpectator || !player.mayBuild() || !world.mayInteract(player, pos)) return true
-        if (mods.eln.nuclear.NuclearEquipmentLinks.pair(player, pos)) return true
         val element = EquipmentPick.at(world, player, pos, side, vx, vy, vz)
+        if (mods.eln.nuclear.NuclearEquipmentLinks.pair(player, pos, element)) return true
         if (element is ScadaMonitorElement) {
             if (player.isShiftKeyDown) {
                 val config = ItemNbt.get(stack)?.getCompound(BULK)?.orElse(null)
