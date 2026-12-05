@@ -20,6 +20,7 @@ for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "to
     tab_x += 2 * (width + 1)
 SANDBOX = os.environ.get("ELN_RUV2_SANDBOX") == "1"
 RESTART = os.environ.get("ELN_RUV2_RESTART") == "1"
+EQUIPMENT = os.environ.get("ELN_RUV2_EQUIPMENT") == "1"
 RESULTS = {"jar_sha256": hashlib.sha256(game.archive.read_bytes()).hexdigest()}
 
 
@@ -157,6 +158,81 @@ def pump(window):
     game.keys(window, ["{ESC}"])
 
 
+def valves_and_turbine(window):
+    game.rcon("setblock 1202 99 1197 minecraft:stone")
+    for role, pos, feet, hit in (
+        (0, (1204, 96, 1196), (1204.5, 96, 1194.2), (1204.5, 96.75, 1196.42)),
+        (2, (1202, 99, 1198), (1202.5, 100, 1197.65), (1202.45, 99.25, 1198.5)),
+    ):
+        inspect = f"elnlab inspect {game.packed(pos)}"
+        if "valve {" not in game.rcon(inspect):
+            game.stock(game.builder, 8, "eln:pipe_throttle_valve")
+            game.use(game.builder, window, feet, hit, ["8", "USE"])
+        pair(window, role, feet, hit)
+        open_board(window)
+        page(window, "equipment")
+        click(window, 196 + 118 * role, 172)
+        click(window, 430, 310)
+        reading = game.rcon(inspect)
+        assert "setting:0.5" in reading, reading
+        RESULTS[f"valve_{role}"] = reading
+        game.capture(game.builder, window, f"native-valve-{role}-50-percent")
+        click(window, 651, 310)
+        game.keys(window, ["{ESC}"])
+
+    pair(window, 3, (1201.26, 96, 1195.7), (1201.26, 96.35, 1198.5))
+    open_board(window)
+    page(window, "equipment")
+    click(window, 550, 172)
+    click(window, 430, 310)
+    reading = game.rcon("eln describe 1201 96 1198 json")
+    assert "Throttle (50%)" in reading, reading
+    RESULTS["turbine"] = reading
+    game.capture(game.builder, window, "turbine-native-throttle")
+    click(window, 651, 310)
+    game.keys(window, ["{ESC}"])
+
+
+def load_bank(child, window):
+    feet = (1200.5, 96, 1195.6)
+    hit = (1200.5, 96.35, 1198.15)
+    describe = "eln describe 1200 96 1198 json"
+    if "programmable_load_bank" not in game.rcon(describe):
+        game.stock(game.builder, 8, "eln:programmable_load_bank")
+        game.use(game.builder, window, feet, game.hit((1200, 95, 1198), dy=1), ["8", "USE"])
+    game.stock(game.builder, 4, "minecraft:air")
+    game.use(game.builder, window, feet, hit, ["4", "USE"])
+    game.keys(window, ["CLICK:360,122,left", "^a", "50", "CLICK:728,122,left", "^a", "600", "CLICK:192,195,left"])
+    game.keys(window, ["{ESC}"])
+    pair(window, 4, feet, hit)
+    open_board(window)
+    page(window, "equipment")
+    click(window, 669, 172)
+    click(window, 430, 310)
+    game.capture(game.builder, window, "native-load-request")
+    page(window, "main")
+    control.wait_cooled(child)
+    click(window, 191, 370)
+    game.wait_for(child, f"data get block {REACTOR} nuclear", '"RUNNING"', 8)
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        bank = json.loads(game.rcon(describe))["reports"][0]["electrical"]["industrial_input"]["section"]
+        volts, amps = abs(bank["u"]["num"]), abs(bank["i"]["num"])
+        if volts > 8 and amps > 0:
+            equivalent_watts = 50 ** 2 * amps / volts
+            if 285 <= equivalent_watts <= 315:
+                break
+        time.sleep(.5)
+    else:
+        raise AssertionError(f"Expected 300 W nominal load at 50 V from the 50% command, measured {bank}")
+    RESULTS["load_bank_half"] = {"volts": volts, "amps": amps, "equivalent_watts": equivalent_watts}
+    click(window, 303, 370)
+    game.keys(window, ["{ESC}"])
+    game.use(game.builder, window, feet, hit, ["4", "USE"])
+    game.capture(game.builder, window, "native-load-confirmed")
+    game.keys(window, ["{ESC}"])
+
+
 def pole(window, observer):
     pos = (1210, 96, 1205)
     at = game.packed(pos)
@@ -256,6 +332,11 @@ def verify(child, window, observer):
     elif SANDBOX:
         prepare_board(window)
         sandbox(child, window)
+    elif EQUIPMENT:
+        prepare_board(window)
+        valves_and_turbine(window)
+        load_bank(child, window)
+        chunk_round_trip(child, observer)
     else:
         prepare_board(window)
         if os.environ.get("ELN_RUV2_SKIP_GRADES") != "1":
@@ -263,6 +344,8 @@ def verify(child, window, observer):
                 generate(child, window, grade)
         emergency(child, window, observer)
         pump(window)
+        valves_and_turbine(window)
+        load_bank(child, window)
         pole(window, observer)
         chunk_round_trip(child, observer)
     game.rcon("save-all flush")
@@ -282,7 +365,7 @@ def replay():
         game.start_client(game.builder)
         window, = game.minecraft_windows() - before
         observer = None
-        if not SANDBOX and not RESTART:
+        if not SANDBOX and not RESTART and not EQUIPMENT:
             game.start_client(game.observer)
             observer, = game.minecraft_windows() - before - {window}
         verify(child, window, observer)

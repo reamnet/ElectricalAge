@@ -86,12 +86,17 @@ def verify_evidence(candidate, native, sandbox, restart):
         assert 'reason: "CHARGE_COMPLETE"' in samples[-1]["server_state"]
     assert general["observer_denied_start"] and 'reason: "EMERGENCY_BUTTON"' in general["emergency_stop"]
     assert 'reason: "OPERATOR_STOP"' in general["restart_then_stop"] and general["pump_manual"]
+    assert all("setting:0.5" in general[f"valve_{role}"] for role in (0, 2))
+    assert "Throttle (50%)" in general["turbine"]
+    load = general["load_bank_half"]
+    assert load["volts"] > 8 and 285 <= load["equivalent_watts"] <= 315
     assert "De-energized" in general["pole_attachment"]
     for key in ("evicted_charge", "reactor_identity", "equipment_links"):
         assert general[key] == restored[key], key
     assert 'reason: "MELTDOWN"' in hazard["sandbox"]
     for directory, captures in (
-        (native, ("az5-reset-blockers", "az5-reset-eligible", "pump-commanded-and-measured", "mounted-fault-indicator")),
+        (native, ("az5-reset-blockers", "az5-reset-eligible", "pump-commanded-and-measured", "mounted-fault-indicator",
+                  "native-valve-0-50-percent", "native-valve-2-50-percent", "turbine-native-throttle", "native-load-confirmed")),
         (sandbox, ("sandbox-failed-chassis",)),
         (restart, ("dedicated-restart-retained-board",)),
     ):

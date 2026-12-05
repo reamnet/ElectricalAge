@@ -40,20 +40,33 @@ generated() {
     git status --porcelain=v1 -- src/generated/resources
     [[ -z "$(git status --porcelain=v1 -- src/generated/resources)" ]]
 }
+confirmed_cases() {
+    local log="$1" list="$2" id
+    local -a ids
+    IFS=, read -r -a ids <<< "$list"
+    for id in "${ids[@]}"; do
+        grep -Fq "[$id] PASS " "$log" || return 1
+    done
+}
 
 stage clean-build "${gradle[@]}" :clean :build :cad:test :fluidcore:test
 if [[ ! -s build/libs/eln-26.3-0.1.0-port.jar ]]; then exit 1; fi
 cp build/libs/eln-26.3-0.1.0-port.jar "$artifact"
 stage archive "${verify[@]}" archive "$artifact" "$baseline"
 cat "$results/archive.log" >> "$summary"
-selection='nuclear_*,aps*,forkpatch_pole_attachment*,forkpatch_distribution*'
+selection='nuclear_*,aps*,forkpatch_pole_attachment*,forkpatch_distribution*,forkpatch_load_bank*,recipes_no_two_alike'
+v2_cases='nuclear_operator_spent_output_cause,nuclear_operator_linked_controls,aps_fault_indicator_mounted_service_isolation,forkpatch_load_bank_transactional_packets_and_config_tool,recipes_no_two_alike'
 stage dedicated-focused "${gradle[@]}" runGameTestServer "-PelnGameTests=$selection"
+stage dedicated-reports confirmed_cases "$results/dedicated-focused.log" "$v2_cases"
 stage dedicated-full "${gradle[@]}" runGameTestServer
 stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
 stage packaged-focused "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-focused" "$selection" off
+stage packaged-reports confirmed_cases "$results/packaged-focused.log" "$v2_cases"
 stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' on
 stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' off
-stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer '-PelnGameTests=aps02_cc*,aps05_cc*'
+cc_cases='aps02_cc_tweaked_capability_and_authorized_control,aps03_battery_computercraft_telemetry,aps04_cc_inverter_telemetry,aps05_cc_board_readings'
+stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer "-PelnGameTests=$cc_cases"
+stage optional-computercraft-reports confirmed_cases "$results/optional-computercraft.log" "$cc_cases"
 
 export ELN_NUCLEAR_FIXTURES="$fixtures" ELN_NATIVE_OUTPUT_ROOT="$results"
 export ELN_NATIVE_X11_CLICKS="${ELN_NATIVE_X11_CLICKS:-1}"
