@@ -207,6 +207,7 @@ public final class NuclearEquipmentLinks {
     }
 
     NuclearCommandFeedback command(ServerPlayer player, NuclearReactorController reactor, Role role, int value, boolean auto) {
+        if (auto && reactor.manualSandbox()) return NuclearCommandFeedback.MANUAL_SANDBOX;
         var link = links.get(role);
         var target = resolve(player.level(), role);
         if (link == null || target == null) return NuclearCommandFeedback.UNAVAILABLE;
@@ -223,7 +224,7 @@ public final class NuclearEquipmentLinks {
     void clear() { links.clear(); }
 
     void tickAutomatic(ServerLevel world, NuclearReactorController reactor) {
-        if (reactor == null || !reactor.status().available()) return;
+        if (reactor == null || !reactor.status().available() || reactor.manualSandbox()) return;
         var status = reactor.status();
         for (var entry : links.entrySet()) {
             var link = entry.getValue();

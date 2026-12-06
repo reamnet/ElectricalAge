@@ -46,6 +46,7 @@ public final class NuclearOperatorCases {
         cases.add(new ContinuousFuel());
         cases.add(new PendingFuelReload());
         cases.add(new Hazards());
+        cases.add(new ManualSupply());
         cases.add(new ScadaTelemetry());
     }
 
@@ -134,6 +135,10 @@ public final class NuclearOperatorCases {
         @Override public int floorDepth() { return 7; }
 
         void install(TestContext ctx) {
+            install(ctx, true);
+        }
+
+        void install(TestContext ctx, boolean fillVessel) {
             player = ctx.listener();
             player.setPos(Vec3.atBottomCenterOf(ctx.at(0, 1, 0)));
             var reactorPos = ctx.at(5, 1, 2);
@@ -145,7 +150,7 @@ public final class NuclearOperatorCases {
             remote = link(ctx, remotePos, NuclearBoardContent.Device.EMERGENCY);
             reactor.serverTick();
             var inlet = reactor.footprint().waterInlet();
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; fillVessel && i < 16; i++) {
                 ctx.check("native water fill " + i, reactor.fillWaterBucket(inlet.position(), inlet.outward().toEnumFacing()), "");
             }
             reactor.inventory().setItem(NuclearReactorInventory.FUEL, NuclearContent.FUEL_ASSEMBLY.toStack().copyWithCount(2));
@@ -478,14 +483,15 @@ public final class NuclearOperatorCases {
             ctx.after(108, () -> ctx.check("only enabled hazards report critical warning",
                 ((reactor.instruments().alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0) == enabled,
                 reactor.instruments().toString()));
-            ctx.after(139, () -> ctx.check("only enabled hazards can permanently fault the chassis", reactor.hasFailed() == enabled
+            ctx.after(139, () -> ctx.check("enabled hazards latch and only the sandbox can permanently fault the chassis",
+                reactor.hasFailed() == ElnConfig.nuclearSandbox()
                 && reactor.instruments().has(NuclearInstrumentation.EMERGENCY) == enabled, reactor.instruments().toString()));
             ctx.after(148, () -> {
                 boolean sandbox = ElnConfig.nuclearSandbox();
                 ctx.check("meltdown requires the explicit sandbox and permanently blocks reset",
                     reactor.sandboxDamage() == sandbox && (reactor.instruments().trip() == NuclearOperation.Trip.MELTDOWN) == sandbox
-                        && (!enabled || (reactor.instruments().diagnostics().resetBlocks()
-                            & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0), reactor.sandboxStatus().getString());
+                        && ((reactor.instruments().diagnostics().resetBlocks()
+                            & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0) == sandbox, reactor.sandboxStatus().getString());
             });
             ctx.after(156, () -> {
                 if (!ElnConfig.nuclearSandbox()) return;
@@ -500,6 +506,54 @@ public final class NuclearOperatorCases {
                             ? item.getItem().getCount() : 0).sum() == 1, salvage.toString());
                 salvage.forEach(ItemEntity::discard);
             });
+        }
+    }
+
+    private static final class ManualSupply extends Plant {
+        @Override public String id() { return "nuclear_operator_manual_supply"; }
+
+        @Override public void build(TestContext ctx) {
+            install(ctx, false);
+            boolean sandbox = ElnConfig.nuclearSandbox();
+            ctx.check("dry Auto cannot start or pay for an assembly",
+                !reactor.apply(NuclearOperatorCommand.START, 0, true) && reactor.inventory().getItem(0).getCount() == 2, "");
+            reactor.apply(NuclearOperatorCommand.MANUAL, 0, true);
+            reactor.apply(NuclearOperatorCommand.MASTER, 0, true);
+            reactor.apply(NuclearOperatorCommand.TOGGLE_REFUEL, 0, true);
+            var duration = (ModConfigSpec.IntValue) ElnConfig.SPEC.getValues().get("nuclear.reactorFuelDurationTicks");
+            int previous = duration.get();
+            try {
+                duration.set(52);
+                ctx.check("only sandbox Manual starts with an empty vessel",
+                    reactor.apply(NuclearOperatorCommand.START, 0, true) == sandbox, reactor.instruments().toString());
+                for (int i = 0; i < 84; i++) reactor.beforeFluidStep(.05);
+            } finally {
+                duration.set(previous);
+            }
+            reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true);
+            var snapshot = reactor.instruments();
+            ctx.check("low water is still reported and the selected mode has not changed",
+                !snapshot.has(NuclearInstrumentation.WATER_READY) && snapshot.manualSandbox() == sandbox
+                    && snapshot.selected() == NuclearOperation.Mode.MANUAL, snapshot.toString());
+            if (!sandbox) {
+                ctx.check("protected Manual neither spends fuel nor damages a stopped chassis",
+                    snapshot.totalWork() == 0 && snapshot.damage() == 0 && reactor.inventory().getItem(0).getCount() == 2, "");
+                return;
+            }
+            ctx.check("warning and damage coexist with paid operation across automatic refueling",
+                snapshot.mode() == NuclearOperation.Mode.MANUAL && snapshot.damage() > 0 && !snapshot.failed()
+                    && snapshot.has(NuclearInstrumentation.OPERATING_PERMISSION)
+                    && (snapshot.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0
+                    && snapshot.fuel().cycles() == 1 && snapshot.fuel().spent() == 1 && snapshot.fuel().fresh() == 0,
+                snapshot.toString());
+            reactor.apply(NuclearOperatorCommand.AZ5, 0, true);
+            int paid = reactor.instruments().charge();
+            for (int i = 0; i < 30; i++) reactor.beforeFluidStep(.05);
+            ctx.check("AZ-5 halts a dry sandbox without clearing paid work or switching modes",
+                !reactor.apply(NuclearOperatorCommand.START, 0, true)
+                    && !reactor.apply(NuclearOperatorCommand.AUTOMATIC, 0, true)
+                    && reactor.instruments().has(NuclearInstrumentation.EMERGENCY)
+                    && reactor.instruments().charge() == paid, reactor.instruments().toString());
         }
     }
 

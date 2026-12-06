@@ -36,9 +36,9 @@ class NuclearOperationTest {
         tick(controls, 20, true, false);
         assertEquals(NuclearOperation.Mode.AUTOMATIC, controls.mode(NuclearReactorState.RUNNING, false, 0));
         assertEquals(60, controls.outputPercent());
-        for (int i = 0; i < 20; i++) controls.tick(true, false, 0, 0);
+        for (int i = 0; i < 20; i++) controls.tick(true, false, false, 0, 0);
         assertEquals(25, controls.outputPercent());
-        for (int i = 0; i < 20; i++) controls.tick(true, false, 1, 14);
+        for (int i = 0; i < 20; i++) controls.tick(true, false, false, 1, 14);
         assertEquals(0, controls.outputPercent());
     }
 
@@ -100,6 +100,6 @@ class NuclearOperationTest {
     }
 
     private static void tick(NuclearOperation controls, int count, boolean running, boolean hazards) {
-        for (int i = 0; i < count; i++) controls.tick(running, hazards, 1, 0);
+        for (int i = 0; i < count; i++) controls.tick(running, hazards, false, 1, 0);
     }
 }

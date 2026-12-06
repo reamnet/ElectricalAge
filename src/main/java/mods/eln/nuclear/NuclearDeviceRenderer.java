@@ -32,6 +32,7 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
         Direction front;
         NuclearDisplayState display;
         boolean linked;
+        int damage;
         Mesh mesh;
         NuclearPanelAnimation animation;
         ReactorMotion reactorMotion;
@@ -90,8 +91,11 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             return new Mesh(part.apply("main"), null, null, null, lights);
         }
 
-        void draw(NuclearDisplayState display, boolean linked, NuclearPanelAnimation animation) {
+        void draw(NuclearDisplayState display, boolean linked, NuclearPanelAnimation animation, int damage) {
+            float wear = damage / (float) NuclearReactorWork.MAX_DAMAGE;
+            if (damage > 0) GL11.glColor3f(1 - .47f * wear, 1 - .76f * wear, 1 - .84f * wear);
             main.draw();
+            if (damage > 0) UtilsClient.glDefaultColor();
             if (animation != null) {
                 animation.draw(start, stop);
                 Led.draw(link, linked);
@@ -137,8 +141,10 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
         state.animation = null;
         state.reactorMotion = null;
         state.linked = false;
+        state.damage = 0;
         if (entity instanceof NuclearReactorController owner) {
             state.display = owner.display();
+            state.damage = owner.status().damage();
             state.mesh = reactor;
             state.reactorMotion = reactorMotions.computeIfAbsent(owner, ignored -> new ReactorMotion());
             state.reactorMotion.update(owner);
@@ -161,7 +167,7 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             GL11.glTranslatef(.5f, .5f, .5f);
             state.front.glRotateXnRef();
             UtilsClient.glDefaultColor();
-            state.mesh.draw(state.display, state.linked, state.animation);
+            state.mesh.draw(state.display, state.linked, state.animation, state.damage);
             if (state.reactorMotion != null) {
                 for (int bank = 0; bank < indicators.length; bank++) {
                     state.reactorMotion.rods[bank].slide(indicators[bank], 0, -.185f, 0);

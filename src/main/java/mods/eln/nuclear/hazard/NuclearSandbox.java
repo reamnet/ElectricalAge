@@ -87,10 +87,16 @@ public final class NuclearSandbox {
             SoundSource.BLOCKS, critical ? .95f : .55f, critical ? 1.22f : .8f);
     }
 
+    public static void smoke(ServerLevel world, BlockPos pos) {
+        world.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + .5, pos.getY() + 2.9, pos.getZ() + .5,
+            6, .45, .25, .45, .02);
+    }
+
     public static int meltdown(ServerLevel world, BlockPos pos, UUID owner) {
         double x = pos.getX() + .5, y = pos.getY() + 2.65, z = pos.getZ() + .5;
         world.sendParticles(ParticleTypes.CLOUD, x, y, z, 60, .9, .5, .9, .14);
         world.sendParticles(ParticleTypes.LARGE_SMOKE, x, y, z, 32, .9, .65, .9, .05);
+        world.playSound(null, pos, ElnSounds.event("eln:nuclear_control_alarm"), SoundSource.BLOCKS, 1, .65f);
         if (ElnConfig.nuclearSandboxBlast()) {
             world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 0, 0, 0, 0);
             world.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1, .85f);

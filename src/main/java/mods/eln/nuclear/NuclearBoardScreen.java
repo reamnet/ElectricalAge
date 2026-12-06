@@ -199,15 +199,25 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             var command = entry.getKey();
             var widget = entry.getValue();
             boolean emergency = state.has(NuclearInstrumentation.EMERGENCY);
+            var selectedMode = switch (command) {
+                case MANUAL -> NuclearOperation.Mode.MANUAL;
+                case AUTOMATIC -> NuclearOperation.Mode.AUTOMATIC;
+                default -> null;
+            };
+            boolean selected = state.available() && selectedMode == state.selected();
             widget.active = switch (command) {
                 case LAMP_TEST -> menu.installer();
                 case START -> menu.operator() && state.has(NuclearInstrumentation.READY);
                 case RESET -> menu.operator() && state.has(NuclearInstrumentation.CAN_RESET);
+                case MANUAL, AUTOMATIC -> menu.operator() && state.available() && !state.failed() && !selected
+                    && NuclearOperation.allowsModeChange(selectedMode, emergency, state.trip(),
+                        state.has(NuclearInstrumentation.SANDBOX_ENABLED));
                 case AZ5, ACKNOWLEDGE, STOP, LOAD_ASSEMBLY, TAKE_SPENT -> menu.operator() && state.available();
                 case BANK_A, BANK_B, BANK_C, BANK_D, MASTER, HOLD, AUXILIARY -> menu.operator() && !emergency
-                    && state.selected() == NuclearOperation.Mode.MANUAL;
-                default -> menu.operator() && state.available() && !emergency;
+                    && !state.failed() && state.selected() == NuclearOperation.Mode.MANUAL;
+                default -> menu.operator() && state.available() && !emergency && !state.failed();
             };
+            if (selectedMode != null) widget.setMessage(selected ? selected(commandLabel(command)) : commandLabel(command));
             if (widget instanceof EaSlider slider) slider.setFromDevice(sliderValue(command, state));
             if (command == NuclearOperatorCommand.RESET) {
                 var hint = !state.available() ? NuclearCommandFeedback.UNAVAILABLE.text()
@@ -234,10 +244,16 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             equipmentSetting.setFromDevice(reading.requested());
             lessEquipment.active = adjustable && reading.requested() > 0;
             moreEquipment.active = adjustable && reading.requested() < 100;
-            automaticEquipment.active = adjustable;
+            automaticEquipment.active = adjustable && !reading.automatic() && !state.manualSandbox();
+            automaticEquipment.setMessage(reading.automatic() && !state.manualSandbox()
+                ? selected(equipmentText("auto")) : equipmentText("auto"));
             linkEquipment.active = menu.installer() && menu.operator();
             unlinkEquipment.active = linkEquipment.active && reading.status() != NuclearEquipmentLinks.Status.UNLINKED;
         }
+    }
+
+    private static Component selected(Component label) {
+        return Component.translatable("eln.nuclear.board.selected", label);
     }
 
     @Override
@@ -267,16 +283,18 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         var panel = menu.panel();
         var state = readings();
         draw(g, title, 10, 10, 203, TEXT);
-        var link = panel == null ? NuclearPanelEntity.Link.UNAVAILABLE : panel.link();
-        draw(g, link.text(), 222, 10, 81, link == NuclearPanelEntity.Link.LINKED ? GREEN : AMBER);
-        if (panel != null && panel.target() != null) {
-            draw(g, NuclearPanelItem.address(panel.target()), 10, 53, 195, MUTED);
-            draw(g, Component.literal(panel.target().identity().toString().substring(0, 8)), 224, 53, 77, MUTED);
-        }
         if (!state.available()) {
+            var link = panel == null ? NuclearPanelEntity.Link.UNAVAILABLE : panel.link();
+            draw(g, link.text(), 222, 10, 81, AMBER);
+            if (panel != null && panel.target() != null)
+                draw(g, NuclearPanelItem.address(panel.target()), 10, 53, 293, MUTED);
             draw(g, Component.translatable("eln.nuclear.board.unavailable"), 10, 74, 288, AMBER);
             draw(g, Component.translatable("eln.nuclear.board.bind_tip"), 10, 88, 288, MUTED);
         } else {
+            boolean sandbox = state.has(NuclearInstrumentation.SANDBOX_ENABLED);
+            draw(g, Component.translatable(sandbox ? "eln.nuclear.board.sandbox_on" : "eln.nuclear.board.sandbox_off"),
+                222, 10, 81, sandbox ? AMBER : MUTED);
+            operatingMode(g, state);
             switch (page) {
                 case OVERVIEW -> overview(g, state);
                 case RODS -> rods(g, state);
@@ -316,6 +334,25 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             10, 200, 233, result < 0 ? RED : MUTED);
     }
 
+    private void operatingMode(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        String key;
+        int color;
+        if (state.failed()) {
+            key = "failed";
+            color = RED;
+        } else if (state.has(NuclearInstrumentation.EMERGENCY)) {
+            key = state.trip() == NuclearOperation.Trip.EMERGENCY_BUTTON ? "emergency" : "tripped";
+            color = RED;
+        } else if (state.manualSandbox()) {
+            key = "sandbox";
+            color = AMBER;
+        } else {
+            key = state.selected() == NuclearOperation.Mode.MANUAL ? "manual" : "auto";
+            color = GREEN;
+        }
+        draw(g, Component.translatable("eln.nuclear.board.operating_mode." + key), 10, 53, 293, color);
+    }
+
     private static Component automaticStatus(NuclearInstrumentation state) {
         String key;
         if (state.has(NuclearInstrumentation.EMERGENCY)) key = "tripped";
@@ -334,6 +371,15 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         row(g, "requested", state.demand() + "%", 93);
         row(g, "water", state.water() + "%", 105);
         row(g, "fuel_work", fuelWork(state), 117);
+        draw(g, Component.translatable("eln.nuclear.board.reading.instability", 100 - state.stability()),
+            163, 81, 139, state.stability() <= 100 - NuclearOperation.CRITICAL_RISK ? RED : TEXT);
+        draw(g, Component.translatable("eln.nuclear.board.reading.chassis_damage", state.damage()),
+            163, 93, 139, state.damage() > 0 ? RED : TEXT);
+        if (!state.has(NuclearInstrumentation.OPERATING_PERMISSION)) {
+            boolean ready = state.has(NuclearInstrumentation.READY);
+            draw(g, Component.translatable(ready ? "eln.nuclear.board.start_available" : "eln.nuclear.board.start_blocked"),
+                163, 105, 139, ready ? GREEN : AMBER);
+        }
         Component alarm = state.alarms() == 0 ? Component.translatable("eln.nuclear.board.no_alarms")
             : Component.translatable("eln.nuclear.board.alarm_count", Integer.bitCount(state.alarms()));
         draw(g, alarm, 163, 141, 139, state.alarms() == 0 ? GREEN : AMBER);
@@ -389,11 +435,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
 
     private void alarms(GuiGraphicsExtractor g, NuclearInstrumentation state) {
         int y = 81;
-        draw(g, Component.translatable("eln.nuclear.board.active_protection"), 10, 69, 145, TEXT);
+        draw(g, Component.translatable("eln.nuclear.board.active_alarms"), 10, 69, 145, TEXT);
         for (var alarm : NuclearOperation.Alarm.values()) {
             int bit = NuclearOperation.bit(alarm);
             if ((state.alarms() & bit) == 0) continue;
-            draw(g, enumKey("alarm", alarm), 10, y, 145, (state.acknowledged() & bit) == 0 ? AMBER : MUTED);
+            var label = alarm == NuclearOperation.Alarm.LOW_WATER && state.manualSandbox()
+                ? Component.translatable("eln.nuclear.board.low_water_warning") : enumKey("alarm", alarm);
+            draw(g, label, 10, y, 145, (state.acknowledged() & bit) == 0 ? AMBER : MUTED);
             y += 10;
         }
         if (y == 81) draw(g, Component.translatable("eln.nuclear.board.no_alarms"), 10, y, 145, GREEN);
@@ -442,7 +490,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 reading.actual() + "%", 107);
             if (equipmentRole != NuclearEquipmentLinks.Role.INLET && equipmentRole != NuclearEquipmentLinks.Role.OUTLET)
                 row(g, "equipment_power", reading.watts() + " W", 119);
-            draw(g, equipmentText(reading.automatic() ? "auto_mode" : "manual_mode"), 188, 107, 116, MUTED);
+            String mode = reading.automatic() ? readings().manualSandbox() ? "auto_paused" : "auto_mode" : "manual_mode";
+            draw(g, equipmentText(mode), 188, 107, 116, MUTED);
         }
     }
 

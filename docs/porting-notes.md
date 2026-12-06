@@ -1466,3 +1466,7 @@ length mismatch, alongside a valid paid part, through repeated load/save cycles.
   macerator's sinking piece (it sank through the rolls; it now starts higher on the 48V, whose rolls stand higher,
   and ends just over the axis on both). The plate machine's rolls and the shaft rotors have their origins at 0 and
   are unchanged.
+- **Manual reactor operation in the opt-in sandbox** keeps low-water alarms visible while allowing the
+  operator to start and keep running. Dry generation, steam backpressure and uneven rods feed the existing
+  fictional instability meter. Board-driven equipment automation pauses in this mode. AZ-5, deliberate Stop,
+  authorization, structure checks and paid fuel exchanges still apply. GameTest `nuclear_operator_manual_supply`.

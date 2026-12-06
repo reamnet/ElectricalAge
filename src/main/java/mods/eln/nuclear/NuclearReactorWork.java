@@ -60,10 +60,14 @@ public final class NuclearReactorWork {
     }
 
     boolean canStart(int fuelGrade, double water, boolean cooled) {
+        return canStart(fuelGrade, water, cooled, false);
+    }
+
+    boolean canStart(int fuelGrade, double water, boolean cooled, boolean manualSandbox) {
         int grade = charge == null ? fuelGrade : charge.grade();
-        return !running && damage < MAX_DAMAGE && !pendingSpent && residual == 0 && cooled
+        return !running && damage < MAX_DAMAGE && !pendingSpent && residual == 0 && (cooled || manualSandbox)
             && grade >= NuclearGrade.BASE && grade <= NuclearGrade.MAX
-            && Double.isFinite(water) && water >= minimumWater(grade);
+            && Double.isFinite(water) && (manualSandbox || water >= minimumWater(grade));
     }
 
     /** A zero grade indicates no new assembly. The caller shrinks its input only on CONSUME_ASSEMBLY. */
@@ -76,10 +80,10 @@ public final class NuclearReactorWork {
         return activate(fuelGrade, durationTicks);
     }
 
-    boolean canContinue(int fuelGrade, double water) {
+    boolean canContinue(int fuelGrade, double water, boolean manualSandbox) {
         int grade = charge == null ? fuelGrade : charge.grade();
-        return !running && damage == 0 && grade >= NuclearGrade.BASE && grade <= NuclearGrade.MAX
-            && Double.isFinite(water) && water >= minimumWater(grade);
+        return !running && (manualSandbox ? damage < MAX_DAMAGE : damage == 0) && grade >= NuclearGrade.BASE && grade <= NuclearGrade.MAX
+            && Double.isFinite(water) && (manualSandbox || water >= minimumWater(grade));
     }
 
     Start activate(int fuelGrade, int durationTicks) {
@@ -103,13 +107,17 @@ public final class NuclearReactorWork {
     }
 
     int step(boolean available, double water, int outputPercent) {
+        return step(available, water, outputPercent, false);
+    }
+
+    int step(boolean available, double water, int outputPercent, boolean manualSandbox) {
         if (!available) {
             stop();
             return 0;
         }
         int heat;
         int grade = charge == null ? NuclearGrade.BASE : charge.grade();
-        boolean dry = !Double.isFinite(water) || water < minimumWater(grade);
+        boolean dry = !Double.isFinite(water) || !manualSandbox && water < minimumWater(grade);
         if (running) {
             int budget = ratedWorkPerTick(grade) * Math.clamp(outputPercent, 0, NuclearOperation.FULL) + fractionalWork;
             int spent = Math.min(budget / NuclearOperation.FULL, charge.remainingWork());
@@ -145,6 +153,11 @@ public final class NuclearReactorWork {
     void failFromInstability() {
         damage = MAX_DAMAGE;
         stop();
+    }
+
+    void wearFromInstability(int risk) {
+        // A recovered warning leaves its peak wear. Only the meltdown transition can finish the chassis.
+        if (risk >= NuclearOperation.CRITICAL_RISK) damage = Math.max(damage, risk / 2);
     }
 
     boolean repair() {

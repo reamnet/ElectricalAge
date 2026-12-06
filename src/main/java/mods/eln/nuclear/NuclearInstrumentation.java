@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, NuclearOperation.Mode selected,
                               NuclearOperation.Trip trip, int demand, int limit, int work, int maximumWork,
                               int positions, int targets, int grade, int charge, int water, int temperature,
-                              int pressure, int steam, int coolant, int stability, int alarms, int acknowledged,
+                              int pressure, int steam, int coolant, int stability, int damage, int alarms, int acknowledged,
                               int flags, int auxiliary, int auxiliarySignal, long totalWork, NuclearDiagnostics diagnostics,
                               NuclearFuelTelemetry fuel) {
     static final int FUEL_LOADING = 1;
@@ -20,9 +20,12 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
     static final int STEAM_FLOWING = 256;
     static final int AUTO_REFUEL = 512;
     static final int OPERATING_PERMISSION = 1024;
+    static final int SANDBOX_ENABLED = 2048;
     static final NuclearInstrumentation OFFLINE = read(new CompoundTag());
 
     boolean has(int flag) { return (flags & flag) != 0; }
+    boolean manualSandbox() { return has(SANDBOX_ENABLED) && selected == NuclearOperation.Mode.MANUAL; }
+    boolean failed() { return damage == NuclearReactorWork.MAX_DAMAGE; }
     int output() { return maximumWork == 0 ? 0 : work * 100 / maximumWork; }
     int position(int bank) { return NuclearOperation.bank(positions, bank); }
     int target(int bank) { return NuclearOperation.bank(targets, bank); }
@@ -47,6 +50,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
         tag.putInt("steam", steam);
         tag.putInt("coolant", coolant);
         tag.putInt("stability", stability);
+        tag.putInt("damage", damage);
         tag.putInt("alarms", alarms);
         tag.putInt("acknowledged", acknowledged);
         tag.putInt("flags", flags);
@@ -66,7 +70,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
             tag.getIntOr("maximum_work", 0), tag.getIntOr("positions", 0), tag.getIntOr("targets", 0),
             tag.getIntOr("grade", 0), tag.getIntOr("charge", 0), tag.getIntOr("water", 0),
             tag.getIntOr("temperature", 0), tag.getIntOr("pressure", 0), tag.getIntOr("steam", 0),
-            tag.getIntOr("coolant", 0), tag.getIntOr("stability", 0), tag.getIntOr("alarms", 0),
+            tag.getIntOr("coolant", 0), tag.getIntOr("stability", 0), tag.getIntOr("damage", 0), tag.getIntOr("alarms", 0),
             tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getIntOr("auxiliary", 0),
             tag.getIntOr("auxiliary_signal", 0), tag.getLongOr("total_work", 0),
             tag.getCompound("diagnostics").map(NuclearDiagnostics::read).orElse(NuclearDiagnostics.OFFLINE),

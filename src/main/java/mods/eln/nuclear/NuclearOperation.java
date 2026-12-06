@@ -10,7 +10,10 @@ import java.util.ArrayList;
 final class NuclearOperation {
     static final int BANKS = 4;
     static final int FULL = 100;
+    static final int WARNING_RISK = 35;
+    static final int CRITICAL_RISK = 70;
     private static final int STEP = 5;
+    private static final int STEAM_LIMIT_BAR = 14;
     private static final int INSERTED = FULL | FULL << 7 | FULL << 14 | FULL << 21;
     private static final int SHUTDOWN_TICKS = 12;
 
@@ -53,13 +56,23 @@ final class NuclearOperation {
     }
 
     boolean select(Mode requested) {
-        if (emergency || requested != Mode.MANUAL && requested != Mode.AUTOMATIC) return false;
+        return select(requested, false);
+    }
+
+    boolean select(Mode requested, boolean sandboxEnabled) {
+        if (!allowsModeChange(requested, emergency, trip, sandboxEnabled)) return false;
         selected = requested;
         if (requested == Mode.AUTOMATIC) {
             advancedAutomatic = true;
             auxiliaryArmed = false;
         }
         return true;
+    }
+
+    static boolean allowsModeChange(Mode requested, boolean emergency, Trip trip, boolean sandboxEnabled) {
+        if (requested != Mode.MANUAL && requested != Mode.AUTOMATIC) return false;
+        // A protected coolant trip can be recovered in sandbox after the operator explicitly resets the latch.
+        return !emergency || sandboxEnabled && requested == Mode.MANUAL && (trip == Trip.COOLANT || trip == Trip.INSTABILITY);
     }
 
     void stop(long now) {
@@ -90,14 +103,14 @@ final class NuclearOperation {
         return true;
     }
 
-    void tick(boolean running, boolean hazardsEnabled, double waterHeadroom, double steamBar) {
+    void tick(boolean running, boolean hazardsEnabled, boolean manualSandbox, double waterHeadroom, double steamBar) {
         automaticLimit = AutoLimit.NONE;
         if (running && selected == Mode.AUTOMATIC) {
             int output = Math.min(demand, limit);
             if (advancedAutomatic) {
                 // The automatic position changes continuously with native supplies. The existing interlocks can still stop work.
                 int waterLimit = (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL);
-                int steamLimit = (int) Math.clamp((14 - steamBar) * 25, 0, FULL);
+                int steamLimit = (int) Math.clamp((STEAM_LIMIT_BAR - steamBar) * 25, 0, FULL);
                 int limited = Math.min(waterLimit, steamLimit);
                 if (limited < output) automaticLimit = waterLimit == steamLimit ? AutoLimit.BOTH
                     : waterLimit < steamLimit ? AutoLimit.WATER : AutoLimit.STEAM;
@@ -112,9 +125,11 @@ final class NuclearOperation {
             smallest = Math.min(smallest, positions[bank]);
             largest = Math.max(largest, positions[bank]);
         }
-        boolean uneven = hazardsEnabled && running && selected == Mode.MANUAL && largest - smallest >= 65
-            && outputPercent() >= 35;
-        risk = Math.clamp(risk + (uneven ? 1 : -2), 0, FULL);
+        int output = outputPercent();
+        boolean uneven = largest - smallest >= 65 && output >= WARNING_RISK;
+        boolean supplyFault = manualSandbox && output > 0 && (waterHeadroom < 0 || steamBar >= STEAM_LIMIT_BAR);
+        boolean unstable = hazardsEnabled && running && selected == Mode.MANUAL && (uneven || supplyFault);
+        risk = Math.clamp(risk + (unstable ? 1 : -2), 0, FULL);
     }
 
     int outputPercent() {
@@ -218,8 +233,8 @@ final class NuclearOperation {
         int bits = (!water ? bit(Alarm.LOW_WATER) : 0) | (!fuel ? bit(Alarm.NO_FUEL) : 0)
             | (!waste ? bit(Alarm.SPENT_BLOCKED) : 0) | (emergency ? bit(Alarm.EMERGENCY) : 0)
             | (fault ? bit(Alarm.FAULT) : 0);
-        if (risk >= 35) bits |= bit(Alarm.WARNING);
-        if (risk >= 70) bits |= bit(Alarm.CRITICAL);
+        if (risk >= WARNING_RISK) bits |= bit(Alarm.WARNING);
+        if (risk >= CRITICAL_RISK) bits |= bit(Alarm.CRITICAL);
         acknowledged &= bits;
         return bits;
     }

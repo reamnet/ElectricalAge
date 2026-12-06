@@ -195,10 +195,12 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     }
 
     boolean sandboxDamage() { return sandboxDamage; }
+    boolean manualSandbox() { return ElnConfig.nuclearSandbox() && operation.selected() == NuclearOperation.Mode.MANUAL; }
 
     public Component sandboxStatus() {
         return Component.literal("Identity " + (binding == null ? "unformed" : binding.identity()) + ", state " + work.state()
-            + ", instability " + operation.risk() + "/100, damaged chassis " + sandboxDamage
+            + ", mode " + operation.selected() + ", manual sandbox " + manualSandbox()
+            + ", instability " + operation.risk() + "/100, chassis damage " + work.damage() + "/100, meltdown " + sandboxDamage
             + ", decorations removed " + sandboxBlocksRemoved + ", last shutdown " + lastShutdown);
     }
 
@@ -210,10 +212,12 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
                 sandboxBlocksRemoved = NuclearSandbox.meltdown(server, worldPosition, owner);
                 markOperatingStateDirty();
             }
-            int warning = operation.risk() >= 70 ? 2 : operation.risk() >= 35 ? 1 : 0;
+            int warning = operation.risk() >= NuclearOperation.CRITICAL_RISK ? 2
+                : operation.risk() >= NuclearOperation.WARNING_RISK ? 1 : 0;
             if (work.state() == NuclearReactorState.RUNNING && warning > 0
                 && (warning != sandboxWarning || server.getGameTime() % 40 == 0))
                 NuclearSandbox.warn(server, worldPosition, warning == 2, warning != sandboxWarning);
+            if (sandboxDamage && server.getGameTime() % 40 == 0) NuclearSandbox.smoke(server, worldPosition);
             sandboxWarning = warning;
         } else sandboxEffectsPending = false;
         publish();
@@ -343,8 +347,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
                 stopWork();
                 yield true;
             }
-            case MANUAL -> operation.select(NuclearOperation.Mode.MANUAL);
-            case AUTOMATIC -> operation.select(NuclearOperation.Mode.AUTOMATIC);
+            case MANUAL -> !hasFailed() && operation.select(NuclearOperation.Mode.MANUAL, ElnConfig.nuclearSandbox());
+            case AUTOMATIC -> !hasFailed() && operation.select(NuclearOperation.Mode.AUTOMATIC);
             case DEMAND -> operation.demand(value);
             case LIMIT -> operation.limit(value);
             case AUXILIARY -> operation.auxiliary(value);
@@ -394,7 +398,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private boolean start(boolean advanced) {
         if (operatingPermission || operation.emergency() || (advanced || operation.advanced()) && !inventory.hasSpentRoom()) return false;
         int grade = inputGrade();
-        if (!work.canStart(grade, fluid.water(), cooled())) return false;
+        if (!work.canStart(grade, fluid.water(), cooled(), manualSandbox())) return false;
         if (!inventory.exchange(false, work.charge().isEmpty(),
             () -> work.activate(grade, ElnConfig.reactorFuelDurationTicks()))) return false;
         operatingPermission = true;
@@ -429,7 +433,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         boolean load = work.charge().isEmpty();
         boolean resume = operatingPermission && operation.autoRefuel() && !operation.emergency()
             && (!work.pendingSpent() || deposit) && inventory.hasSpentRoom(deposit ? 2 : 1)
-            && work.canContinue(grade, fluid.water());
+            && work.canContinue(grade, fluid.water(), manualSandbox());
         if (!deposit && !resume) return;
         inventory.exchange(deposit, resume && load, () -> {
             if (deposit) work.acknowledgeSpent();
@@ -469,13 +473,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     }
 
     private int resetBlocks(long tick) {
+        boolean manualSandbox = manualSandbox();
         return (operation.emergency() || work.damage() > 0 ? 0 : NuclearDiagnostics.ResetBlock.NO_FAULT.bit())
             | (hasFailed() ? NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit() : 0)
             | (work.state() == NuclearReactorState.RUNNING ? NuclearDiagnostics.ResetBlock.RUNNING.bit() : 0)
             | (work.residualWork() > 0 ? NuclearDiagnostics.ResetBlock.RESIDUAL.bit() : 0)
-            | (cooled() ? 0 : NuclearDiagnostics.ResetBlock.HOT.bit())
-            | (waterReady() ? 0 : NuclearDiagnostics.ResetBlock.LOW_WATER.bit())
-            | (operation.risk() >= 35 ? NuclearDiagnostics.ResetBlock.UNSTABLE.bit() : 0)
+            | (manualSandbox || cooled() ? 0 : NuclearDiagnostics.ResetBlock.HOT.bit())
+            | (manualSandbox || waterReady() ? 0 : NuclearDiagnostics.ResetBlock.LOW_WATER.bit())
+            | (operation.risk() >= NuclearOperation.WARNING_RISK ? NuclearDiagnostics.ResetBlock.UNSTABLE.bit() : 0)
             | (operation.rodsInserted() ? 0 : NuclearDiagnostics.ResetBlock.RODS.bit())
             | (operation.holdTicks(tick) > 0 ? NuclearDiagnostics.ResetBlock.HOLD.bit() : 0);
     }
@@ -483,12 +488,13 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     NuclearCommandFeedback rejection(NuclearOperatorCommand command) {
         if (!connected || level == null) return NuclearCommandFeedback.UNAVAILABLE;
         if (command == NuclearOperatorCommand.RESET) return NuclearCommandFeedback.RESET;
+        if (hasFailed() && (command == NuclearOperatorCommand.START || command == NuclearOperatorCommand.MANUAL
+            || command == NuclearOperatorCommand.AUTOMATIC)) return NuclearCommandFeedback.FAILED;
         if (operation.emergency()) return NuclearCommandFeedback.EMERGENCY;
         if (command == NuclearOperatorCommand.START) {
-            if (hasFailed()) return NuclearCommandFeedback.FAILED;
             if (work.state() == NuclearReactorState.RUNNING) return NuclearCommandFeedback.RUNNING;
-            if (work.residualWork() > 0 || !cooled()) return NuclearCommandFeedback.COOLDOWN;
-            if (!waterReady()) return NuclearCommandFeedback.WATER;
+            if (work.residualWork() > 0 || !manualSandbox() && !cooled()) return NuclearCommandFeedback.COOLDOWN;
+            if (!manualSandbox() && !waterReady()) return NuclearCommandFeedback.WATER;
             if (work.pendingSpent() || !inventory.hasSpentRoom()) return NuclearCommandFeedback.SPENT;
             return NuclearCommandFeedback.FUEL;
         }
@@ -566,22 +572,24 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         int priorDamage = work.damage();
         boolean running = running();
         boolean wasPermitted = operatingPermission;
+        boolean manualSandbox = manualSandbox();
         double headroom = fluid.water() - NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade));
-        operation.tick(running, hazards.enabled(), headroom, fluid.steamBar());
+        operation.tick(running, hazards.enabled(), manualSandbox, headroom, fluid.steamBar());
         if (running && operation.advanced()) {
             if (operation.risk() == NuclearOperation.FULL) {
-                sandboxDamage = ElnConfig.nuclearSandbox();
-                sandboxEffectsPending = sandboxDamage;
-                operation.emergency(sandboxDamage ? NuclearOperation.Trip.MELTDOWN : NuclearOperation.Trip.INSTABILITY,
-                    tick);
-                work.failFromInstability();
+                if (manualSandbox) {
+                    sandboxDamage = true;
+                    sandboxEffectsPending = true;
+                    work.failFromInstability();
+                }
+                operation.emergency(manualSandbox ? NuclearOperation.Trip.MELTDOWN : NuclearOperation.Trip.INSTABILITY, tick);
                 stopWork();
-            } else if (headroom < 0) {
+            } else if (!manualSandbox && headroom < 0) {
                 operation.emergency(NuclearOperation.Trip.COOLANT, tick);
                 stopWork();
             } else if (!inventory.hasSpentRoom()) {
                 work.stop();
-                if (!operation.autoRefuel() || work.damage() > 0) {
+                if (!operation.autoRefuel() || !manualSandbox && work.damage() > 0) {
                     stopWork();
                     operation.ended(NuclearOperation.Trip.SPENT_OUTPUT);
                 }
@@ -589,15 +597,16 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         }
         int output = operation.outputPercent();
         boolean producing = running() && output > 0;
-        fluid.exchangeHeat(work.step(true, fluid.water(), output));
+        if (manualSandbox && producing) work.wearFromInstability(operation.risk());
+        fluid.exchangeHeat(work.step(true, fluid.water(), output, manualSandbox));
         int spent = remaining - work.remainingWork();
         operation.recordWork(spent);
         if (producing) fuelMeter.sample(grade, spent);
         else fuelMeter.idle();
         sampledWork += spent;
         sampledTicks++;
-        if (operatingPermission && (work.damage() > priorDamage
-            || !running() && (work.damage() > 0 || running && !operation.autoRefuel()))) {
+        if (operatingPermission && (hasFailed() || !manualSandbox && work.damage() > priorDamage
+            || running && !running() && (!operation.autoRefuel() || !manualSandbox && work.damage() > 0))) {
             stopWork();
             operation.ended(work.damage() > priorDamage ? NuclearOperation.Trip.COOLANT : NuclearOperation.Trip.CHARGE_COMPLETE);
         }
@@ -622,6 +631,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearDisplayState operatingDisplay(long tick) {
         if (!formed) return NuclearDisplayState.UNFORMED;
         if (!connected) return NuclearDisplayState.UNAVAILABLE;
+        if (hasFailed()) return NuclearDisplayState.FAULT;
         if (operation.emergency()) return NuclearDisplayState.EMERGENCY;
         if (fuelWait != null) return switch (fuelWait) {
             case WAITING_FOR_FUEL -> NuclearDisplayState.WAITING_FOR_FUEL;
@@ -634,7 +644,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             case COOLDOWN -> tick < stoppingUntil ? NuclearDisplayState.STOPPING : NuclearDisplayState.COOLDOWN;
             case OFF -> {
                 if (work.pendingSpent()) yield NuclearDisplayState.BLOCKED;
-                yield work.canStart(inputGrade(), fluid.water(), cooled())
+                yield work.canStart(inputGrade(), fluid.water(), cooled(), manualSandbox())
                     ? NuclearDisplayState.READY : NuclearDisplayState.OFF;
             }
         };
@@ -670,7 +680,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearInstrumentation sampleInstruments(long tick, boolean sample) {
         int grade = activeGrade();
         boolean ready = !operatingPermission && !operation.emergency() && inventory.hasSpentRoom()
-            && work.canStart(inputGrade(), fluid.water(), cooled());
+            && work.canStart(inputGrade(), fluid.water(), cooled(), manualSandbox());
         int flags = (fuelLoading() ? NuclearInstrumentation.FUEL_LOADING : 0)
             | (wasteExtraction() ? NuclearInstrumentation.WASTE_EXTRACTION : 0)
             | (inputGrade() > 0 ? NuclearInstrumentation.FUEL_PRESENT : 0)
@@ -680,7 +690,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             | (operation.emergency() ? NuclearInstrumentation.EMERGENCY : 0)
             | (fluid.steamRate() > 0 ? NuclearInstrumentation.STEAM_FLOWING : 0)
             | (operation.autoRefuel() ? NuclearInstrumentation.AUTO_REFUEL : 0)
-            | (operatingPermission ? NuclearInstrumentation.OPERATING_PERMISSION : 0);
+            | (operatingPermission ? NuclearInstrumentation.OPERATING_PERMISSION : 0)
+            | (ElnConfig.nuclearSandbox() ? NuclearInstrumentation.SANDBOX_ENABLED : 0);
         int alarms = currentAlarms();
         operation.recordAlarms(tick, alarms);
         boolean running = work.state() == NuclearReactorState.RUNNING;
@@ -704,7 +715,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             operation.positions(), operation.targets(), grade,
             work.remainingWork(), quantize(fluid.water(), 100), quantize(fluid.shellKelvin(), 1),
             quantize(fluid.steamBar(), 100), quantize(fluid.steamRate(), 100), quantize(fluid.coolantRate(), 1000),
-            100 - operation.risk(), alarms, operation.acknowledged(), flags, operation.auxiliary(), operation.auxiliarySignal(),
+            100 - operation.risk(), work.damage(), alarms, operation.acknowledged(), flags, operation.auxiliary(), operation.auxiliarySignal(),
             operation.generatedWork(), new NuclearDiagnostics(resetBlocks(tick),
                 Math.ceilDiv(work.residualWork(), NuclearReactorWork.COOLDOWN_STEP), operation.holdTicks(tick),
                 quantize(NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade)), 100),

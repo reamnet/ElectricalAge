@@ -206,7 +206,7 @@ public final class ElnConfig {
         NUCLEAR_RADIUS_CAP = b.defineInRange("radiusCap", hazards.radiusCap(),
             NuclearHazardSettings.RADIUS_CAP_MIN, NuclearHazardSettings.RADIUS_CAP_MAX);
         b.push("sandbox");
-        NUCLEAR_SANDBOX = b.comment("Enable fictional meltdown effects with nuclear.hazards.enabled.")
+        NUCLEAR_SANDBOX = b.comment("With nuclear.hazards.enabled, bypass reactor gameplay protections in Manual and allow fictional meltdowns.")
             .define("enabled", false);
         NUCLEAR_SANDBOX_BLAST = b.comment("Enable a cosmetic blast on meltdown. No entity damage, fire or knockback.")
             .define("blastEffects", false);

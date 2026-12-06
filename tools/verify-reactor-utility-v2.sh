@@ -62,8 +62,8 @@ stage dedicated-full "${gradle[@]}" runGameTestServer
 stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
 stage packaged-focused "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-focused" "$selection" off
 stage packaged-reports confirmed_cases "$results/packaged-focused.log" "$v2_cases"
-stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' on
-stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_hazard_adapter*' off
+stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_operator_manual_supply,nuclear_hazard_adapter*' on
+stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_operator_manual_supply,nuclear_hazard_adapter*' off
 cc_cases='aps02_cc_tweaked_capability_and_authorized_control,aps03_battery_computercraft_telemetry,aps04_cc_inverter_telemetry,aps05_cc_board_readings'
 stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer "-PelnGameTests=$cc_cases"
 stage optional-computercraft-reports confirmed_cases "$results/optional-computercraft.log" "$cc_cases"

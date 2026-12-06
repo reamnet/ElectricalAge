@@ -6,13 +6,15 @@ Use the [existing plant setup](../nuclear/PLAYER_GUIDE.md#build-and-operate-a-pl
 
 At rated output a fresh assembly lasts 90 minutes at 20 ticks per second. Half output gives about 180 minutes and quarter output about 360 minutes. A full stack of 64 supplies 96 hours at rated output with continuous coolant and usable spent capacity. The server setting `nuclear.reactorFuelDurationTicks` in `config/eln-synced.toml` defaults to `108000` and accepts 1–2,160,000 game ticks. It applies when an assembly enters the reserve. Already loaded assemblies keep their exact paid work and original capacity, including partially used assemblies from existing saves.
 
-**Auto Refuel** defaults to ON in Auto mode and OFF in Manual mode. Set each preference on the **Fuel** tab. After one authorized Start, Auto Refuel deposits one spent assembly per completed cycle and loads the next available fresh assembly. An empty input is allowed while the active assembly finishes. The board then shows **Waiting for fuel**. **Waiting for spent output** means the output slot needs space. With Auto Refuel armed, the reactor resumes after the interruption clears and the necessary coolant is available. With Auto Refuel OFF, each completed charge requires a new Start. A live low-coolant protection trip still requires deliberate reset and restart.
+**Auto Refuel** defaults to ON in Auto mode and OFF in Manual mode. Set each preference on the **Fuel** tab. After one authorized Start, Auto Refuel deposits one spent assembly per completed cycle and loads the next available fresh assembly. An empty input is allowed while the active assembly finishes. The board then shows **Waiting for fuel**. **Waiting for spent output** means the output slot needs space. With Auto Refuel armed, the reactor resumes after the interruption clears and any coolant requirement is met. With Auto Refuel OFF, each completed charge requires a new Start. A live low-coolant protection trip requires deliberate reset and restart.
 
 The **Fuel** tab shows the internal charge percentage and paid work, fresh count, spent count and capacity, loading and extraction settings, measured work consumption, completed cycles, last successful automatic load, and the last stop reason. Estimates use recent paid work at the measured fraction of rated output. Supply time includes the available fresh stack at that same fraction. A dash means the reactor is idle or the server has too little production history to estimate runtime. Read-only reactor monitoring is available through the existing authorized SCADA link.
 
 In Manual, **Load held assembly** moves one assembly from the operator's main hand into the reactor. **Take spent assembly** moves one spent assembly into the operator's inventory. The existing fuel and waste authorization switches also apply to these actions. Rods shows the actual bank positions alongside their targets. Use the master control to adjust the banks together. Auto shows whether the board is positioning the banks, tracking demand, limited by water or steam pressure, or holding at zero demand.
 
-**Alarms** shows current protections and every reset blocker, including the protection hold, rod insertion, shell temperature, water reserve, residual cooldown, and permanent damage. **History** keeps the eight latest server-timestamped groups of alarm changes. The `+` and `−` columns mark alarms raised and cleared. Acknowledge changes how active alarms are displayed. Stop cancels operating permission. AZ-5 and latched protection faults also require an eligible Fault Reset. Press Start again to resume the remaining paid charge. A chunk reload or server restart preserves the charge, inventories and refuel settings and requires a new Start.
+The board header shows the server's operating mode and sandbox setting. The Overview and Auto tabs mark the selected mode with a check and grey out its button. **Alarms** lists active warnings separately from reset blockers. Overview shows whether Start is available, while the operating mode indicator shows a protection trip, an AZ-5 latch or permanent damage.
+
+**History** keeps the eight latest server-timestamped groups of alarm changes. The `+` and `−` columns mark alarms raised and cleared. Acknowledge changes how active alarms are displayed. Stop cancels operating permission. AZ-5 and latched protection faults also require an eligible Fault Reset. Press Start again to resume the remaining paid charge. A chunk reload or server restart preserves the selected mode, charge, inventories and refuel settings and requires a new Start.
 
 ## Linked equipment
 
@@ -26,9 +28,23 @@ Use the slider or the plus and minus buttons. A two-position valve uses the butt
 
 ## Optional fictional meltdown sandbox
 
-Stop the dedicated server to edit its local synced configuration. Set both `nuclear.hazards.enabled` and `nuclear.hazards.sandbox.enabled` to enable the additional sandbox rules. Existing fictional stability warnings follow deliberately uneven game rod banks under load. The reactor emits escalating warning sounds, steam and smoke. Sustained instability can trigger a one-time meltdown and irreparably damage that installed chassis. Dismantle it to retrieve its available inventory and install a replacement kit.
+Stop the server and edit its `config/eln-synced.toml`. Set the following entries in their existing tables, then restart and select **Manual** on the board.
 
-Set `nuclear.hazards.sandbox.blastEffects` to enable the cosmetic blast. `blockDamageLimit` defaults to zero and accepts 0–8. The effect can remove only blocks in the `eln:nuclear_sandbox_breakable` tag inside its small loaded area. The default tag includes glass, glass panes and tinted glass. Removal uses the nearby reactor owner's build permissions and NeoForge break checks. Decorations removed by the effect drop no items. The sandbox has no blast knockback, entity damage, fire or chunk-loading effect.
+```toml
+[nuclear.hazards]
+enabled = true
+
+[nuclear.hazards.sandbox]
+enabled = true
+blastEffects = false
+blockDamageLimit = 0
+```
+
+The board displays **MANUAL SANDBOX**. Low water warns the player while still allowing Start and operation. Withdrawing rods while coolant is depleted, steam pressure is high, or the rod banks are very uneven raises fictional instability. The Overview displays instability and chassis damage. Warnings escalate with sound, steam and smoke. Sustained critical instability darkens the chassis and can trigger a one-time meltdown with permanent chassis failure. Cooling down or correcting the condition reduces instability. Chassis damage persists until an eligible Fault Reset or, after a meltdown, chassis replacement. Dismantling a failed chassis salvages its available inventory.
+
+In Manual sandbox, use the board's manual equipment controls or the linked devices' own controls. The board pauses commissioned automatic adjustments until you leave Manual sandbox. Independent device controls, AZ-5, Stop, authorization, and fuel and spent capacity still apply. Enable **Auto Refuel** on the Fuel tab if you want it in Manual. If a protected coolant trip was already latched when you switch to Manual sandbox, use Fault Reset once eligible, then press Start. Auto uses its protections even on a server with the sandbox enabled. With the sandbox off, Manual also uses the normal protections.
+
+Set `nuclear.hazards.sandbox.blastEffects = true` for a cosmetic explosion with sound. `blockDamageLimit` independently controls decoration removal and accepts 0–8. The effect can remove only blocks in the `eln:nuclear_sandbox_breakable` tag inside its small loaded area. The default tag includes glass, glass panes and tinted glass. Removal uses the nearby reactor owner's build permissions and NeoForge break checks. Decorations removed by the effect drop no items. The sandbox has no blast knockback, entity damage, fire or chunk-loading effect. Set `nuclear.hazards.failureMarkers = true` separately if the world should also retain a fictional hazard marker after failure.
 
 Gamemasters can inspect effective configuration with `/eln reactorSandbox status`, and inspect a loaded controller with `/eln reactorSandbox status <x> <y> <z>`. Use the reported reactor identity with `/eln reactorSandbox clearMarker <identity>` to clear its fictional marker in a testing world. This clears the marker while retaining its receipt and chassis condition.
 
