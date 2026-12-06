@@ -7,7 +7,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
                               NuclearOperation.Trip trip, int demand, int limit, int work, int maximumWork,
                               int positions, int targets, int grade, int charge, int water, int temperature,
                               int pressure, int steam, int coolant, int stability, int alarms, int acknowledged,
-                              int flags, int auxiliary, int auxiliarySignal, long totalWork, NuclearDiagnostics diagnostics) {
+                              int flags, int auxiliary, int auxiliarySignal, long totalWork, NuclearDiagnostics diagnostics,
+                              NuclearFuelTelemetry fuel) {
     static final int FUEL_LOADING = 1;
     static final int WASTE_EXTRACTION = 2;
     static final int FUEL_PRESENT = 4;
@@ -17,6 +18,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
     static final int CAN_RESET = 64;
     static final int EMERGENCY = 128;
     static final int STEAM_FLOWING = 256;
+    static final int AUTO_REFUEL = 512;
+    static final int OPERATING_PERMISSION = 1024;
     static final NuclearInstrumentation OFFLINE = read(new CompoundTag());
 
     boolean has(int flag) { return (flags & flag) != 0; }
@@ -51,6 +54,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
         tag.putInt("auxiliary_signal", auxiliarySignal);
         tag.putLong("total_work", totalWork);
         tag.put("diagnostics", diagnostics.write());
+        tag.put("fuel", fuel.write());
         return tag;
     }
 
@@ -65,7 +69,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
             tag.getIntOr("coolant", 0), tag.getIntOr("stability", 0), tag.getIntOr("alarms", 0),
             tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getIntOr("auxiliary", 0),
             tag.getIntOr("auxiliary_signal", 0), tag.getLongOr("total_work", 0),
-            tag.getCompound("diagnostics").map(NuclearDiagnostics::read).orElse(NuclearDiagnostics.OFFLINE));
+            tag.getCompound("diagnostics").map(NuclearDiagnostics::read).orElse(NuclearDiagnostics.OFFLINE),
+            tag.getCompound("fuel").map(NuclearFuelTelemetry::read).orElse(NuclearFuelTelemetry.OFFLINE));
     }
 
     private static <T> T at(T[] values, CompoundTag tag, String key) {

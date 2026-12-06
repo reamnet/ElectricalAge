@@ -159,6 +159,9 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             String mode = !state.available() ? "OFFLINE" : switch (state.mode()) {
                 case NORMAL_SHUTDOWN -> "STOPPING";
                 case EMERGENCY_SHUTDOWN -> "AZ-5 TRIP";
+                case WAITING_FOR_FUEL -> "NEEDS FUEL";
+                case WAITING_FOR_OUTPUT -> "SPENT FULL";
+                case WAITING_FOR_WATER -> "NEEDS WATER";
                 default -> state.mode().name();
             };
             panelText(2.70, 11.9, 3.65, mode, .009f, 0xacecb4);
@@ -210,7 +213,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             case TEMPERATURE -> (state.temperature() - 270) / 450.0;
             case PRESSURE -> state.pressure() / 1500.0;
             case STEAM -> state.steam() / 4000.0;
-            case FUEL -> state.grade() == 0 ? 0 : state.charge() / (double) (state.grade() * NuclearReactorWork.WORK_PER_GRADE);
+            case FUEL -> state.fuel().remainingFraction(state.charge());
             case STABILITY -> state.stability() / 100.0;
         };
     }

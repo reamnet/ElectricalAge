@@ -6,6 +6,8 @@ import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.function.BooleanSupplier;
@@ -16,6 +18,7 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
     public static final int SPENT = 1;
 
     private final NuclearReactorController owner;
+    private boolean depositingSpent;
 
     NuclearReactorInventory(NuclearReactorController owner) {
         super(2);
@@ -28,6 +31,7 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (slot == SPENT) return depositingSpent && ItemStack.isSameItemSameComponents(stack, NuclearReactorContent.SPENT_ASSEMBLY.toStack());
         return slot == FUEL && owner.fuelLoading() && fuelGrade(stack) > 0;
     }
 
@@ -36,7 +40,7 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
 
     @Override
     public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return owner.canAutomate() && canPlaceItem(slot, stack);
+        return slot == FUEL && owner.canAutomate() && canPlaceItem(slot, stack);
     }
 
     @Override
@@ -93,20 +97,39 @@ public final class NuclearReactorInventory extends SimpleContainer implements Wo
     }
 
     boolean hasSpentRoom() {
-        ItemStack output = getItem(SPENT);
-        return output.isEmpty() || ItemStack.isSameItemSameComponents(output, NuclearReactorContent.SPENT_ASSEMBLY.toStack())
-            && output.getCount() < getMaxStackSize(output);
+        return hasSpentRoom(1);
     }
 
-    boolean acceptSpent() {
+    int spentCapacity() { return getMaxStackSize(NuclearReactorContent.SPENT_ASSEMBLY.toStack()); }
+
+    boolean hasSpentRoom(int count) {
         ItemStack output = getItem(SPENT);
-        ItemStack spent = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
-        if (output.isEmpty()) {
-            setItem(SPENT, spent);
-        } else {
-            if (!ItemStack.isSameItemSameComponents(output, spent) || output.getCount() >= getMaxStackSize(output)) return false;
-            setItem(SPENT, output.copyWithCount(output.getCount() + 1));
+        return (output.isEmpty() || ItemStack.isSameItemSameComponents(output, NuclearReactorContent.SPENT_ASSEMBLY.toStack()))
+            && output.getCount() <= spentCapacity() - count;
+    }
+
+    /** Shares slot journals with the sided capability. The work change occurs before commit notifications. */
+    boolean exchange(boolean deposit, boolean load, Runnable commitWork) {
+        if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        if (!deposit && !load) {
+            commitWork.run();
+            return true;
         }
-        return true;
+        var slots = VanillaContainerWrapper.of(this);
+        try (var transaction = Transaction.openRoot()) {
+            if (deposit) {
+                depositingSpent = true;
+                try {
+                    if (slots.insert(SPENT, ItemResource.of(NuclearReactorContent.SPENT_ASSEMBLY.toStack()),
+                        1, transaction) != 1) return false;
+                } finally {
+                    depositingSpent = false;
+                }
+            }
+            if (load && slots.extract(FUEL, ItemResource.of(getItem(FUEL)), 1, transaction) != 1) return false;
+            commitWork.run();
+            transaction.commit();
+            return true;
+        }
     }
 }

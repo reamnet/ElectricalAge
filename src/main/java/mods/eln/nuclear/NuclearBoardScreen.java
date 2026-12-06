@@ -14,7 +14,7 @@ import java.util.EnumMap;
 import java.util.Locale;
 
 public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoardMenu> {
-    private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, TOTALS, HISTORY, EQUIPMENT }
+    private enum Page { OVERVIEW, RODS, MANUAL, AUTO, SUPPLIES, ALARMS, FUEL, HISTORY, EQUIPMENT }
     private static final int[] TAB_WIDTHS = {28, 27, 39, 29, 36, 38, 32, 28, 32};
     private static final int TEXT = 0xffe8ded0;
     private static final int MUTED = 0xffb4c4c3;
@@ -97,6 +97,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     command(NuclearOperatorCommand.RESET, 99, 166, 82);
                     command(NuclearOperatorCommand.LAMP_TEST, 185, 166, 89);
                 }
+                case FUEL -> command(NuclearOperatorCommand.TOGGLE_REFUEL, 10, 166, 144);
                 case EQUIPMENT -> equipmentWidgets();
                 default -> { }
             }
@@ -215,9 +216,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     : NuclearCommandFeedback.RESET.text();
                 widget.setTooltip(Tooltip.create(hint));
             }
-            if (command == NuclearOperatorCommand.TOGGLE_FUEL || command == NuclearOperatorCommand.TOGGLE_WASTE) {
-                int flag = command == NuclearOperatorCommand.TOGGLE_FUEL ? NuclearInstrumentation.FUEL_LOADING
-                    : NuclearInstrumentation.WASTE_EXTRACTION;
+            if (command == NuclearOperatorCommand.TOGGLE_FUEL || command == NuclearOperatorCommand.TOGGLE_WASTE
+                || command == NuclearOperatorCommand.TOGGLE_REFUEL) {
+                int flag = switch (command) {
+                    case TOGGLE_FUEL -> NuclearInstrumentation.FUEL_LOADING;
+                    case TOGGLE_WASTE -> NuclearInstrumentation.WASTE_EXTRACTION;
+                    default -> NuclearInstrumentation.AUTO_REFUEL;
+                };
                 widget.setMessage(Component.translatable("eln.nuclear.board.toggle", commandLabel(command),
                     Component.translatable(state.has(flag) ? "eln.nuclear.board.enabled" : "eln.nuclear.board.disabled")));
             }
@@ -302,12 +307,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case ALARMS -> alarms(g, state);
                 case HISTORY -> history(g, state);
                 case EQUIPMENT -> equipment(g);
-                case TOTALS -> {
-                    row(g, "lifetime", state.totalWork(), 73);
-                    row(g, "charge", state.charge(), 89);
-                    row(g, "output", state.output() + "%", 105);
-                    draw(g, Component.translatable("eln.nuclear.board.history_help"), 10, 130, 288, MUTED);
-                }
+                case FUEL -> fuel(g, state);
             }
         }
         int result = menu.result();
@@ -333,10 +333,47 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         row(g, "output", state.output() + "%", 81);
         row(g, "requested", state.demand() + "%", 93);
         row(g, "water", state.water() + "%", 105);
-        row(g, "charge", state.charge(), 117);
+        row(g, "fuel_work", fuelWork(state), 117);
         Component alarm = state.alarms() == 0 ? Component.translatable("eln.nuclear.board.no_alarms")
             : Component.translatable("eln.nuclear.board.alarm_count", Integer.bitCount(state.alarms()));
         draw(g, alarm, 163, 141, 139, state.alarms() == 0 ? GREEN : AMBER);
+    }
+
+    private void fuel(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        var fuel = state.fuel();
+        row(g, "fuel_work", fuelWork(state), 70);
+        fuelColumn(g, "fresh", fuel.fresh(), 10, 82);
+        fuelColumn(g, "spent_count", fuel.spent() + " / " + fuel.spentCapacity() + (fuel.pending() ? " (+1)" : ""), 160, 82);
+        fuelColumn(g, "fuel_loading", enabled(state.has(NuclearInstrumentation.FUEL_LOADING)), 10, 94);
+        fuelColumn(g, "spent_extraction", enabled(state.has(NuclearInstrumentation.WASTE_EXTRACTION)), 160, 94);
+        fuelColumn(g, "assembly_runtime", runtime(fuel.assemblySeconds()), 10, 106);
+        fuelColumn(g, "supply_runtime", runtime(fuel.supplySeconds()), 160, 106);
+        fuelColumn(g, "consumption", String.format(Locale.ROOT, "%.1f work/s", state.work() / 5.0), 10, 118);
+        fuelColumn(g, "cycles", fuel.cycles(), 160, 118);
+        row(g, "trip", enumKey("trip", state.trip()), 130);
+        row(g, "last_refuel", fuel.lastGrade() == 0 ? enumKey("trip", NuclearOperation.Trip.NONE)
+            : Component.translatable("eln.nuclear.board.refuel_event", fuel.lastGrade(), fuel.lastTick()), 142);
+        row(g, "lifetime", state.totalWork(), 154);
+        draw(g, enumKey("mode", state.mode()), 160, 172, 143, MUTED);
+    }
+
+    private void fuelColumn(GuiGraphicsExtractor g, String key, Object value, int x, int y) {
+        draw(g, Component.translatable("eln.nuclear.board.reading." + key, value), x, y, 143, TEXT);
+    }
+
+    private static String fuelWork(NuclearInstrumentation state) {
+        return String.format(Locale.ROOT, "%.1f%% · %,d work", 100 * state.fuel().remainingFraction(state.charge()), state.charge());
+    }
+
+    private static Component enabled(boolean enabled) {
+        return Component.translatable(enabled ? "eln.nuclear.board.enabled" : "eln.nuclear.board.disabled");
+    }
+
+    private static Component runtime(long seconds) {
+        if (seconds < 0) return Component.translatable("eln.nuclear.board.runtime_unavailable");
+        if (seconds < 60) return Component.literal(seconds + " s");
+        if (seconds < 3600) return Component.literal(seconds / 60 + "m " + seconds % 60 + "s");
+        return Component.literal(seconds / 3600 + "h " + seconds / 60 % 60 + "m");
     }
 
     private void rods(GuiGraphicsExtractor g, NuclearInstrumentation state) {
@@ -360,7 +397,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             y += 10;
         }
         if (y == 81) draw(g, Component.translatable("eln.nuclear.board.no_alarms"), 10, y, 145, GREEN);
-        row(g, "trip", enumKey("trip", state.trip()), 154);
+        draw(g, enumKey("trip", state.trip()), 10, 154, 143, MUTED);
         var status = state.diagnostics();
         int blockers = status.resetBlocks();
         draw(g, Component.translatable(!menu.operator() ? "eln.nuclear.board.reset.read_only"
@@ -377,7 +414,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 default -> block.text();
             };
             draw(g, text, 155, y, 143, MUTED);
-            y += 8;
+            y += 9;
         }
     }
 

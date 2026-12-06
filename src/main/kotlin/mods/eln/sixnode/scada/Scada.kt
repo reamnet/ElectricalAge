@@ -336,9 +336,24 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
             val manual = ref in linked
             if (ref.reactor != null) {
                 val reading = NuclearScadaTelemetry.read(player, coordonate.pos(), ref.reactor) ?: return@mapNotNull null
+                fun runtime(seconds: Long) = if (seconds < 0) "—" else "${seconds / 60}m ${seconds % 60}s"
+                fun label(name: String) = name.lowercase(java.util.Locale.ROOT).replace('_', ' ')
+                val refuel = when {
+                    !reading.autoRefuel() -> tr("Off")
+                    reading.operatingPermission() -> tr("Armed")
+                    else -> tr("On")
+                }
                 val line = MonitorLine(tr("Nuclear Reactor"), listOf(
-                    tr("Mode: %1$  Work: %2$", reading.state().lowercase(java.util.Locale.ROOT), "${reading.workPercent()}%"),
-                    tr("Shell: %1$ K  Pressure: %2$ bar", reading.temperature(), reading.pressure() / 10.0)),
+                    tr("Mode: %1$  Output: %2$%", label(reading.state()), reading.workPercent()),
+                    tr("Shell: %1$ K  Pressure: %2$ bar", reading.temperature(), reading.pressure() / 100.0),
+                    tr("Fuel: %1$%  Fresh: %2$", "%.1f".format(java.util.Locale.ROOT, reading.fuelPercent()), reading.fresh()),
+                    tr("Spent: %1$ / %2$ %3$", reading.spent(), reading.spentCapacity(),
+                        if (reading.pendingSpent()) tr("(one pending)") else if (reading.spentBlocked()) tr("(blocked)") else ""),
+                    tr("Runtime: %1$  Supply: %2$", runtime(reading.assemblySeconds()), runtime(reading.supplySeconds())),
+                    tr("Consumption: %1$ work/s", reading.centiWorkPerTick() / 5.0),
+                    tr("Cycles: %1$  Auto Refuel: %2$", reading.cycles(), refuel),
+                    tr("Alarms: %1$", reading.activeAlarms().joinToString(", ") { label(it) }.ifEmpty { tr("None") }),
+                    tr("Last shutdown: %1$", label(reading.shutdownReason()))),
                     reading.alarms() != 0 || reading.emergency(), emptyList(), manual)
                 return@mapNotNull Target(ref, null, line)
             }

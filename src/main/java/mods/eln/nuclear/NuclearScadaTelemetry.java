@@ -3,11 +3,17 @@ package mods.eln.nuclear;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
+import java.util.List;
+
 /** Read-only SCADA access through the same loaded identity, range and operator checks as nuclear instruments. */
 public final class NuclearScadaTelemetry {
     private NuclearScadaTelemetry() {}
 
-    public record Reading(String state, int workPercent, int temperature, int pressure, int alarms, boolean emergency) {}
+    public record Reading(String state, int workPercent, int temperature, int pressure, int alarms, boolean emergency,
+                          double fuelPercent, int fresh, int spent, int spentCapacity, boolean spentBlocked,
+                          boolean pendingSpent, long assemblySeconds, long supplySeconds, int centiWorkPerTick, long cycles,
+                          boolean autoRefuel, boolean operatingPermission, List<String> activeAlarms, String shutdownReason) {}
 
     public static NuclearReactorBinding capture(ServerPlayer player, BlockPos touched) {
         var world = player.level();
@@ -28,7 +34,15 @@ public final class NuclearScadaTelemetry {
         var controller = NuclearReactorControls.linked(world, access, binding);
         if (controller == null || !controller.authorized(player) || !world.mayInteract(player, binding.position())) return null;
         var view = controller.instruments();
-        return view.available() ? new Reading(view.mode().name(), view.output(), view.temperature(), view.pressure(),
-            view.alarms(), view.has(NuclearInstrumentation.EMERGENCY)) : null;
+        if (!view.available()) return null;
+        var fuel = view.fuel();
+        var alarms = Arrays.stream(NuclearOperation.Alarm.values())
+            .filter(alarm -> (view.alarms() & NuclearOperation.bit(alarm)) != 0).map(Enum::name).toList();
+        return new Reading(view.mode().name(), view.output(), view.temperature(), view.pressure(),
+            view.alarms(), view.has(NuclearInstrumentation.EMERGENCY), 100 * fuel.remainingFraction(view.charge()),
+            fuel.fresh(), fuel.spent(), fuel.spentCapacity(), !view.has(NuclearInstrumentation.WASTE_ROOM),
+            fuel.pending(), fuel.assemblySeconds(), fuel.supplySeconds(), view.work(), fuel.cycles(),
+            view.has(NuclearInstrumentation.AUTO_REFUEL), view.has(NuclearInstrumentation.OPERATING_PERMISSION),
+            alarms, view.trip().name());
     }
 }

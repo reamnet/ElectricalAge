@@ -28,6 +28,7 @@ public final class ElnConfig {
     static final ModConfigSpec.IntValue ANVIL_BURSTS;
     static final ModConfigSpec.DoubleValue BANK_FARADS, BANK_VOLTS, BANK_LEAK, POWER_CAP_LEAK;
     private static final ModConfigSpec.DoubleValue ROD_FORMER_JOULES;
+    private static final ModConfigSpec.IntValue REACTOR_FUEL_DURATION;
     private static final ModConfigSpec.BooleanValue NUCLEAR_HAZARDS, NUCLEAR_FAILURE_MARKERS;
     private static final ModConfigSpec.BooleanValue NUCLEAR_SANDBOX, NUCLEAR_SANDBOX_BLAST;
     private static final ModConfigSpec.IntValue NUCLEAR_SANDBOX_BLOCKS;
@@ -189,6 +190,10 @@ public final class ElnConfig {
         ROD_FORMER_JOULES = b.comment("Electrical Age joules for one fictional rod-forming operation.",
                 "Changing this cost discards paid progress at the old cost.")
             .defineInRange("rodFormerJoules", mods.eln.nuclear.RodFormerWork.COST_JOULES, 1.0, 1e9);
+        REACTOR_FUEL_DURATION = b.comment("Full-output game ticks per newly loaded fictional reactor fuel assembly.",
+                "108000 ticks is 90 minutes at 20 TPS. Existing loaded assemblies keep their paid work.")
+            .defineInRange("reactorFuelDurationTicks", mods.eln.nuclear.NuclearReactorWork.DEFAULT_FUEL_TICKS,
+                1, mods.eln.nuclear.NuclearReactorWork.MAX_FUEL_TICKS);
         var hazards = NuclearHazardSettings.DEFAULT;
         b.push("hazards");
         NUCLEAR_HAZARDS = b.define("enabled", hazards.enabled());
@@ -232,6 +237,10 @@ public final class ElnConfig {
 
     public static double rodFormerJoules() {
         return SPEC.isLoaded() ? ROD_FORMER_JOULES.get() : mods.eln.nuclear.RodFormerWork.COST_JOULES;
+    }
+
+    public static int reactorFuelDurationTicks() {
+        return SPEC.isLoaded() ? REACTOR_FUEL_DURATION.get() : mods.eln.nuclear.NuclearReactorWork.DEFAULT_FUEL_TICKS;
     }
 
     public static NuclearHazardSettings nuclearHazards() {

@@ -14,9 +14,11 @@ final class NuclearOperation {
     private static final int INSERTED = FULL | FULL << 7 | FULL << 14 | FULL << 21;
     private static final int SHUTDOWN_TICKS = 12;
 
-    enum Mode { OFF, STANDBY, MANUAL, AUTOMATIC, NORMAL_SHUTDOWN, EMERGENCY_SHUTDOWN, COOLDOWN, FAULTED }
+    enum Mode { OFF, STANDBY, MANUAL, AUTOMATIC, NORMAL_SHUTDOWN, EMERGENCY_SHUTDOWN, COOLDOWN, FAULTED,
+        WAITING_FOR_FUEL, WAITING_FOR_OUTPUT, WAITING_FOR_WATER }
     enum Trip { NONE, EMERGENCY_BUTTON, COOLANT, SPENT_OUTPUT, CHARGE_COMPLETE, INSTABILITY,
-        OPERATOR_STOP, STRUCTURE_UNAVAILABLE, STRUCTURE_DAMAGED, WORLD_RELOADED, MELTDOWN }
+        OPERATOR_STOP, STRUCTURE_UNAVAILABLE, STRUCTURE_DAMAGED, WORLD_RELOADED, MELTDOWN,
+        FUEL_UNAVAILABLE, COOLANT_UNAVAILABLE }
     enum Alarm { LOW_WATER, NO_FUEL, SPENT_BLOCKED, WARNING, CRITICAL, EMERGENCY, FAULT }
     enum AutoLimit { NONE, WATER, STEAM, BOTH }
 
@@ -33,6 +35,10 @@ final class NuclearOperation {
     private boolean emergency;
     private boolean fuelLoading = true;
     private boolean wasteExtraction = true;
+    private boolean automaticRefuel = true;
+    private boolean manualRefuel;
+    private long lastRefuelTick = -1;
+    private int lastRefuelGrade;
     private Trip trip = Trip.NONE;
     private long stoppingUntil;
     private long resetAfter;
@@ -178,6 +184,26 @@ final class NuclearOperation {
         return true;
     }
 
+    boolean toggleRefuel() {
+        if (emergency) return false;
+        if (selected == Mode.AUTOMATIC) automaticRefuel = !automaticRefuel;
+        else manualRefuel = !manualRefuel;
+        return true;
+    }
+
+    boolean autoRefuel() { return selected == Mode.AUTOMATIC ? automaticRefuel : manualRefuel; }
+    long lastRefuelTick() { return lastRefuelTick; }
+    int lastRefuelGrade() { return lastRefuelGrade; }
+
+    void refueled(long tick, int grade) {
+        lastRefuelTick = tick;
+        lastRefuelGrade = grade;
+    }
+
+    void paused(Trip reason) {
+        if (!emergency) trip = reason;
+    }
+
     void ended(Trip reason) {
         if (!emergency) trip = reason;
         auxiliaryArmed = false;
@@ -257,6 +283,12 @@ final class NuclearOperation {
         tag.putBoolean("emergency", emergency);
         tag.putBoolean("fuel_loading", fuelLoading);
         tag.putBoolean("waste_extraction", wasteExtraction);
+        tag.putBoolean("automatic_refuel", automaticRefuel);
+        tag.putBoolean("manual_refuel", manualRefuel);
+        if (lastRefuelGrade > 0) {
+            tag.putLong("last_refuel_tick", lastRefuelTick);
+            tag.putInt("last_refuel_grade", lastRefuelGrade);
+        }
         tag.putString("trip", trip.name());
         tag.putLong("reset_after", resetAfter);
         tag.putInt("acknowledged", acknowledged);
@@ -285,6 +317,11 @@ final class NuclearOperation {
         if (state.emergency) state.insertAll();
         state.fuelLoading = tag.getBooleanOr("fuel_loading", true);
         state.wasteExtraction = tag.getBooleanOr("waste_extraction", true);
+        state.automaticRefuel = tag.getBooleanOr("automatic_refuel", true);
+        state.manualRefuel = tag.getBooleanOr("manual_refuel", false);
+        int grade = tag.getIntOr("last_refuel_grade", 0);
+        long refuelTick = tag.getLongOr("last_refuel_tick", -1);
+        if (grade >= NuclearGrade.BASE && grade <= NuclearGrade.MAX && refuelTick >= 0) state.refueled(refuelTick, grade);
         state.generatedWork = Math.max(0, tag.getLongOr("generated_work", 0));
         state.resetAfter = Math.max(0, tag.getLongOr("reset_after", 0));
         int alarmMask = (1 << Alarm.values().length) - 1;

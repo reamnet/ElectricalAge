@@ -21,7 +21,7 @@ public record NuclearReactorStatus(boolean formed, boolean available, NuclearRea
         Codec.BOOL.fieldOf("formed").forGetter(NuclearReactorStatus::formed),
         Codec.BOOL.fieldOf("available").forGetter(NuclearReactorStatus::available),
         STATE.fieldOf("state").forGetter(NuclearReactorStatus::state),
-        Codec.intRange(0, NuclearGrade.MAX * NuclearReactorWork.WORK_PER_GRADE)
+        Codec.intRange(0, NuclearReactorWork.MAX_CHARGE_WORK)
             .fieldOf("work").forGetter(NuclearReactorStatus::remainingWork),
         Codec.doubleRange(0, MAX_SHELL_K).fieldOf("shell_k").forGetter(NuclearReactorStatus::shellKelvin),
         Codec.doubleRange(0, 1).fieldOf("water").forGetter(NuclearReactorStatus::water),
