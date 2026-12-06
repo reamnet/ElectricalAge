@@ -179,7 +179,8 @@ public final class NuclearEquipmentLinks {
         }
         var target = picked instanceof mods.eln.item.EquipmentPick.LocatedValve valve && valveRole(role)
             ? new Target(valve.getNode(), valve.getValve()) : pick(world, position, role);
-        if (target == null || !target.available()) {
+        if (target == null || !target.available()
+            || target.device() instanceof ValvePart valve && (valve.id < 0 || valve.mode == ValvePart.PRESSURE)) {
             player.sendOverlayMessage(NuclearCommandFeedback.UNSUPPORTED.text());
             return true;
         }
@@ -231,7 +232,8 @@ public final class NuclearEquipmentLinks {
         var target = picked instanceof mods.eln.item.EquipmentPick.LocatedValve valve
             ? new Target(valve.getNode(), valve.getValve()) : pick(world, position, role);
         if (target == null || !target.available() || !(target.device() instanceof ValvePart valve)
-            || valve.mode != ValvePart.THROTTLE && valve.mode != ValvePart.CONTROL) return NuclearCommandFeedback.UNSUPPORTED;
+            || valve.id < 0 || valve.mode != ValvePart.THROTTLE && valve.mode != ValvePart.CONTROL)
+            return NuclearCommandFeedback.UNSUPPORTED;
         var opposite = links.get(role == Role.INLET ? Role.OUTLET : Role.INLET);
         if (opposite != null && opposite.position().equals(position) && opposite.part() == target.part()
             && opposite.identity().equals(target.node().fieldLinkIdentity())) return NuclearCommandFeedback.INVALID;

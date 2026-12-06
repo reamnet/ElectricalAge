@@ -324,14 +324,19 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         var panel = menu.panel();
         var state = readings();
-        draw(g, title, 10, 10, menu.device().board() ? 149 : 203, TEXT);
+        draw(g, menu.device().board() ? Component.literal("Advanced Reactor Board") : title, 10, 10, 149, TEXT);
         if (!state.available()) {
             var link = panel == null ? NuclearPanelEntity.Link.UNAVAILABLE : panel.link();
-            draw(g, link.text(), 222, 10, 81, AMBER);
-            if (panel != null && panel.target() != null)
-                draw(g, NuclearPanelItem.address(panel.target()), 10, 53, 293, MUTED);
-            draw(g, Component.translatable("eln.nuclear.board.unavailable"), 10, 74, 288, AMBER);
-            draw(g, Component.translatable("eln.nuclear.board.bind_tip"), 10, 88, 288, MUTED);
+            if (menu.device().board()) draw(g, link.text(), 10, 53, 288, AMBER);
+            else draw(g, link.text(), 222, 10, 81, AMBER);
+            if (fluidPage && panel != null) {
+                NuclearFluidControls.labels(g, font, 69, panel.fluidReadings());
+            } else if (!hazardPage) {
+                if (panel != null && panel.target() != null)
+                    draw(g, NuclearPanelItem.address(panel.target()), 10, 66, 293, MUTED);
+                draw(g, Component.translatable("eln.nuclear.board.unavailable"), 10, 80, 288, AMBER);
+                draw(g, Component.translatable("eln.nuclear.board.bind_tip"), 10, 94, 288, MUTED);
+            }
         } else {
             boolean sandbox = state.has(NuclearInstrumentation.SANDBOX_ENABLED);
             if (!menu.device().board()) draw(g, Component.translatable(sandbox ? "eln.nuclear.board.sandbox_on" : "eln.nuclear.board.sandbox_off"),

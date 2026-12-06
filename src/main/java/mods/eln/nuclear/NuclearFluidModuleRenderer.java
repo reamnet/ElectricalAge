@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -52,7 +53,7 @@ public final class NuclearFluidModuleRenderer implements BlockEntityRenderer<Nuc
         } finally {
             GlFrame.close();
         }
-        GlSubmit.submit(frame, pose, collector, state.lightCoords);
+        GlSubmit.submit(frame, pose, collector, LightCoordsUtil.FULL_BRIGHT);
     }
 
     private static void text(float x, float y, String value, float scale, int color) {
