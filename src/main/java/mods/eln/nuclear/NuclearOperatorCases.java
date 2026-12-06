@@ -46,6 +46,7 @@ public final class NuclearOperatorCases {
         cases.add(new ContinuousFuel());
         cases.add(new PendingFuelReload());
         cases.add(new Hazards());
+        cases.add(new PausedSandboxRepair());
         cases.add(new ManualSupply());
         cases.add(new ScadaTelemetry());
         cases.add(new NuclearFluidCases());
@@ -524,6 +525,40 @@ public final class NuclearOperatorCases {
                         && salvage.stream().mapToInt(item -> item.getItem().is(NuclearContent.FUEL_ASSEMBLY.get())
                             ? item.getItem().getCount() : 0).sum() == 1, salvage.toString());
                 salvage.forEach(ItemEntity::discard);
+            });
+        }
+    }
+
+    private static final class PausedSandboxRepair extends Plant {
+        int progress;
+
+        @Override public String id() { return "nuclear_operator_sandbox_repair"; }
+        @Override public int ticks() { return 90; }
+
+        @Override public void build(TestContext ctx) {
+            install(ctx);
+            boolean active = ElnConfig.nuclearSandboxInstability();
+            boolean wear = active && ElnConfig.nuclearSandboxDamage();
+            ctx.after(2, () -> {
+                reactor.apply(NuclearOperatorCommand.MANUAL, 0, true);
+                ctx.check("sandbox repair fixture arms only with explicit instability enabled",
+                    reactor.setSandboxIntensity(player, 50) == active, "");
+            });
+            ctx.after(70, () -> {
+                var before = reactor.instruments();
+                ctx.check("only enabled fictional wear damages a stopped chassis",
+                    (before.damage() > 0) == wear && before.work() == 0, before.toString());
+                if (wear) {
+                    ctx.check("an active event blocks reset until the operator pauses it",
+                        !reactor.apply(NuclearOperatorCommand.RESET, 0, true) && reactor.setSandboxIntensity(player, 0)
+                            && reactor.apply(NuclearOperatorCommand.RESET, 0, true), "");
+                } else if (active) reactor.setSandboxIntensity(player, 0);
+                progress = reactor.instruments().sandboxProgress();
+            });
+            ctx.after(82, () -> {
+                var after = reactor.instruments();
+                ctx.check("stopped progression does not wear a repaired chassis again",
+                    after.sandboxProgress() == progress && after.damage() == 0 && after.work() == 0, after.toString());
             });
         }
     }

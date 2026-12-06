@@ -85,7 +85,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 fluidControls = new NuclearFluidControls(leftPos, topPos + 69, true, this::addRenderableWidget,
                     value -> send(NuclearOperatorCommand.FLUID_ACTION, value));
             } else if (hazardPage) {
-                sandboxActivation = addRenderableWidget(Button.builder(Component.literal("Start sandbox instability"),
+                sandboxActivation = addRenderableWidget(Button.builder(Component.literal("Arm instability"),
                     ignored -> send(NuclearOperatorCommand.SANDBOX_INTENSITY, 25))
                     .bounds(leftPos + 10, topPos + 166, 124, 20).build());
                 sandboxIntensity = addRenderableWidget(new EaSlider(leftPos + 140, topPos + 166, 164, 0, 100, 1,

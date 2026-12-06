@@ -233,7 +233,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         var stage = sandbox.stage();
         int previous = sandbox.percent();
         boolean terminal = sandbox.tick(true, ElnConfig.nuclearSandboxMeltdown());
-        if (ElnConfig.nuclearSandboxDamage()) work.wearFromInstability(sandbox.percent());
+        if (sandbox.percent() > previous && ElnConfig.nuclearSandboxDamage())
+            work.wearFromInstability(sandbox.percent());
         if (terminal) {
             sandboxDamage = true;
             work.failFromInstability();
@@ -525,13 +526,15 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
 
     private int resetBlocks(long tick) {
         boolean manualSandbox = manualSandbox();
+        boolean unstable = operation.risk() >= NuclearOperation.WARNING_RISK
+            || ElnConfig.nuclearSandboxInstability() && sandbox.intensity() > 0;
         return (operation.emergency() || work.damage() > 0 ? 0 : NuclearDiagnostics.ResetBlock.NO_FAULT.bit())
             | (hasFailed() ? NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit() : 0)
             | (work.state() == NuclearReactorState.RUNNING ? NuclearDiagnostics.ResetBlock.RUNNING.bit() : 0)
             | (work.residualWork() > 0 ? NuclearDiagnostics.ResetBlock.RESIDUAL.bit() : 0)
             | (manualSandbox || cooled() ? 0 : NuclearDiagnostics.ResetBlock.HOT.bit())
             | (manualSandbox || waterReady() ? 0 : NuclearDiagnostics.ResetBlock.LOW_WATER.bit())
-            | (operation.risk() >= NuclearOperation.WARNING_RISK ? NuclearDiagnostics.ResetBlock.UNSTABLE.bit() : 0)
+            | (unstable ? NuclearDiagnostics.ResetBlock.UNSTABLE.bit() : 0)
             | (operation.rodsInserted() ? 0 : NuclearDiagnostics.ResetBlock.RODS.bit())
             | (operation.holdTicks(tick) > 0 ? NuclearDiagnostics.ResetBlock.HOLD.bit() : 0);
     }
