@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "eln:alloy_plate",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "I": "eln:iron_plate",
+    "C": "eln:nuclear_control_panel"
+  },
+  "pattern": [
+    "PGP",
+    "RCR",
+    "IPI"
+  ],
+  "result": {
+    "id": "eln:nuclear_fluid_module",
+    "count": 1
+  }
+}

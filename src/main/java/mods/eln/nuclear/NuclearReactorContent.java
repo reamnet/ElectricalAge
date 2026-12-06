@@ -43,6 +43,8 @@ public final class NuclearReactorContent {
     public static final DeferredItem<Item> SPENT_ASSEMBLY =
         ITEMS.registerSimpleItem("nuclear_spent_assembly");
 
+    public static final DeferredItem<Item> SANDBOX_DEBRIS = ITEMS.registerSimpleItem("nuclear_sandbox_debris");
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NuclearReactorController>>
         CONTROLLER_TYPE = ENTITIES.register("nuclear_reactor", () -> new BlockEntityType<>(NuclearReactorController::new, CONTROLLER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NuclearReactorFragment>>
@@ -72,10 +74,12 @@ public final class NuclearReactorContent {
         output.accept(CONTROL_PANEL_ITEM.get());
         output.accept(ANNUNCIATOR_ITEM.get());
         NuclearBoardContent.addCreativeItems(output);
+        output.accept(NuclearFluidModuleBlock.ITEM.get());
     }
 
     static void register(IEventBus bus) {
         NuclearBoardContent.register(bus);
+        NuclearFluidModuleBlock.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);

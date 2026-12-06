@@ -5,6 +5,7 @@ import mods.eln.generic.ItemNbt
 import mods.eln.i18n.I18N.tr
 import mods.eln.item.EquipmentPick
 import mods.eln.nuclear.NuclearScadaTelemetry
+import mods.eln.nuclear.NuclearFluidModule
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
@@ -60,7 +61,8 @@ class ScadaLinkerDescriptor(name: String) : GenericItemUsingDamageDescriptor(nam
         val ref = when {
             element is EquipmentPick.LocatedAwg -> DeviceRef.cable(element.node, element.cable)
             element != null && ScadaDevices.supported(element) -> DeviceRef.of(element)
-            else -> NuclearScadaTelemetry.capture(player, pos)?.let { DeviceRef.reactor(it, world) }
+            else -> NuclearFluidModule.capture(player, pos)?.let { DeviceRef.fluidModule(it, world) }
+                ?: NuclearScadaTelemetry.capture(player, pos)?.let { DeviceRef.reactor(it, world) }
         }
         if (ref == null || !world.mayInteract(player, ref.pos)) return false
         if (player.isShiftKeyDown && element != null) {
@@ -77,7 +79,7 @@ class ScadaLinkerDescriptor(name: String) : GenericItemUsingDamageDescriptor(nam
             }
         }
         val name = when (element) {
-            null -> tr("Nuclear Reactor")
+            null -> if (ref.fluidModule) tr("Reactor Fluid Control Module") else tr("Nuclear Reactor")
             is EquipmentPick.LocatedAwg -> ScadaDevices.name(element.cable)
             else -> ScadaDevices.name(element)
         }

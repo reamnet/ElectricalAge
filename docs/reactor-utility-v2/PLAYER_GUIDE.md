@@ -12,7 +12,7 @@ The **Fuel** tab shows the internal charge percentage and paid work, fresh count
 
 In Manual, **Load held assembly** moves one assembly from the operator's main hand into the reactor. **Take spent assembly** moves one spent assembly into the operator's inventory. The existing fuel and waste authorization switches also apply to these actions. Rods shows the actual bank positions alongside their targets. Use the master control to adjust the banks together. Auto shows whether the board is positioning the banks, tracking demand, limited by water or steam pressure, or holding at zero demand.
 
-The board header shows the server's operating mode and sandbox setting. The Overview and Auto tabs mark the selected mode with a check and grey out its button. **Alarms** lists active warnings separately from reset blockers. Overview shows whether Start is available, while the operating mode indicator shows a protection trip, an AZ-5 latch or permanent damage.
+The board shows the server's operating mode. Open **Hazards** for the effective sandbox settings and current fictional stage. The Overview and Auto tabs mark the selected mode with a check and grey out its button. **Alarms** lists active warnings separately from reset blockers. Overview shows whether Start is available, while the operating mode indicator shows a protection trip, an AZ-5 latch or permanent damage.
 
 **History** keeps the eight latest server-timestamped groups of alarm changes. The `+` and `−` columns mark alarms raised and cleared. Acknowledge changes how active alarms are displayed. Stop cancels operating permission. AZ-5 and latched protection faults also require an eligible Fault Reset. Press Start again to resume the remaining paid charge. A chunk reload or server restart preserves the selected mode, charge, inventories and refuel settings and requires a new Start.
 
@@ -26,27 +26,65 @@ Use the slider or the plus and minus buttons. A two-position valve uses the butt
 
 **Load bank** controls a Programmable Load Bank connected to the linked electrical turbine's output. Set its nominal voltage and maximum test load in the bank's native menu before linking. The board adjusts a share of that commissioned load. In automatic mode it follows the reactor's measured generation setting. The bank still applies its own voltage, temperature and wired inhibit conditions. Read actual watts on Equip.
 
+## Reactor Fluid Control Module
+
+Craft one module on a crafting table. The recipe uses three Alloy Plates, one Glass Pane, two Redstone Dust, two Iron Plates and one Reactor Control Console.
+
+```text
+P G P
+R C R
+I P I
+```
+
+Place the cabinet with its face toward you. Fit a **Pipe Throttle Valve** or **Control Valve** in each native line. Leave the control valve's signal input unwired if the module should drive it. Use the water and steam channels independently. Pressure and safety valves retain their own controls.
+
+1. Open the module by clicking its upper face or sneak-use it with an empty hand. In **Local**, choose **Link valve** under Water In. Touch the installed inlet valve with a SCADA Linker within 30 seconds and 64 blocks. Repeat for Steam Out.
+2. Click the inlet and outlet switches on the front of the cabinet to toggle them independently. The front minus and plus areas adjust the preset by five points. The GUI sets the preset from 0 to 100%. **CLOSED** commands 0% while keeping the preset for the next **OPEN**.
+3. The displays use native valve flow in grams per second. Water In reports liquid-water mass flow through its valve. Steam Out reports water-vapour mass flow through its valve. Each shows the measured magnitude. **Req** is the commanded opening after applying the switch. **Actual** is the opening at the actuator. A wired control input can take over the actual opening. Green means open, red means closed, and amber means unavailable, disconnected, or externally controlled.
+4. To operate it from the Advanced Reactor Control Board, select **Remote** on the module. Open **Fluid controls** on the bound board and select **Link module**, then touch the module with the SCADA Linker. The board checks that each valve belongs to the corresponding reactor fluid circuit. Readings remain visible in Local while the module rejects board commands. The module installer or a gamemaster selects Local or Remote. The board installer with reactor and module authorization can commission the remote link.
+5. Install additional modules for other valve pairs and use them locally or link a board to each. Each module stores its own valve identities, presets, switch positions and control mode. Collect any authorized module with the existing SCADA Linker and transfer it to a SCADA Monitor for read-only position, flow, availability, connection, mode and alarm readings.
+
+The existing **Equip.** commands and hardwired signals can also change valve positions. Give one control system responsibility for each valve during normal operation, and use **Req** and **Actual** to identify an override. Selecting a control mode or loading a saved world leaves the valves at their native settings.
+
 ## Optional fictional meltdown sandbox
 
-Stop the server and edit its `config/eln-synced.toml`. Set the following entries in their existing tables, then restart and select **Manual** on the board.
+Use a disposable world for destructive gameplay. Edit the existing tables in the dedicated server's `config/eln-synced.toml` and restart. For a local world use the game's `config/eln-synced.toml`. These are the default values.
 
 ```toml
 [nuclear.hazards]
-enabled = true
+enabled = false
+failureMarkers = false
+intervalTicks = 20
+pointCap = 1000
+radiusCap = 8
 
 [nuclear.hazards.sandbox]
-enabled = true
+enabled = false
+reactorDamage = false
+instability = false
+meltdown = false
 blastEffects = false
 blockDamageLimit = 0
+destroyHousing = false
+debrisCount = 0
+contaminationTicks = 0
+entityDamage = 0
 ```
 
-The board displays **MANUAL SANDBOX**. Low water warns the player while still allowing Start and operation. Withdrawing rods while coolant is depleted, steam pressure is high, or the rod banks are very uneven raises fictional instability. The Overview displays instability and chassis damage. Warnings escalate with sound, steam and smoke. Sustained critical instability darkens the chassis and can trigger a one-time meltdown with permanent chassis failure. Cooling down or correcting the condition reduces instability. Chassis damage persists until an eligible Fault Reset or, after a meltdown, chassis replacement. Dismantling a failed chassis salvages its available inventory.
+Set `nuclear.hazards.enabled` and `nuclear.hazards.sandbox.enabled` to `true` for Manual Sandbox. In this mode low water warns while allowing paid operation. The board pauses its commissioned automatic equipment adjustments until you leave Manual Sandbox. Auto continues to use its protections. With the sandbox disabled, Manual also uses the ordinary protections. AZ-5, deliberate Stop, spent capacity, ownership and the paid fuel ledger apply in every mode.
 
-In Manual sandbox, use the board's manual equipment controls or the linked devices' own controls. The board pauses commissioned automatic adjustments until you leave Manual sandbox. Independent device controls, AZ-5, Stop, authorization, and fuel and spent capacity still apply. Enable **Auto Refuel** on the Fuel tab if you want it in Manual. If a protected coolant trip was already latched when you switch to Manual sandbox, use Fault Reset once eligible, then press Start. Auto uses its protections even on a server with the sandbox enabled. With the sandbox off, Manual also uses the normal protections.
+Set `instability` to `true` to make the fictional event control available. An authorized operator selects **Manual**, opens **Hazards**, then presses **Start sandbox instability**. The event advances from Normal through Instability Warning, Escalating Damage, Critical Instability, Meltdown and Terminal Destruction. Intensity starts at 25%. Adjust it from 0% to 100%. Zero pauses the game clock before Meltdown. The sequence uses its own saved game clock, so a reactor can be stopped, out of fuel or in AZ-5 while an armed event continues. Removing the chassis or disabling the sandbox prevents further progression. Chunk eviction suspends the clock until the reactor is loaded again.
 
-Set `nuclear.hazards.sandbox.blastEffects = true` for a cosmetic explosion with sound. `blockDamageLimit` independently controls decoration removal and accepts 0–8. The effect can remove only blocks in the `eln:nuclear_sandbox_breakable` tag inside its small loaded area. The default tag includes glass, glass panes and tinted glass. Removal uses the nearby reactor owner's build permissions and NeoForge break checks. Decorations removed by the effect drop no items. The sandbox has no blast knockback, entity damage, fire or chunk-loading effect. Set `nuclear.hazards.failureMarkers = true` separately if the world should also retain a fictional hazard marker after failure.
+Enable `reactorDamage` for persistent visible wear. Enable `meltdown` as well to permit the last two stages and permanently fail the chassis. The Hazards page shows effective settings, current stage, percent complete and damage. During progression the chassis and board give warning cues with red lamps, steam, smoke and escalating alarm sounds. A terminal event leaves a failed chassis as salvageable remains. Recoverable chassis damage before terminal failure uses the existing Fault Reset requirements.
 
-Gamemasters can inspect effective configuration with `/eln reactorSandbox status`, and inspect a loaded controller with `/eln reactorSandbox status <x> <y> <z>`. Use the reported reactor identity with `/eln reactorSandbox clearMarker <identity>` to clear its fictional marker in a testing world. This clears the marker while retaining its receipt and chassis condition.
+- `blastEffects = true` adds an explosion particle burst and sound. The burst has no fire or blast knockback.
+- `blockDamageLimit` accepts 0–8. Only loaded blocks tagged `eln:nuclear_sandbox_breakable` can be removed without drops in the bounded three-block search. The tag starts with glass, glass panes and tinted glass.
+- `destroyHousing = true` removes the chassis roof and leaves the lower failed structure. Terrain and roof removal require the placing owner nearby with build permission and allowed NeoForge break checks.
+- `debrisCount` accepts 0–8 pieces per event. Collect Fictional Reactor Debris and put it in a Waste Locker. Break and replace the failed chassis to recommission the reactor. Dismantling returns the recoverable reactor inventory once. The failed kit cannot be recovered.
+- `contaminationTicks` accepts 0–12,000 game ticks. A temporary zone stays within the configured `radiusCap` (maximum 8) and expires in game time. It uses the existing dosimeter, exposure and protective equipment. Use a Waste Locker for the picked-up debris.
+- `entityDamage` accepts 0–8 damage points and applies once to up to 32 nearby living entities within four blocks. An entity that takes damage receives a short Weakness effect.
+
+Gamemasters can inspect effective settings with `/eln reactorSandbox status` and a loaded reactor's stage and terminal receipt with `/eln reactorSandbox status <x> <y> <z>`. Use `/eln reactorSandbox exposure <x> <y> <z>` to see the existing dosimeter sample at a loaded position. To clean a zone before expiration, use `/eln reactorSandbox clearMarker <identity>` with the reported identity. Cleanup leaves the failed chassis and its one-time event receipt. The separate `failureMarkers` setting continues to govern the legacy marker mechanic for ordinary failures.
 
 ## Pole-mounted Fault Indicator
 

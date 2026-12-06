@@ -31,7 +31,10 @@ public final class ElnConfig {
     private static final ModConfigSpec.IntValue REACTOR_FUEL_DURATION;
     private static final ModConfigSpec.BooleanValue NUCLEAR_HAZARDS, NUCLEAR_FAILURE_MARKERS;
     private static final ModConfigSpec.BooleanValue NUCLEAR_SANDBOX, NUCLEAR_SANDBOX_BLAST;
-    private static final ModConfigSpec.IntValue NUCLEAR_SANDBOX_BLOCKS;
+    private static final ModConfigSpec.BooleanValue NUCLEAR_SANDBOX_DAMAGE, NUCLEAR_SANDBOX_INSTABILITY,
+        NUCLEAR_SANDBOX_MELTDOWN, NUCLEAR_SANDBOX_HOUSING;
+    private static final ModConfigSpec.IntValue NUCLEAR_SANDBOX_BLOCKS, NUCLEAR_SANDBOX_DEBRIS,
+        NUCLEAR_SANDBOX_CONTAMINATION, NUCLEAR_SANDBOX_ENTITY_DAMAGE;
     private static final ModConfigSpec.IntValue NUCLEAR_SAMPLE_INTERVAL, NUCLEAR_POINT_CAP, NUCLEAR_RADIUS_CAP;
     static final ModConfigSpec.DoubleValue LAKE_SIZE, FULL_AT, SEEP_SHARE, STEAM_SHARE, STEAM_PER_BUCKET;
 
@@ -206,9 +209,17 @@ public final class ElnConfig {
         NUCLEAR_RADIUS_CAP = b.defineInRange("radiusCap", hazards.radiusCap(),
             NuclearHazardSettings.RADIUS_CAP_MIN, NuclearHazardSettings.RADIUS_CAP_MAX);
         b.push("sandbox");
-        NUCLEAR_SANDBOX = b.comment("With nuclear.hazards.enabled, bypass reactor gameplay protections in Manual and allow fictional meltdowns.")
+        NUCLEAR_SANDBOX = b.comment("With nuclear.hazards.enabled, offer Manual Sandbox gameplay.")
             .define("enabled", false);
-        NUCLEAR_SANDBOX_BLAST = b.comment("Enable a cosmetic blast on meltdown. No entity damage, fire or knockback.")
+        NUCLEAR_SANDBOX_DAMAGE = b.define("reactorDamage", false);
+        NUCLEAR_SANDBOX_INSTABILITY = b.define("instability", false);
+        NUCLEAR_SANDBOX_MELTDOWN = b.define("meltdown", false);
+        NUCLEAR_SANDBOX_HOUSING = b.define("destroyHousing", false);
+        NUCLEAR_SANDBOX_DEBRIS = b.defineInRange("debrisCount", 0, 0, 8);
+        NUCLEAR_SANDBOX_CONTAMINATION = b.comment("Lifetime in game ticks for a local fictional marker. Zero disables it.")
+            .defineInRange("contaminationTicks", 0, 0, 12000);
+        NUCLEAR_SANDBOX_ENTITY_DAMAGE = b.defineInRange("entityDamage", 0, 0, 8);
+        NUCLEAR_SANDBOX_BLAST = b.comment("Enable a cosmetic blast on meltdown. Entity damage is configured separately. No fire or knockback.")
             .define("blastEffects", false);
         NUCLEAR_SANDBOX_BLOCKS = b.comment("Maximum nearby tagged decoration blocks removed, without drops, per meltdown.")
             .defineInRange("blockDamageLimit", 0, 0, mods.eln.nuclear.hazard.NuclearSandbox.MAX_BLOCKS);
@@ -255,6 +266,14 @@ public final class ElnConfig {
 
     public static boolean nuclearSandboxBlast() { return nuclearSandbox() && NUCLEAR_SANDBOX_BLAST.get(); }
     public static int nuclearSandboxBlocks() { return nuclearSandbox() ? NUCLEAR_SANDBOX_BLOCKS.get() : 0; }
+
+    public static boolean nuclearSandboxDamage() { return nuclearSandbox() && NUCLEAR_SANDBOX_DAMAGE.get(); }
+    public static boolean nuclearSandboxInstability() { return nuclearSandbox() && NUCLEAR_SANDBOX_INSTABILITY.get(); }
+    public static boolean nuclearSandboxMeltdown() { return nuclearSandboxDamage() && NUCLEAR_SANDBOX_MELTDOWN.get(); }
+    public static boolean nuclearSandboxHousing() { return nuclearSandbox() && NUCLEAR_SANDBOX_HOUSING.get(); }
+    public static int nuclearSandboxDebris() { return nuclearSandbox() ? NUCLEAR_SANDBOX_DEBRIS.get() : 0; }
+    public static int nuclearSandboxContamination() { return nuclearSandbox() ? NUCLEAR_SANDBOX_CONTAMINATION.get() : 0; }
+    public static int nuclearSandboxEntityDamage() { return nuclearSandbox() ? NUCLEAR_SANDBOX_ENTITY_DAMAGE.get() : 0; }
 
     static void refresh() {
         batteryLifeFactor = BATTERY_LIFE_FACTOR.get();

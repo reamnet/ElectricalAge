@@ -28,6 +28,8 @@ public final class NuclearBoardEntity extends BlockEntity {
     private UUID identity;
     private UUID installer;
     private NuclearReactorBinding target;
+    private NuclearReactorBinding fluidModule;
+    private NuclearFluidModule.Readings fluidReadings = NuclearFluidModule.Readings.OFFLINE;
     private boolean dismantling;
     private boolean lampTest;
     private long lampUntil;
@@ -124,11 +126,39 @@ public final class NuclearBoardEntity extends BlockEntity {
     }
 
     void bind(NuclearReactorBinding binding) {
-        if (!java.util.Objects.equals(binding, target)) equipment.clear();
+        if (!java.util.Objects.equals(binding, target)) {
+            equipment.clear();
+            fluidModule = null;
+            fluidReadings = NuclearFluidModule.Readings.OFFLINE;
+        }
         target = binding;
         setChanged();
         serverTick();
         changed();
+    }
+
+    NuclearFluidModule.Readings fluidReadings() { return fluidReadings; }
+    boolean hasFluidModule() { return fluidModule != null; }
+
+    NuclearFluidModule fluidModule(ServerLevel server) {
+        return NuclearFluidModule.resolve(server, worldPosition, fluidModule);
+    }
+
+    void bindFluidModule(NuclearReactorBinding module) {
+        fluidModule = module;
+        setChanged();
+        if (level instanceof ServerLevel server) refreshFluidModule(server,
+            NuclearReactorControls.linked(server, worldPosition, target));
+        changed();
+    }
+
+    void refreshFluidModule(ServerLevel server, NuclearReactorController reactor) {
+        var module = fluidModule(server);
+        var next = module == null || reactor == null ? NuclearFluidModule.Readings.OFFLINE : module.sample(server, reactor);
+        if (!next.equals(fluidReadings)) {
+            fluidReadings = next;
+            changed();
+        }
     }
 
     void equipmentChanged() {
@@ -161,6 +191,7 @@ public final class NuclearBoardEntity extends BlockEntity {
         if (device().board() && server.getGameTime() % NuclearReactorStatus.TELEMETRY_INTERVAL == 0) {
             equipment.tickAutomatic(server, reactor);
             refreshEquipment(server, reactor);
+            refreshFluidModule(server, reactor);
         }
         NuclearPanelEntity.Link nextLink;
         if (target == null) nextLink = NuclearPanelEntity.Link.UNLINKED;
@@ -280,6 +311,7 @@ public final class NuclearBoardEntity extends BlockEntity {
         if (identity != null) output.store("identity", UUIDUtil.CODEC, identity);
         if (installer != null) output.store("installer", UUIDUtil.CODEC, installer);
         if (target != null) output.store("target", NuclearReactorBinding.CODEC, target);
+        if (fluidModule != null) output.store("fluid_module", NuclearReactorBinding.CODEC, fluidModule);
         var linked = equipment.save();
         if (!linked.isEmpty()) output.store("equipment", CompoundTag.CODEC, linked);
     }
@@ -290,6 +322,7 @@ public final class NuclearBoardEntity extends BlockEntity {
         identity = input.read("identity", UUIDUtil.CODEC).orElse(null);
         installer = input.read("installer", UUIDUtil.CODEC).orElse(null);
         target = input.read("target", NuclearReactorBinding.CODEC).orElse(null);
+        fluidModule = input.read("fluid_module", NuclearReactorBinding.CODEC).orElse(null);
         equipment.load(input.read("equipment", CompoundTag.CODEC).orElseGet(CompoundTag::new), worldPosition);
     }
 
@@ -301,7 +334,11 @@ public final class NuclearBoardEntity extends BlockEntity {
             .ifPresent(value -> tag.put("target", value));
         tag.putString("link", link.key);
         tag.put("readings", instruments.write());
-        if (device().board()) tag.put("equipment_readings", NuclearEquipmentLinks.writeReadings(equipmentReadings));
+        if (device().board()) {
+            tag.put("equipment_readings", NuclearEquipmentLinks.writeReadings(equipmentReadings));
+            tag.put("fluid_readings", fluidReadings.write());
+            if (fluidModule != null) tag.store("fluid_module", NuclearReactorBinding.CODEC, fluidModule);
+        }
         tag.putBoolean("lamp_test", lampTest);
         tag.putInt("pressed", pressed);
         tag.putInt("press_serial", pressSerial);
@@ -319,6 +356,9 @@ public final class NuclearBoardEntity extends BlockEntity {
         target = input.read("target", NuclearReactorBinding.CODEC).orElse(null);
         link = NuclearPanelEntity.Link.read(input.getStringOr("link", "unlinked"));
         instruments = input.read("readings", CompoundTag.CODEC).map(NuclearInstrumentation::read).orElse(NuclearInstrumentation.OFFLINE);
+        fluidModule = input.read("fluid_module", NuclearReactorBinding.CODEC).orElse(null);
+        fluidReadings = input.read("fluid_readings", CompoundTag.CODEC).map(NuclearFluidModule.Readings::read)
+            .orElse(NuclearFluidModule.Readings.OFFLINE);
         equipmentReadings = NuclearEquipmentLinks.readReadings(input.read("equipment_readings", CompoundTag.CODEC)
             .orElseGet(CompoundTag::new));
         lampTest = input.getBooleanOr("lamp_test", false);

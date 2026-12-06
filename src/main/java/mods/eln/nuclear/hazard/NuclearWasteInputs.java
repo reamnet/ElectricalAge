@@ -10,12 +10,12 @@ public final class NuclearWasteInputs {
     }
 
     /**
-     * A valid nonempty stack is exactly the spent assembly, carries no nuclear grade component value
+     * A valid nonempty stack is a spent assembly or fictional debris, carries no nuclear grade component value
      * and is no higher than its maximum stack size.
      */
     public static boolean accepts(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        if (!stack.is(NuclearReactorContent.SPENT_ASSEMBLY.get())) return false;
+        if (!stack.is(NuclearReactorContent.SPENT_ASSEMBLY.get()) && !stack.is(NuclearReactorContent.SANDBOX_DEBRIS.get())) return false;
         if (stack.get(NuclearGrade.COMPONENT.get()) != null) return false;
         return stack.getCount() <= stack.getMaxStackSize();
     }

@@ -77,6 +77,7 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
     NuclearBoardContent.Device device() { return device; }
     UUID session() { return session; }
     boolean operator() { return (permissions.get() & 1) != 0; }
+    boolean fluidOperator() { return (permissions.get() & 4) != 0; }
     boolean installer() { return (permissions.get() & 2) != 0; }
     int result() { return Integer.compare(result.get(), 0); }
     Component feedback() {
@@ -86,7 +87,10 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
 
     private void updatePermissions() {
         if (owner == null || !(viewer instanceof ServerPlayer player)) return;
-        permissions.set((owner.operator(player, access) == null ? 0 : 1) | (owner.canManage(player, access) ? 2 : 0));
+        boolean operator = owner.operator(player, access) != null;
+        var module = owner.fluidModule(player.level());
+        permissions.set((operator ? 1 : 0) | (owner.canManage(player, access) ? 2 : 0)
+            | (operator && module != null && module.authorized(player) ? 4 : 0));
     }
 
     @Override
@@ -105,6 +109,7 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
     public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
 
     static boolean handle(ServerPlayer player, Request request) {
+        if (player.containerMenu instanceof NuclearFluidMenu fluid) return fluid.handle(player, request);
         if (!(player.containerMenu instanceof NuclearBoardMenu menu) || menu.owner == null
             || menu.containerId != request.window() || !menu.session.equals(request.session()) || !menu.stillValid(player)) return false;
         var command = NuclearOperatorCommand.read(request.command());
@@ -127,8 +132,26 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
         var reactor = owner.operator(player, access);
         if (reactor == null) return owner.link() == NuclearPanelEntity.Link.LINKED
             ? NuclearCommandFeedback.UNAUTHORIZED : NuclearCommandFeedback.UNAVAILABLE;
+        if (command == NuclearOperatorCommand.FLUID_ACTION && value < NuclearFluidModule.LINK_MODULE) {
+            var module = owner.fluidModule(player.level());
+            if (module == null) return NuclearCommandFeedback.UNAVAILABLE;
+            var result = module.command(player, reactor, value);
+            if (result == NuclearCommandFeedback.ACCEPTED) owner.refreshFluidModule(player.level(), reactor);
+            return result;
+        }
         if (!NuclearReactorControls.tryOperatorAction(player, command)) return NuclearCommandFeedback.RATE_LIMIT;
         switch (command) {
+            case FLUID_ACTION -> {
+                if (!owner.canManage(player, access)) return NuclearCommandFeedback.UNAUTHORIZED;
+                if (value == NuclearFluidModule.LINK_MODULE) NuclearEquipmentLinks.armModule(player, owner);
+                else owner.bindFluidModule(null);
+                return NuclearCommandFeedback.ACCEPTED;
+            }
+            case SANDBOX_INTENSITY -> {
+                if (!reactor.setSandboxIntensity(player, value)) return NuclearCommandFeedback.SANDBOX_LOCKED;
+                owner.serverTick();
+                return NuclearCommandFeedback.ACCEPTED;
+            }
             case LOAD_ASSEMBLY, TAKE_SPENT -> {
                 return reactor.transferAssembly(player, command == NuclearOperatorCommand.LOAD_ASSEMBLY);
             }

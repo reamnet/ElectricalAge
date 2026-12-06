@@ -44,7 +44,7 @@ public final class NuclearEquipmentLinks {
     private record Link(BlockPos position, UUID identity, int part, UUID automaticOperator, double loadCeiling) {
         boolean automatic() { return automaticOperator != null; }
     }
-    private record Pairing(NuclearBoardEntity board, NuclearReactorBinding reactor, Role role, long until) { }
+    private record Pairing(net.minecraft.world.level.block.entity.BlockEntity source, NuclearReactorBinding reactor, Role role, long until) { }
     private record Target(NodeBase node, Object device) {
         int part() { return device instanceof ValvePart valve ? valve.id : -1; }
 
@@ -128,6 +128,18 @@ public final class NuclearEquipmentLinks {
         }
     }
 
+    static void arm(ServerPlayer player, NuclearFluidModule module, Role role) {
+        PAIRINGS.put(player, new Pairing(module, null, role, player.level().getGameTime() + 600));
+        player.closeContainer();
+        player.sendOverlayMessage(Component.literal("Use the SCADA Linker on the " + role.key() + " throttle or control valve."));
+    }
+
+    static void armModule(ServerPlayer player, NuclearBoardEntity board) {
+        PAIRINGS.put(player, new Pairing(board, board.target(), null, player.level().getGameTime() + 600));
+        player.closeContainer();
+        player.sendOverlayMessage(Component.literal("Use the SCADA Linker on the Reactor Fluid Control Module."));
+    }
+
     private static final Map<ServerPlayer, Pairing> PAIRINGS = new WeakHashMap<>();
     private final EnumMap<Role, Link> links = new EnumMap<>(Role.class);
 
@@ -142,8 +154,12 @@ public final class NuclearEquipmentLinks {
         var pairing = PAIRINGS.remove(player);
         if (pairing == null || player.level().getGameTime() > pairing.until()) return false;
         var world = player.level();
-        var board = pairing.board();
         var role = pairing.role();
+        if (pairing.source() instanceof NuclearFluidModule module) {
+            player.sendOverlayMessage(module.pairValve(player, role, clicked, picked).text());
+            return true;
+        }
+        var board = (NuclearBoardEntity) pairing.source();
         var position = picked instanceof TransparentNodeElement transparent
             ? transparent.coordonate().pos() : clicked;
         if (!board.isAvailable(world) || !pairing.reactor().equals(board.target()) || board.operatorAtDistance(player) == null
@@ -152,7 +168,17 @@ public final class NuclearEquipmentLinks {
             player.sendOverlayMessage(NuclearCommandFeedback.UNAUTHORIZED.text());
             return true;
         }
-        var target = pick(world, position, role);
+        if (role == null) {
+            var module = NuclearFluidModule.capture(player, clicked);
+            if (module == null) player.sendOverlayMessage(NuclearCommandFeedback.UNAUTHORIZED.text());
+            else {
+                board.bindFluidModule(module);
+                player.sendOverlayMessage(NuclearCommandFeedback.ACCEPTED.text());
+            }
+            return true;
+        }
+        var target = picked instanceof mods.eln.item.EquipmentPick.LocatedValve valve && valveRole(role)
+            ? new Target(valve.getNode(), valve.getValve()) : pick(world, position, role);
         if (target == null || !target.available()) {
             player.sendOverlayMessage(NuclearCommandFeedback.UNSUPPORTED.text());
             return true;
@@ -168,7 +194,7 @@ public final class NuclearEquipmentLinks {
         return true;
     }
 
-    private static boolean canControlAt(ServerPlayer player, BlockPos at) {
+    static boolean canControlAt(ServerPlayer player, BlockPos at) {
         return player.mayBuild() && !player.isSpectator() && player.level().mayInteract(player, at);
     }
 
@@ -190,9 +216,50 @@ public final class NuclearEquipmentLinks {
     private Target resolve(ServerLevel world, Role role) {
         var link = links.get(role);
         if (link == null) return null;
-        var target = pick(world, link.position(), role);
+        Target target;
+        if (valveRole(role) && ScadaLink.INSTANCE.loadedNode(world, link.position()) instanceof VoxelNode voxel
+            && voxel.partById(link.part()) instanceof ValvePart valve && valve.mode != ValvePart.PRESSURE) {
+            target = new Target(voxel, valve);
+        } else target = pick(world, link.position(), role);
         return target != null && target.part() == link.part() && link.identity().equals(target.node().fieldLinkIdentity())
             && target.available() ? target : null;
+    }
+
+    static boolean valveRole(Role role) { return role == Role.INLET || role == Role.OUTLET; }
+
+    NuclearCommandFeedback pairModuleValve(ServerLevel world, Role role, BlockPos position, Object picked) {
+        var target = picked instanceof mods.eln.item.EquipmentPick.LocatedValve valve
+            ? new Target(valve.getNode(), valve.getValve()) : pick(world, position, role);
+        if (target == null || !target.available() || !(target.device() instanceof ValvePart valve)
+            || valve.mode != ValvePart.THROTTLE && valve.mode != ValvePart.CONTROL) return NuclearCommandFeedback.UNSUPPORTED;
+        var opposite = links.get(role == Role.INLET ? Role.OUTLET : Role.INLET);
+        if (opposite != null && opposite.position().equals(position) && opposite.part() == target.part()
+            && opposite.identity().equals(target.node().fieldLinkIdentity())) return NuclearCommandFeedback.INVALID;
+        links.put(role, new Link(position.immutable(), target.node().bindFieldLink(), target.part(), null, 0));
+        return NuclearCommandFeedback.ACCEPTED;
+    }
+
+    NuclearFluidModule.Valve valveReading(ServerLevel world, NuclearReactorController reactor, Role role, int setting, boolean open) {
+        if (!links.containsKey(role)) return new NuclearFluidModule.Valve(Status.UNLINKED, setting, open, 0, 0);
+        var target = resolve(world, role);
+        if (target == null) return new NuclearFluidModule.Valve(Status.UNAVAILABLE, setting, open, 0, 0);
+        var link = ((VoxelNode) target.node()).valveLink((ValvePart) target.device());
+        var status = link == null || link.edge == null || reactor != null && !connected(world, reactor, role, target)
+            ? Status.DISCONNECTED : target.external() ? Status.EXTERNAL : Status.READY;
+        double rate = link == null || link.edge == null ? 0 : role == Role.INLET ? link.edge.fLiquid : link.edge.fVapour;
+        return new NuclearFluidModule.Valve(status, setting, open, percent(target.actual(0)),
+            (int) Math.round(Math.clamp(Math.abs(rate) * 1000, 0, Integer.MAX_VALUE)));
+    }
+
+    NuclearCommandFeedback moduleCommand(ServerPlayer player, NuclearReactorController reactor, Role role, int value) {
+        var link = links.get(role);
+        var target = resolve(player.level(), role);
+        if (link == null || target == null) return NuclearCommandFeedback.UNAVAILABLE;
+        if (!canControlAt(player, link.position())) return NuclearCommandFeedback.UNAUTHORIZED;
+        if (target.ports().isEmpty() || reactor != null && !connected(player.level(), reactor, role, target))
+            return NuclearCommandFeedback.DISCONNECTED;
+        if (target.external()) return NuclearCommandFeedback.EXTERNAL;
+        return target.set(value / 100.0, false, 0) ? NuclearCommandFeedback.ACCEPTED : NuclearCommandFeedback.UNSUPPORTED;
     }
 
     private boolean connected(ServerLevel world, NuclearReactorController reactor, Role role, Target target) {

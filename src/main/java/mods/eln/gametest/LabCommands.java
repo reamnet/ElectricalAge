@@ -1532,7 +1532,9 @@ public final class LabCommands {
     public static int inspect(CommandSourceStack src, BlockPos pos) {
         var node = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, src.getLevel()));
         List<String> out = new ArrayList<>();
-        if (node == null) out.add("no EA node at " + pos);
+        var fluidModule = mods.eln.nuclear.NuclearFluidModule.inspect(src.getLevel(), pos);
+        if (fluidModule != null) out.add("Reactor Fluid Control Module " + fluidModule);
+        else if (node == null) out.add("no EA node at " + pos);
         else {
             out.add(node.getClass().getSimpleName() + " at " + pos + ", in simulation " + node.isAdded() + ", light " + (node instanceof mods.eln.node.Node n ? n.getLightValue() : -1));
             if (node instanceof mods.eln.node.transparent.TransparentNode tn && tn.element != null) {

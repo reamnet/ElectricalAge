@@ -48,6 +48,7 @@ public final class NuclearOperatorCases {
         cases.add(new Hazards());
         cases.add(new ManualSupply());
         cases.add(new ScadaTelemetry());
+        cases.add(new NuclearFluidCases());
     }
 
     private static final class ScadaTelemetry extends Plant {
@@ -470,34 +471,52 @@ public final class NuclearOperatorCases {
         @Override public int ticks() { return 175; }
         @Override public void build(TestContext ctx) {
             install(ctx);
-            boolean enabled = ElnConfig.nuclearHazards().enabled();
+            boolean sandbox = ElnConfig.nuclearSandbox();
+            boolean instability = ElnConfig.nuclearSandboxInstability();
+            boolean terminal = instability && ElnConfig.nuclearSandboxMeltdown();
+            boolean protectiveTrip = ElnConfig.nuclearHazards().enabled() && !sandbox;
+            var visitor = ctx.player();
             ctx.after(2, () -> ctx.check("select manual", reactor.apply(NuclearOperatorCommand.MANUAL, 0, true), ""));
             ctx.after(3, () -> {
                 reactor.apply(NuclearOperatorCommand.BANK_A, 0, true);
                 reactor.apply(NuclearOperatorCommand.BANK_B, 0, true);
                 reactor.apply(NuclearOperatorCommand.START, 0, true);
+                ctx.check("only the authorized operator and enabled instability can arm the event",
+                    !reactor.setSandboxIntensity(visitor, 70) && reactor.setSandboxIntensity(player, 70) == instability, "");
             });
-            ctx.after(66, () -> ctx.check("only enabled hazards report instability warning",
-                ((reactor.instruments().alarms() & NuclearOperation.bit(NuclearOperation.Alarm.WARNING)) != 0) == enabled,
+            ctx.after(66, () -> ctx.check("sandbox and protected Manual report their own warnings",
+                ((reactor.instruments().alarms() & NuclearOperation.bit(NuclearOperation.Alarm.WARNING)) != 0)
+                    == (instability || protectiveTrip), reactor.instruments().toString()));
+            ctx.after(80, () -> {
+                if (instability) {
+                    ctx.check("Stop ends generation during a running fictional event", reactor.apply(NuclearOperatorCommand.STOP, 0, true)
+                        && reactor.instruments().work() == 0, "");
+                }
+            });
+            ctx.after(108, () -> ctx.check("critical warning remains after a deliberate Stop in sandbox",
+                ((reactor.instruments().alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0)
+                    == (instability || protectiveTrip), reactor.instruments().toString()));
+            ctx.after(139, () -> ctx.check("only the fictional terminal event permanently faults the chassis",
+                reactor.hasFailed() == terminal && reactor.instruments().has(NuclearInstrumentation.EMERGENCY) == (terminal || protectiveTrip),
                 reactor.instruments().toString()));
-            ctx.after(108, () -> ctx.check("only enabled hazards report critical warning",
-                ((reactor.instruments().alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0) == enabled,
-                reactor.instruments().toString()));
-            ctx.after(139, () -> ctx.check("enabled hazards latch and only the sandbox can permanently fault the chassis",
-                reactor.hasFailed() == ElnConfig.nuclearSandbox()
-                && reactor.instruments().has(NuclearInstrumentation.EMERGENCY) == enabled, reactor.instruments().toString()));
             ctx.after(148, () -> {
-                boolean sandbox = ElnConfig.nuclearSandbox();
-                ctx.check("meltdown requires the explicit sandbox and permanently blocks reset",
-                    reactor.sandboxDamage() == sandbox && (reactor.instruments().trip() == NuclearOperation.Trip.MELTDOWN) == sandbox
+                ctx.check("meltdown requires explicit settings and permanently blocks reset",
+                    reactor.sandboxDamage() == terminal && (reactor.instruments().trip() == NuclearOperation.Trip.MELTDOWN) == terminal
                         && ((reactor.instruments().diagnostics().resetBlocks()
-                            & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0) == sandbox, reactor.sandboxStatus().getString());
+                            & NuclearDiagnostics.ResetBlock.PERMANENT_DAMAGE.bit()) != 0) == terminal, reactor.sandboxStatus().getString());
+                var stored = reactor.saveWithFullMetadata(ctx.level().registryAccess());
+                var receipt = stored.getCompoundOrEmpty("sandbox_receipt");
+                ctx.check("terminal blast and debris receipt respect the enabled settings",
+                    (receipt.getLongOr("tick", -1) >= 0) == terminal
+                        && receipt.getBooleanOr("blast", false) == (terminal && ElnConfig.nuclearSandboxBlast())
+                        && receipt.getIntOr("debris", 0) == (terminal ? ElnConfig.nuclearSandboxDebris() : 0), receipt.toString());
             });
             ctx.after(156, () -> {
-                if (!ElnConfig.nuclearSandbox()) return;
+                if (!terminal) return;
                 var at = reactor.getBlockPos();
                 var stored = reactor.saveWithFullMetadata(ctx.level().registryAccess());
-                ctx.check("the chassis damage is durable", stored.getBooleanOr("sandbox_damage", false), stored.toString());
+                ctx.check("the chassis damage is durable and rejects another event", stored.getBooleanOr("sandbox_damage", false)
+                    && !reactor.setSandboxIntensity(player, 100), stored.toString());
                 ctx.level().destroyBlock(at, true);
                 var salvage = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3));
                 ctx.check("dismantling a sandbox-failed chassis salvages the unspent inventory without returning its kit",
@@ -515,6 +534,7 @@ public final class NuclearOperatorCases {
         @Override public void build(TestContext ctx) {
             install(ctx, false);
             boolean sandbox = ElnConfig.nuclearSandbox();
+            boolean event = ElnConfig.nuclearSandboxInstability();
             ctx.check("dry Auto cannot start or pay for an assembly",
                 !reactor.apply(NuclearOperatorCommand.START, 0, true) && reactor.inventory().getItem(0).getCount() == 2, "");
             reactor.apply(NuclearOperatorCommand.MANUAL, 0, true);
@@ -526,7 +546,11 @@ public final class NuclearOperatorCases {
                 duration.set(52);
                 ctx.check("only sandbox Manual starts with an empty vessel",
                     reactor.apply(NuclearOperatorCommand.START, 0, true) == sandbox, reactor.instruments().toString());
-                for (int i = 0; i < 84; i++) reactor.beforeFluidStep(.05);
+                ctx.check("fictional instability requires explicit activation", reactor.setSandboxIntensity(player, 70) == event, "");
+                for (int i = 0; i < 84; i++) {
+                    reactor.beforeFluidStep(.05);
+                    reactor.serverTick();
+                }
             } finally {
                 duration.set(previous);
             }
@@ -541,9 +565,9 @@ public final class NuclearOperatorCases {
                 return;
             }
             ctx.check("warning and damage coexist with paid operation across automatic refueling",
-                snapshot.mode() == NuclearOperation.Mode.MANUAL && snapshot.damage() > 0 && !snapshot.failed()
+                snapshot.mode() == NuclearOperation.Mode.MANUAL && (snapshot.damage() > 0) == (event && ElnConfig.nuclearSandboxDamage()) && !snapshot.failed()
                     && snapshot.has(NuclearInstrumentation.OPERATING_PERMISSION)
-                    && (snapshot.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0
+                    && ((snapshot.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0) == event
                     && snapshot.fuel().cycles() == 1 && snapshot.fuel().spent() == 1 && snapshot.fuel().fresh() == 0,
                 snapshot.toString());
             reactor.apply(NuclearOperatorCommand.AZ5, 0, true);

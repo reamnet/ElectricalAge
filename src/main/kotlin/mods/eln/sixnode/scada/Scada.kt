@@ -19,6 +19,7 @@ import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeElement
 import mods.eln.nuclear.NuclearReactorControls
 import mods.eln.nuclear.NuclearScadaTelemetry
+import mods.eln.nuclear.NuclearFluidModule
 import mods.eln.sim.IProcess
 import mods.eln.transparentnode.industrial.ScadaLink
 import net.minecraft.core.BlockPos
@@ -250,7 +251,11 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
         for (ref in refs) {
             if (ref in linked || linked.size == MAX_DEVICES || !withinRange(ref, world) ||
                 !world.mayInteract(player, ref.pos)) continue
-            if (ref.reactor != null && NuclearScadaTelemetry.capture(player, ref.pos) != ref.reactor) continue
+            if (ref.reactor != null) {
+                val address = if (ref.fluidModule) NuclearFluidModule.capture(player, ref.pos)
+                    else NuclearScadaTelemetry.capture(player, ref.pos)
+                if (address != ref.reactor) continue
+            }
             if (ref.reactor == null && ref.element(world)?.let(ScadaDevices::supported) != true) continue
             linked.add(ref)
             added.add(ref)
@@ -335,6 +340,24 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
             if (!world.mayInteract(player, ref.pos)) return@mapNotNull null
             val manual = ref in linked
             if (ref.reactor != null) {
+                if (ref.fluidModule) {
+                    val reading = NuclearScadaTelemetry.readFluidModule(player, coordonate.pos(), ref.reactor)
+                        ?: return@mapNotNull null
+                    fun connection(available: Boolean, connected: Boolean) = when {
+                        !available -> tr("Unavailable")
+                        connected -> tr("Connected")
+                        else -> tr("Disconnected")
+                    }
+                    val line = MonitorLine(tr("Reactor Fluid Control Module"), listOf(
+                        tr("Mode: %1$", reading.mode()),
+                        tr("Water in: %1$% · %2$ g/s", reading.inletPosition(), reading.inletGramsPerSecond()),
+                        tr("Steam out: %1$% · %2$ g/s", reading.outletPosition(), reading.outletGramsPerSecond()),
+                        tr("Inlet: %1$", connection(reading.inletAvailable(), reading.inletConnected())),
+                        tr("Outlet: %1$", connection(reading.outletAvailable(), reading.outletConnected())),
+                        tr("Alarm: %1$", if (reading.alarm()) tr("Active") else tr("None"))),
+                        reading.alarm(), emptyList(), manual)
+                    return@mapNotNull Target(ref, null, line)
+                }
                 val reading = NuclearScadaTelemetry.read(player, coordonate.pos(), ref.reactor) ?: return@mapNotNull null
                 fun runtime(seconds: Long) = if (seconds < 0) "—" else "${seconds / 60}m ${seconds % 60}s"
                 fun label(name: String) = name.lowercase(java.util.Locale.ROOT).replace('_', ' ')

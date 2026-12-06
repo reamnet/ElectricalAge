@@ -23,6 +23,11 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private static final int RED = 0xffff8c82;
     private final EnumMap<NuclearOperatorCommand, AbstractWidget> controls = new EnumMap<>(NuclearOperatorCommand.class);
     private Page page;
+    private boolean hazardPage;
+    private boolean fluidPage;
+    private NuclearFluidControls fluidControls;
+    private Button sandboxActivation;
+    private EaSlider sandboxIntensity;
     private NuclearEquipmentLinks.Role equipmentRole = NuclearEquipmentLinks.Role.INLET;
     private Button linkEquipment, unlinkEquipment, automaticEquipment, lessEquipment, moreEquipment;
     private EaSlider equipmentSetting;
@@ -41,6 +46,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         super.init();
         controls.clear();
         equipmentSetting = null;
+        sandboxActivation = null;
+        sandboxIntensity = null;
+        fluidControls = null;
         int tabX = 8;
         for (Page candidate : Page.values()) {
             Component label = textKey(candidate);
@@ -52,16 +60,38 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             int tabWidth = TAB_WIDTHS[candidate.ordinal()];
             var widget = addRenderableWidget(Button.builder(shortLabel, ignored -> {
                 page = candidate;
+                hazardPage = false;
+                fluidPage = false;
                 rebuildBoardWidgets();
             }).bounds(leftPos + tabX, topPos + 28, tabWidth, 19).tooltip(Tooltip.create(label)).build());
-            widget.active = candidate != page;
+            widget.active = hazardPage || fluidPage || candidate != page;
             tabX += tabWidth + 1;
         }
         if (menu.device().board() || menu.device() == NuclearBoardContent.Device.EMERGENCY) {
             command(NuclearOperatorCommand.AZ5, 251, 193, 54);
         }
         if (menu.device().board()) {
-            switch (page) {
+            addRenderableWidget(Button.builder(Component.literal(hazardPage ? "Back" : "Hazards"), ignored -> {
+                hazardPage = !hazardPage;
+                fluidPage = false;
+                rebuildBoardWidgets();
+            }).bounds(leftPos + 241, topPos + 6, 64, 17).build());
+            addRenderableWidget(Button.builder(Component.literal(fluidPage ? "Back" : "Fluid controls"), ignored -> {
+                fluidPage = !fluidPage;
+                hazardPage = false;
+                rebuildBoardWidgets();
+            }).bounds(leftPos + 162, topPos + 6, 75, 17).build());
+            if (fluidPage) {
+                fluidControls = new NuclearFluidControls(leftPos, topPos + 69, true, this::addRenderableWidget,
+                    value -> send(NuclearOperatorCommand.FLUID_ACTION, value));
+            } else if (hazardPage) {
+                sandboxActivation = addRenderableWidget(Button.builder(Component.literal("Start sandbox instability"),
+                    ignored -> send(NuclearOperatorCommand.SANDBOX_INTENSITY, 25))
+                    .bounds(leftPos + 10, topPos + 166, 124, 20).build());
+                sandboxIntensity = addRenderableWidget(new EaSlider(leftPos + 140, topPos + 166, 164, 0, 100, 1,
+                    readings().sandboxIntensity(), value -> Component.literal("Instability intensity " + (int) value + "%"),
+                    value -> send(NuclearOperatorCommand.SANDBOX_INTENSITY, (int) value)));
+            } else switch (page) {
                 case OVERVIEW -> {
                     command(NuclearOperatorCommand.START, 10, 165, 54);
                     command(NuclearOperatorCommand.STOP, 68, 165, 54);
@@ -237,6 +267,18 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     Component.translatable(state.has(flag) ? "eln.nuclear.board.enabled" : "eln.nuclear.board.disabled")));
             }
         }
+        if (fluidControls != null) {
+            var panel = menu.panel();
+            fluidControls.refresh(panel == null ? NuclearFluidModule.Readings.OFFLINE : panel.fluidReadings(),
+                menu.fluidOperator(), menu.operator() && menu.installer(), panel != null && panel.hasFluidModule());
+        }
+        if (sandboxActivation != null) {
+            boolean allowed = menu.operator() && state.available() && !state.failed() && (state.sandboxEffects() & 4) != 0;
+            boolean started = state.sandboxProgress() > 0;
+            sandboxActivation.active = allowed && state.manualSandbox() && !started;
+            sandboxIntensity.active = allowed && started;
+            sandboxIntensity.setFromDevice(state.sandboxIntensity());
+        }
         if (equipmentSetting != null) {
             var reading = equipmentReading();
             boolean adjustable = menu.operator() && reading.status() == NuclearEquipmentLinks.Status.READY;
@@ -282,7 +324,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         var panel = menu.panel();
         var state = readings();
-        draw(g, title, 10, 10, 203, TEXT);
+        draw(g, title, 10, 10, menu.device().board() ? 149 : 203, TEXT);
         if (!state.available()) {
             var link = panel == null ? NuclearPanelEntity.Link.UNAVAILABLE : panel.link();
             draw(g, link.text(), 222, 10, 81, AMBER);
@@ -292,10 +334,19 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             draw(g, Component.translatable("eln.nuclear.board.bind_tip"), 10, 88, 288, MUTED);
         } else {
             boolean sandbox = state.has(NuclearInstrumentation.SANDBOX_ENABLED);
-            draw(g, Component.translatable(sandbox ? "eln.nuclear.board.sandbox_on" : "eln.nuclear.board.sandbox_off"),
+            if (!menu.device().board()) draw(g, Component.translatable(sandbox ? "eln.nuclear.board.sandbox_on" : "eln.nuclear.board.sandbox_off"),
                 222, 10, 81, sandbox ? AMBER : MUTED);
             operatingMode(g, state);
-            switch (page) {
+            if (fluidPage) {
+                var fluid = panel.fluidReadings();
+                NuclearFluidControls.labels(g, font, 69, fluid);
+                String status = !panel.hasFluidModule() ? "No fluid module linked"
+                    : !fluid.available() ? "Linked module unavailable"
+                    : !menu.fluidOperator() ? "Module access is read-only"
+                    : fluid.remote() ? "Remote commands authorized" : "Module in Local mode";
+                draw(g, Component.literal(status), 10, 179, 292, fluid.available() && menu.fluidOperator() ? GREEN : AMBER);
+            } else if (hazardPage) hazardReadings(g, state);
+            else switch (page) {
                 case OVERVIEW -> overview(g, state);
                 case RODS -> rods(g, state);
                 case MANUAL -> {
@@ -332,6 +383,20 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         draw(g, result != 0 ? menu.feedback()
             : Component.translatable(menu.operator() ? "eln.nuclear.board.authorized" : "eln.nuclear.board.read_only"),
             10, 200, 233, result < 0 ? RED : MUTED);
+    }
+
+    private void hazardReadings(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        String[] stages = { "Normal", "Instability warning", "Escalating damage", "Critical instability", "Meltdown", "Terminal destruction" };
+        int stage = state.sandboxStage().ordinal();
+        draw(g, Component.literal(stages[stage] + " · " + state.sandboxProgress() + "%"), 10, 70, 290,
+            stage >= 3 ? RED : stage > 0 ? AMBER : GREEN);
+        var effects = mods.eln.nuclear.hazard.NuclearSandbox.EFFECTS;
+        for (int i = 0; i < effects.length; i++) {
+            boolean active = (state.sandboxEffects() & 1 << i) != 0;
+            draw(g, Component.literal(effects[i] + " · " + (active ? "On" : "Off")),
+                10 + 150 * (i / 5), 85 + 13 * (i % 5), 144, active ? GREEN : MUTED);
+        }
+        draw(g, Component.literal("Chassis damage " + state.damage() + "%"), 10, 151, 292, stage >= 3 ? RED : TEXT);
     }
 
     private void operatingMode(GuiGraphicsExtractor g, NuclearInstrumentation state) {

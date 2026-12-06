@@ -33,6 +33,7 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
         NuclearDisplayState display;
         boolean linked;
         int damage;
+        boolean breached;
         Mesh mesh;
         NuclearPanelAnimation animation;
         ReactorMotion reactorMotion;
@@ -142,9 +143,14 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
         state.reactorMotion = null;
         state.linked = false;
         state.damage = 0;
+        state.breached = false;
         if (entity instanceof NuclearReactorController owner) {
             state.display = owner.display();
             state.damage = owner.status().damage();
+            state.breached = owner.breachedHousing();
+            int progress = owner.instruments().sandboxProgress();
+            if (progress > 0 && progress < 100 && level != null && level.getGameTime() % (progress >= 65 ? 8 : 16) < 4)
+                state.display = NuclearDisplayState.FAULT;
             state.mesh = reactor;
             state.reactorMotion = reactorMotions.computeIfAbsent(owner, ignored -> new ReactorMotion());
             state.reactorMotion.update(owner);
@@ -167,6 +173,10 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             GL11.glTranslatef(.5f, .5f, .5f);
             state.front.glRotateXnRef();
             UtilsClient.glDefaultColor();
+            if (state.breached) {
+                GL11.glTranslatef(0, -.1667f, 0);
+                GL11.glScalef(1, .6667f, 1);
+            }
             state.mesh.draw(state.display, state.linked, state.animation, state.damage);
             if (state.reactorMotion != null) {
                 for (int bank = 0; bank < indicators.length; bank++) {

@@ -59,10 +59,14 @@ def packaged(candidate, fixtures, output, selection, sandbox):
     shutil.copyfile(candidate, mods / "eln.jar")
     config = output / "config"
     config.mkdir()
-    enabled = "true" if sandbox == "on" else "false"
+    enabled = "true" if sandbox in ("on", "effects-off") else "false"
+    effects = "true" if sandbox == "on" else "false"
+    amount = 2 if sandbox == "on" else 0
     (config / "eln-synced.toml").write_text(
         f"[nuclear.hazards]\nenabled = {enabled}\nfailureMarkers = {enabled}\n"
-        f"[nuclear.hazards.sandbox]\nenabled = {enabled}\nblastEffects = {enabled}\nblockDamageLimit = 2\n"
+        f"[nuclear.hazards.sandbox]\nenabled = {enabled}\nreactorDamage = {enabled}\n"
+        f"instability = {enabled}\nmeltdown = {enabled}\nblastEffects = {effects}\n"
+        f"blockDamageLimit = {amount}\ndebrisCount = {amount}\ncontaminationTicks = {amount * 50}\n"
     )
     args = json.loads((fixtures / "build/nuclear-queue-b/package-runtime.json").read_text())
     assert all(Path(path).is_file() and "/build/classes/" not in path and "/build/resources/" not in path
@@ -133,6 +137,28 @@ def verify_fuel_evidence(candidate, native, restart):
     print(f"Native fuel cycling, interruption, extraction, AZ-5 and dedicated restart match {sha}")
 
 
+def verify_destruction_fluid_evidence(candidate, native, restart, disabled):
+    sha = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    active, restored, off = [
+        json.loads((folder / "destruction-fluid-results.json").read_text())
+        for folder in (native, restart, disabled)
+    ]
+    assert all(report["jar_sha256"] == sha for report in (active, restored, off))
+    assert active["scenario"] == "active" and restored["scenario"] == "restart" and off["scenario"] == "disabled"
+    assert active["observer_denied"] and active["eviction"] and restored["marker_cleared_once"]
+    assert all(active["both_flows"][side]["grams"] > 0 for side in ("inlet", "outlet"))
+    for key in ("terminal_receipt", "saved_module", "saved_board_link"):
+        assert active[key] == restored[key], key
+    for folder, names in (
+        (native, ("module-local-selected", "module-remote-selected", "board-fluid-flowing", "critical-damage", "terminal-blast")),
+        (restart, ("module-after-dedicated-restart", "chassis-cleaned")),
+        (disabled, ("hazard-settings",)),
+    ):
+        for name in names:
+            assert any(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for path in folder.glob(f"*-{name}.png")), name
+    print(f"Native fluid module and fictional hazard evidence matches {sha}")
+
+
 if __name__ == "__main__":
     action, *args = sys.argv[1:]
     if action == "archive":
@@ -141,6 +167,8 @@ if __name__ == "__main__":
         raise SystemExit(packaged(*map(Path, args[:3]), *args[3:]))
     elif action == "evidence":
         verify_evidence(*map(Path, args))
+    elif action == "destruction-fluid-evidence":
+        verify_destruction_fluid_evidence(*map(Path, args))
     elif action == "fuel-evidence":
         verify_fuel_evidence(*map(Path, args))
     else:

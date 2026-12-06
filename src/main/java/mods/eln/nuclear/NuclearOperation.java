@@ -96,6 +96,11 @@ final class NuclearOperation {
         suspend();
     }
 
+    void terminalFailure(long tick) {
+        trip = Trip.MELTDOWN;
+        emergency(trip, tick);
+    }
+
     boolean reset(boolean eligible) {
         if (!emergency || !eligible) return false;
         emergency = false;
@@ -127,8 +132,7 @@ final class NuclearOperation {
         }
         int output = outputPercent();
         boolean uneven = largest - smallest >= 65 && output >= WARNING_RISK;
-        boolean supplyFault = manualSandbox && output > 0 && (waterHeadroom < 0 || steamBar >= STEAM_LIMIT_BAR);
-        boolean unstable = hazardsEnabled && running && selected == Mode.MANUAL && (uneven || supplyFault);
+        boolean unstable = hazardsEnabled && !manualSandbox && running && selected == Mode.MANUAL && uneven;
         risk = Math.clamp(risk + (unstable ? 1 : -2), 0, FULL);
     }
 
@@ -230,11 +234,15 @@ final class NuclearOperation {
     }
 
     int alarms(boolean water, boolean fuel, boolean waste, boolean fault) {
+        return alarms(water, fuel, waste, fault, 0);
+    }
+
+    int alarms(boolean water, boolean fuel, boolean waste, boolean fault, int fictionalProgress) {
         int bits = (!water ? bit(Alarm.LOW_WATER) : 0) | (!fuel ? bit(Alarm.NO_FUEL) : 0)
             | (!waste ? bit(Alarm.SPENT_BLOCKED) : 0) | (emergency ? bit(Alarm.EMERGENCY) : 0)
             | (fault ? bit(Alarm.FAULT) : 0);
-        if (risk >= WARNING_RISK) bits |= bit(Alarm.WARNING);
-        if (risk >= CRITICAL_RISK) bits |= bit(Alarm.CRITICAL);
+        if (risk >= WARNING_RISK || fictionalProgress > 0) bits |= bit(Alarm.WARNING);
+        if (risk >= CRITICAL_RISK || fictionalProgress >= 65) bits |= bit(Alarm.CRITICAL);
         acknowledged &= bits;
         return bits;
     }

@@ -302,9 +302,10 @@ def sandbox(child, window):
     click(window, 421, 229)
     page(window, "main")
     click(window, 191, 370)
-    page(window, "alarms")
+    click(window, 663, 48)
+    click(window, 255, 373)
     game.capture(game.builder, window, "sandbox-warning")
-    game.wait_for(child, f"data get block {REACTOR} nuclear", '"FAILED"', 15)
+    game.wait_for(child, f"data get block {REACTOR} nuclear", '"FAILED"', 25)
     failed = data()
     assert 'reason: "MELTDOWN"' in failed and "sandbox_damage: 1b" in failed, failed
     assert "sandbox_blocks_removed: 2" in failed, failed
@@ -364,12 +365,14 @@ def verify(child, window, observer):
     (game.run / "reactor-utility-results.json").write_text(json.dumps(RESULTS, indent=2) + "\n")
 
 
-def replay():
+def replay(sandbox_settings=None, second_client=None):
     game.install(game.server)
-    if SANDBOX:
+    if SANDBOX or sandbox_settings is not None:
         config = game.server / "config/eln-synced.toml"
-        config.write_text("[nuclear.hazards]\nenabled = true\nfailureMarkers = true\n"
-                          "[nuclear.hazards.sandbox]\nenabled = true\nblastEffects = true\nblockDamageLimit = 2\n")
+        config.write_text(sandbox_settings if sandbox_settings is not None else
+                          "[nuclear.hazards]\nenabled = true\n[nuclear.hazards.sandbox]\nenabled = true\n"
+                          "instability = true\nreactorDamage = true\nmeltdown = true\nblastEffects = true\n"
+                          "blockDamageLimit = 2\ncontaminationTicks = 1200\n")
     child = game.launch(game.server, ["net.neoforged.fml.startup.Server", "--nogui"], "2G", 2)
     try:
         game.wait_for(child, "list", "players online", 120)
@@ -377,7 +380,7 @@ def replay():
         game.start_client(game.builder)
         window, = game.minecraft_windows() - before
         observer = None
-        if not SANDBOX and not RESTART and not EQUIPMENT:
+        if second_client if second_client is not None else not SANDBOX and not RESTART and not EQUIPMENT:
             game.start_client(game.observer)
             observer, = game.minecraft_windows() - before - {window}
         verify(child, window, observer)

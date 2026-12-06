@@ -47,6 +47,7 @@ import kotlin.math.abs
 /** Donor DeviceRef, using 26.3's element slot and the native reactor binding for protected instruments. */
 data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val slot: Int,
                      val deviceId: Int, val reactor: NuclearReactorBinding? = null, val cablePart: Int = -1) {
+    val fluidModule get() = slot == FLUID_MODULE
     val pos get() = BlockPos(x, y, z)
 
     fun write() = CompoundTag().apply {
@@ -76,14 +77,15 @@ data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val
         private const val TRANSPARENT = -1
         private const val REACTOR = -2
         private const val AWG = -3
+        private const val FLUID_MODULE = -4
 
         fun read(t: CompoundTag): DeviceRef? {
             val slot = t.getIntOr("slot", Int.MIN_VALUE)
             val reactor = t.get("reactor")?.let { NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, it).result().orElse(null) }
             val id = t.getIntOr("device", -1)
             val cablePart = t.getIntOr("cablePart", -1)
-            if (slot < AWG || (slot == AWG) != (cablePart >= 0) ||
-                (slot == REACTOR) != (reactor != null) || (reactor == null && id < 0)) return null
+            if (slot < FLUID_MODULE || (slot == AWG) != (cablePart >= 0) ||
+                (slot == REACTOR || slot == FLUID_MODULE) != (reactor != null) || (reactor == null && id < 0)) return null
             val ref = DeviceRef(t.getIntOr("x", 0), t.getIntOr("y", 0), t.getIntOr("z", 0),
                 t.getIntOr("dim", Int.MIN_VALUE), slot, id, reactor, cablePart)
             return ref.takeIf { reactor == null || reactor.position() == ref.pos }
@@ -101,6 +103,10 @@ data class DeviceRef(val x: Int, val y: Int, val z: Int, val dimension: Int, val
 
         fun reactor(binding: NuclearReactorBinding, level: ServerLevel): DeviceRef = binding.position().let {
             DeviceRef(it.x, it.y, it.z, Dimensions.id(level), REACTOR, -1, binding)
+        }
+
+        fun fluidModule(binding: NuclearReactorBinding, level: ServerLevel): DeviceRef = binding.position().let {
+            DeviceRef(it.x, it.y, it.z, Dimensions.id(level), FLUID_MODULE, -1, binding)
         }
 
         fun cable(node: VoxelNode, cable: AwgCablePart): DeviceRef? = node.coordonate?.let {

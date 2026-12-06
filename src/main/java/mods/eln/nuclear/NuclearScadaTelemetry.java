@@ -29,6 +29,23 @@ public final class NuclearScadaTelemetry {
             && world.mayInteract(player, binding.position()) ? binding : null;
     }
 
+    public record FluidReading(String mode, int inletPosition, int outletPosition, int inletGramsPerSecond,
+                               int outletGramsPerSecond, boolean inletAvailable, boolean outletAvailable,
+                               boolean inletConnected, boolean outletConnected, boolean alarm) { }
+
+    public static FluidReading readFluidModule(ServerPlayer player, BlockPos access, NuclearReactorBinding binding) {
+        var world = player.level();
+        var module = NuclearFluidModule.resolve(world, access, binding);
+        if (module == null || !module.authorized(player) || !world.mayInteract(player, access)) return null;
+        var data = module.sample(world, null);
+        var inlet = data.inlet();
+        var outlet = data.outlet();
+        return new FluidReading(data.remote() ? "Remote" : "Local", inlet.actual(), outlet.actual(),
+            inlet.gramsPerSecond(), outlet.gramsPerSecond(), inlet.available(), outlet.available(),
+            inlet.connected(), outlet.connected(), !inlet.adjustable() || !outlet.adjustable()
+            || inlet.requested() != inlet.actual() || outlet.requested() != outlet.actual());
+    }
+
     public static Reading read(ServerPlayer player, BlockPos access, NuclearReactorBinding binding) {
         var world = player.level();
         var controller = NuclearReactorControls.linked(world, access, binding);

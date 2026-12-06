@@ -101,6 +101,10 @@ public final class NuclearHazards {
         if (!server.tickRateManager().runsNormally()) return;
         var settings = ElnConfig.nuclearHazards();
         if (!settings.enabled() || server.overworld().getGameTime() % settings.intervalTicks() != 0) return;
+        for (var world : server.getAllLevels()) {
+            var data = world.getDataStorage().get(NuclearHazardData.TYPE);
+            if (data != null) data.prune(world.getGameTime());
+        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             applySample(player, settings);
         }
@@ -147,7 +151,8 @@ public final class NuclearHazards {
     }
 
     static int carriedPoints(ItemStack stack) {
-        if (NuclearWasteInputs.accepts(stack)) return 6;
+        if (NuclearWasteInputs.accepts(stack)) return stack.is(mods.eln.nuclear.NuclearReactorContent.SANDBOX_DEBRIS.get())
+            && ElnConfig.nuclearSandboxContamination() == 0 ? 0 : 6;
         if (stack.is(NuclearContent.FUEL_ASSEMBLY.get()) || stack.is(NuclearContent.FUEL_ROD.get())) {
             return 2 * NuclearGrade.read(stack).orElse(0);
         }

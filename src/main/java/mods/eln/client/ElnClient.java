@@ -65,6 +65,8 @@ public final class ElnClient {
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.GAS, mods.eln.oil.Butadiene.GAS_FLOWING);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
+            e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearFluidModuleBlock.ENTITY.get(),
+                ctx -> new mods.eln.nuclear.NuclearFluidModuleRenderer());
             e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearBoardContent.ENTITY.get(),
                 ctx -> new mods.eln.nuclear.NuclearBoardRenderer());
             e.registerBlockEntityRenderer(mods.eln.nuclear.NuclearReactorContent.CONTROLLER_TYPE.get(),
@@ -215,6 +217,7 @@ public final class ElnClient {
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent.class,
             e -> {
                 e.register(mods.eln.nuclear.NuclearBoardContent.MENU.get(), mods.eln.nuclear.NuclearBoardScreen::new);
+                e.register(mods.eln.nuclear.NuclearFluidModuleBlock.MENU.get(), mods.eln.nuclear.NuclearFluidScreen::new);
                 e.register(mods.eln.nuclear.NuclearReactorContent.MENU.get(), mods.eln.nuclear.NuclearReactorScreen::new);
                 e.register(mods.eln.nuclear.hazard.NuclearWasteLockerContent.MENU.get(),
                     mods.eln.nuclear.NuclearWasteLockerScreen::new);

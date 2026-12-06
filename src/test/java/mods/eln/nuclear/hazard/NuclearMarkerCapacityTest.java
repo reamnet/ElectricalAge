@@ -38,6 +38,28 @@ class NuclearMarkerCapacityTest {
         assertEquals(receipt, restored.receipt(first.identity()));
     }
 
+    @Test
+    void temporaryMarkersPersistThenClearOrExpireWithoutRetainingSlots() {
+        var settings = new NuclearHazardSettings(true, false, 20, 100, 4);
+        var data = NuclearHazardData.TYPE.factory().create(null);
+        var cleared = binding(1);
+        var expiring = binding(2);
+        assertTrue(data.latch(cleared, 10, settings, 100));
+        assertTrue(data.latch(expiring, 10, settings, 120));
+        assertFalse(data.latch(expiring, 15, settings, 180));
+
+        var encoded = NuclearHazardData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        var restored = NuclearHazardData.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow();
+        assertTrue(restored.clearMarker(cleared.identity(), 99));
+        assertFalse(restored.clearMarker(cleared.identity(), 99));
+        assertNull(restored.receipt(cleared.identity()));
+        restored.prune(119);
+        assertNotNull(restored.receipt(expiring.identity()));
+        assertFalse(restored.clearMarker(expiring.identity(), 120));
+        restored.prune(120);
+        assertEquals(0, restored.size());
+    }
+
     static NuclearReactorBinding binding(int i) {
         return new NuclearReactorBinding(Identifier.parse("minecraft:overworld"), new BlockPos(i, 70, 10), new UUID(0, i + 1));
     }

@@ -4,6 +4,11 @@ import java.util.Map;
 
 public final class NuclearLang {
     public static final Map<String, String> EN_US = Map.ofEntries(
+        Map.entry(NuclearFluidModuleBlock.TITLE, "Reactor Fluid Control Module"),
+        Map.entry("eln.nuclear.board.reject.fluid_local", "Module is in Local mode."),
+        Map.entry("eln.nuclear.board.reject.fluid_remote", "Module is in Remote mode."),
+        Map.entry("item.eln.nuclear_sandbox_debris", "Fictional Reactor Debris"),
+        Map.entry("eln.nuclear.board.reject.sandbox_locked", "Sandbox action blocked by permissions, mode, stage or server settings."),
         Map.entry("item.eln.nuclear_dosimeter", "Dosimeter"),
         Map.entry("item.eln.nuclear_protective_vest", "Protective Vest"),
         Map.entry("item.eln.nuclear_protective_vest.desc", "Wear in the chest slot to reduce exposure by up to 6 points per sample."),

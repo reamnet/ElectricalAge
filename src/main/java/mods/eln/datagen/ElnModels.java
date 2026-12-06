@@ -29,7 +29,8 @@ import java.util.concurrent.CompletableFuture;
 public class ElnModels implements DataProvider {
     static final Set<String> HANDHELD = Set.of();
     private static final Set<String> AUTHORED_EQUIPMENT = Set.of(
-        "nuclear_dosimeter", "nuclear_protective_vest", "nuclear_waste_locker");
+        "nuclear_dosimeter", "nuclear_protective_vest", "nuclear_waste_locker",
+        "nuclear_fluid_module", "nuclear_sandbox_debris");
 
     final PackOutput output;
     final List<String> missing = new ArrayList<>();

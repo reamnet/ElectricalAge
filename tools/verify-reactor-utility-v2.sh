@@ -63,6 +63,7 @@ stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedic
 stage packaged-focused "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-focused" "$selection" off
 stage packaged-reports confirmed_cases "$results/packaged-focused.log" "$v2_cases"
 stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_operator_manual_supply,nuclear_hazard_adapter*' on
+stage sandbox-effects-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-effects-disabled" 'nuclear_operator_hazards' effects-off
 stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_operator_manual_supply,nuclear_hazard_adapter*' off
 cc_cases='aps02_cc_tweaked_capability_and_authorized_control,aps03_battery_computercraft_telemetry,aps04_cc_inverter_telemetry,aps05_cc_board_readings'
 stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer "-PelnGameTests=$cc_cases"
@@ -88,13 +89,32 @@ if [[ -n "${ELN_RUV2_FUEL_EVIDENCE:-}" && -n "${ELN_RUV2_FUEL_RESTART_EVIDENCE:-
     stage native-fuel-report "${verify[@]}" fuel-evidence "$artifact" "$ELN_RUV2_FUEL_EVIDENCE" "$ELN_RUV2_FUEL_RESTART_EVIDENCE"
 else
     if [[ -n "${ELN_RUV2_FUEL_WORLD:-}" ]]; then
-        stage native-fuel env ELN_V4_RESUME_WORLD="$ELN_RUV2_FUEL_WORLD" +            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel
+        stage native-fuel env ELN_V4_RESUME_WORLD="$ELN_RUV2_FUEL_WORLD" \
+            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel
     else
         stage native-fuel env -u ELN_V4_RESUME_WORLD python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel
     fi
     if [[ -f "$results/native-fuel/fuel-results.json" ]]; then
-        stage native-fuel-restart env ELN_RUV2_RESTART=1 ELN_V4_RESUME_WORLD="$results/native-fuel/server/world" +            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel-restart
+        stage native-fuel-restart env ELN_RUV2_RESTART=1 ELN_V4_RESUME_WORLD="$results/native-fuel/server/world" \
+            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel-restart
         stage native-fuel-report "${verify[@]}" fuel-evidence "$artifact" "$results/native-fuel" "$results/native-fuel-restart"
+    fi
+fi
+
+if [[ -n "${ELN_RUV2_DESTRUCTION_EVIDENCE:-}" && -n "${ELN_RUV2_MODULE_RESTART_EVIDENCE:-}" && -n "${ELN_RUV2_DISABLED_EVIDENCE:-}" ]]; then
+    stage destruction-fluid-report "${verify[@]}" destruction-fluid-evidence "$artifact" "$ELN_RUV2_DESTRUCTION_EVIDENCE" \
+        "$ELN_RUV2_MODULE_RESTART_EVIDENCE" "$ELN_RUV2_DISABLED_EVIDENCE"
+else
+    module_world="${ELN_RUV2_MODULE_WORLD:-$results/native-normal/server/world}"
+    stage destruction-fluid-native env ELN_V4_RESUME_WORLD="$module_world" \
+        python3 tools/native-v4/native-reactor-destruction-fluid.py "$artifact" destruction-fluid-native
+    stage destruction-fluid-disabled env ELN_RUV2_DESTRUCTION=disabled ELN_V4_RESUME_WORLD="$module_world" \
+        python3 tools/native-v4/native-reactor-destruction-fluid.py "$artifact" destruction-fluid-disabled
+    if [[ -f "$results/destruction-fluid-native/destruction-fluid-results.json" ]]; then
+        stage destruction-fluid-restart env ELN_RUV2_DESTRUCTION=restart ELN_V4_RESUME_WORLD="$results/destruction-fluid-native/server/world" \
+            python3 tools/native-v4/native-reactor-destruction-fluid.py "$artifact" destruction-fluid-restart
+        stage destruction-fluid-report "${verify[@]}" destruction-fluid-evidence "$artifact" "$results/destruction-fluid-native" \
+            "$results/destruction-fluid-restart" "$results/destruction-fluid-disabled"
     fi
 fi
 

@@ -117,14 +117,15 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             GL11.glTranslatef(.5f, .5f, .5f);
             state.front.glRotateXnRef();
             UtilsClient.glDefaultColor();
-            draw(state.device, state.readings, state.motion, state.test);
+            boolean flash = System.nanoTime() / 250_000_000L % 2 == 0;
+            draw(state.device, state.readings, state.motion, state.test, flash);
         } finally {
             GlFrame.close();
         }
         GlSubmit.submit(frame, pose, collector, state.lightCoords);
     }
 
-    private static void draw(NuclearBoardContent.Device device, NuclearInstrumentation state, Motion motion, boolean test) {
+    private static void draw(NuclearBoardContent.Device device, NuclearInstrumentation state, Motion motion, boolean test, boolean flash) {
         var mesh = model(device);
         mesh.getPart("main").draw();
         for (Control control : Control.values()) {
@@ -136,7 +137,8 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         }
         for (var lamp : Lamp.values()) {
             var part = mesh.getPart(lamp.part());
-            if (part != null) Led.draw(part, test || lit(lamp, state));
+            boolean blinking = state.sandboxProgress() > 0 && state.sandboxProgress() < 100 && lamp == Lamp.CRITICAL;
+            if (part != null) Led.draw(part, test || (blinking ? flash : lit(lamp, state)));
         }
         if (device.board() || device == NuclearBoardContent.Device.POWER) {
             if (state.available() && motion != null) {
@@ -245,7 +247,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
                 frame.ghost = ghost;
                 GL11.glTranslatef(.5f, .5f, .5f);
                 front.glRotateXnRef();
-                draw(kit.device, NuclearInstrumentation.OFFLINE, null, false);
+                draw(kit.device, NuclearInstrumentation.OFFLINE, null, false, false);
             } finally {
                 GlFrame.close();
             }

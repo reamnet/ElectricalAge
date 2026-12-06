@@ -157,7 +157,7 @@ public final class NuclearReactorWork {
 
     void wearFromInstability(int risk) {
         // A recovered warning leaves its peak wear. Only the meltdown transition can finish the chassis.
-        if (risk >= NuclearOperation.CRITICAL_RISK) damage = Math.max(damage, risk / 2);
+        if (risk >= 35) damage = Math.max(damage, Math.min(MAX_DAMAGE - 1, risk - 20));
     }
 
     boolean repair() {

@@ -995,11 +995,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     private java.util.Map<Link, ValvePart> valveLinks;
 
-    public List<mods.eln.sim.fluid.FluidNode> valveTerminals(ValvePart valve) {
+    public Link valveLink(ValvePart valve) {
         if (valveLinks != null) for (var entry : valveLinks.entrySet()) {
-            if (entry.getValue() == valve) return List.of(entry.getKey().a, entry.getKey().b);
+            if (entry.getValue() == valve) return entry.getKey();
         }
-        return List.of();
+        return null;
+    }
+
+    public List<mods.eln.sim.fluid.FluidNode> valveTerminals(ValvePart valve) {
+        Link link = valveLink(valve);
+        return link == null ? List.of() : List.of(link.a, link.b);
     }
 
     public boolean setValveOpening(ValvePart valve, double setting) {

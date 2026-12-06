@@ -1,6 +1,7 @@
 package mods.eln.nuclear;
 
 import net.minecraft.nbt.CompoundTag;
+import mods.eln.nuclear.hazard.NuclearSandboxSequence.Stage;
 
 /** Quantized operator readings, sampled on the server from the reactor and its native fluid device. */
 record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, NuclearOperation.Mode selected,
@@ -8,7 +9,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
                               int positions, int targets, int grade, int charge, int water, int temperature,
                               int pressure, int steam, int coolant, int stability, int damage, int alarms, int acknowledged,
                               int flags, int auxiliary, int auxiliarySignal, long totalWork, NuclearDiagnostics diagnostics,
-                              NuclearFuelTelemetry fuel) {
+                              NuclearFuelTelemetry fuel, Stage sandboxStage, int sandboxProgress, int sandboxIntensity, int sandboxEffects) {
     static final int FUEL_LOADING = 1;
     static final int WASTE_EXTRACTION = 2;
     static final int FUEL_PRESENT = 4;
@@ -59,6 +60,10 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
         tag.putLong("total_work", totalWork);
         tag.put("diagnostics", diagnostics.write());
         tag.put("fuel", fuel.write());
+        tag.putInt("sandbox_stage", sandboxStage.ordinal());
+        tag.putInt("sandbox_progress", sandboxProgress);
+        tag.putInt("sandbox_intensity", sandboxIntensity);
+        tag.putInt("sandbox_effects", sandboxEffects);
         return tag;
     }
 
@@ -74,7 +79,9 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
             tag.getIntOr("acknowledged", 0), tag.getIntOr("flags", 0), tag.getIntOr("auxiliary", 0),
             tag.getIntOr("auxiliary_signal", 0), tag.getLongOr("total_work", 0),
             tag.getCompound("diagnostics").map(NuclearDiagnostics::read).orElse(NuclearDiagnostics.OFFLINE),
-            tag.getCompound("fuel").map(NuclearFuelTelemetry::read).orElse(NuclearFuelTelemetry.OFFLINE));
+            tag.getCompound("fuel").map(NuclearFuelTelemetry::read).orElse(NuclearFuelTelemetry.OFFLINE),
+            at(Stage.values(), tag, "sandbox_stage"), tag.getIntOr("sandbox_progress", 0),
+            tag.getIntOr("sandbox_intensity", 0), tag.getIntOr("sandbox_effects", 0));
     }
 
     private static <T> T at(T[] values, CompoundTag tag, String key) {
