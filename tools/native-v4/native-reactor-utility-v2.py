@@ -14,7 +14,7 @@ REACTOR = game.packed(plant.reactor)
 BOARD = game.packed(control.BOARD)
 TAB = {}
 tab_x = 134
-for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "totals", "history", "equipment"),
+for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "fuel", "history", "equipment"),
                       (28, 27, 39, 29, 36, 38, 32, 28, 32), strict=True):
     TAB[tab] = tab_x + width
     tab_x += 2 * (width + 1)
@@ -340,8 +340,20 @@ def verify(child, window, observer):
     else:
         prepare_board(window)
         if os.environ.get("ELN_RUV2_SKIP_GRADES") != "1":
+            open_board(window)
+            click(window, 303, 370)
+            if "automatic_refuel: 0b" not in data("operator"):
+                page(window, "fuel")
+                click(window, 282, 372)
+                assert "automatic_refuel: 0b" in data("operator")
+            game.keys(window, ["{ESC}"])
             for grade in range(1, 4):
                 generate(child, window, grade)
+            open_board(window)
+            page(window, "fuel")
+            click(window, 282, 372)
+            assert "automatic_refuel: 1b" in data("operator")
+            game.keys(window, ["{ESC}"])
         emergency(child, window, observer)
         pump(window)
         valves_and_turbine(window)
@@ -378,6 +390,8 @@ def replay():
 
 
 if __name__ == "__main__":
+    if not SANDBOX and not RESTART and not EQUIPMENT:
+        game.configure_fuel_duration(600)
     if game.resume:
         replay()
     else:

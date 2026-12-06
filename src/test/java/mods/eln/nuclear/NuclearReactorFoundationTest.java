@@ -77,7 +77,8 @@ class NuclearReactorFoundationTest {
             assertEquals(NuclearReactorState.COOLDOWN, reactor.state());
             while (reactor.residualWork() > 0) heat += reactor.step(true, 1);
             assertEquals(NuclearReactorWork.Start.RESUMED, reactor.start(0, 1, true));
-            for (int ticks = 0; ticks < 1000 && reactor.remainingWork() > 0; ticks++) heat += reactor.step(true, 1);
+            for (int ticks = 0; ticks < NuclearReactorWork.DEFAULT_FUEL_TICKS && reactor.remainingWork() > 0; ticks++)
+                heat += reactor.step(true, 1);
             while (reactor.residualWork() > 0) heat += reactor.step(true, 1);
             assertTrue(reactor.pendingSpent());
             assertEquals(NuclearReactorWork.Start.REJECTED, reactor.start(grade, 1, true));

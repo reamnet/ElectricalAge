@@ -24,7 +24,7 @@ class ReactorPendingSuspensionTest {
         NuclearReactorWork work = new NuclearReactorWork();
         assertEquals(NuclearReactorWork.Start.CONSUME_ASSEMBLY, work.start(GRADE, WATER, true));
         int guard = 0;
-        while (work.remainingWork() > 0 && guard++ < 100_000) {
+        while (work.remainingWork() > 0 && guard++ < NuclearReactorWork.DEFAULT_FUEL_TICKS) {
             work.step(true, WATER);
         }
         assertEquals(0, work.remainingWork(), "the charge must be fully exhausted");

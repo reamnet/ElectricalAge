@@ -94,7 +94,7 @@ class NuclearOperationTest {
         while (restored.residualWork() > 0) heat += restored.step(true, 1, 100);
         assertEquals(28, heat);
         assertFalse(restored.pendingSpent());
-        assertEquals(2372, restored.remainingWork());
+        assertEquals(NuclearReactorWork.WORK_PER_GRADE - 28, restored.remainingWork());
         assertEquals(NuclearReactorState.OFF, restored.state());
         assertEquals(100, NuclearOperation.bank(NuclearOperation.load(null).positions(), 0));
     }

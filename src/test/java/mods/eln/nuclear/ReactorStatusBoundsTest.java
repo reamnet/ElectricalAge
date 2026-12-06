@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReactorStatusBoundsTest {
     // Documented codec bounds (see NuclearReactorStatus.CODEC).
     private static final int MIN_WORK = 0;
-    private static final int MAX_WORK = NuclearGrade.MAX * NuclearReactorWork.WORK_PER_GRADE;
+    private static final int MAX_WORK = NuclearReactorWork.MAX_CHARGE_WORK;
     private static final double MIN_SHELL_K = 0.0;
     private static final double MAX_SHELL_K = NuclearReactorStatus.MAX_SHELL_K;
     private static final double MIN_WATER = 0.0;

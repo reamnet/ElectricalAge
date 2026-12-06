@@ -105,6 +105,34 @@ def verify_evidence(candidate, native, sandbox, restart):
     print(f"Native reactor, pump, AZ-5, multiplayer and sandbox evidence matches {sha}")
 
 
+def verify_fuel_evidence(candidate, native, restart):
+    sha = digest(candidate)
+    active, restored = (
+        json.loads((directory / "fuel-results.json").read_text()) for directory in (native, restart)
+    )
+    assert active["jar_sha256"] == restored["jar_sha256"] == sha
+    samples = active["samples"]
+    for cycles in (1, 2):
+        assert any(f"completed_cycles: {cycles}L" in sample["server_state"]
+                   and 'state: "RUNNING"' in sample["server_state"]
+                   and sample["load_w"] > 10 for sample in samples)
+    assert 'fuel_wait: "WAITING_FOR_FUEL"' in samples[-1]["server_state"]
+    assert 'completed_cycles: 3L' in samples[-1]["server_state"]
+    assert "eln:nuclear_spent_assembly" in active["spent_chest"]
+    assert 'state: "RUNNING"' in active["recovered"]["server_state"]
+    assert 'state: "RUNNING"' not in active["reset"]["server_state"]
+    assert 'reason: "EMERGENCY_BUTTON"' in active["reset"]["server_state"]
+    for key in ("evicted_charge", "evicted_capacity", "evicted_fuel", "reactor_identity", "equipment_links"):
+        assert active[key] == restored[key], key
+    for directory, captures in (
+        (native, ("fuel-assembly-running", "fuel-supply-interrupted", "fuel-resumed-without-start", "fuel-az5-reset-conditions")),
+        (restart, ("fuel-after-dedicated-restart",)),
+    ):
+        for name in captures:
+            assert any(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for path in directory.glob(f"*-{name}.png")), name
+    print(f"Native fuel cycling, interruption, extraction, AZ-5 and dedicated restart match {sha}")
+
+
 if __name__ == "__main__":
     action, *args = sys.argv[1:]
     if action == "archive":
@@ -113,5 +141,7 @@ if __name__ == "__main__":
         raise SystemExit(packaged(*map(Path, args[:3]), *args[3:]))
     elif action == "evidence":
         verify_evidence(*map(Path, args))
+    elif action == "fuel-evidence":
+        verify_fuel_evidence(*map(Path, args))
     else:
         raise SystemExit("Expected archive, packaged or evidence")

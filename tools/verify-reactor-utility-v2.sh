@@ -55,7 +55,7 @@ cp build/libs/eln-26.3-0.1.0-port.jar "$artifact"
 stage archive "${verify[@]}" archive "$artifact" "$baseline"
 cat "$results/archive.log" >> "$summary"
 selection='nuclear_*,aps*,forkpatch_pole_attachment*,forkpatch_distribution*,forkpatch_load_bank*,recipes_no_two_alike'
-v2_cases='nuclear_operator_spent_output_cause,nuclear_operator_linked_controls,aps_fault_indicator_mounted_service_isolation,forkpatch_load_bank_transactional_packets_and_config_tool,recipes_no_two_alike'
+v2_cases='nuclear_operator_spent_output_cause,nuclear_operator_linked_controls,nuclear_operator_continuous_fuel,nuclear_operator_pending_fuel_reload,aps02_scada_reactor_private_telemetry,aps_fault_indicator_mounted_service_isolation,forkpatch_load_bank_transactional_packets_and_config_tool,recipes_no_two_alike'
 stage dedicated-focused "${gradle[@]}" runGameTestServer "-PelnGameTests=$selection"
 stage dedicated-reports confirmed_cases "$results/dedicated-focused.log" "$v2_cases"
 stage dedicated-full "${gradle[@]}" runGameTestServer
@@ -81,6 +81,20 @@ else
         stage native-restart env ELN_RUV2_RESTART=1 ELN_V4_RESUME_WORLD="$results/native-normal/server/world" \
             python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-restart
         stage native "${verify[@]}" evidence "$artifact" "$results/native-normal" "$results/native-sandbox" "$results/native-restart"
+    fi
+fi
+
+if [[ -n "${ELN_RUV2_FUEL_EVIDENCE:-}" && -n "${ELN_RUV2_FUEL_RESTART_EVIDENCE:-}" ]]; then
+    stage native-fuel-report "${verify[@]}" fuel-evidence "$artifact" "$ELN_RUV2_FUEL_EVIDENCE" "$ELN_RUV2_FUEL_RESTART_EVIDENCE"
+else
+    if [[ -n "${ELN_RUV2_FUEL_WORLD:-}" ]]; then
+        stage native-fuel env ELN_V4_RESUME_WORLD="$ELN_RUV2_FUEL_WORLD" +            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel
+    else
+        stage native-fuel env -u ELN_V4_RESUME_WORLD python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel
+    fi
+    if [[ -f "$results/native-fuel/fuel-results.json" ]]; then
+        stage native-fuel-restart env ELN_RUV2_RESTART=1 ELN_V4_RESUME_WORLD="$results/native-fuel/server/world" +            python3 tools/native-v4/native-reactor-fuel.py "$artifact" native-fuel-restart
+        stage native-fuel-report "${verify[@]}" fuel-evidence "$artifact" "$results/native-fuel" "$results/native-fuel-restart"
     fi
 fi
 

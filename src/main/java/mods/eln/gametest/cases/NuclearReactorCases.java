@@ -275,7 +275,7 @@ public final class NuclearReactorCases {
             var delivered = FluidWorld.nodeFor(steam.fluid).mWater - originalSteamWater;
             ctx.check("the real steam pipe received water mass from the reactor", delivered > 0.00001 && status.steamMbPerSecond() > 0, delivered + " kg, " + status);
             ctx.check("active charge lost work and transferred shell heat into the native vessel",
-                status.remainingWork() > 0 && status.remainingWork() < 2400 && status.shellKelvin() > Water.TB
+                status.remainingWork() > 0 && status.remainingWork() < NuclearReactorWork.WORK_PER_GRADE && status.shellKelvin() > Water.TB
                     && status.water() > 0.405, status.toString());
             ctx.check("stop publishes cooldown without spending the queued item", action(player, menu, 1)
                 && reactor.status().state() == NuclearReactorState.COOLDOWN
@@ -356,8 +356,17 @@ public final class NuclearReactorCases {
                 fuel.set(NuclearGrade.COMPONENT.get(), grade);
                 reactor.inventory().setItem(NuclearReactorInventory.FUEL, fuel);
                 var menu = attachMenu(ctx, reactor, player);
-                ctx.check(qualificationGrade == 0 ? "wet cold reactor starts with a grade-three assembly"
-                    : "wet cold reactor starts with the selected grade", action(player, menu, 0), reactor.status().toString());
+                var duration = (net.neoforged.neoforge.common.ModConfigSpec.IntValue) mods.eln.ElnConfig.SPEC
+                    .getValues().get("nuclear.reactorFuelDurationTicks");
+                int previous = duration.get();
+                try {
+                    // Keep the existing turbine qualification long enough to measure native steam and short enough to exhaust.
+                    if (qualificationGrade != 0) duration.set(600);
+                    ctx.check(qualificationGrade == 0 ? "wet cold reactor starts with a grade-three assembly"
+                        : "wet cold reactor starts with the selected grade", action(player, menu, 0), reactor.status().toString());
+                } finally {
+                    duration.set(previous);
+                }
                 if (qualificationGrade != 0) {
                     ctx.check("one assembly is consumed and a repeated Start does not issue more work",
                         reactor.inventory().getItem(NuclearReactorInventory.FUEL).isEmpty()
@@ -367,8 +376,8 @@ public final class NuclearReactorCases {
             });
             if (qualificationGrade != 0) {
                 ctx.after(30, () -> ctx.check("the paid work reflects the selected assembly grade",
-                    reactor.status().remainingWork() > qualificationGrade * (NuclearReactorWork.WORK_PER_GRADE - 160)
-                        && reactor.status().remainingWork() < qualificationGrade * NuclearReactorWork.WORK_PER_GRADE,
+                    reactor.status().remainingWork() > qualificationGrade * (NuclearReactorWork.LEGACY_WORK_PER_GRADE - 160)
+                        && reactor.status().remainingWork() < qualificationGrade * NuclearReactorWork.LEGACY_WORK_PER_GRADE,
                     reactor.status().toString()));
             }
             if (qualificationGrade == NuclearGrade.BASE) {
@@ -628,7 +637,7 @@ public final class NuclearReactorCases {
                 var saved = reactor.saveWithFullMetadata(world.registryAccess());
                 var nuclear = saved.getCompoundOrEmpty("nuclear");
                 remaining = nuclear.getCompoundOrEmpty("active_charge").getIntOr("remaining_work", 0);
-                ctx.check("live work and residual save beside the controller UUID", remaining > 0 && remaining < 2400
+                ctx.check("live work and residual save beside the controller UUID", remaining > 0 && remaining < NuclearReactorWork.WORK_PER_GRADE
                     && nuclear.getIntOr("residual_work", 0) > 0 && nuclear.getStringOr("state", "").equals("RUNNING"), nuclear.toString());
                 reactor = restore(ctx, reactor, saved);
             });

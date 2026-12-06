@@ -12,13 +12,16 @@ class ReactorWorkVersionTest {
     /** Fresh RUNNING save with an active charge plus retained reserve, exactly as a loaded tick leaves it. */
     private static CompoundTag validRunningSave() {
         NuclearReactorWork work = new NuclearReactorWork();
-        assertEquals(NuclearReactorWork.Start.CONSUME_ASSEMBLY, work.start(2, 0.20, true));
+        assertEquals(NuclearReactorWork.Start.CONSUME_ASSEMBLY, work.start(2, 0.20, true, 600));
         assertEquals(6, work.step(true, 0.20));
         CompoundTag tag = work.save();
         assertEquals("RUNNING", tag.getString("state").orElseThrow());
         assertEquals(1, tag.getInt("version").orElseThrow());
         assertEquals(2, tag.getInt("residual_work").orElseThrow());
         assertTrue(tag.getCompound("active_charge").isPresent());
+        tag.remove("charge_capacity");
+        tag.remove("fractional_work");
+        tag.remove("completed_cycles");
         return tag;
     }
 

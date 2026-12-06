@@ -42,6 +42,18 @@ settings = {
 }
 (server / "server.properties").write_text("".join(f"{key}={value}\n" for key,value in settings.items()))
 
+def configure_fuel_duration(ticks):
+    config = server / "config/eln-synced.toml"
+    text = config.read_text()
+    setting = f"reactorFuelDurationTicks = {ticks}"
+    if re.search(r"(?m)^\s*reactorFuelDurationTicks\s*=", text):
+        text = re.sub(r"(?m)^\s*reactorFuelDurationTicks\s*=.*$", setting, text)
+    elif "[nuclear]" in text:
+        text = text.replace("[nuclear]", "[nuclear]\n" + setting, 1)
+    else:
+        text += "\n[nuclear]\n" + setting + "\n"
+    config.write_text(text)
+
 def install(where):
     mods = where / "mods"
     mods.mkdir()

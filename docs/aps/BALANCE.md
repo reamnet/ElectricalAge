@@ -12,6 +12,18 @@ Compare each APS device against the destination equipment it complements. Keep m
 | Machine demand and crafting | The native content and generated recipes define equipment demand and crafting progression. [Content](../content.md) | Compare sustained and startup demand for the relevant native machines, plus component cost and recipe unlocks. |
 | Nuclear construction and output | Nuclear steam production requires a reactor, fuel processing, water and steam infrastructure, and a turbine for electrical output. Fuel grade changes heat and fluid demand. [Nuclear player guide](../nuclear/PLAYER_GUIDE.md) | Compare the full installed plant cost, fuel logistics and sustained electricity at a measured load. |
 
+## Reactor fuel duration
+
+The old paid reserve was 2,400 work per grade at 4 work per grade per tick, so it exhausted after 600 full-output ticks. V2 changes the size of a fresh charge while retaining the rated output and existing conversion of 500 fictional EA joules per paid work unit.
+
+| Fuel grade | Rated work per tick | Rated fictional thermal power | Default paid work per assembly | Default fictional heat budget |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 4 | 40 kW | 432,000 | 216 MJ |
+| 2 | 8 | 80 kW | 864,000 | 432 MJ |
+| 3 | 12 | 120 kW | 1,296,000 | 648 MJ |
+
+Work capacity is rated work per tick times `nuclear.reactorFuelDurationTicks`. At its default of 108,000 ticks and 20 TPS, each grade provides 90 minutes at rated output, 180 minutes at half output, and 360 minutes at quarter output. A stack of 64 provides 96 rated hours when automation can keep fuel and waste moving. These are heat budgets at the reactor. Actual electrical output and runtime depend on the turbine, load, demand and native fluid conditions.
+
 ## APS ratings and progression
 
 | Feature | Donor ratings and recipe | Native comparison | Selected ratings and recipe | Energy and progression evidence |

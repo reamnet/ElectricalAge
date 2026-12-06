@@ -9,6 +9,7 @@ import mods.eln.misc.Direction;
 import mods.eln.nuclear.layout.BoardLayout.Control;
 import mods.eln.sixnode.electricalredstoneinput.ElectricalRedstoneInputElement;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -19,6 +20,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +43,8 @@ public final class NuclearOperatorCases {
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Controls());
         cases.add(new SpentOutput());
+        cases.add(new ContinuousFuel());
+        cases.add(new PendingFuelReload());
         cases.add(new Hazards());
         cases.add(new ScadaTelemetry());
     }
@@ -61,9 +68,14 @@ public final class NuclearOperatorCases {
             ctx.check("nuclear telemetry rejects replaced identity and out-of-range access",
                 NuclearScadaTelemetry.read(player, boardPos, stale) == null &&
                     NuclearScadaTelemetry.read(player, reactorPos.offset(65, 0, 0), binding) == null, "");
+            ctx.after(3, () -> press(ctx, player, Control.START));
+            ctx.after(33, () -> {
+                var live = NuclearScadaTelemetry.read(player, boardPos, binding);
+                ctx.check("SCADA receives measured fuel consumption from live server ticks",
+                    live != null && live.centiWorkPerTick() > 0 && live.assemblySeconds() > 0 && live.fresh() == 1,
+                    String.valueOf(live));
+            });
         }
-
-        @Override public void measure(TestContext ctx) { }
     }
 
     private record Formation(Direction front, float yaw) implements TestCase {
@@ -218,7 +230,7 @@ public final class NuclearOperatorCases {
                 ctx.check("automatic mode releases the wired auxiliary signal", ctx.level().getBestNeighborSignal(boardPos.east()) == 0, "");
                 var before = reactor.instruments();
                 ctx.check("automatic increases paid output", before.mode() == NuclearOperation.Mode.AUTOMATIC
-                    && before.output() > 50 && before.charge() < 2400, before.toString());
+                    && before.output() > 50 && before.charge() < NuclearReactorWork.WORK_PER_GRADE, before.toString());
                 remote.press(player, remotePos, Control.AZ5);
                 press(ctx, player, Control.START);
                 var after = reactor.instruments();
@@ -292,6 +304,159 @@ public final class NuclearOperatorCases {
                 ctx.check("the persisted shutdown snapshot records the authoritative protection condition",
                     saved.getStringOr("reason", "").equals("SPENT_OUTPUT") && saved.getDoubleOr("liquid_reserve", 0) > .15, saved.toString());
             });
+        }
+    }
+
+    private static final class ContinuousFuel extends Plant {
+        @Override public String id() { return "nuclear_operator_continuous_fuel"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            install(ctx);
+            var duration = (ModConfigSpec.IntValue) ElnConfig.SPEC.getValues().get("nuclear.reactorFuelDurationTicks");
+            int previous = duration.get();
+            var inventory = reactor.inventory();
+            var fuel = NuclearContent.FUEL_ASSEMBLY.toStack();
+            var spent = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            var port = reactor.footprint().fuelInput();
+            var input = ctx.level().getCapability(Capabilities.Item.BLOCK, port.position(), port.outward().toEnumFacing());
+            var exhaust = reactor.footprint().spentOutput();
+            var output = ctx.level().getCapability(Capabilities.Item.BLOCK, exhaust.position(), exhaust.outward().toEnumFacing());
+            int removed = 0;
+            try {
+                duration.set(48);
+                try (var trial = Transaction.openRoot()) {
+                    ctx.check("a speculative inventory write cannot arm the reactor",
+                        input.insert(0, ItemResource.of(fuel), 9, trial) == 9
+                            && !reactor.apply(NuclearOperatorCommand.START, 0, true), "");
+                }
+                ctx.check("rolling back an automation probe retains both original items", inventory.getItem(0).getCount() == 2, "");
+                try (var tx = Transaction.openRoot()) {
+                    ctx.check("the native fuel hatch accepts the queued assemblies", input.insert(0, ItemResource.of(fuel), 9, tx) == 9, "");
+                    tx.commit();
+                }
+                var visitor = new mods.eln.gametest.cases.TransportTestPlayer(ctx.level(),
+                    new com.mojang.authlib.GameProfile(UUID.randomUUID(), "fuel-visitor"));
+                visitor.setPos(player.position());
+                var menu = new NuclearBoardMenu(19, visitor.getInventory(), boardPos, boardPos, board.device(), UUID.randomUUID(), board);
+                visitor.containerMenu = menu;
+                visitor.setItemInHand(HAND, fuel.copy());
+                for (var command : List.of(NuclearOperatorCommand.LOAD_ASSEMBLY, NuclearOperatorCommand.TAKE_SPENT,
+                    NuclearOperatorCommand.TOGGLE_REFUEL)) {
+                    ctx.check("the read-only visitor cannot send " + command, menu.stillValid(visitor)
+                        && !NuclearBoardMenu.handle(visitor,
+                            new NuclearBoardMenu.Request(menu.containerId, menu.session(), command.ordinal(), 0)), "");
+                }
+                ctx.check("denied menu actions leave the visitor item and the automated stock intact",
+                    visitor.getMainHandItem().getCount() == 1 && inventory.getItem(0).getCount() == 11, "");
+                press(ctx, player, Control.START);
+                ctx.check("one physical Start pays exactly one assembly", work(ctx).getCompoundOrEmpty("active_charge")
+                    .getIntOr("remaining_work", 0) == 192 && inventory.getItem(0).getCount() == 10, work(ctx).toString());
+
+                duration.set(32);
+                long cycles = 0;
+                boolean continuouslyArmed = true;
+                boolean conserved = true;
+                for (int tick = 0; cycles < 11 && tick < 430; tick++) {
+                    reactor.beforeFluidStep(.05);
+                    var state = work(ctx);
+                    cycles = state.getLongOr("completed_cycles", 0);
+                    if (cycles < 11) {
+                        continuouslyArmed &= state.getStringOr("state", "").equals("RUNNING")
+                            && inventory.getItem(0).getCount() + cycles + 1 == 11
+                            && state.getIntOr("charge_capacity", 0) == (cycles == 0 ? 192 : 128);
+                    }
+                    conserved &= cycles == inventory.getItem(1).getCount() + removed;
+                    if (!inventory.getItem(1).isEmpty()) {
+                        try (var tx = Transaction.openRoot()) {
+                            removed += output.extract(0, ItemResource.of(spent), 1, tx);
+                            tx.commit();
+                        }
+                    }
+                }
+                reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true);
+                var wait = reactor.instruments();
+                ctx.check("every exchange conserves stock and retains operation, with the new duration only on fresh loads",
+                    continuouslyArmed && conserved, wait.toString());
+                ctx.check("all eleven charges complete with one Start and exact paid work",
+                    removed == 11 && wait.fuel().cycles() == 11 && wait.totalWork() == 192 + 10 * 128
+                        && wait.mode() == NuclearOperation.Mode.WAITING_FOR_FUEL && wait.fuel().assemblySeconds() == -1,
+                    wait.toString());
+                try (var tx = Transaction.openRoot()) {
+                    input.insert(0, ItemResource.of(fuel), 2, tx);
+                    tx.commit();
+                }
+                for (int i = 0; i < 21; i++) reactor.beforeFluidStep(.05);
+                reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true);
+                var report = NuclearScadaTelemetry.read(player, boardPos, reactor.binding());
+                ctx.check("SCADA reads the recovered session, runtime and remaining stocks",
+                    report != null && report.state().equals("AUTOMATIC") && report.autoRefuel() && report.operatingPermission()
+                        && report.fresh() == 1 && report.cycles() == 11 && report.fuelPercent() > 0
+                        && report.assemblySeconds() > 0 && report.supplySeconds() > report.assemblySeconds()
+                        && report.spent() == 0 && !report.spentBlocked() && report.shutdownReason().equals("FUEL_UNAVAILABLE"),
+                    String.valueOf(report));
+
+                int paid = work(ctx).getCompoundOrEmpty("active_charge").getIntOr("remaining_work", 0);
+                inventory.setItem(1, spent.copyWithCount(spent.getMaxStackSize()));
+                reactor.beforeFluidStep(.05);
+                reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true);
+                ctx.check("full output pauses with the active and queued fuel unchanged",
+                    reactor.instruments().mode() == NuclearOperation.Mode.WAITING_FOR_OUTPUT && reactor.instruments().charge() == paid
+                        && inventory.getItem(0).getCount() == 1, reactor.instruments().toString());
+                try (var tx = Transaction.openRoot()) {
+                    output.extract(0, ItemResource.of(spent), 1, tx);
+                    tx.commit();
+                }
+                reactor.beforeFluidStep(.05);
+                ctx.check("extraction resumes the same paid charge", work(ctx).getStringOr("state", "").equals("RUNNING")
+                    && inventory.getItem(0).getCount() == 1, work(ctx).toString());
+                inventory.setItem(1, spent.copyWithCount(spent.getMaxStackSize()));
+                reactor.beforeFluidStep(.05);
+                reactor.apply(NuclearOperatorCommand.STOP, 0, true);
+                inventory.removeItem(1, 1);
+                reactor.beforeFluidStep(.05);
+                ctx.check("deliberate Stop while waiting disarms automatic recovery",
+                    reactor.instruments().trip() == NuclearOperation.Trip.OPERATOR_STOP
+                        && !work(ctx).getStringOr("state", "").equals("RUNNING") && inventory.getItem(0).getCount() == 1, work(ctx).toString());
+            } finally {
+                duration.set(previous);
+            }
+        }
+
+        private CompoundTag work(TestContext ctx) {
+            return reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("nuclear");
+        }
+    }
+
+    private static final class PendingFuelReload extends Plant {
+        @Override public String id() { return "nuclear_operator_pending_fuel_reload"; }
+
+        @Override
+        public void build(TestContext ctx) {
+            install(ctx);
+            var spent = NuclearReactorContent.SPENT_ASSEMBLY.toStack();
+            reactor.inventory().setItem(1, spent.copyWithCount(spent.getMaxStackSize()));
+            var saved = reactor.saveWithFullMetadata(ctx.level().registryAccess());
+            // An exhausted legacy charge may be waiting for the single spent item to be deposited.
+            saved.getCompoundOrEmpty("nuclear").putBoolean("pending_spent", true);
+            var position = reactor.getBlockPos();
+            ctx.level().removeBlockEntity(position);
+            reactor = (NuclearReactorController) BlockEntity.loadStatic(position, ctx.level().getBlockState(position), saved,
+                ctx.level().registryAccess());
+            ctx.level().setBlockEntity(reactor);
+            reactor.serverTick();
+            reactor.beforeFluidStep(.05);
+            ctx.check("reload preserves the paid output when the spent slot is full",
+                reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("nuclear")
+                    .getBooleanOr("pending_spent", false), "");
+            reactor.inventory().removeItem(1, 2);
+            reactor.beforeFluidStep(.05);
+            reactor.beforeFluidStep(.05);
+            ctx.check("reloaded output is deposited once without authorizing a fresh charge",
+                reactor.inventory().getItem(1).getCount() == spent.getMaxStackSize() - 1
+                    && reactor.inventory().getItem(0).getCount() == 2
+                    && !reactor.saveWithFullMetadata(ctx.level().registryAccess()).getCompoundOrEmpty("nuclear")
+                        .getBooleanOr("pending_spent", true), "");
         }
     }
 

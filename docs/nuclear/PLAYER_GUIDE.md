@@ -73,7 +73,7 @@ A water bucket can also fill the designated intake face. The pump supplies water
 
 Use the bottom-center controller or right-click either labeled front hatch to open the local menu. The **FUEL RODS IN** hatch and Fuel slot accept a graded **Reactor Fuel Assembly**, made from two matching rods and an alloy plate. Place individual rods in the crafting recipe to make the assembly first.
 
-Hoppers and native item automation face the blue fuel hatch to insert assemblies and face the orange **WASTE FUEL OUT** hatch to extract spent assemblies. Each hatch exposes its own slot. An assembly already committed by Start stays in the reactor's paid charge. A full spent slot holds the completed result pending and blocks another charge. Take spent assemblies from the Spent slot or move them to a Waste Locker.
+Point an input hopper into the blue fuel hatch. The orange **WASTE FUEL OUT** hatch exposes its output to sided item automation, and a hopper directly below the original front-bottom controller can also pull spent assemblies. The Advanced Reactor Control Board's fuel loading and spent extraction switches govern these transfers. An assembly committed by Start stays in the reactor's paid charge. If spent storage is full, keep the output clear to accept the completed assembly and resume fuel cycling. Take spent assemblies from the Spent slot or move them to a Waste Locker.
 
 ## Link a console or annunciator
 
@@ -85,7 +85,7 @@ Hoppers and native item automation face the blue fuel hatch to insert assemblies
 
 ## Start, stop and read the display
 
-Use **Start** from the local controller or an authorized linked console when there is an assembly, sufficient water and room for the spent result. The reactor commits one assembly and displays remaining game work, shell temperature, water, outgoing steam and damage. Start resumes a partially used charge after cooldown and with adequate water. Stop ends active work and leaves a brief stopping indication before cooldown. A finished charge yields one spent assembly. Each new charge requires another Start. Reload preserves paid work and requires a deliberate restart.
+Use **Start** from the local controller or an authorized linked console when there is an assembly, sufficient water and room for spent fuel. The reactor commits one assembly for up to 90 minutes of rated operation at 20 TPS. Start resumes a partially used charge after cooldown and with adequate water. Stop ends active work and leaves a brief stopping indication before cooldown. A finished charge yields one spent assembly. With Auto Refuel enabled, the reactor loads another assembly and keeps running, or waits for normal fuel and output availability. Reload preserves paid work, pending waste and settings, and requires a deliberate restart. See the [V2 reactor guide](../reactor-utility-v2/PLAYER_GUIDE.md#reactor-operation) for the control board, duration setting and runtime estimates.
 
 | Display | Meaning |
 | --- | --- |
