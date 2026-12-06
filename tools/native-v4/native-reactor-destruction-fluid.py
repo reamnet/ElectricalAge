@@ -29,7 +29,10 @@ def use(window, point, actor=game.builder):
 
 def board_page(window, hazard=False, actor=game.builder):
     v2.open_board(window, actor)
-    v2.click(window, 663 if hazard else 515, 48)
+    if actor == game.observer:
+        v2.click(window, 548 if hazard else 474, 145)
+    else:
+        v2.click(window, 663 if hazard else 515, 48)
 
 
 def module_data(key):
@@ -39,7 +42,7 @@ def module_data(key):
 def readings():
     reply = game.rcon(f"elnlab inspect {AT}")
     assert "Reactor Fluid Control Module" in reply, reply
-    channels = re.findall(r"(inlet|outlet): \[I; (\d+), (\d+), (\d+), (\d+), (\d+)\]", reply)
+    channels = re.findall(r"(inlet|outlet):\s*\[I;\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\]", reply)
     assert len(channels) == 2, reply
     return {key: dict(zip(("status", "setting", "open", "actual", "grams"), map(int, values), strict=True))
             for key, *values in channels}
@@ -63,7 +66,7 @@ def install(window):
     game.use(game.builder, window, FEET, game.hit((1194, 95, 1206), dy=1), ["5", "USE"])
     game.check_block(MODULE, "eln:nuclear_fluid_module[facing=north]")
     game.stock(game.builder, 4, "minecraft:air")
-    game.use(game.builder, window, (1194.5, 95.8, 1204.5), FRONT, ["4"])
+    game.use(game.builder, window, (1194.5, 96, 1204.5), FRONT, ["4"])
     snap(window, "module-placed-unlinked")
     for channel, (position, feet, hit) in enumerate(VALVES):
         if "valve {" not in game.rcon(f"elnlab inspect {game.packed(position)}"):
@@ -104,7 +107,7 @@ def fluid(child, window, observer):
         valve_settings(1, 1)
         use(observer, FRONT, game.observer)
         snap(observer, "module-read-only", game.observer)
-        v2.click(observer, 330, 137)
+        v2.click(observer, 387, 190)
         assert module_data("remote").endswith("0b")
         game.keys(observer, ["{ESC}"])
         REPORT["observer_denied"] = True
@@ -141,9 +144,11 @@ def fluid(child, window, observer):
     v2.click(window, 540, 370)
     snap(window, "auto-selected")
     v2.click(window, 413, 370)
-    assert '"manual"' not in v2.data("operator.manual") and "1b" in v2.data("operator.manual")
+    assert v2.data("operator.manual").strip().endswith("1b")
     snap(window, "manual-selected")
     v2.click(window, 540, 370)
+    v2.load_held(window, 3)
+    v2.page(window, "main")
     v2.click(window, 191, 370)
     game.wait_for(child, f"data get block {v2.REACTOR} nuclear.state", '"RUNNING"', 10)
     REPORT["both_flows"] = wait_flows(child)
@@ -176,7 +181,7 @@ def hazard(child, window, observer):
     game.keys(window, ["{ESC}"])
     if observer is not None:
         board_page(observer, hazard=True, actor=game.observer)
-        v2.click(observer, 266, 371)
+        v2.click(observer, 347, 307)
         assert "Found no elements" in v2.data("sandbox_sequence")
         snap(observer, "hazard-read-only", game.observer)
         game.keys(observer, ["{ESC}"])
@@ -185,11 +190,13 @@ def hazard(child, window, observer):
     if scenario == "disabled":
         v2.click(window, 266, 371)
         assert "Found no elements" in v2.data("sandbox_sequence")
-        assert "0" in v2.data("nuclear.damage")
+        assert v2.data("nuclear.damage").split(": ")[-1].strip() == "0"
+        assert "Found no elements" in v2.data("sandbox_receipt")
         assert all("Test passed" in game.rcon(f"execute if block {at} minecraft:glass") for at in GLASS)
         return
-    game.rcon("tick rate 5")
+    game.rcon('summon minecraft:pig 1204.5 96 1201 {NoAI:1b,Tags:["eln_v2_effect_fixture"]}')
     v2.click(window, 266, 371)
+    game.rcon("tick rate 5")
     game.wait_for(child, f"data get block {v2.REACTOR} sandbox_sequence", "intensity: 25", 10)
     snap(window, "instability-warning")
     game.rcon("tick rate 20")
@@ -211,9 +218,12 @@ def hazard(child, window, observer):
     snap(window, "terminal-blast")
     game.rcon("tick rate 20")
     receipt = v2.data("sandbox_receipt").strip()
-    assert "blast: 1b" in receipt and "debris: 4" in receipt and "contamination: 1b" in receipt, receipt
+    assert "blast: 1b" in receipt and "debris: 4" in receipt and "contamination: 1b" in receipt and "entities: 1" in receipt, receipt
     assert 'reason: "MELTDOWN"' in v2.data("last_shutdown")
     assert v2.data("breached_housing").strip().endswith("1b")
+    assert "8.0f" in game.rcon("data get entity @e[tag=eln_v2_effect_fixture,limit=1] Health")
+    debris = game.rcon('execute as @e[type=minecraft:item,x=1203,y=98,z=1198,distance=..10] run data get entity @s Item')
+    assert sum(int(count) for count in re.findall(r'count: (\d+), id: "eln:nuclear_sandbox_debris"', debris)) == 4, debris
     assert v2.data("sandbox_blocks_removed").strip().endswith("2")
     assert sum("Test passed" in game.rcon(f"execute if block {at} minecraft:glass") for at in GLASS) == 1
     snap(window, "breached-remains")
@@ -245,12 +255,22 @@ def restart(child, window):
     assert "0 points" in game.rcon(f"eln reactorSandbox exposure {v2.REACTOR}")
     assert v2.data("sandbox_receipt").strip() == REPORT["terminal_receipt"]
     game.rcon(f"setblock {v2.REACTOR} minecraft:air destroy")
+    game.position(game.builder, (1199.5, 96, 1196.5), (1203.5, 97.5, 1198.5))
     snap(window, "chassis-cleaned")
+    game.stock(game.builder, 9, "eln:nuclear_reactor")
+    game.use(game.builder, window, (1201.5, 96, 1198.5), game.hit((1203, 95, 1198), dy=1), ["9", "USE"])
+    game.check_block((1203, 96, 1198), "eln:nuclear_reactor[facing=west]")
+    assert v2.data("nuclear.damage").split(": ")[-1].strip() == "0"
+    assert "Found no elements" in v2.data("sandbox_receipt")
+    assert identity[1] not in game.rcon(f"eln reactorSandbox status {v2.REACTOR}")
+    snap(window, "replacement-chassis")
     REPORT["marker_cleared_once"] = True
 
 
 def verify(child, window, observer):
     game.rcon("forceload add 1191 1190 1216 1209")
+    game.rcon("time set noon")
+    game.rcon("weather clear")
     if scenario == "active":
         fluid(child, window, observer)
         hazard(child, window, observer)

@@ -380,7 +380,8 @@ def replay(sandbox_settings=None, second_client=None):
         game.start_client(game.builder)
         window, = game.minecraft_windows() - before
         observer = None
-        if second_client if second_client is not None else not SANDBOX and not RESTART and not EQUIPMENT:
+        open_observer = second_client if second_client is not None else not (SANDBOX or RESTART or EQUIPMENT)
+        if open_observer:
             game.start_client(game.observer)
             observer, = game.minecraft_windows() - before - {window}
         verify(child, window, observer)

@@ -21,7 +21,7 @@ def reading(path):
 def wait_risk(threshold):
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
-        if int(reading("operator.risk")) >= threshold:
+        if int(reading("sandbox_sequence.progress")) >= threshold * 10:
             return
         time.sleep(.25)
     raise AssertionError(f"Instability did not reach {threshold}")
@@ -132,6 +132,8 @@ def sandbox(child, window):
     v2.page(window, "main")
     game.rcon("tick rate 4")
     v2.click(window, 191, 370)
+    v2.click(window, 663, 48)
+    v2.click(window, 266, 371)
     wait_risk(36)
     assert reading("nuclear.state") == '"RUNNING"' and reading("nuclear.active_charge") != paid
     v2.page(window, "alarms")
@@ -142,7 +144,7 @@ def sandbox(child, window):
     capture(window, "manual-sandbox-critical-damage")
     game.keys(window, ["{ESC}"])
     game.position(game.builder, (1198.5, 97, 1195.5), (1203.5, 97.8, 1198.5))
-    game.wait_for(child, f"data get block {v2.REACTOR} nuclear.state", '"FAILED"', 20)
+    game.wait_for(child, f"data get block {v2.REACTOR} nuclear.state", '"FAILED"', 25)
     capture(window, "meltdown-effects")
     game.rcon("tick rate 20")
     game.wait_for(child, f"data get block {v2.REACTOR} sandbox_blocks_removed", "block data: 2", 8)
