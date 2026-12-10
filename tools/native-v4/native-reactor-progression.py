@@ -70,11 +70,16 @@ def processing(child, window):
     game.capture(player, window, "centrifuge-grade-three")
     game.keys(window, ["CLICK:504,193,left", "CLICK:324,401,left", "{ESC}"])
     assert has_grade("nuclear_concentrate", 3)
-    open_processor(window, former)
-    game.keys(window, ["CLICK:324,399,shiftleft", "CLICK:576,399,shiftleft"])
+
+
+def form_and_craft(child, window):
+    player = game.builder
+    # Aim at the Rod Former's lower frame. Its press opening has no pickable surface.
+    game.use(player, window, (1010.5, 93, 989.4), (1010.5, 93.17, 991.1), ["4", "USE"])
+    game.keys(window, ["CLICK:324,401,shiftleft", "CLICK:576,401,shiftleft"])
     sprint(child, 5200)
     game.capture(player, window, "rod-former-grade-three")
-    game.keys(window, ["CLICK:548,190,left", "CLICK:288,399,left", "{ESC}"])
+    game.keys(window, ["CLICK:548,193,left", "CLICK:288,401,left", "{ESC}"])
     assert has_grade("nuclear_fuel_rod", 3)
     game.use(player, window, (997.5, 91, 984.5), (997.5, 91.75, 986.5), ["4", "USE"])
     craft(window, "010......", (None, "eln:alloy_plate"), "nuclear_fuel_assembly", input_hotbar=0)
@@ -87,6 +92,10 @@ def verify(child, window, observer):
     game.rcon(f"gamemode survival {player}")
     game.rcon("forceload add 980 980 1010 1005")
     game.stock(player, 4, "minecraft:air")
+    if game.resume:
+        assert has_grade("nuclear_concentrate", 3)
+        assert '"eln:nuclear_rod_blank"' in inventory()
+        return finish(child, window)
     # The earlier native progression site supplies the working 48 V raw-ore macerator.
     game.stock(player, 5, "eln:nuclear_raw_ore 2")
     game.use(player, window, (985.5, 91, 1002.5), (983.5, 91.8, 1002.5), ["4", "USE"])
@@ -97,7 +106,10 @@ def verify(child, window, observer):
     assert "eln:nuclear_concentrate" in inventory()
 
     # Craft the processors and rod blanks from ordinary crafting ingredients.
+    for slot in (1, 2, 6, 7, 9):
+        game.stock(player, slot, "minecraft:air")
     game.use(player, window, (997.5, 91, 984.5), (997.5, 91.75, 986.5), ["4", "USE"])
+    v2.click(window, 440, 162)
     craft(window, "000121030", ("eln:alloy_plate 16", "minecraft:redstone 2", "eln:advanced_machine_block",
                                 "eln:advanced_electrical_motor"), "nuclear_centrifuge", 5)
     craft(window, "010020030", ("eln:alloy_plate 16", "minecraft:redstone", "eln:advanced_machine_block",
@@ -105,6 +117,11 @@ def verify(child, window, observer):
     craft(window, "01.......", ("eln:alloy_plate 16", "minecraft:iron_nugget"), "nuclear_rod_blank", 8)
     game.keys(window, ["{ESC}"])
     processing(child, window)
+    finish(child, window)
+
+
+def finish(child, window):
+    form_and_craft(child, window)
     v2.RESULTS["crafted_grade_three_inventory"] = inventory()
     game.rcon("save-all flush")
     (game.run / "progression-results.json").write_text(json.dumps(v2.RESULTS, indent=2) + "\n")

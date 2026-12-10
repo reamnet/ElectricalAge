@@ -287,23 +287,18 @@ def chunk_round_trip(child, observer):
 
 
 def sandbox(child, window):
-    control.wait_cooled(child)
     glass = [(1201, 96, 1199), (1203, 96, 1195), (1203, 96, 1201)]
     # Match the other terrain scaffolding. Granting vanilla glass to this client triggers recipe-book decoding errors.
     for position in glass:
         game.rcon(f"setblock {game.packed(position)} minecraft:glass")
         game.check_block(position, "minecraft:glass")
     open_board(window)
-    load_held(window, 3)
     page(window, "main")
     click(window, 413, 370)
-    page(window, "rods")
-    click(window, 421, 181)
-    click(window, 421, 229)
-    page(window, "main")
-    click(window, 191, 370)
+    page(window, "manual")
+    click(window, 250, 428)
+    game.wait_for(child, f"data get block {REACTOR} sandbox_sequence", "intensity: 25", 10)
     click(window, 663, 48)
-    click(window, 255, 373)
     game.capture(game.builder, window, "sandbox-warning")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"FAILED"', 25)
     failed = data()

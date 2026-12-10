@@ -9,6 +9,8 @@
 
 JEI lists the inputs for the crafting table and the powered recipes for the Macerator, Centrifuge and Rod Former. Hoppers can feed the processing inputs and take finished outputs. Send Grade 2 concentrate back through the Centrifuge for Grade 3. At the reactor, point an input hopper into the blue fuel hatch and use a hopper on the output to send spent assemblies to a chest or Waste Locker. Different grades occupy separate stacks. A hopper can queue these stacks and feed the next grade when the reactor's input slot empties.
 
+Click the Rod Former's solid frame to open its inventory. If a processor stays idle, check its switch, the 230 V feed, the input item grades, and clearance in the output slot. The centrifuge needs its Grade 2 output moved back into the input for the second pass.
+
 ## Industrial plant
 
 Use the 400 V Reactor Feed Pump, short Large Alloy Pipe runs and the 400 V Industrial Steam Turbine. The new turbine is rated at 64 kW with its native governor and a matched load. The feed pump uses up to 1.6 kW at nominal voltage. Power its initial water fill from a separate source. Fit a pipe relief valve and leave the water and steam channels open before starting.
@@ -105,11 +107,35 @@ Set `instability` to `true` to make **Sandbox Overdrive** available. Select **Ma
 
 Enable `reactorDamage` for persistent visible wear. Enable `meltdown` as well to permit the last two stages and permanently fail the chassis. The Hazards page shows effective settings, current stage, percent complete and damage. During progression the chassis and board give warning cues with red lamps, steam, smoke and escalating alarm sounds. A terminal event leaves a failed chassis as salvageable remains. Pause the event before using Fault Reset on recoverable chassis damage. The other reset requirements still apply.
 
+This disposable-world setup enables the full sequence, caps decoration loss at two blocks, and lets a contamination zone expire after two minutes at 20 TPS. Edit the existing tables in place.
+
+```toml
+[nuclear.hazards]
+enabled = true
+failureMarkers = false
+intervalTicks = 20
+pointCap = 1000
+radiusCap = 8
+
+[nuclear.hazards.sandbox]
+enabled = true
+reactorDamage = true
+instability = true
+meltdown = true
+blastEffects = true
+blastVisualRadius = 3
+blockDamageLimit = 2
+destroyHousing = true
+debrisCount = 4
+contaminationTicks = 2400
+entityDamage = 2
+```
+
 - `blastEffects = true` adds Minecraft's explosion presentation, smoke and sound. `blastVisualRadius` accepts 1–4 blocks. Block and entity effects use the settings below.
 - `blockDamageLimit` accepts 0–8. Only loaded blocks tagged `eln:nuclear_sandbox_breakable` can be removed without drops in the bounded three-block search. The tag starts with glass, glass panes and tinted glass.
 - `destroyHousing = true` removes the chassis roof and leaves the lower failed structure. Terrain and roof removal require the placing owner nearby with build permission and allowed NeoForge break checks.
 - `debrisCount` accepts 0–8 pieces per event. Collect Fictional Reactor Debris and put it in a Waste Locker. Break and replace the failed chassis to recommission the reactor. Dismantling returns the recoverable reactor inventory once. The failed kit cannot be recovered.
-- `contaminationTicks` accepts 0–12,000 game ticks. A temporary zone stays within `radiusCap` (maximum 8) and expires in game time. For early cleanup, the reactor owner can wear a Protective Vest and sneak-use a Dosimeter on the failed controller. Use a Waste Locker for debris left at the site.
+- `contaminationTicks` accepts 0–12,000 game ticks. A temporary zone stays within `radiusCap` (maximum 8) and expires in game time. For early cleanup, the reactor owner can wear a Protective Vest and sneak-use a Dosimeter on the failed controller at the lower center of the front face. Leave room to reach it when installing surrounding equipment. Use a Waste Locker for debris left at the site.
 - `entityDamage` accepts 0–8 damage points and applies once to up to 32 nearby living entities within four blocks. An entity that takes damage receives a short Weakness effect.
 
 Gamemasters can inspect effective settings with `/eln reactorSandbox status` and a loaded reactor's stage and terminal receipt with `/eln reactorSandbox status <x> <y> <z>`. Use `/eln reactorSandbox exposure <x> <y> <z>` to see the existing dosimeter sample at a loaded position. To clean a zone before expiration, use `/eln reactorSandbox clearMarker <identity>` with the reported identity. Cleanup leaves the failed chassis and its one-time event receipt. The separate `failureMarkers` setting continues to govern the legacy marker mechanic for ordinary failures.

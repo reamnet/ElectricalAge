@@ -261,11 +261,21 @@ def restart(child, window):
     game.keys(window, ["{ESC}"])
     identity = re.search(r"Identity ([0-9a-f-]{36})", game.rcon(f"eln reactorSandbox status {v2.REACTOR}"))
     assert identity
-    assert "Cleared" in game.rcon(f"eln reactorSandbox clearMarker {identity[1]}")
+    assert "24 points" in game.rcon(f"eln reactorSandbox exposure {v2.REACTOR}")
+    game.rcon(f"gamemode survival {game.builder}")
+    game.rcon(f"item replace entity {game.builder} armor.chest with eln:nuclear_protective_vest")
+    game.stock(game.builder, 8, "eln:nuclear_dosimeter")
+    # The saved heater covers the controller's only exposed face. Clear that test equipment for the player access check.
+    game.rcon(f"setblock {game.packed(v2.plant.heater)} minecraft:air")
+    game.use(game.builder, window, (1202.35, 96, 1198.5), game.hit((1203, 96, 1198), dx=-1), ["8", "SHIFT_USE"])
+    snap(window, "dosimeter-cleanup")
+    game.wait_for(child, f"eln reactorSandbox exposure {v2.REACTOR}", "0 points", 10)
     assert "No active marker" in game.rcon(f"eln reactorSandbox clearMarker {identity[1]}")
     assert "0 points" in game.rcon(f"eln reactorSandbox exposure {v2.REACTOR}")
     assert v2.data("sandbox_receipt").strip() == REPORT["terminal_receipt"]
-    game.rcon(f"setblock {v2.REACTOR} minecraft:air destroy")
+    game.stock(game.builder, 8, "minecraft:diamond_pickaxe")
+    game.keys(window, ["8", "DIG"])
+    game.check_block((1203, 96, 1198), "minecraft:air")
     game.position(game.builder, (1199.5, 96, 1196.5), (1203.5, 97.5, 1198.5))
     snap(window, "chassis-cleaned")
     game.stock(game.builder, 9, "eln:nuclear_reactor")
@@ -313,5 +323,5 @@ if __name__ == "__main__":
         settings = ("[nuclear.hazards]\nenabled = true\n[nuclear.hazards.sandbox]\n"
                     "enabled = true\nreactorDamage = true\ninstability = true\nmeltdown = true\n"
                     "blastEffects = true\nblockDamageLimit = 2\ndestroyHousing = true\n"
-                    "debrisCount = 4\ncontaminationTicks = 2400\nentityDamage = 2\n")
+                    "debrisCount = 4\ncontaminationTicks = 12000\nentityDamage = 2\n")
     v2.replay(settings, second_client=scenario == "active")
