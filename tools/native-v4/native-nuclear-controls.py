@@ -181,7 +181,7 @@ def native_room(child, a, b, installed=False):
             assert targets() == [40, 50, 50, 50]
         physical("menu", a)
         capture(builder, a, "manual-overview")
-        keys(a, ["CLICK:263,95,left"])
+        keys(a, ["CLICK:265,104,left"])
         capture(builder, a, "manual-rods-page")
         keys(a, ["CLICK:555,176,left"])
         changed = targets()
@@ -258,7 +258,7 @@ def start_remote_check(child, a):
     rcon(f"tp {observer} 1193 96 1208")
     physical("menu", a)
     capture(builder, a, "rearm-ready")
-    keys(a, ["CLICK:177,370,left"])
+    keys(a, ["CLICK:206,378,left"])
     wait_for(child, data(plant.reactor, "nuclear.state"), '"RUNNING"', 8)
     keys(a, ["{ESC}"])
     point = (EMERGENCY[0] + .14, EMERGENCY[1] + .63, EMERGENCY[2] + .5)

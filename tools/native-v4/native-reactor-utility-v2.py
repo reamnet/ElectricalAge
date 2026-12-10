@@ -12,12 +12,21 @@ control = importlib.import_module("native-nuclear-controls")
 plant = control.plant
 REACTOR = game.packed(plant.reactor)
 BOARD = game.packed(control.BOARD)
-TAB = {}
-tab_x = 134
-for tab, width in zip(("main", "rods", "manual", "auto", "supply", "alarms", "fuel", "history", "equipment"),
-                      (28, 27, 39, 29, 36, 38, 32, 28, 32), strict=True):
-    TAB[tab] = tab_x + width
-    tab_x += 2 * (width + 1)
+TABS = {"overview": 31, "rods": 71, "power": 105, "fuel": 139, "fluids": 173,
+        "alarms": 211, "hazards": 250, "history": 289}
+FLUID_PAGES = {"circuit": 58, "module": 157, "equipment": 256}
+BUTTONS = {
+    "start": (44, 179), "stop": (118, 179), "manual": (193, 179), "auto": (269, 179),
+    "az5": (277, 205), "acknowledge": (57, 179), "reset": (157, 179),
+    "refuel": (57, 156), "load_assembly": (82, 178), "take_spent": (232, 178),
+    "arm_hazards": (82, 178), "overdrive": (232, 184),
+    "link_equipment": (50, 175), "automatic_equipment": (241, 175), "more_equipment": (288, 149),
+    "link_module": (200, 84), "water_open": (44, 149), "steam_open": (194, 149), "steam_closed": (268, 149),
+}
+SLIDERS = {
+    "master": (10, 164, 144), "demand": (10, 182, 144), "bank_a": (153, 78, 151),
+    "equipment": (42, 149, 229), "water": (10, 171, 144), "steam": (160, 171, 144),
+}
 SANDBOX = os.environ.get("ELN_RUV2_SANDBOX") == "1"
 RESTART = os.environ.get("ELN_RUV2_RESTART") == "1"
 EQUIPMENT = os.environ.get("ELN_RUV2_EQUIPMENT") == "1"
@@ -28,8 +37,31 @@ def click(window, x, y):
     game.keys(window, [f"CLICK:{x},{y},left"])
 
 
-def page(window, name):
-    click(window, TAB[name], 95)
+def board_click(window, x, y, actor=game.builder):
+    # The fixture launches an 864 × 486 client. The two actors use GUI scales 2 and 1.
+    scale = 1 if actor == game.observer else 2
+    click(window, (864 - 314 * scale) // 2 + x * scale, (486 - 222 * scale) // 2 + y * scale)
+
+
+def page(window, name, actor=game.builder):
+    if name in FLUID_PAGES:
+        board_click(window, TABS["fluids"], 42, actor)
+        board_click(window, FLUID_PAGES[name], 64, actor)
+    else:
+        board_click(window, TABS[name], 42, actor)
+
+
+def press(window, button, actor=game.builder):
+    board_click(window, *BUTTONS[button], actor)
+
+
+def slide(window, slider, percent):
+    left, y, width = SLIDERS[slider]
+    board_click(window, left + 4 + round((width - 8) * percent / 100), y)
+
+
+def equipment_tab(window, role):
+    board_click(window, 39 + 59 * role, 86)
 
 
 def open_board(window, actor=game.builder):
@@ -42,10 +74,10 @@ def data(path=None):
 
 
 def load_held(window, grade):
-    page(window, "manual")
-    click(window, 582, 335)
+    page(window, "fuel")
+    press(window, "take_spent")
     game.stock(game.builder, 4, f"eln:nuclear_fuel_assembly[eln:nuclear_grade={grade}] 2")
-    click(window, 282, 335)
+    press(window, "load_assembly")
     assert "eln:nuclear_fuel_assembly" in data("fuel")
     hand = game.rcon(f"data get entity {game.builder} SelectedItem")
     assert 'count: 1' in hand and 'eln:nuclear_fuel_assembly' in hand, hand
@@ -55,8 +87,8 @@ def generate(child, window, grade):
     control.wait_cooled(child)
     open_board(window)
     load_held(window, grade)
-    page(window, "main")
-    click(window, 191, 370)
+    page(window, "overview")
+    press(window, "start")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"RUNNING"', 8)
     game.capture(game.builder, window, f"grade-{grade}-started")
     measured = []
@@ -77,7 +109,7 @@ def generate(child, window, grade):
     positive = [sample for sample in measured if sample["load_w"] > 10]
     assert len(positive) >= 2 and positive[-1]["seconds"] - positive[0]["seconds"] > 4, measured
     RESULTS[f"grade_{grade}"] = measured
-    page(window, "auto")
+    page(window, "power")
     game.capture(game.builder, window, f"grade-{grade}-shutdown")
     game.keys(window, ["{ESC}"])
 
@@ -100,28 +132,28 @@ def emergency(child, window, observer):
         assert '"RUNNING"' not in data("nuclear")
         RESULTS["observer_denied_start"] = True
     open_board(window)
-    click(window, 191, 370)
+    press(window, "start")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"RUNNING"', 8)
     time.sleep(4)
-    click(window, 674, 426)
+    press(window, "az5")
     page(window, "alarms")
     game.capture(game.builder, window, "az5-reset-blockers")
     tripped = data()
     assert 'reason: "EMERGENCY_BUTTON"' in tripped and "emergency: 1b" in tripped, tripped
     charge = data("nuclear.active_charge")
-    click(window, 214, 372)
+    press(window, "acknowledge")
     assert "emergency: 1b" in data("operator")
     page(window, "history")
     game.capture(game.builder, window, "alarm-history")
     control.wait_cooled(child)
     page(window, "alarms")
     game.capture(game.builder, window, "az5-reset-eligible")
-    click(window, 394, 372)
+    press(window, "reset")
     assert "emergency: 0b" in data("operator") and data("nuclear.active_charge") == charge
-    page(window, "main")
-    click(window, 191, 370)
+    page(window, "overview")
+    press(window, "start")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"RUNNING"', 8)
-    click(window, 303, 370)
+    press(window, "stop")
     stopped = data()
     assert 'reason: "OPERATOR_STOP"' in stopped and 'state: "RUNNING"' not in stopped
     RESULTS["emergency_stop"] = tripped
@@ -132,8 +164,8 @@ def emergency(child, window, observer):
 def pair(window, index, feet, point):
     open_board(window)
     page(window, "equipment")
-    click(window, 196 + 118 * index, 172)
-    click(window, 220, 360)
+    equipment_tab(window, index)
+    press(window, "link_equipment")
     game.stock(game.builder, 7, "eln:scada_linker")
     game.use(game.builder, window, feet, point, ["7", "USE"])
     role = ("inlet", "pump", "outlet", "turbine", "load")[index]
@@ -144,14 +176,14 @@ def pump(window):
     pair(window, 1, (1205.5, 96, 1193.6), (1205.5, 96.35, 1196.1))
     open_board(window)
     page(window, "equipment")
-    click(window, 314, 172)
-    click(window, 430, 310)
+    equipment_tab(window, 1)
+    slide(window, "equipment", 50)
     report = game.rcon("eln describe 1205 96 1196 json")
     speed = re.search(r"Speed: ([0-9.]+)%", report)
     assert speed is not None and 30 < float(speed[1]) < 70, report
     game.capture(game.builder, window, "pump-commanded-and-measured")
-    click(window, 651, 310)
-    click(window, 594, 360)
+    press(window, "more_equipment")
+    press(window, "automatic_equipment")
     game.capture(game.builder, window, "pump-automatic")
     game.rcon(f"data get block {BOARD} equipment")
     RESULTS["pump_manual"] = report
@@ -171,25 +203,25 @@ def valves_and_turbine(window):
         pair(window, role, feet, hit)
         open_board(window)
         page(window, "equipment")
-        click(window, 196 + 118 * role, 172)
-        click(window, 430, 310)
+        equipment_tab(window, role)
+        slide(window, "equipment", 50)
         reading = game.rcon(inspect)
         assert "setting:0.5" in reading, reading
         RESULTS[f"valve_{role}"] = reading
         game.capture(game.builder, window, f"native-valve-{role}-50-percent")
-        click(window, 651, 310)
+        press(window, "more_equipment")
         game.keys(window, ["{ESC}"])
 
     pair(window, 3, (1201.26, 96, 1195.7), (1201.26, 96.35, 1198.5))
     open_board(window)
     page(window, "equipment")
-    click(window, 550, 172)
-    click(window, 430, 310)
+    equipment_tab(window, 3)
+    slide(window, "equipment", 50)
     reading = game.rcon("eln describe 1201 96 1198 json")
     assert "Throttle (50%)" in reading, reading
     RESULTS["turbine"] = reading
     game.capture(game.builder, window, "turbine-native-throttle")
-    click(window, 651, 310)
+    press(window, "more_equipment")
     game.keys(window, ["{ESC}"])
 
 
@@ -207,12 +239,12 @@ def load_bank(child, window):
     pair(window, 4, feet, hit)
     open_board(window)
     page(window, "equipment")
-    click(window, 669, 172)
-    click(window, 430, 310)
+    equipment_tab(window, 4)
+    slide(window, "equipment", 50)
     game.capture(game.builder, window, "native-load-request")
-    page(window, "main")
+    page(window, "overview")
     control.wait_cooled(child)
-    click(window, 191, 370)
+    press(window, "start")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"RUNNING"', 8)
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
@@ -226,7 +258,7 @@ def load_bank(child, window):
     else:
         raise AssertionError(f"Expected 300 W nominal load at 50 V from the 50% command, measured {bank}")
     RESULTS["load_bank_half"] = {"volts": volts, "amps": amps, "equivalent_watts": equivalent_watts}
-    click(window, 303, 370)
+    press(window, "stop")
     game.keys(window, ["{ESC}"])
     game.use(game.builder, window, feet, hit, ["4", "USE"])
     game.capture(game.builder, window, "native-load-confirmed")
@@ -293,12 +325,12 @@ def sandbox(child, window):
         game.rcon(f"setblock {game.packed(position)} minecraft:glass")
         game.check_block(position, "minecraft:glass")
     open_board(window)
-    page(window, "main")
-    click(window, 413, 370)
-    page(window, "manual")
-    click(window, 250, 428)
+    page(window, "overview")
+    press(window, "manual")
+    page(window, "rods")
+    press(window, "overdrive")
     game.wait_for(child, f"data get block {REACTOR} sandbox_sequence", "intensity: 25", 10)
-    click(window, 663, 48)
+    page(window, "hazards")
     game.capture(game.builder, window, "sandbox-warning")
     game.wait_for(child, f"data get block {REACTOR} nuclear", '"FAILED"', 25)
     failed = data()
@@ -337,17 +369,17 @@ def verify(child, window, observer):
         prepare_board(window)
         if os.environ.get("ELN_RUV2_SKIP_GRADES") != "1":
             open_board(window)
-            click(window, 303, 370)
+            press(window, "stop")
             if "automatic_refuel: 0b" not in data("operator"):
                 page(window, "fuel")
-                click(window, 282, 372)
+                press(window, "refuel")
                 assert "automatic_refuel: 0b" in data("operator")
             game.keys(window, ["{ESC}"])
             for grade in range(1, 4):
                 generate(child, window, grade)
             open_board(window)
             page(window, "fuel")
-            click(window, 282, 372)
+            press(window, "refuel")
             assert "automatic_refuel: 1b" in data("operator")
             game.keys(window, ["{ESC}"])
         emergency(child, window, observer)
