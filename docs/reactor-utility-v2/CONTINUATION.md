@@ -22,6 +22,8 @@ The `ce20890cbb0f` packaged full run completed 2,613 cases with the three matchi
 
 Native Grade 3 commissioning exposed inlet pressure surges and subsequent coolant depletion. `af7ebd5e0` added the turbine's native inlet relief. `8038feed0c7c` added protected heat-transfer and source-pressure limits, including their supply readouts. The exact archive in `run.8038feed0c7c.heat/` sustained Grades 1–3 and completed both automatic exchanges in Survival. Its Manual and Rods pages changed measured electrical load under the same active Grade 3 assembly. See `native-industrial/industrial-results.json`, `grade-three-diagnostic.log` and the [balance table](../aps/BALANCE.md#industrial-reactor-generation). The Survival cleanup replay proved that the owner could clear the marker with a Dosimeter, mine the remains and place a new, undamaged chassis with a different identity.
 
+The corrected-board archive `run.1c9bc97d1850.4akSmB/` passed the native industrial, Grade 3 progression, multiplayer, fuel recovery, disabled sandbox, terminal effects and Survival cleanup replays. The `5f159b18b954` candidate retained that archived gameplay payload byte for byte. Both of its full GameTest launches completed 2,614 cases and matched the three APS exceptions in detail. Its 181-case focused suites, optional mods, sandbox profiles and all root, CAD and fluid-core checks passed. Datagen then removed the final newline from the manually edited language JSON and updated the language cache. The continuation uses the generator's canonical output for reproducibility.
+
 
 ## Source and preserved evidence
 
