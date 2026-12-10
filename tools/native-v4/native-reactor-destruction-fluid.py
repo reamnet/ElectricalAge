@@ -100,6 +100,7 @@ def fluid(child, window, observer):
     valve_settings(1, 1)
     if observer is not None:
         game.rcon(f"gamemode survival {game.observer}")
+        game.rcon(f"tp {game.builder} 1191 96 1200")
         use(observer, WATER, game.observer)
         valve_settings(1, 1)
         use(observer, FRONT, game.observer)
@@ -107,6 +108,7 @@ def fluid(child, window, observer):
         v2.click(observer, 387, 190)
         assert module_data("remote").endswith("0b")
         game.keys(observer, ["{ESC}"])
+        game.rcon(f"tp {game.observer} 1193 96 1208")
         REPORT["observer_denied"] = True
     use(window, FRONT)
     snap(window, "module-local-selected")
@@ -177,12 +179,14 @@ def hazard(child, window, observer):
     assert "1b" in v2.data("operator.manual")
     game.keys(window, ["{ESC}"])
     if observer is not None:
+        game.rcon(f"tp {game.builder} 1191 96 1200")
         v2.open_board(observer, game.observer)
         v2.page(observer, "hazards", game.observer)
         v2.press(observer, "arm_hazards", game.observer)
         assert "Found no elements" in v2.data("sandbox_sequence")
         snap(observer, "hazard-read-only", game.observer)
         game.keys(observer, ["{ESC}"])
+        game.rcon(f"tp {game.observer} 1193 96 1208")
     board_page(window, hazard=True)
     snap(window, "hazard-settings")
     if scenario == "disabled":
