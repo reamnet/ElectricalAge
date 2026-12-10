@@ -172,14 +172,14 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
             outlet.update();
         } else outlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
         outlet.lumpable = true;   // (it merges into the pipe on its flange)
-        outlet.resistance = 1 / PORT_K;
+        outlet.resistance = 1 / desc.portK;
         sump = FluidNode.sump(c.y, mods.eln.sim.Ambient.kelvin(c));
         // (a centrifugal pump in the fluid core's solve: its nominal flow against 1 atm, none at the shut-off pressure)
         double dp = desc.shutoffPa - Water.P_ATM;
         double kgPerS = desc.nominalMbPerS * EaUnits.KG_PER_MB_WATER;
-        pumpEdge = new FluidDevice.Link(sump, 0, outlet, 0, PORT_K).pump(kgPerS, dp);
+        pumpEdge = new FluidDevice.Link(sump, 0, outlet, 0, desc.portK).pump(kgPerS, dp);
         pumpEdge.speed = 0;
-        ports = List.of(new FluidPort(outlet, c.pos().asLong(), 1, 0.0, PORT_K));   // the flange on top
+        ports = List.of(new FluidPort(outlet, c.pos().asLong(), 1, 0.0, desc.portK));   // the flange on top
         connect();
     }
 

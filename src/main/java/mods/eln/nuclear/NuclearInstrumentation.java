@@ -9,7 +9,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
                               int positions, int targets, int grade, int charge, int water, int temperature,
                               int pressure, int steam, int coolant, int stability, int damage, int alarms, int acknowledged,
                               int flags, int auxiliary, int auxiliarySignal, long totalWork, NuclearDiagnostics diagnostics,
-                              NuclearFuelTelemetry fuel, Stage sandboxStage, int sandboxProgress, int sandboxIntensity, int sandboxEffects) {
+                              NuclearFuelTelemetry fuel, Stage sandboxStage, int sandboxProgress, int sandboxIntensity, int sandboxEffects,
+                              NuclearGeneration generation) {
     static final int FUEL_LOADING = 1;
     static final int WASTE_EXTRACTION = 2;
     static final int FUEL_PRESENT = 4;
@@ -64,6 +65,7 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
         tag.putInt("sandbox_progress", sandboxProgress);
         tag.putInt("sandbox_intensity", sandboxIntensity);
         tag.putInt("sandbox_effects", sandboxEffects);
+        tag.put("generation", generation.write());
         return tag;
     }
 
@@ -81,7 +83,8 @@ record NuclearInstrumentation(boolean available, NuclearOperation.Mode mode, Nuc
             tag.getCompound("diagnostics").map(NuclearDiagnostics::read).orElse(NuclearDiagnostics.OFFLINE),
             tag.getCompound("fuel").map(NuclearFuelTelemetry::read).orElse(NuclearFuelTelemetry.OFFLINE),
             at(Stage.values(), tag, "sandbox_stage"), tag.getIntOr("sandbox_progress", 0),
-            tag.getIntOr("sandbox_intensity", 0), tag.getIntOr("sandbox_effects", 0));
+            tag.getIntOr("sandbox_intensity", 0), tag.getIntOr("sandbox_effects", 0),
+            tag.getCompound("generation").map(NuclearGeneration::read).orElse(NuclearGeneration.OFFLINE));
     }
 
     private static <T> T at(T[] values, CompoundTag tag, String key) {

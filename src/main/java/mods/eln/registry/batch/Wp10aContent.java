@@ -132,6 +132,11 @@ public class Wp10aContent implements ElnContent {
         transparentNodeItem.addDescriptor(20 + (id << 6), new mods.eln.oil.StillPotDescriptor(TR_NAME(Type.NONE, "Still Pot"), "stillpot"));
         // its condenser (Baughn 2026-11-24: "Condenser Coil"): a 1x1x2 drum cooled through thermal faces
         transparentNodeItem.addDescriptor(24 + (id << 6), new mods.eln.oil.CondenserCoilDescriptor(TR_NAME(Type.NONE, "Condenser Coil"), "condensercoil"));
+        transparentNodeItem.addDescriptor(28 + (id << 6), new mods.eln.oil.SteamGeneratorDescriptor(
+            TR_NAME(Type.NONE, "400V Industrial Steam Turbine"), HVU, 64000, highVoltageCableDescriptor, "steamturbine200v", true));
+        transparentNodeItem.addDescriptor(32 + (id << 6), new mods.eln.oil.SubmersiblePumpDescriptor(
+            TR_NAME(Type.NONE, "400V Reactor Feed Pump"), HVU, 1600, 24000, 15e5, highVoltageCableDescriptor,
+            "submersiblepump200v", mods.eln.node.voxel.PipePart.LARGE_END_K));
     }
 
     /** 26.x oil & steam: electric heaters and the boiler (placeholder models). */

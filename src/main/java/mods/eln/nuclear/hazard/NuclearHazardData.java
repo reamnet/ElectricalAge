@@ -77,6 +77,11 @@ public final class NuclearHazardData extends SavedData {
         return true;
     }
 
+    boolean clearTemporaryMarker(UUID identity, long tick) {
+        var marker = markers.get(identity);
+        return marker != null && marker.expires() != Long.MAX_VALUE && clearMarker(identity, tick);
+    }
+
     void prune(long tick) {
         if (markers.values().removeIf(marker -> tick >= marker.expires())) setDirty();
     }

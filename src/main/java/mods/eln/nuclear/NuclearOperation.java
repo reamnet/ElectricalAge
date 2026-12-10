@@ -31,6 +31,7 @@ final class NuclearOperation {
     private boolean advancedAutomatic;
     private int demand = FULL;
     private AutoLimit automaticLimit = AutoLimit.NONE;
+    private int supplyLimit = FULL;
     private int limit = FULL;
     private int auxiliary;
     private boolean auxiliaryArmed;
@@ -110,17 +111,17 @@ final class NuclearOperation {
 
     void tick(boolean running, boolean hazardsEnabled, boolean manualSandbox, double waterHeadroom, double steamBar) {
         automaticLimit = AutoLimit.NONE;
-        if (running && selected == Mode.AUTOMATIC) {
-            int output = Math.min(demand, limit);
-            if (advancedAutomatic) {
-                // The automatic position changes continuously with native supplies. The existing interlocks can still stop work.
-                int waterLimit = (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL);
-                int steamLimit = (int) Math.clamp((STEAM_LIMIT_BAR - steamBar) * 25, 0, FULL);
-                int limited = Math.min(waterLimit, steamLimit);
-                if (limited < output) automaticLimit = waterLimit == steamLimit ? AutoLimit.BOTH
-                    : waterLimit < steamLimit ? AutoLimit.WATER : AutoLimit.STEAM;
-                output = Math.min(output, limited);
+        supplyLimit = FULL;
+        if (running && (advancedAutomatic || selected == Mode.MANUAL) && !manualSandbox) {
+            int waterLimit = selected == Mode.MANUAL ? FULL : (int) Math.clamp(25 + waterHeadroom * 500, 25, FULL);
+            int steamLimit = (int) Math.clamp((STEAM_LIMIT_BAR - steamBar) * 25, 0, FULL);
+            supplyLimit = Math.min(waterLimit, steamLimit);
+            if (supplyLimit < Math.min(requestedPercent(), limit)) {
+                automaticLimit = waterLimit == steamLimit ? AutoLimit.BOTH : waterLimit < steamLimit ? AutoLimit.WATER : AutoLimit.STEAM;
             }
+        }
+        if (running && selected == Mode.AUTOMATIC) {
+            int output = Math.min(Math.min(demand, limit), supplyLimit);
             Arrays.fill(targets, FULL - output);
         }
         int smallest = FULL;
@@ -137,10 +138,13 @@ final class NuclearOperation {
     }
 
     int outputPercent() {
-        int sum = 0;
-        for (int position : positions) sum += position;
-        int rods = FULL - sum / BANKS;
-        return Math.min(rods, selected == Mode.AUTOMATIC ? limit : Math.min(demand, limit));
+        return emergency ? 0 : Math.min(Math.min(withdrawal(positions), requestedPercent()), Math.min(limit, supplyLimit));
+    }
+
+    int requestedPercent() { return selected == Mode.MANUAL ? withdrawal(targets) : demand; }
+
+    private static int withdrawal(int[] banks) {
+        return (BANKS * FULL - Arrays.stream(banks).sum()) / BANKS;
     }
 
     boolean target(int bank, int value) {
@@ -170,7 +174,7 @@ final class NuclearOperation {
     private void insertAll() { Arrays.fill(targets, FULL); }
 
     boolean demand(int value) {
-        if (emergency || !percent(value)) return false;
+        if (selected != Mode.AUTOMATIC || emergency || !percent(value)) return false;
         demand = value;
         return true;
     }

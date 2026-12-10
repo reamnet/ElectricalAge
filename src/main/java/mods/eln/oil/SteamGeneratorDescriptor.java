@@ -27,15 +27,24 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
     public static final double TANK_SECONDS = 2, RESPONSE_SECONDS = 1;
 
     final double nominalU, nominalP, maxU;
+    final boolean industrial;
+    final double portK;
     final ElectricalCableDescriptor cable;
     final Obj3D obj;
 
     public SteamGeneratorDescriptor(String name, double nominalU, double nominalP, ElectricalCableDescriptor cable, String model) {
+        this(name, nominalU, nominalP, cable, model, false);
+    }
+
+    public SteamGeneratorDescriptor(String name, double nominalU, double nominalP, ElectricalCableDescriptor cable, String model,
+                                    boolean industrial) {
         super(name, SteamGeneratorElement.class, SteamGeneratorRender.class);
         this.nominalU = nominalU;
         this.nominalP = nominalP;
         this.maxU = nominalU * 1.05;
         this.cable = cable;
+        this.industrial = industrial;
+        portK = industrial ? mods.eln.node.voxel.PipePart.LARGE_END_K : SteamGeneratorElement.PORT_K;
         this.obj = Eln.obj.getObj(model);
         voltageLevelColor = ElectricalCableDescriptor.voltageLevelColorOf(cable);
         cableTerminals = mods.eln.cable.CableTerminals.ALL_SIDES; // terminal plates front and back, the control signal's on the left (model)
@@ -84,6 +93,7 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
         list.add(String.format("Steam turbine: up to %.0f W at %.0f bar (%s/s).", nominalP, NOMINAL_PA / 1e5,
             mods.eln.sim.fluid.EaUnits.steamGrams(nominalSteam())));
         list.add(String.format("Casing bursts over %.0f bar.", BURST_PA / 1e5));
+        if (industrial) list.add("Use a short, large alloy header and a matched 400 V load.");
         list.add("Might want a boiler with that.");   // (Baughn: the heat turbine gave way to steam, with no hint)
         mods.eln.client.ItemTooltips.detail(list,
             "Screen: throttle or inlet pressure regulator. Left signal: external control.");

@@ -32,14 +32,21 @@ public class SubmersiblePumpDescriptor extends TransparentNodeDescriptor impleme
     public final double shutoffPa;
 
     final double nominalU, nominalP, resistorR;
+    final double portK;
     /** Nominal flow (mB of water a second). */
     public final double nominalMbPerS;
     final ElectricalCableDescriptor cable;
     final Obj3D obj;
 
     public SubmersiblePumpDescriptor(String name, double nominalU, double nominalP, double turbineP, double shutoffPa, ElectricalCableDescriptor cable, String model) {
+        this(name, nominalU, nominalP, turbineP, shutoffPa, cable, model, SubmersiblePumpElement.PORT_K);
+    }
+
+    public SubmersiblePumpDescriptor(String name, double nominalU, double nominalP, double turbineP, double shutoffPa,
+                                     ElectricalCableDescriptor cable, String model, double portK) {
         super(name, SubmersiblePumpElement.class, mods.eln.node.transparent.FrontDrawnRender.class);
         this.shutoffPa = shutoffPa;
+        this.portK = portK;
         this.nominalU = nominalU;
         this.nominalP = nominalP;
         this.resistorR = nominalU * nominalU / nominalP;

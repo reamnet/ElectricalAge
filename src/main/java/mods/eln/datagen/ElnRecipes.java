@@ -2981,6 +2981,23 @@ public final class ElnRecipes extends ElnRecipesBase {
             'M', findItemStack("Advanced Machine Block"),
             'E', findItemStack("Copper Cable"),
             'm', findItemStack("Advanced Electrical Motor"));
+        addRecipe(findItemStack("400V Industrial Steam Turbine", 1),
+            "ATA",
+            "GMG",
+            "ACA",
+            'A', "ingotAlloy",
+            'T', findItemStack("230V Steam Turbine"),
+            'G', findItemStack("Advanced Electrical Motor"),
+            'M', findItemStack("Advanced Machine Block"),
+            'C', findItemStack("Advanced Chip"));
+        addRecipe(findItemStack("400V Reactor Feed Pump", 1),
+            "APA",
+            "AMA",
+            "ACA",
+            'A', "ingotAlloy",
+            'P', findItemStack("230V Submersible Pump"),
+            'M', findItemStack("Advanced Electrical Motor"),
+            'C', findItemStack("Advanced Chip"));
         // the bootstrap turbine (Baughn 2026-10-27): cheaper than the 50V Steam Turbine and no boiler to buy; a bucket for
         // its tank, copper plates for its condenser. Any mod's copper plates (c:plates/copper), not only EA's own, so it
         // can be made by hand in packs with hammers (Baughn 1573669111920066631: EA's plates need a powered Plate Machine)

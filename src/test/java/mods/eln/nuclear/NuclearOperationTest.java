@@ -43,6 +43,33 @@ class NuclearOperationTest {
     }
 
     @Test
+    void manualWithdrawalOwnsDemandAndReportsLimitsAfterModeSwitch() {
+        var controls = new NuclearOperation();
+        assertTrue(controls.select(NuclearOperation.Mode.AUTOMATIC));
+        assertTrue(controls.demand(12));
+        assertTrue(controls.select(NuclearOperation.Mode.MANUAL));
+        assertFalse(controls.demand(5));
+        assertTrue(controls.target(NuclearOperation.BANKS, 75));
+        tick(controls, 5, true, false);
+        assertEquals(25, controls.requestedPercent());
+        assertEquals(25, controls.outputPercent());
+        assertTrue(controls.target(NuclearOperation.BANKS, 0));
+        tick(controls, 10, true, false);
+        assertEquals(100, controls.requestedPercent());
+        assertEquals(75, controls.outputPercent());
+        assertTrue(controls.limit(60));
+        tick(controls, 5, true, false);
+        assertEquals(60, controls.outputPercent());
+        controls.tick(true, false, false, 1, 13);
+        assertEquals(25, controls.outputPercent());
+        assertEquals(NuclearOperation.AutoLimit.STEAM, controls.automaticLimit());
+        assertTrue(controls.select(NuclearOperation.Mode.AUTOMATIC));
+        tick(controls, 20, true, false);
+        assertEquals(12, controls.requestedPercent());
+        assertEquals(12, controls.outputPercent());
+    }
+
+    @Test
     void emergencyDominatesAndPersistsUntilEligibleReset() {
         var controls = new NuclearOperation();
         assertTrue(controls.select(NuclearOperation.Mode.MANUAL));

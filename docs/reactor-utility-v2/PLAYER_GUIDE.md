@@ -1,8 +1,31 @@
 # Reactor and Utility Refinement V2
 
+## Survival fuel progression
+
+1. Mine Uranium Ore or Deepslate Uranium Ore with an iron-tier pickaxe or better. Run the raw ore through a powered Electrical Age Macerator. The alternative crafting recipe uses Tungsten Dust, an Amethyst Shard and Redstone Dust. Each path produces Grade 1 concentrate.
+2. For higher grades, craft the Nuclear Centrifuge from five Alloy Plates, two Redstone Dust, an Advanced Machine Block and an Advanced Electrical Motor. Supply 230 V and switch it on. One pass upgrades Grade 1 to Grade 2. Put that output through again to obtain Grade 3.
+3. Craft one Alloy Plate with one Iron Nugget for two rod blanks. Form one rod from a blank and concentrate of the desired grade. Use either the crafting grid or a powered 230 V Nuclear Rod Former. The former uses six Alloy Plates, an Advanced Machine Block, an Advanced Electrical Motor and one Redstone Dust.
+4. Craft two rods of the same grade with an Alloy Plate between them. All three assemblies fit the same housing. Inspect the grade in the item tooltip before loading.
+
+JEI lists the inputs for the crafting table and the powered recipes for the Macerator, Centrifuge and Rod Former. Hoppers can feed the processing inputs and take finished outputs. Send Grade 2 concentrate back through the Centrifuge for Grade 3. At the reactor, point an input hopper into the blue fuel hatch and use a hopper on the output to send spent assemblies to a chest or Waste Locker. Different grades occupy separate stacks. A hopper can queue these stacks and feed the next grade when the reactor's input slot empties.
+
+## Industrial plant
+
+Use the 400 V Reactor Feed Pump, short Large Alloy Pipe runs and the 400 V Industrial Steam Turbine. The new turbine is rated at 64 kW with its native governor and a matched load. The feed pump uses up to 1.6 kW at nominal voltage. Power its initial water fill from a separate source. Fit a pipe relief valve and leave the water and steam channels open before starting.
+
+| Fuel grade | Small-plant thermal rating | Industrial thermal rating |
+| --- | ---: | ---: |
+| 1 | 40 kW | 200 kW |
+| 2 | 80 kW | 400 kW |
+| 3 | 120 kW | 600 kW |
+
+The 48 V and 230 V Steam Turbines retain their 1 kW and 4 kW ratings. A compatible industrial steam train selects the higher rating when a fresh assembly loads. A charge that was already loaded retains its original rating and remaining energy after an upgrade. Use the board's rated thermal reading to confirm the selected profile.
+
+Start with a Programmable Load Bank at 400 V. The dedicated test used 15 kW for Grade 1, 30 kW for Grade 2 and 45 kW for Grade 3 as load settings. Increase the load in steps while watching electrical watts and voltage. Use the turbine's nameplate and measured current to size conductors and breakers. A full 64 kW at 400 V is 160 A. A smaller load can reach its setpoint before the reactor reaches full thermal power. [Measured plant balance](../aps/BALANCE.md#industrial-reactor-generation)
+
 ## Reactor operation
 
-Use the [existing plant setup](../nuclear/PLAYER_GUIDE.md#build-and-operate-a-plant) for the coolant feed, steam line, relief, turbine and electrical load. Start moves one assembly from the input slot into the internal paid reserve. That assembly is still in use until its work reaches zero and it yields a spent assembly.
+The [original plant setup](../nuclear/PLAYER_GUIDE.md#connect-water-and-steam) shows the coolant and steam port locations. Start moves one assembly from the input slot into the internal paid reserve. That assembly is still in use until its work reaches zero and it yields a spent assembly.
 
 At rated output a fresh assembly lasts 90 minutes at 20 ticks per second. Half output gives about 180 minutes and quarter output about 360 minutes. A full stack of 64 supplies 96 hours at rated output with continuous coolant and usable spent capacity. The server setting `nuclear.reactorFuelDurationTicks` in `config/eln-synced.toml` defaults to `108000` and accepts 1–2,160,000 game ticks. It applies when an assembly enters the reserve. Already loaded assemblies keep their exact paid work and original capacity, including partially used assemblies from existing saves.
 
@@ -10,9 +33,13 @@ At rated output a fresh assembly lasts 90 minutes at 20 ticks per second. Half o
 
 The **Fuel** tab shows the internal charge percentage and paid work, fresh count, spent count and capacity, loading and extraction settings, measured work consumption, completed cycles, last successful automatic load, and the last stop reason. Estimates use recent paid work at the measured fraction of rated output. Supply time includes the available fresh stack at that same fraction. A dash means the reactor is idle or the server has too little production history to estimate runtime. Read-only reactor monitoring is available through the existing authorized SCADA link.
 
-In Manual, **Load held assembly** moves one assembly from the operator's main hand into the reactor. **Take spent assembly** moves one spent assembly into the operator's inventory. The existing fuel and waste authorization switches also apply to these actions. Rods shows the actual bank positions alongside their targets. Use the master control to adjust the banks together. Auto shows whether the board is positioning the banks, tracking demand, limited by water or steam pressure, or holding at zero demand.
+In **Manual**, move the master control toward 0% insertion to increase output. Moving it toward 100% insertion reduces output. The four banks on **Rods** let you adjust each command independently and see each actual position. The **Hold** control copies actual positions into the targets. **Auto** uses its own saved demand and adjusts the banks automatically. The output ceiling applies in both modes.
 
-The board shows the server's operating mode. Open **Hazards** for the effective sandbox settings and current fictional stage. The Overview and Auto tabs mark the selected mode with a check and grey out its button. **Alarms** lists active warnings separately from reset blockers. Overview shows whether Start is available, while the operating mode indicator shows a protection trip, an AZ-5 latch or permanent damage.
+**Load held assembly** moves one assembly from your main hand into the reactor. **Take spent assembly** moves one spent assembly into your inventory. The fuel and waste authorization switches also govern these actions.
+
+**Overview** shows the selected grade and thermal rating, requested and measured heat, turbine electrical watts, net electrical watts when the feed and turbine can be attributed to this reactor, and remaining fuel. **Supplies** lists the individual limits alongside water reserve, coolant flow, steam pressure and steam flow. A dash in the electrical readout means that the board cannot attribute direct-drive turbine output or auxiliary loads to this reactor. Use individual equipment meters for shared steam systems or shaft generators.
+
+The selected operating mode has a check and its button greys out. **Alarms** lists active warnings and reset blockers. If Start remains unavailable, check the last shutdown, water reserve, spent space, inserted rods and residual cooldown. Acknowledging an alarm leaves the fault latch set.
 
 **History** keeps the eight latest server-timestamped groups of alarm changes. The `+` and `−` columns mark alarms raised and cleared. Acknowledge changes how active alarms are displayed. Stop cancels operating permission. AZ-5 and latched protection faults also require an eligible Fault Reset. Press Start again to resume the remaining paid charge. A chunk reload or server restart preserves the selected mode, charge, inventories and refuel settings and requires a new Start.
 
@@ -64,6 +91,7 @@ reactorDamage = false
 instability = false
 meltdown = false
 blastEffects = false
+blastVisualRadius = 3
 blockDamageLimit = 0
 destroyHousing = false
 debrisCount = 0
@@ -73,15 +101,15 @@ entityDamage = 0
 
 Set `nuclear.hazards.enabled` and `nuclear.hazards.sandbox.enabled` to `true` for Manual Sandbox. In this mode low water warns while allowing paid operation. The board pauses its commissioned automatic equipment adjustments until you leave Manual Sandbox. Auto continues to use its protections. With the sandbox disabled, Manual also uses the ordinary protections. AZ-5, deliberate Stop, spent capacity, ownership and the paid fuel ledger apply in every mode.
 
-Set `instability` to `true` to make the fictional event control available. An authorized operator selects **Manual**, opens **Hazards**, then presses **Arm instability**. The event advances from Normal through Instability Warning, Escalating Damage, Critical Instability, Meltdown and Terminal Destruction. Intensity starts at 25%. Adjust it from 0% to 100%. Zero pauses the game clock before Meltdown. The sequence uses its own saved game clock, so a reactor can be stopped, out of fuel or in AZ-5 while an armed event continues. Removing the chassis or disabling the sandbox prevents further progression. Chunk eviction suspends the clock until the reactor is loaded again.
+Set `instability` to `true` to make **Sandbox Overdrive** available. Select **Manual** and press **Sandbox Overdrive** on **Manual** or **Rods**. The button arms the event at 25% intensity. Press **Disarm Overdrive** to pause the event before Meltdown, or adjust the intensity on **Hazards**. The event advances from Normal through Instability Warning, Escalating Damage, Critical Instability, Meltdown and Terminal Destruction. The sequence uses its own saved game clock, so a reactor can be stopped, out of fuel or in AZ-5 while an armed event continues. Removing the chassis or disabling the sandbox prevents further progression. Chunk eviction suspends the clock until the reactor is loaded again.
 
 Enable `reactorDamage` for persistent visible wear. Enable `meltdown` as well to permit the last two stages and permanently fail the chassis. The Hazards page shows effective settings, current stage, percent complete and damage. During progression the chassis and board give warning cues with red lamps, steam, smoke and escalating alarm sounds. A terminal event leaves a failed chassis as salvageable remains. Pause the event before using Fault Reset on recoverable chassis damage. The other reset requirements still apply.
 
-- `blastEffects = true` adds an explosion particle burst and sound. The burst has no fire or blast knockback.
+- `blastEffects = true` adds Minecraft's explosion presentation, smoke and sound. `blastVisualRadius` accepts 1–4 blocks. Block and entity effects use the settings below.
 - `blockDamageLimit` accepts 0–8. Only loaded blocks tagged `eln:nuclear_sandbox_breakable` can be removed without drops in the bounded three-block search. The tag starts with glass, glass panes and tinted glass.
 - `destroyHousing = true` removes the chassis roof and leaves the lower failed structure. Terrain and roof removal require the placing owner nearby with build permission and allowed NeoForge break checks.
 - `debrisCount` accepts 0–8 pieces per event. Collect Fictional Reactor Debris and put it in a Waste Locker. Break and replace the failed chassis to recommission the reactor. Dismantling returns the recoverable reactor inventory once. The failed kit cannot be recovered.
-- `contaminationTicks` accepts 0–12,000 game ticks. A temporary zone stays within the configured `radiusCap` (maximum 8) and expires in game time. It uses the existing dosimeter, exposure and protective equipment. Use a Waste Locker for the picked-up debris.
+- `contaminationTicks` accepts 0–12,000 game ticks. A temporary zone stays within `radiusCap` (maximum 8) and expires in game time. For early cleanup, the reactor owner can wear a Protective Vest and sneak-use a Dosimeter on the failed controller. Use a Waste Locker for debris left at the site.
 - `entityDamage` accepts 0–8 damage points and applies once to up to 32 nearby living entities within four blocks. An entity that takes damage receives a short Weakness effect.
 
 Gamemasters can inspect effective settings with `/eln reactorSandbox status` and a loaded reactor's stage and terminal receipt with `/eln reactorSandbox status <x> <y> <z>`. Use `/eln reactorSandbox exposure <x> <y> <z>` to see the existing dosimeter sample at a loaded position. To clean a zone before expiration, use `/eln reactorSandbox clearMarker <identity>` with the reported identity. Cleanup leaves the failed chassis and its one-time event receipt. The separate `failureMarkers` setting continues to govern the legacy marker mechanic for ordinary failures.

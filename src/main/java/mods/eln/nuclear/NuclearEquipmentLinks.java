@@ -77,7 +77,7 @@ public final class NuclearEquipmentLinks {
             return switch (device) {
                 case ValvePart valve -> valve.opening();
                 case SubmersiblePumpElement pump -> pump.driveSpeed();
-                case SteamGeneratorElement turbine -> Math.min(turbine.gate, turbine.limit);
+                case SteamGeneratorElement turbine -> turbine.admission();
                 case ShaftSteamTurbineElement turbine -> turbine.tripped ? 0 : Math.min(turbine.gate, turbine.controls.limit);
                 case LoadBankElement bank -> bank.getUnit().getWatts() / ceiling;
                 default -> 0;

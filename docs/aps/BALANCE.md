@@ -14,15 +14,29 @@ Compare each APS device against the destination equipment it complements. Keep m
 
 ## Reactor fuel duration
 
-The old paid reserve was 2,400 work per grade at 4 work per grade per tick, so it exhausted after 600 full-output ticks. V2 changes the size of a fresh charge while retaining the rated output and existing conversion of 500 fictional EA joules per paid work unit.
+The old paid reserve was 2,400 work per grade at 4 work per grade per tick, so it exhausted after 600 full-output ticks. V2 changed the default capacity to 108,000 rated ticks. The small-plant profile releases 500 fictional EA joules per paid work unit. The industrial profile releases 2,500 J per unit on charges started with a compatible turbine circuit. A partially paid charge retains its profile. The cooldown reserve retains its established 500 J per work unit in either profile.
 
-| Fuel grade | Rated work per tick | Rated fictional thermal power | Default paid work per assembly | Default fictional heat budget |
+| Fuel grade | Rated work per tick | Small-plant / industrial thermal rating | Default work | Small-plant / industrial heat budget |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 4 | 40 kW | 432,000 | 216 MJ |
-| 2 | 8 | 80 kW | 864,000 | 432 MJ |
-| 3 | 12 | 120 kW | 1,296,000 | 648 MJ |
+| 1 | 4 | 40 / 200 kW | 432,000 | 216 / 1,080 MJ |
+| 2 | 8 | 80 / 400 kW | 864,000 | 432 / 2,160 MJ |
+| 3 | 12 | 120 / 600 kW | 1,296,000 | 648 / 3,240 MJ |
 
 Work capacity is rated work per tick times `nuclear.reactorFuelDurationTicks`. At its default of 108,000 ticks and 20 TPS, each grade provides 90 minutes at rated output, 180 minutes at half output, and 360 minutes at quarter output. A stack of 64 provides 96 rated hours when automation can keep fuel and waste moving. These are heat budgets at the reactor. Actual electrical output and runtime depend on the turbine, load, demand and native fluid conditions.
+
+## Industrial reactor generation
+
+The original measured plants used the 1 kW 48 V Steam Turbine and peaked at 0.392, 1.145 and 1.090 kW at the heater in the early Grade 1–3 replay. The paired 230 V Steam Turbine remains rated at 4 kW. Restricted reactor ports, the starter turbine and its load concealed much of the change in heat as the operator moved the rods. The new direct-drive turbine is rated at 64 kW and 400 V. Its existing conversion model takes 70% of the native steam expansion work, with exhaust and speed-dependent shaft losses. The industrial nozzle admits progressively as the inlet pressurizes. In the initial test the fully open large nozzle held the Grade 1 inlet near 2.28 bar and delivered about 5.99 kW. The pressure-dependent admission raised it to about 4.42 bar and 10.79 kW.
+
+These dedicated GameTests use the native reactor, Large Alloy Pipe, 400 V Feed Pump, turbine and resistive loads. Each point averages the final 30 game seconds after 60 seconds of warmup. Net subtracts the separately metered feed pump. It excludes the fuel cost of the separate power source.
+
+| Grade | Resistive load at 400 V | Gross | Feed pump | Net | APS diesel rating |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 15 kW | 10.79 kW | 1.60 kW | 9.19 kW | 8 kW |
+| 2 | 30 kW | 27.47 kW | 1.60 kW | 25.88 kW | 18 kW |
+| 3 | 45 kW | 47.07 kW | 1.60 kW | 45.47 kW | 32 kW |
+
+The reactor debits fuel before depositing heat. It transfers heat once through the native fluid solver, where steam expansion debits fluid work before the turbine makes electrical output. The industrial generator's electrical offer is capped by both the nameplate and available shaft energy. Use the measured turbine and pump terminals to compare loads on a shared electrical or steam system. A boiler, another reactor or a shaft train sharing the steam circuit prevents attributing direct electrical output to one reactor.
 
 ## APS ratings and progression
 

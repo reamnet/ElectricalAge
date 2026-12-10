@@ -45,6 +45,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private final NuclearReactorInventory inventory = new NuclearReactorInventory(this);
     private final NuclearReactorFluid fluid;
     private final List<FluidPort> ports;
+    private final List<FluidPort> industrialPorts;
     private NuclearReactorBinding binding;
     private UUID owner;
     private NuclearReactorWork work = new NuclearReactorWork();
@@ -60,6 +61,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     private NuclearInstrumentation instruments = NuclearInstrumentation.OFFLINE;
     private final NuclearFuelTelemetry.Meter fuelMeter = new NuclearFuelTelemetry.Meter();
     private int sampledWork;
+    private int sampledHeat;
     private int sampledTicks;
     private final long[] hatchUntil = new long[2];
     private int hatchMotion;
@@ -76,7 +78,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         footprint = new NuclearReactorFootprint(pos,
             Direction.fromIntMinecraftSide(state.getValue(BlockStateProperties.HORIZONTAL_FACING).get3DDataValue()));
         fluid = new NuclearReactorFluid(pos.getY());
-        ports = fluid.ports(footprint);
+        ports = fluid.ports(footprint, false);
+        industrialPorts = fluid.ports(footprint, true);
     }
 
     public NuclearReactorFootprint footprint() { return footprint; }
@@ -221,11 +224,19 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     public boolean setSandboxIntensity(ServerPlayer player, int value) {
         if (!canAutomate() || !authorized(player) || !player.mayBuild()
             || !player.level().mayInteract(player, worldPosition) || !ElnConfig.nuclearSandboxInstability()
-            || hasFailed() || !manualSandbox() && sandbox.intensity() == 0 && sandbox.percent() == 0
+            || hasFailed() || value > 0 && !manualSandbox() && sandbox.intensity() == 0
             || !sandbox.setIntensity(value)) return false;
         setChanged();
         publish(level.getGameTime(), true);
         return true;
+    }
+
+    public boolean clearSandboxZone(ServerPlayer player, BlockPos touched) {
+        if (!(level instanceof ServerLevel server) || !sandboxDamage || !hasFailed() || !authorized(player)
+            || !claims(touched) || !player.mayBuild() || !server.mayInteract(player, touched)
+            || !server.mayInteract(player, worldPosition) || ElnConfig.nuclearSandboxContamination() == 0
+            || NuclearHazards.wornProtection(player).rating() == 0) return false;
+        return NuclearSandbox.clearContamination(server, binding);
     }
 
     private void advanceSandbox(ServerLevel server) {
@@ -254,7 +265,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
             var next = sandbox.stage();
             if (next != NuclearSandboxSequence.Stage.NORMAL && sandbox.intensity() > 0
                 && (stage != next || server.getGameTime() % 30 == 0)) {
-                NuclearSandbox.warn(server, worldPosition, next.ordinal() >= NuclearSandboxSequence.Stage.CRITICAL.ordinal(), stage != next);
+                NuclearSandbox.warn(server, worldPosition, next, stage != next);
             }
         }
         if (sandbox.intensity() > 0 || previous != sandbox.percent()) markOperatingStateDirty();
@@ -451,11 +462,10 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         if (operatingPermission || operation.emergency() || (advanced || operation.advanced()) && !inventory.hasSpentRoom()) return false;
         int grade = inputGrade();
         if (!work.canStart(grade, fluid.water(), cooled(), manualSandbox())) return false;
-        if (!inventory.exchange(false, work.charge().isEmpty(),
-            () -> work.activate(grade, ElnConfig.reactorFuelDurationTicks()))) return false;
+        if (!inventory.exchange(false, work.charge().isEmpty(), () -> activate(grade))) return false;
         operatingPermission = true;
         fuelWait = null;
-        if (advanced && operation.selected() == NuclearOperation.Mode.AUTOMATIC)
+        if ((advanced || work.upgradedCharge()) && operation.selected() == NuclearOperation.Mode.AUTOMATIC)
             operation.select(NuclearOperation.Mode.AUTOMATIC);
         return true;
     }
@@ -469,6 +479,17 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     }
 
     private boolean running() { return work.state() == NuclearReactorState.RUNNING; }
+
+    private boolean industrialSteamCircuit() {
+        return FluidWorld.devicesOn(fluid.equipmentPort(false)).stream().anyMatch(device ->
+            device instanceof mods.eln.oil.SteamGeneratorElement turbine && turbine.ratedElectricalWatts() > 4_000
+                || device instanceof mods.eln.mechanical.ShaftSteamTurbineElement);
+    }
+
+    private void activate(int grade) {
+        work.activate(grade, ElnConfig.reactorFuelDurationTicks(), industrialSteamCircuit());
+        if (fluid.setIndustrial(work.upgradedCharge())) FluidWorld.changed(this);
+    }
 
     private void stopWork() {
         operatingPermission = false;
@@ -490,7 +511,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         inventory.exchange(deposit, resume && load, () -> {
             if (deposit) work.acknowledgeSpent();
             if (resume) {
-                work.activate(grade, ElnConfig.reactorFuelDurationTicks());
+                activate(grade);
                 fuelWait = null;
                 if (load) operation.refueled(tick, grade);
             }
@@ -609,7 +630,11 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     public long fluidPos() { return worldPosition.asLong(); }
 
     @Override
-    public List<FluidPort> fluidPorts() { return !connected ? List.of() : breachedHousing ? List.of(ports.getFirst()) : ports; }
+    public List<FluidPort> fluidPorts() {
+        if (!connected) return List.of();
+        var current = fluid.industrial() ? industrialPorts : ports;
+        return breachedHousing ? List.of(current.getFirst()) : current;
+    }
 
     @Override
     public List<Link> fluidLinks() { return connected ? fluid.links() : List.of(); }
@@ -646,12 +671,14 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         }
         int output = operation.outputPercent();
         boolean producing = running() && output > 0;
-        fluid.exchangeHeat(work.step(true, fluid.water(), output, manualSandbox));
+        work.step(true, fluid.water(), output, manualSandbox);
+        fluid.exchangeHeat(work.heatJoules());
         int spent = remaining - work.remainingWork();
         operation.recordWork(spent);
         if (producing) fuelMeter.sample(grade, spent);
         else fuelMeter.idle();
         sampledWork += spent;
+        sampledHeat += work.heatJoules();
         sampledTicks++;
         if (operatingPermission && (hasFailed() || !manualSandbox && work.damage() > priorDamage
             || running && !running() && (!operation.autoRefuel() || !manualSandbox && work.damage() > 0))) {
@@ -744,11 +771,18 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         operation.recordAlarms(tick, alarms);
         boolean running = work.state() == NuclearReactorState.RUNNING;
         int centiWork = running ? instruments.work() : 0;
+        var generation = instruments.generation();
+        int thermal = generation.actualThermal();
         if (sample) {
             if (running && sampledTicks > 0) centiWork = sampledWork * 100 / sampledTicks;
+            thermal = sampledTicks == 0 ? 0 : sampledHeat * 20 / sampledTicks;
             sampledWork = 0;
+            sampledHeat = 0;
             sampledTicks = 0;
         }
+        generation = NuclearGeneration.sample(this, fluid, operation, grade,
+            NuclearReactorWork.ratedWorkPerTick(grade) * NuclearReactorWork.joulesPerWork(
+                work.charge().isPresent() ? work.upgradedCharge() : industrialSteamCircuit()) * 20, thermal, running);
         int fresh = inventory.getItem(NuclearReactorInventory.FUEL).getCount();
         long queuedTicks = (long) fresh * ElnConfig.reactorFuelDurationTicks();
         int remaining = work.remainingWork();
@@ -768,7 +802,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
                 Math.ceilDiv(work.residualWork(), NuclearReactorWork.COOLDOWN_STEP), operation.holdTicks(tick),
                 quantize(NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade)), 100),
                 fluid.inletConnected(), fluid.outletConnected(), operation.automaticLimit(), operation.history()), fuel,
-            sandbox.stage(), sandbox.percent(), sandbox.intensity(), NuclearSandbox.enabledEffects());
+            sandbox.stage(), sandbox.percent(), sandbox.intensity(), NuclearSandbox.enabledEffects(), generation);
     }
 
     private static int quantize(double value, int scale) {
@@ -844,6 +878,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         fuelWait = null;
         fuelMeter.idle();
         work = NuclearReactorWork.load(saved);
+        fluid.setIndustrial(work.upgradedCharge());
         operation = NuclearOperation.load(input.read("operator", CompoundTag.CODEC).orElse(null));
         var address = saved == null ? null : saved.get("binding");
         binding = address == null ? null : NuclearReactorBinding.CODEC.parse(NbtOps.INSTANCE, address).result()

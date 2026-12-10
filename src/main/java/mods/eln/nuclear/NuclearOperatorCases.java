@@ -44,6 +44,7 @@ public final class NuclearOperatorCases {
         cases.add(new Controls());
         cases.add(new SpentOutput());
         cases.add(new ContinuousFuel());
+        cases.add(new MixedGrades());
         cases.add(new PendingFuelReload());
         cases.add(new Hazards());
         cases.add(new PausedSandboxRepair());
@@ -311,6 +312,49 @@ public final class NuclearOperatorCases {
                 ctx.check("the persisted shutdown snapshot records the authoritative protection condition",
                     saved.getStringOr("reason", "").equals("SPENT_OUTPUT") && saved.getDoubleOr("liquid_reserve", 0) > .15, saved.toString());
             });
+        }
+    }
+
+    private static final class MixedGrades extends Plant {
+        @Override public String id() { return "nuclear_operator_mixed_grades"; }
+
+        @Override public void build(TestContext ctx) {
+            install(ctx);
+            var duration = (ModConfigSpec.IntValue) ElnConfig.SPEC.getValues().get("nuclear.reactorFuelDurationTicks");
+            int previous = duration.get();
+            var inventory = reactor.inventory();
+            try {
+                duration.set(30);
+                var grade1 = NuclearContent.FUEL_ASSEMBLY.toStack();
+                var grade2 = grade1.copy();
+                var grade3 = grade1.copy();
+                grade2.set(NuclearGrade.COMPONENT.get(), 2);
+                grade3.set(NuclearGrade.COMPONENT.get(), 3);
+                inventory.setItem(NuclearReactorInventory.FUEL, grade1);
+                ctx.check("one Start commissions the mixed supply", reactor.apply(NuclearOperatorCommand.START, 0, true), "");
+                var port = reactor.footprint().fuelInput();
+                var input = ctx.level().getCapability(Capabilities.Item.BLOCK, port.position(), port.outward().toEnumFacing());
+                for (var next : List.of(grade2, grade3)) {
+                    int grade = NuclearGrade.read(next).orElseThrow();
+                    try (var tx = Transaction.openRoot()) {
+                        ctx.check("hopper capability queues grade " + grade, input.insert(0, ItemResource.of(next), 1, tx) == 1, "");
+                        tx.commit();
+                    }
+                    for (int tick = 0; tick < 50 && reactor.instruments().grade() != grade; tick++) {
+                        reactor.beforeFluidStep(.05);
+                        reactor.apply(NuclearOperatorCommand.ACKNOWLEDGE, 0, true);
+                    }
+                    var view = reactor.instruments();
+                    ctx.check("fuel handoff changes grade, rating and spent count in the same running session",
+                        view.mode() == NuclearOperation.Mode.AUTOMATIC && view.grade() == grade && view.fuel().cycles() == grade - 1
+                            && view.fuel().lastGrade() == grade && view.generation().ratedThermal() == 40_000 * grade
+                            && inventory.getItem(NuclearReactorInventory.SPENT).getCount() == grade - 1, view.toString());
+                    ctx.check("board synchronization preserves the full grade and generation snapshot",
+                        NuclearInstrumentation.read(view.write()).equals(view), "");
+                }
+            } finally {
+                duration.set(previous);
+            }
         }
     }
 

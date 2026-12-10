@@ -57,6 +57,8 @@ public class ElnModels implements DataProvider {
         if (textureExists("item/" + name)) return "item/" + name;
         // The work-light GUI uses its original 3D mesh; engine hardware supplies the particle texture.
         if (name.equals("gasoline_construction_work_light")) return itemTexture("200v_fuel_generator",item);
+        if (name.equals("industrial_steam_turbine")) return itemTexture("200v_steam_turbine", item);
+        if (name.equals("reactor_feed_pump")) return itemTexture("200v_submersible_pump", item);
         // Rated supplies use the established native enclosure and its inventory icon.
         if (name.equals("120v_lamp_supply") || name.equals("240v_lamp_supply")) return itemTexture("lamp_supply", item);
         if (name.endsWith("_transmitter") && name.startsWith("pipe_")) return itemTexture(name.replace("_transmitter", "_sensor"), item);   // (the pipe sensor devices: their items' icons)

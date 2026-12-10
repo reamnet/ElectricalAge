@@ -367,7 +367,15 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
                     else -> tr("On")
                 }
                 val line = MonitorLine(tr("Nuclear Reactor"), listOf(
-                    tr("Mode: %1$  Output: %2$%", label(reading.state()), reading.workPercent()),
+                    tr("Mode: %1$  Grade: %2$", label(reading.state()), reading.grade()),
+                    tr("Thermal: %1$ / %2$", mods.eln.api.Meters.watts(reading.actualThermal().toDouble()),
+                        mods.eln.api.Meters.watts(reading.ratedThermal().toDouble())),
+                    tr("Electrical: %1$  Net: %2$",
+                        if (reading.electrical() >= 0) mods.eln.api.Meters.watts(reading.electrical().toDouble()) else "—",
+                        if (reading.netAvailable()) mods.eln.api.Meters.watts(reading.net().toDouble()) else "—"),
+                    tr("Supply: %1$  Steam: %2$",
+                        if (reading.waterConnected()) tr("Connected") else tr("Disconnected"),
+                        if (reading.steamConnected()) tr("Connected") else tr("Disconnected")),
                     tr("Shell: %1$ K  Pressure: %2$ bar", reading.temperature(), reading.pressure() / 100.0),
                     tr("Fuel: %1$%  Fresh: %2$", "%.1f".format(java.util.Locale.ROOT, reading.fuelPercent()), reading.fresh()),
                     tr("Spent: %1$ / %2$ %3$", reading.spent(), reading.spentCapacity(),
@@ -376,6 +384,8 @@ class ScadaMonitorElement(node: SixNode, side: Direction, descriptor: SixNodeDes
                     tr("Consumption: %1$ work/s", reading.centiWorkPerTick() / 5.0),
                     tr("Cycles: %1$  Auto Refuel: %2$", reading.cycles(), refuel),
                     tr("Alarms: %1$", reading.activeAlarms().joinToString(", ") { label(it) }.ifEmpty { tr("None") }),
+                    tr("Sandbox: %1$", if (reading.sandboxEnabled())
+                        "${label(reading.sandboxStage())} ${reading.sandboxProgress()}% · ${reading.sandboxIntensity()}%" else tr("Off")),
                     tr("Last shutdown: %1$", label(reading.shutdownReason()))),
                     reading.alarms() != 0 || reading.emergency(), emptyList(), manual)
                 return@mapNotNull Target(ref, null, line)

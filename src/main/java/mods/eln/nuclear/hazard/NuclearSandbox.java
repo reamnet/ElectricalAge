@@ -13,13 +13,16 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -30,6 +33,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 import java.util.UUID;
+import java.util.Optional;
 
 /** Presentation and bounded world effects for the opt-in fictional reactor game event. */
 public final class NuclearSandbox {
@@ -108,16 +112,24 @@ public final class NuclearSandbox {
             .latch(binding, world.getGameTime(), ElnConfig.nuclearHazards(), world.getGameTime() + lifetime);
     }
 
+    public static boolean clearContamination(ServerLevel world, NuclearReactorBinding binding) {
+        var data = world.getDataStorage().get(NuclearHazardData.TYPE);
+        return data != null && data.clearTemporaryMarker(binding.identity(), world.getGameTime());
+    }
+
     public static boolean mayRemove(ServerLevel world, net.minecraft.world.entity.player.Player player, BlockPos at) {
         return NuclearReactorController.isLoaded(world, at) && world.mayInteract(player, at)
             && !NeoForge.EVENT_BUS.post(new BreakBlockEvent(world, at, world.getBlockState(at), player)).isCanceled();
     }
 
     /** The board's warning and critical levels also have a local reactor cue in sandbox mode. */
-    public static void warn(ServerLevel world, BlockPos pos, boolean critical, boolean entered) {
+    public static void warn(ServerLevel world, BlockPos pos, NuclearSandboxSequence.Stage stage, boolean entered) {
+        boolean critical = stage.ordinal() >= NuclearSandboxSequence.Stage.CRITICAL.ordinal();
+        boolean melting = stage == NuclearSandboxSequence.Stage.MELTDOWN;
         double x = pos.getX() + .5, y = pos.getY() + 2.9, z = pos.getZ() + .5;
         world.sendParticles(ParticleTypes.CLOUD, x, y, z, critical ? 14 : 5, .45, .18, .45, .04);
         if (critical) world.sendParticles(ParticleTypes.LARGE_SMOKE, x, y, z, 8, .5, .3, .5, .02);
+        if (melting) world.sendParticles(ParticleTypes.SMOKE, x, y - .8, z, 20, .95, .45, .95, .04);
         if (entered || critical) world.playSound(null, pos, ElnSounds.event("eln:nuclear_control_alarm"),
             SoundSource.BLOCKS, critical ? .95f : .55f, critical ? 1.22f : .8f);
     }
@@ -131,8 +143,17 @@ public final class NuclearSandbox {
         world.playSound(null, pos, ElnSounds.event("eln:nuclear_control_alarm"), SoundSource.BLOCKS, 1, .65f);
         boolean blast = ElnConfig.nuclearSandboxBlast();
         if (blast) {
-            world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 0, 0, 0, 0);
-            world.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1, .85f);
+            int radius = ElnConfig.nuclearSandboxBlastRadius();
+            var center = new Vec3(x, y, z);
+            // Vanilla explosion presentation. The bounded, permission-checked effects below are the only world edits.
+            var packet = new ClientboundExplodePacket(center, radius, 0, Optional.empty(),
+                radius > 1 ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION,
+                SoundEvents.GENERIC_EXPLODE, WeightedList.of(), true);
+            for (var player : world.players()) {
+                if (player.connection != null && player.distanceToSqr(center) < 64 * 64) player.connection.send(packet);
+            }
+            world.sendParticles(ParticleTypes.POOF, x, y - .4, z, radius * 16, radius * .35, .25, radius * .35, .19);
+            world.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y - .3, z, radius * 6, .75, .45, .75, .04);
         }
         int pieces = ElnConfig.nuclearSandboxDebris();
         int spawned = 0;
@@ -175,7 +196,11 @@ public final class NuclearSandbox {
             var state = world.getBlockState(at);
             if (!state.is(BREAKABLE) || state.hasBlockEntity() || !state.getFluidState().isEmpty()) continue;
             if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(world, at, state, player)).isCanceled()) continue;
-            if (world.getBlockState(at) == state && world.removeBlock(at, false) && ++removed == limit) break;
+            if (world.getBlockState(at) == state && world.removeBlock(at, false)) {
+                world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), at.getX() + .5, at.getY() + .5,
+                    at.getZ() + .5, 12, .25, .25, .25, .09);
+                if (++removed == limit) break;
+            }
         }
         return removed;
     }

@@ -1,6 +1,7 @@
 package mods.eln.nuclear.hazard;
 
 import mods.eln.ElnConfig;
+import mods.eln.nuclear.NuclearReactorController;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -8,6 +9,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 import java.util.function.Supplier;
@@ -19,6 +21,18 @@ public final class NuclearDosimeterItem extends Item {
 
     public NuclearDosimeterItem(Item.Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        var at = context.getClickedPos();
+        if (context.getPlayer() instanceof ServerPlayer player && player.isShiftKeyDown()
+            && player.level().getBlockEntity(at) instanceof NuclearReactorController reactor
+            && reactor.clearSandboxZone(player, at)) {
+            player.sendSystemMessage(Component.translatable("eln.nuclear.cleanup.zone_cleared"), true);
+            return InteractionResult.SUCCESS_SERVER;
+        }
+        return InteractionResult.PASS;
     }
 
     @Override

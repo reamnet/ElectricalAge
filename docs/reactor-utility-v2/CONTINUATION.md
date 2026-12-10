@@ -1,5 +1,15 @@
 # Reactor and Utility Refinement V2 continuation
 
+## Final reactor gameplay checkpoint
+
+The reported starting commit `36237ff328b4f8b8a7b976ecc920e404c3993556` matched the worktree. The APS archive reproduced the exporter failure exactly. Its demand controller passed a negative-zero upper bound to Java's double clamp after the packet supplied `-0.0f`. Commit `dcfaaa216` makes a zero limit inactive. The dedicated replay passed the malformed GUI packet case and five exporter interoperability, persistence, demand and transaction cases. See `evidence/final-exporter.log` under the qualification directory.
+
+Manual now derives its request from the commanded bank positions, with actual bank travel and a shared output ceiling. Auto keeps its own demand and adjusts the banks within water and steam limits. The existing small-plant thermal profile remains available. A fresh assembly on the industrial steam circuit supplies five times the paid heat without changing the work-burning rate or assembly duration. The 400 V Industrial Steam Turbine and Reactor Feed Pump reuse the existing fluid and electrical devices. [Balance and measured power](../aps/BALANCE.md#industrial-reactor-generation)
+
+The first upgraded test measured only 5.99 kW on Grade 1 because the industrial nozzle admitted too much steam at low pressure. Pressure-dependent admission corrected the mismatch. The final focused development run averaged 10.79, 27.47 and 47.07 kW gross across 30 seconds for Grades 1, 2 and 3. The corresponding net values after the feed pump were 9.19, 25.88 and 45.47 kW. The same run passed the mixed-grade automatic exchange and board snapshot checks. See `evidence/final-thermal-fifth.log`.
+
+The final verifier adds packaged full-suite comparison, the original exporter case, industrial output checks, and native runners for the industrial install and Grade 3 crafting. Native measurements and packaging evidence belong to the matching SHA-256 run directory.
+
 ## Source and preserved evidence
 
 - Worktree `ElectricalAge-reactor-utility-refinement-v2`, branch `feature/reactor-utility-refinement-v2`. It was already isolated at the APS V1 tip `74c545dee0fe2e801458bd49ebc7cd18f4271dfb` when this work began.
@@ -63,4 +73,4 @@ The [fuel replay](../../tools/native-v4/native-reactor-fuel.py) runs with a disp
 
 The [Manual replay](../../tools/native-v4/native-reactor-manual.py) takes a native plant with a working coolant feed and an empty reserve. Run it in order with `ELN_RUV2_MANUAL=protected`, `sandbox` and `restart`. For the first run, point `ELN_V4_RESUME_WORLD` at the plant save. For each subsequent run, point it at the previous run's `server/world`. The runner copies each input world. The protected run uses the default fuel duration and disconnects the feed. The sandbox run recovers the coolant latch, exercises AZ-5 and captures the progression to permanent damage. The final run checks the saved state on a new dedicated server. Each run records the candidate SHA-256 and captures native screenshots.
 
-The APS energy-exporter qualification remains open for `gui_packets_reject_bad_values_energyconverterelntoother`. Its input process throws `IllegalArgumentException: 0.0 > -0.0` after receiving the minimum integer in the existing bad-value test.
+The older qualification logs include the APS exporter failure in `gui_packets_reject_bad_values_energyconverterelntoother`. The final gameplay checkpoint fixes that defect and requires the case to pass in dedicated and packaged runs.

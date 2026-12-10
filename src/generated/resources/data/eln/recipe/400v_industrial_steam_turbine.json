@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#c:ingots/alloy",
+    "C": "eln:advanced_chip",
+    "G": "eln:advanced_electrical_motor",
+    "M": "eln:advanced_machine_block",
+    "T": "eln:200v_steam_turbine"
+  },
+  "pattern": [
+    "ATA",
+    "GMG",
+    "ACA"
+  ],
+  "result": {
+    "id": "eln:industrial_steam_turbine"
+  }
+}

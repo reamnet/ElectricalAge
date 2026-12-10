@@ -1,4 +1,4 @@
-// 26.3	2026-12-05T16:15:39.413105989	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-10T04:18:53.376352254	Registries for Reloadable (eln[0]): [eln]
 c099cbc695f11c5b54999d4aea588d06537ebcc6 data/eln/advancement/recipes/misc/100_a_pole_fuse.json
 4a61a8af0bf8f862a4813d9df3e0fc3acd7e1b3c data/eln/advancement/recipes/misc/100_a_vehicle_charging_lead.json
 3593a73e3130c36b75003dea04044ab60d88e1ee data/eln/advancement/recipes/misc/100_kw_pole_transformer.json
@@ -134,6 +134,8 @@ d63102bb26fd5e025ec063771228fb60d4095f7a data/eln/advancement/recipes/misc/3x_gr
 0a292509093bc2c9ecdf76b9b7379561d605d905 data/eln/advancement/recipes/misc/400a_electrical_breaker.json
 86a932ce02b6c79c6bb3b3ed862846612650929c data/eln/advancement/recipes/misc/400v_defence_turret.json
 8a59b0341dccfb98dbb89bf533de838e92d3c657 data/eln/advancement/recipes/misc/400v_electrical_age_to_other_energy_exporter.json
+d49856851906c9bdca4a33235a5611c26a94d3d2 data/eln/advancement/recipes/misc/400v_industrial_steam_turbine.json
+2372c3c2e17e66a6066f2a02727bfb4da7327558 data/eln/advancement/recipes/misc/400v_reactor_feed_pump.json
 f6b1e72017480664251edae0b41211b6b713d2c4 data/eln/advancement/recipes/misc/40a_electrical_breaker.json
 0f5aae471a75cb208d62f9cddb87d2d9af6de94d data/eln/advancement/recipes/misc/480_v_industrial_cord.json
 d27f763f47647d6e8ce6c96c55dcd90260f4f776 data/eln/advancement/recipes/misc/480_v_industrial_outlet.json
@@ -986,6 +988,8 @@ c3aa8926a2bf8e4050c1a235653ea60b9a1eb2d6 data/eln/recipe/400_a_dc_battery_discon
 9e5c04e9e2b9724685c8bbf2c2e6c813a20e94f3 data/eln/recipe/400a_electrical_breaker.json
 48acaf023d5d89004ca26c1845d4c05e5847a1ce data/eln/recipe/400v_defence_turret.json
 fe2f010c0e86a4a3c976e6478fba8648c22ff18c data/eln/recipe/400v_electrical_age_to_other_energy_exporter.json
+e56f456e8384575f1dae684b5ebbe987d386a66f data/eln/recipe/400v_industrial_steam_turbine.json
+da04162b87038a4701b74450e012f2ad701bb5ed data/eln/recipe/400v_reactor_feed_pump.json
 dd5931e9ba35acd75321d3cce60a425808122186 data/eln/recipe/40a_electrical_breaker.json
 3f9908340cb305932b432b7e169c1a09d1231474 data/eln/recipe/480_v_industrial_cord.json
 0ff6c12dba6d28d768ea31ecca342e16c48e5bbe data/eln/recipe/480_v_industrial_outlet.json

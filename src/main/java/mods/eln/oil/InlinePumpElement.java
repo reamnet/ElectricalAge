@@ -50,6 +50,8 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
     double meterKg, meterTime;
     public double totalKg;
 
+    public double measuredWatts() { return resistor.getP(); }
+
     public InlinePumpElement(TransparentNode node, TransparentNodeDescriptor d) {
         super(node, d);
         desc = (InlinePumpDescriptor) d;

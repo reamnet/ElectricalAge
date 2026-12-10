@@ -168,7 +168,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             };
             panelText(2.70, 11.9, 3.65, mode, .009f, 0xacecb4);
             if (state.available()) {
-                panelText(2.70, 9.45, 3.65, "OUT " + state.output() + "%", .009f, 0xacecb4);
+                panelText(2.70, 9.45, 3.65, "HEAT " + state.generation().thermalPercent() + "%", .009f, 0xacecb4);
                 panelText(2.70, 7.15, 3.65, "WATER " + state.water() + "%", .009f, 0xacecb4);
             }
         } else if (!state.available() && (device.board() || device == NuclearBoardContent.Device.RODS
@@ -209,7 +209,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
 
     private static double gaugeValue(Gauge gauge, NuclearInstrumentation state) {
         return switch (gauge) {
-            case OUTPUT -> state.output() / 100.0;
+            case OUTPUT -> state.generation().thermalPercent() / 100.0;
             case DEMAND -> state.demand() / 100.0;
             case WATER -> state.water() / 100.0;
             case TEMPERATURE -> (state.temperature() - 270) / 450.0;

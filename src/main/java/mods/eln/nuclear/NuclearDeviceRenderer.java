@@ -148,9 +148,13 @@ public final class NuclearDeviceRenderer<T extends BlockEntity> implements Block
             state.display = owner.display();
             state.damage = owner.status().damage();
             state.breached = owner.breachedHousing();
-            int progress = owner.instruments().sandboxProgress();
-            if (progress > 0 && progress < 100 && level != null && level.getGameTime() % (progress >= 65 ? 8 : 16) < 4)
-                state.display = NuclearDisplayState.FAULT;
+            var sandbox = owner.instruments();
+            int progress = sandbox.sandboxProgress();
+            if (sandbox.sandboxIntensity() > 0 && sandbox.has(NuclearInstrumentation.SANDBOX_ENABLED) && level != null) {
+                int period = progress >= 85 ? 4 : progress >= 65 ? 8 : progress >= 35 ? 16 : 30;
+                if (level.getGameTime() % period < period / 2)
+                    state.display = progress >= 65 ? NuclearDisplayState.FAULT : NuclearDisplayState.BLOCKED;
+            }
             state.mesh = reactor;
             state.reactorMotion = reactorMotions.computeIfAbsent(owner, ignored -> new ReactorMotion());
             state.reactorMotion.update(owner);

@@ -2,6 +2,7 @@ package mods.eln.nuclear;
 
 import mods.eln.fluid.FluidSaves;
 import mods.eln.fluid.FluidWorld;
+import mods.eln.node.voxel.PipePart;
 import mods.eln.sim.PhysicalConstant;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidDevice;
@@ -17,7 +18,8 @@ import java.util.List;
 final class NuclearReactorFluid {
     static final double REARM_K = 333.15;
     static final double RATED_WATER_KG = 2;
-    private static final double PORT_K = 6e-11;
+    private static final double LEGACY_PORT_K = 6e-11;
+    private static final double INDUSTRIAL_PORT_K = PipePart.LARGE_END_K;
     private static final double MAX_INTAKE_KG = 0.03;
     private static final double VESSEL_VOLUME = 0.008;
     private static final double STUB_VOLUME = 0.001;
@@ -26,7 +28,8 @@ final class NuclearReactorFluid {
     final FluidNode vessel;
     private final FluidNode feed;
     private final FluidNode dome;
-    private final FluidDevice.Link steamCheck;
+    private final FluidDevice.Link legacyCheck, industrialCheck;
+    private FluidDevice.Link steamCheck;
     private double steamRate;
     private double coolantRate;
 
@@ -34,20 +37,32 @@ final class NuclearReactorFluid {
         vessel = new FluidNode(VESSEL_VOLUME, y, 2.5, false);
         feed = FluidNode.air(STUB_VOLUME, y, 1);
         dome = new FluidNode(STUB_VOLUME, y + 2, 1, false);
-        steamCheck = new FluidDevice.Link(vessel, 1, dome, 1, PORT_K).kind(FluidEdge.Kind.CHECK);
-        steamCheck.open = 0;
+        legacyCheck = new FluidDevice.Link(vessel, 1, dome, 1, LEGACY_PORT_K).kind(FluidEdge.Kind.CHECK);
+        industrialCheck = new FluidDevice.Link(vessel, 1, dome, 1, INDUSTRIAL_PORT_K).kind(FluidEdge.Kind.CHECK);
+        steamCheck = legacyCheck;
     }
 
-    List<FluidDevice.FluidPort> ports(NuclearReactorFootprint footprint) {
-        return List.of(port(feed, footprint.waterInlet(), 0.5), port(dome, footprint.steamOutlet(), 1));
+    List<FluidDevice.FluidPort> ports(NuclearReactorFootprint footprint, boolean industrial) {
+        double conductance = industrial ? INDUSTRIAL_PORT_K : LEGACY_PORT_K;
+        return List.of(port(feed, footprint.waterInlet(), 0.5, conductance), port(dome, footprint.steamOutlet(), 1, conductance));
     }
 
-    private static FluidDevice.FluidPort port(FluidNode node, NuclearReactorFootprint.Port location, double draw) {
+    private static FluidDevice.FluidPort port(FluidNode node, NuclearReactorFootprint.Port location, double draw, double conductance) {
         return new FluidDevice.FluidPort(node, location.position().asLong(), location.outward().toEnumFacing().get3DDataValue(),
-            draw, PORT_K);
+            draw, conductance);
     }
 
     List<FluidDevice.Link> links() { return List.of(steamCheck); }
+
+    boolean setIndustrial(boolean industrial) {
+        var check = industrial ? industrialCheck : legacyCheck;
+        if (check == steamCheck) return false;
+        check.open = steamCheck.open;
+        steamCheck = check;
+        return true;
+    }
+
+    boolean industrial() { return steamCheck == industrialCheck; }
 
     double water() { return Math.clamp(vessel.mLiquid() / RATED_WATER_KG, 0, 1); }
     double shellKelvin() { return shell.Tc + PhysicalConstant.Tref; }
@@ -80,10 +95,10 @@ final class NuclearReactorFluid {
         steamCheck.open = vessel.T() >= Water.TB && vessel.mVapour() > 0 ? 1 : 0;
     }
 
-    void exchangeHeat(int work) {
-        shell.integrateEnergy((double) work * NuclearReactorWork.JOULES_PER_WORK);
+    void exchangeHeat(int joules) {
+        shell.integrateEnergy(joules);
         vessel.wallT = shellKelvin();
-        vessel.wallUA = 200 * (0.05 + 0.95 * Math.min(1, water() / 0.25));
+        vessel.wallUA = (industrial() ? 3600 : 200) * (0.05 + 0.95 * Math.min(1, water() / 0.25));
     }
 
     void afterStep() {

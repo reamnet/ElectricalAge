@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#c:ingots/alloy",
+    "C": "eln:advanced_chip",
+    "M": "eln:advanced_electrical_motor",
+    "P": "eln:200v_submersible_pump"
+  },
+  "pattern": [
+    "APA",
+    "AMA",
+    "ACA"
+  ],
+  "result": {
+    "id": "eln:reactor_feed_pump"
+  }
+}

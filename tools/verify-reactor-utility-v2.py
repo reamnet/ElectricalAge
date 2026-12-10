@@ -35,20 +35,25 @@ def verify_archive(candidate, prior):
         after = json.loads(jar.read("eln-ids.json"))
         source = json.loads(Path("src/main/resources/eln-ids.json").read_text())
         assert after == source and all(after.get(key) == value for key, value in before.items())
-        assert set(after) - set(before) == {"eln:shared_item@7897"}
+        assert set(after) - set(before) == {
+            "eln:shared_item@7897", "eln:transparent_node@5340", "eln:transparent_node@5344",
+        }
         paths = set(jar.namelist())
         protected = {name for name in aps.namelist() if re.match(r"(?:data/eln/|assets/eln/(?:items|blockstates)/)", name)}
         assert protected - paths == RETIRED_RECIPES, sorted(protected - paths)
         assert not RETIRED_RECIPES & paths
         for path in ("assets/eln/items/fault_indicator.json", "assets/eln/items/fault_indicator_pole.json",
                      "data/eln/recipe/fault_indicator.json", "data/eln/recipe/recover_fault_indicator.json",
-                     "data/eln/tags/block/nuclear_sandbox_breakable.json", "META-INF/neoforge.mods.toml"):
+                     "data/eln/tags/block/nuclear_sandbox_breakable.json", "META-INF/neoforge.mods.toml",
+                     "assets/eln/items/industrial_steam_turbine.json", "assets/eln/items/reactor_feed_pump.json",
+                     "data/eln/recipe/400v_industrial_steam_turbine.json", "data/eln/recipe/400v_reactor_feed_pump.json"):
             assert jar.read(path), path
         assert not any(name.startswith(("world/", "run/", "logs/")) or name.endswith("server.properties") for name in paths)
         for path in sorted(name for name in aps.namelist() if re.fullmatch(r"assets/eln/licenses/aps0[1-5]-donor.txt", name)):
             assert jar.read(path) == aps.read(path)
     print(f"Source {revision}")
     print(f"Preserved {len(before)} APS registry identities, including the standalone fault pole")
+    print(f"Archive size {Path(candidate).stat().st_size} bytes")
     print(f"Archive {candidate}\nSHA-256 {digest(candidate)}")
 
 

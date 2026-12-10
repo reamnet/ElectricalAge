@@ -31,16 +31,43 @@ class ReactorFuelDurationTest {
                 int capacity = 432_000 * grade;
                 assertEquals(capacity, work.remainingWork());
                 int heat = 0;
-                for (int tick = 1; tick < expectedTicks[i]; tick++) heat += work.step(true, 1, outputs[i]);
+                long paidHeat = 0;
+                for (int tick = 1; tick < expectedTicks[i]; tick++) {
+                    heat += work.step(true, 1, outputs[i]);
+                    paidHeat += work.heatJoules();
+                }
                 assertTrue(work.remainingWork() > 0);
                 assertEquals(0, work.completedCycles());
                 heat += work.step(true, 1, outputs[i]);
+                paidHeat += work.heatJoules();
                 assertEquals(0, work.remainingWork());
                 assertEquals(capacity, heat + work.residualWork());
+                assertEquals(capacity * 2500L, paidHeat + work.residualWork() * 500L);
                 assertTrue(work.pendingSpent());
                 assertEquals(1, work.completedCycles());
             }
         }
+    }
+
+    @Test
+    void oldPaidChargesKeepTheirJoulesThroughAnIndustrialRetrofit() {
+        var work = new NuclearReactorWork();
+        work.activate(2, 20, false);
+        work.step(true, 1, 100);
+        work = NuclearReactorWork.load(work.save());
+        assertFalse(work.upgradedCharge());
+        assertEquals(NuclearReactorWork.Start.RESUMED, work.activate(2, 20, true));
+        int remaining = work.remainingWork();
+        int storedHeat = work.residualWork() * 500;
+        long releasedHeat = 0;
+        while (work.remainingWork() > 0 || work.residualWork() > 0) {
+            work.step(true, 1, 100);
+            releasedHeat += work.heatJoules();
+        }
+        assertEquals(remaining * 500L + storedHeat, releasedHeat);
+        work.acknowledgeSpent();
+        assertEquals(NuclearReactorWork.Start.CONSUME_ASSEMBLY, work.activate(3, 20, true));
+        assertTrue(NuclearReactorWork.load(work.save()).upgradedCharge());
     }
 
     @Test

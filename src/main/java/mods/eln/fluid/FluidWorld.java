@@ -27,6 +27,8 @@ public final class FluidWorld implements IProcess {
 
     private final Set<FluidDevice> devices = new LinkedHashSet<>();
     private final List<FluidNetwork> networks = new ArrayList<>();
+    private final Map<FluidNode, FluidNetwork> networkOf = new IdentityHashMap<>();
+    private final Map<FluidNetwork, List<FluidDevice>> devicesByNetwork = new IdentityHashMap<>();
     private final List<FluidDevice.Vent> vents = new ArrayList<>();
     private final List<FluidDevice.Link> links = new ArrayList<>();
     private final List<FluidDevice.Flow> flows = new ArrayList<>();
@@ -58,6 +60,8 @@ public final class FluidWorld implements IProcess {
         INSTANCE.devices.clear();
         for (FluidNetwork n : INSTANCE.networks) n.abandon();
         INSTANCE.networks.clear();
+        INSTANCE.networkOf.clear();
+        INSTANCE.devicesByNetwork.clear();
         INSTANCE.vents.clear();
         INSTANCE.links.clear();
         INSTANCE.flows.clear();
@@ -77,9 +81,12 @@ public final class FluidWorld implements IProcess {
     /** For tests and meters: the network a node is in (null if none). */
     public static FluidNetwork networkOf(FluidNode n) {
         INSTANCE.rebuildIfDirty();
-        n = INSTANCE.lumpOf.getOrDefault(n, n);
-        for (FluidNetwork net : INSTANCE.networks) if (net.nodes.contains(n)) return net;
-        return null;
+        return INSTANCE.networkOf.get(INSTANCE.lumpOf.getOrDefault(n, n));
+    }
+
+    /** Devices with a port on the given node's existing circuit. */
+    public static List<FluidDevice> devicesOn(FluidNode node) {
+        return INSTANCE.devicesByNetwork.getOrDefault(networkOf(node), List.of());
     }
 
     private final java.util.Set<FluidNode> burstThisStep = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
@@ -883,6 +890,8 @@ public final class FluidWorld implements IProcess {
         // laying a pipe elsewhere doesn't restart a heavy network's step; it would then be neither abandoned above nor
         // rebuilt, and its lumps kept.
         networks.clear();
+        networkOf.clear();
+        devicesByNetwork.clear();
         vents.clear();
         links.clear();
         flows.clear();
@@ -921,7 +930,7 @@ public final class FluidWorld implements IProcess {
         }
         java.util.function.Function<FluidNode, FluidNode> repr = n -> lumpOf.getOrDefault(n, n);
         // the networks: over the representatives (a run's lump stands for its pipes), in the order of the plan's nodes
-        Map<FluidNode, FluidNetwork> netOf = new IdentityHashMap<>();
+        var netOf = networkOf;
         FluidNetwork[] byIndex = new FluidNetwork[plan.networkCount];
         for (FluidNode n : plan.nodes) {
             FluidNode r = repr.apply(n);
@@ -931,6 +940,11 @@ public final class FluidWorld implements IProcess {
             byIndex[k].add(r);
             netOf.put(r, byIndex[k]);
         }
+        for (FluidDevice device : plan.devices) {
+            device.fluidPorts().stream().map(port -> netOf.get(repr.apply(port.node())))
+                .distinct().forEach(net -> devicesByNetwork.computeIfAbsent(net, ignored -> new ArrayList<>()).add(device));
+        }
+        devicesByNetwork.replaceAll((net, devices) -> List.copyOf(devices));
         for (Coupling c : plan.couplings) {
             var p = c.p();
             var q = c.q();

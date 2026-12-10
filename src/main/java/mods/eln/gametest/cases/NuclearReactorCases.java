@@ -101,7 +101,10 @@ public final class NuclearReactorCases {
         cases.add(new Formation(Direction.ZP, 180));
         cases.add(new Plant());
         cases.add(new TurbinePlant(0));
-        for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) cases.add(new TurbinePlant(grade));
+        for (int grade = NuclearGrade.BASE; grade <= NuclearGrade.MAX; grade++) {
+            cases.add(new TurbinePlant(grade));
+            cases.add(new IndustrialPlant(grade));
+        }
         cases.add(new LinkedPanels());
         cases.add(new Reload());
         cases.add(new ProtectedPlacement());
@@ -431,6 +434,89 @@ public final class NuclearReactorCases {
                         status, peakInlet / 1e5, peakHeaterTemperature, spent));
             }
             ctx.level().removeBlock(reactor.getBlockPos(), false);
+        }
+    }
+
+    private static final class IndustrialPlant implements Fixture {
+        private final int grade;
+        private NuclearReactorController reactor;
+        private SteamGeneratorElement turbine;
+        private SubmersiblePumpElement pump;
+        private mods.eln.sim.mna.component.Resistor load;
+        private double electricalJoules;
+        private double pumpJoules;
+        private double peakPressure;
+        private double minimumLoad = Double.POSITIVE_INFINITY;
+        private double minimumWater = 1;
+        private int samples;
+
+        IndustrialPlant(int grade) { this.grade = grade; }
+        @Override public String id() { return "nuclear_industrial_plant_grade_" + grade; }
+        @Override public int ticks() { return 1800; }
+
+        @Override
+        public void build(TestContext ctx) {
+            var player = ctx.listener();
+            tryPlace(ctx, player, origin(ctx), 270, NuclearReactorContent.KIT.toStack(), true);
+            reactor = owner(ctx, origin(ctx));
+            turbine = (SteamGeneratorElement) ctx.placeTransparent(5340, ctx.at(2, 1, 3));
+            load = new mods.eln.sim.mna.component.Resistor(turbine.load, null).setR(400.0 * 400 / (grade * 15_000));
+            mods.eln.Eln.simulator.addElectricalComponent(load);
+            PipeCases.lay(ctx, ctx.at(5, 4, 3), 2, 8, 0, 8, 8, 8, 8, 0, 8, 8);
+            for (int x = 3; x <= 4; x++) PipeCases.lay(ctx, ctx.at(x, 4, 3), 2, 0, 8, 8, 16, 8, 8);
+            PipeCases.lay(ctx, ctx.at(2, 4, 3), 2, 16, 8, 8, 8, 8, 8, 8, 0, 8);
+            for (int y = 2; y <= 3; y++) PipeCases.lay(ctx, ctx.at(2, y, 3), 2, 8, 0, 8, 8, 16, 8);
+
+            var water = reactor.footprint().waterInlet();
+            var inlet = water.position().relative(water.outward().toEnumFacing());
+            var pumpPos = inlet.east();
+            var layout = new Wp10aCases.Layout(ctx, width());
+            ctx.level().setBlockAndUpdate(pumpPos, Blocks.WATER.defaultBlockState());
+            pump = (SubmersiblePumpElement) layout.device(5344, 6, 1);
+            pump.front = Direction.XN;
+            pump.reconnect();
+            layout.used.add(inlet);
+            layout.feed(pumpPos, pump.front.left(), 12 + (32 << 6), 400);
+            PipeCases.lay(ctx, pumpPos.above(), 2, 8, 0, 8, 8, 8, 8, 0, 8, 8);
+            PipeCases.lay(ctx, inlet.above(), 2, 16, 8, 8, 8, 8, 8, 8, 0, 8);
+            PipeCases.lay(ctx, inlet, 2, 8, 16, 8, 8, 8, 8, 8, 8, 16);
+
+            ctx.after(4, () -> {
+                for (int i = 0; i < 20; i++) fillBucket(ctx, reactor);
+                var fuel = NuclearContent.FUEL_ASSEMBLY.toStack();
+                fuel.set(NuclearGrade.COMPONENT.get(), grade);
+                reactor.inventory().setItem(NuclearReactorInventory.FUEL, fuel);
+                var menu = attachMenu(ctx, reactor, player);
+                ctx.check("native reactor loads industrial grade " + grade, action(player, menu, 0), reactor.status().toString());
+                player.containerMenu = player.inventoryMenu;
+            });
+            for (int tick = 1200; tick < ticks(); tick++) ctx.after(tick, () -> {
+                double watts = load.getP();
+                electricalJoules += watts / 20;
+                pumpJoules += pump.motor.getP() / 20;
+                peakPressure = Math.max(peakPressure, turbine.inlet.P());
+                minimumLoad = Math.min(minimumLoad, watts);
+                minimumWater = Math.min(minimumWater, reactor.status().water());
+                samples++;
+            });
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            try {
+                double seconds = samples / 20.0;
+                var status = reactor.status();
+                String report = String.format(Locale.ROOT, "grade %d, gross %.1f W, net %.1f W, minimum %.1f W, pump %.1f W, water %.2f, inlet %.2f bar, %s",
+                    grade, electricalJoules / seconds, (electricalJoules - pumpJoules) / seconds, minimumLoad,
+                    pumpJoules / seconds, minimumWater, peakPressure / 1e5, status);
+                ctx.check("30 seconds of sustained native steam and electrical generation above the corresponding APS diesel",
+                    (electricalJoules - pumpJoules) / seconds > new int[] {8000, 18000, 32000}[grade - 1] && minimumLoad > grade * 8000
+                        && !pump.isBurnt() && !turbine.isBurnt() && status.damage() == 0 && status.state() == NuclearReactorState.RUNNING,
+                    report);
+            } finally {
+                mods.eln.Eln.simulator.removeElectricalComponent(load);
+                ctx.level().removeBlock(reactor.getBlockPos(), false);
+            }
         }
     }
 

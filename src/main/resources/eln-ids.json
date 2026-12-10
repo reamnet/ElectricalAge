@@ -2339,6 +2339,18 @@
   "kind": "transparent_node",
   "name": "large_boiler"
  },
+ "eln:transparent_node@5340": {
+  "descriptor": "SteamGeneratorDescriptor",
+  "display": "400V Industrial Steam Turbine",
+  "kind": "transparent_node",
+  "name": "industrial_steam_turbine"
+ },
+ "eln:transparent_node@5344": {
+  "descriptor": "SubmersiblePumpDescriptor",
+  "display": "400V Reactor Feed Pump",
+  "kind": "transparent_node",
+  "name": "reactor_feed_pump"
+ },
  "eln:transparent_node@5376": {
   "descriptor": "EnergyConverterElnToOtherDescriptor",
   "display": "48V Electrical Age to other energy exporter",

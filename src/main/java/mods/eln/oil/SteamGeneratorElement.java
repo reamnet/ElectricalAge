@@ -229,6 +229,14 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         return inlet == null ? 0 : jPerKg() / SteamGeneratorDescriptor.NOMINAL_J_PER_KG;
     }
 
+    public double ratedElectricalWatts() { return desc.nominalP; }
+
+    public double admission() {
+        double open = Math.min(gate, controls.limit());
+        // The larger nozzle admits steam progressively as its inlet pressurizes, so a small supply can spool it up.
+        return desc.industrial && inlet != null ? open * Math.clamp((inlet.P() - 3e5) / 3e5, 0, 1) : open;
+    }
+
     /** Shaft speed (1 = nominal), governor valve (0..1) and its integral. */
     public double omega, gate, gateI;
 
@@ -254,7 +262,8 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
             double ek = H * pNom * omega * omega + (pMech - pe - LOSS * pNom * omega * omega) * time;
             omega = Math.sqrt(Math.max(0, ek) / (H * pNom));
             source.setUmax(desc.maxU * omega);
-            source.setP(omega > 0.05 ? 10 * pNom : 0);
+            double available = Math.max(0, ek / time - LOSS * pNom * omega * omega);
+            source.setP(omega > 0.05 ? (desc.industrial ? Math.min(pNom, available) : 10 * pNom) : 0);
             if (inlet.P() > SteamGeneratorDescriptor.BURST_PA)   // (the casing: Baughn, 25 bar for a small turbine)
                 new mods.eln.sim.process.destruct.Failure(SteamGeneratorElement.this).pressureVessel(() -> inlet.energy - inlet.mWater * Water.uLiquid(Water.TB))
                     .fail(mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, inlet.P());
@@ -344,7 +353,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         if (nozzle != null && nozzle.b == to) return;
         double mNom = desc.nominalSteam() * EaUnits.KG_PER_MB_STEAM;
         double rho = P_REF / (Water.R_V * Water.tsat(P_REF));
-        nozzle = new FluidDevice.Link(inlet, 1.0, to, 1.0, PORT_K).turbine(FLOW_MAX * mNom / Math.sqrt(rho * P_REF), SteamGeneratorDescriptor.ETA);
+        nozzle = new FluidDevice.Link(inlet, 1.0, to, 1.0, desc.portK).turbine(FLOW_MAX * mNom / Math.sqrt(rho * P_REF), SteamGeneratorDescriptor.ETA);
         mods.eln.fluid.FluidWorld.changed(this);
     }
 
@@ -356,7 +365,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         condenser = findCondenser();
         if ((condenser == null) != (was == null)) needPublish();   // (the models join)
         aimNozzle();
-        double open = Math.min(gate, controls.limit());   // (the governor within its controls' limit)
+        double open = admission();
         // (a throttle at 0 % is its stop valve, shut tight: no leak; Baughn 2026-11-10)
         nozzle.open = controls.limit() <= 0 ? 0 : LEAK * Math.min(1, P_REF / Math.max(1, inlet.P())) + (1 - LEAK) * open;
         nozzle.drop = Water.isentropicDrop(inlet.T(), inlet.pVapour(), exhaustPa());
@@ -425,7 +434,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         desc.cable.applyTo(load);
         controls.computeInventory();
         source.setUmax(desc.maxU * omega);   // (the EMF follows the shaft: Run)
-        source.setImax(desc.nominalP * 5 / desc.maxU);
+        source.setImax(desc.nominalP * (desc.industrial ? 1.05 / desc.nominalU : 5 / desc.maxU));
         var c = node.coordonate;
         double volume = desc.nominalSteam() * SteamGeneratorDescriptor.TANK_SECONDS * EaUnits.KG_PER_MB_STEAM / INLET_RHO;
         inlet = new FluidNode(volume, c.y, 1.0, false);
@@ -440,11 +449,11 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         show();
         exhaust = new FluidNode(volume / 4, c.y, 1.0, false);
         exhaust.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
-        exhaustVent = new FluidDevice.Vent(exhaust, 0.5, PORT_K);
+        exhaustVent = new FluidDevice.Vent(exhaust, 0.5, desc.portK);
         condenser = findCondenser();
         nozzle = null;
         aimNozzle();
-        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, PORT_K));   // the inlet on top
+        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, desc.portK));   // the inlet on top
         connect();
     }
 

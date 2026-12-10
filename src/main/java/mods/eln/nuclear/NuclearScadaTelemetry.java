@@ -13,7 +13,10 @@ public final class NuclearScadaTelemetry {
     public record Reading(String state, int workPercent, int temperature, int pressure, int alarms, boolean emergency,
                           double fuelPercent, int fresh, int spent, int spentCapacity, boolean spentBlocked,
                           boolean pendingSpent, long assemblySeconds, long supplySeconds, int centiWorkPerTick, long cycles,
-                          boolean autoRefuel, boolean operatingPermission, List<String> activeAlarms, String shutdownReason) {}
+                          boolean autoRefuel, boolean operatingPermission, List<String> activeAlarms, String shutdownReason,
+                          int grade, int ratedThermal, int requestedThermal, int actualThermal, int electrical, int net,
+                          boolean netAvailable, boolean waterConnected, boolean steamConnected, List<String> limits,
+                          boolean sandboxEnabled, String sandboxStage, int sandboxProgress, int sandboxIntensity) {}
 
     public static NuclearReactorBinding capture(ServerPlayer player, BlockPos touched) {
         var world = player.level();
@@ -53,6 +56,9 @@ public final class NuclearScadaTelemetry {
         var view = controller.instruments();
         if (!view.available()) return null;
         var fuel = view.fuel();
+        var generation = view.generation();
+        var limits = Arrays.stream(NuclearGeneration.Limit.values()).filter(limit -> (generation.limits() & limit.bit()) != 0)
+            .map(Enum::name).toList();
         var alarms = Arrays.stream(NuclearOperation.Alarm.values())
             .filter(alarm -> (view.alarms() & NuclearOperation.bit(alarm)) != 0).map(Enum::name).toList();
         return new Reading(view.mode().name(), view.output(), view.temperature(), view.pressure(),
@@ -60,6 +66,9 @@ public final class NuclearScadaTelemetry {
             fuel.fresh(), fuel.spent(), fuel.spentCapacity(), !view.has(NuclearInstrumentation.WASTE_ROOM),
             fuel.pending(), fuel.assemblySeconds(), fuel.supplySeconds(), view.work(), fuel.cycles(),
             view.has(NuclearInstrumentation.AUTO_REFUEL), view.has(NuclearInstrumentation.OPERATING_PERMISSION),
-            alarms, view.trip().name());
+            alarms, view.trip().name(), view.grade(), generation.ratedThermal(), generation.requestedThermal(),
+            generation.actualThermal(), generation.electric(), generation.net(), generation.netAvailable(),
+            view.diagnostics().inletConnected(), view.diagnostics().outletConnected(), limits,
+            view.has(NuclearInstrumentation.SANDBOX_ENABLED), view.sandboxStage().name(), view.sandboxProgress(), view.sandboxIntensity());
     }
 }

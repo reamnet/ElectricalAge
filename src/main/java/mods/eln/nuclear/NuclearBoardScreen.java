@@ -1,6 +1,7 @@
 package mods.eln.nuclear;
 
 import mods.eln.client.gui.EaSlider;
+import mods.eln.api.Meters;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -28,6 +29,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private NuclearFluidControls fluidControls;
     private Button sandboxActivation;
     private EaSlider sandboxIntensity;
+    private Button sandboxOverdrive;
     private NuclearEquipmentLinks.Role equipmentRole = NuclearEquipmentLinks.Role.INLET;
     private Button linkEquipment, unlinkEquipment, automaticEquipment, lessEquipment, moreEquipment;
     private EaSlider equipmentSetting;
@@ -48,6 +50,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         equipmentSetting = null;
         sandboxActivation = null;
         sandboxIntensity = null;
+        sandboxOverdrive = null;
         fluidControls = null;
         int tabX = 8;
         for (Page candidate : Page.values()) {
@@ -86,7 +89,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     value -> send(NuclearOperatorCommand.FLUID_ACTION, value));
             } else if (hazardPage) {
                 sandboxActivation = addRenderableWidget(Button.builder(Component.literal("Arm instability"),
-                    ignored -> send(NuclearOperatorCommand.SANDBOX_INTENSITY, 25))
+                    ignored -> toggleSandbox())
                     .bounds(leftPos + 10, topPos + 166, 124, 20).build());
                 sandboxIntensity = addRenderableWidget(new EaSlider(leftPos + 140, topPos + 166, 164, 0, 100, 1,
                     readings().sandboxIntensity(), value -> Component.literal("Instability intensity " + (int) value + "%"),
@@ -105,15 +108,17 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     }
                     slider(NuclearOperatorCommand.MASTER, 146, 166, 153);
                     command(NuclearOperatorCommand.HOLD, 10, 165, 117);
+                    sandboxButton();
                 }
                 case MANUAL -> {
-                    slider(NuclearOperatorCommand.DEMAND, 10, 94, 144);
+                    slider(NuclearOperatorCommand.MASTER, 10, 94, 144);
                     slider(NuclearOperatorCommand.LIMIT, 160, 94, 144);
                     command(NuclearOperatorCommand.TOGGLE_FUEL, 10, 124, 144);
                     command(NuclearOperatorCommand.TOGGLE_WASTE, 160, 124, 144);
                     command(NuclearOperatorCommand.LOAD_ASSEMBLY, 10, 147, 144);
                     command(NuclearOperatorCommand.TAKE_SPENT, 160, 147, 144);
                     slider(NuclearOperatorCommand.AUXILIARY, 10, 169, 144);
+                    sandboxButton();
                 }
                 case AUTO -> {
                     slider(NuclearOperatorCommand.DEMAND, 10, 112, 144);
@@ -133,6 +138,15 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             }
         }
         refresh();
+    }
+
+    private void sandboxButton() {
+        sandboxOverdrive = addRenderableWidget(Button.builder(Component.literal("Sandbox Overdrive"), ignored -> toggleSandbox())
+            .bounds(leftPos + 10, topPos + 193, 124, 20).build());
+    }
+
+    private void toggleSandbox() {
+        send(NuclearOperatorCommand.SANDBOX_INTENSITY, readings().sandboxIntensity() == 0 ? 25 : 0);
     }
 
     private void rebuildBoardWidgets() {
@@ -245,6 +259,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case AZ5, ACKNOWLEDGE, STOP, LOAD_ASSEMBLY, TAKE_SPENT -> menu.operator() && state.available();
                 case BANK_A, BANK_B, BANK_C, BANK_D, MASTER, HOLD, AUXILIARY -> menu.operator() && !emergency
                     && !state.failed() && state.selected() == NuclearOperation.Mode.MANUAL;
+                case DEMAND -> menu.operator() && state.available() && !emergency && !state.failed()
+                    && state.selected() == NuclearOperation.Mode.AUTOMATIC;
                 default -> menu.operator() && state.available() && !emergency && !state.failed();
             };
             if (selectedMode != null) widget.setMessage(selected ? selected(commandLabel(command)) : commandLabel(command));
@@ -272,12 +288,20 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             fluidControls.refresh(panel == null ? NuclearFluidModule.Readings.OFFLINE : panel.fluidReadings(),
                 menu.fluidOperator(), menu.operator() && menu.installer(), panel != null && panel.hasFluidModule());
         }
+        boolean armed = state.sandboxIntensity() > 0;
+        boolean canAdjust = menu.operator() && state.available() && !state.failed() && (state.sandboxEffects() & 4) != 0;
+        boolean canToggle = canAdjust && (armed ? state.sandboxProgress() < 85 : state.manualSandbox());
         if (sandboxActivation != null) {
-            boolean allowed = menu.operator() && state.available() && !state.failed() && (state.sandboxEffects() & 4) != 0;
-            boolean started = state.sandboxProgress() > 0;
-            sandboxActivation.active = allowed && state.manualSandbox() && !started;
-            sandboxIntensity.active = allowed && started;
+            sandboxActivation.active = canToggle;
+            sandboxActivation.setMessage(Component.literal(armed ? "Disarm Overdrive" : "Arm instability"));
+            sandboxActivation.setTooltip(Tooltip.create(Component.literal(sandboxStatus(state))));
+            sandboxIntensity.active = canAdjust && (armed || state.manualSandbox()) && state.sandboxProgress() > 0;
             sandboxIntensity.setFromDevice(state.sandboxIntensity());
+        }
+        if (sandboxOverdrive != null) {
+            sandboxOverdrive.active = canToggle;
+            sandboxOverdrive.setMessage(Component.literal(armed ? "Disarm Overdrive" : "Sandbox Overdrive"));
+            sandboxOverdrive.setTooltip(Tooltip.create(Component.literal(sandboxStatus(state))));
         }
         if (equipmentSetting != null) {
             var reading = equipmentReading();
@@ -307,6 +331,11 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         fill(graphics, 5, 48, 309, 189, 0xff202c2c);
         fill(graphics, 5, 190, 309, 216, 0xff303d3b);
         fill(graphics, 9, 24, 305, 26, 0xffa27a50);
+        if (!hazardPage && !fluidPage) {
+            int tab = 8;
+            for (int i = 0; i < page.ordinal(); i++) tab += TAB_WIDTHS[i] + 1;
+            fill(graphics, tab, 46, tab + TAB_WIDTHS[page.ordinal()], 48, AMBER);
+        }
         for (int x : new int[]{3, 308}) {
             fill(graphics, x, 3, x + 3, 6, 0xffc4c2ad);
             fill(graphics, x, 216, x + 3, 219, 0xffc4c2ad);
@@ -355,7 +384,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case OVERVIEW -> overview(g, state);
                 case RODS -> rods(g, state);
                 case MANUAL -> {
-                    row(g, "mode", enumKey("mode", state.selected()), 72);
+                    draw(g, Component.literal("Rod request " + power(state.generation().requestedThermal())
+                        + "  ·  Thermal " + power(state.generation().actualThermal())), 10, 70, 288, TEXT);
                     draw(g, Component.translatable("eln.nuclear.board.manual_help"), 10, 82, 288, MUTED);
                     draw(g, Component.translatable("eln.nuclear.board.aux_signal", state.auxiliarySignal()), 160, 174, 143, MUTED);
                 }
@@ -367,16 +397,14 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 }
                 case SUPPLIES -> {
                     var supply = state.diagnostics();
-                    row(g, "water_minimum", state.water() + "% / " + supply.minimumWater() + "%", 70);
-                    row(g, "inlet_connection", connection(supply.inletConnected()), 82);
-                    row(g, "coolant", state.coolant() + " g/s", 94);
-                    row(g, "shell", state.temperature() + " K", 106);
-                    row(g, "outlet_connection", connection(supply.outletConnected()), 118);
-                    row(g, "pressure", decimal(state.pressure()) + " bar", 130);
-                    row(g, "steam", decimal(state.steam()) + " mB/s", 142);
-                    row(g, "grade", state.grade(), 154);
-                    row(g, "input", state.has(NuclearInstrumentation.FUEL_PRESENT) ? yes() : no(), 166);
-                    row(g, "waste", state.has(NuclearInstrumentation.WASTE_ROOM) ? yes() : no(), 178);
+                    fuelColumn(g, "water_minimum", state.water() + "% / " + supply.minimumWater() + "%", 10, 70);
+                    fuelColumn(g, "inlet_connection", connection(supply.inletConnected()), 10, 82);
+                    fuelColumn(g, "coolant", state.coolant() + " g/s", 10, 94);
+                    fuelColumn(g, "shell", state.temperature() + " K", 10, 106);
+                    fuelColumn(g, "outlet_connection", connection(supply.outletConnected()), 160, 70);
+                    fuelColumn(g, "pressure", decimal(state.pressure()) + " bar", 160, 82);
+                    fuelColumn(g, "steam", decimal(state.steam()) + " mB/s", 160, 94);
+                    limits(g, state);
                 }
                 case ALARMS -> alarms(g, state);
                 case HISTORY -> history(g, state);
@@ -385,9 +413,22 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             }
         }
         int result = menu.result();
-        draw(g, result != 0 ? menu.feedback()
+        draw(g, result != 0 ? menu.feedback() : sandboxOverdrive != null && state.available() ? Component.literal(sandboxStatus(state))
             : Component.translatable(menu.operator() ? "eln.nuclear.board.authorized" : "eln.nuclear.board.read_only"),
-            10, 200, 233, result < 0 ? RED : MUTED);
+            sandboxOverdrive == null ? 10 : 139, 200, sandboxOverdrive == null ? 233 : 106, result < 0 ? RED : MUTED);
+    }
+
+    private String sandboxStatus(NuclearInstrumentation state) {
+        if (!state.available()) return "Reactor unavailable";
+        if (!state.has(NuclearInstrumentation.SANDBOX_ENABLED)) return "Sandbox disabled";
+        if ((state.sandboxEffects() & 4) == 0) return "Instability disabled";
+        if (state.failed()) return "Chassis failed";
+        if (!menu.operator()) return "Read-only";
+        if (state.sandboxProgress() >= 85) return "Meltdown committed";
+        if (state.sandboxIntensity() == 0)
+            return !state.manualSandbox() ? "Select Manual to arm" : state.sandboxProgress() > 0 ? "Disarmed · paused" : "Overdrive disarmed";
+        if ((state.sandboxEffects() & 8) == 0 && state.sandboxProgress() >= 84) return "Meltdown disabled";
+        return "Armed · " + state.sandboxProgress() + "% progress";
     }
 
     private void hazardReadings(GuiGraphicsExtractor g, NuclearInstrumentation state) {
@@ -401,7 +442,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             draw(g, Component.literal(effects[i] + " · " + (active ? "On" : "Off")),
                 10 + 150 * (i / 5), 85 + 13 * (i % 5), 144, active ? GREEN : MUTED);
         }
-        draw(g, Component.literal("Chassis damage " + state.damage() + "%"), 10, 151, 292, stage >= 3 ? RED : TEXT);
+        draw(g, Component.literal("Chassis damage " + state.damage() + "%  ·  " + sandboxStatus(state)),
+            10, 151, 292, stage >= 3 ? RED : TEXT);
     }
 
     private void operatingMode(GuiGraphicsExtractor g, NuclearInstrumentation state) {
@@ -436,24 +478,37 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private void overview(GuiGraphicsExtractor g, NuclearInstrumentation state) {
-        row(g, "mode", enumKey("mode", state.mode()), 69);
-        row(g, "output", state.output() + "%", 81);
-        row(g, "requested", state.demand() + "%", 93);
-        row(g, "water", state.water() + "%", 105);
-        row(g, "fuel_work", fuelWork(state), 117);
-        draw(g, Component.translatable("eln.nuclear.board.reading.instability", 100 - state.stability()),
-            163, 81, 139, state.stability() <= 100 - NuclearOperation.CRITICAL_RISK ? RED : TEXT);
-        draw(g, Component.translatable("eln.nuclear.board.reading.chassis_damage", state.damage()),
-            163, 93, 139, state.damage() > 0 ? RED : TEXT);
-        if (!state.has(NuclearInstrumentation.OPERATING_PERMISSION)) {
-            boolean ready = state.has(NuclearInstrumentation.READY);
-            draw(g, Component.translatable(ready ? "eln.nuclear.board.start_available" : "eln.nuclear.board.start_blocked"),
-                163, 105, 139, ready ? GREEN : AMBER);
-        }
+        var power = state.generation();
+        fuelColumn(g, "mode", enumKey("mode", state.mode()), 10, 69);
+        fuelColumn(g, "grade", state.grade() == 0 ? "—" : state.grade(), 160, 69);
+        fuelColumn(g, "rated_power", power(power.ratedThermal()), 10, 82);
+        fuelColumn(g, "requested", power(power.requestedThermal()), 10, 94);
+        fuelColumn(g, "output", power(power.actualThermal()), 10, 106);
+        fuelColumn(g, "turbine_power", power.electric() < 0 ? "—" : power(power.electric()), 160, 82);
+        fuelColumn(g, "net_power", power.netAvailable() ? power(power.net()) : "—", 160, 94);
+        fuelColumn(g, "fuel_percent", String.format(Locale.ROOT, "%.1f%%", 100 * state.fuel().remainingFraction(state.charge())), 160, 106);
+        draw(g, Component.translatable("eln.nuclear.board.power_limits", Integer.bitCount(power.limits())), 10, 121, 288,
+            power.limits() == 0 ? GREEN : AMBER);
+        if (state.selected() == NuclearOperation.Mode.MANUAL)
+            draw(g, Component.literal("Adjust withdrawal on Manual or Rods"), 10, 142, 144, MUTED);
         Component alarm = state.alarms() == 0 ? Component.translatable("eln.nuclear.board.no_alarms")
             : Component.translatable("eln.nuclear.board.alarm_count", Integer.bitCount(state.alarms()));
         draw(g, alarm, 163, 141, 139, state.alarms() == 0 ? GREEN : AMBER);
     }
+
+    private void limits(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        int flags = state.generation().limits();
+        draw(g, Component.translatable("eln.nuclear.board.power_limits_heading"), 10, 121, 288, TEXT);
+        if (flags == 0) draw(g, Component.translatable("eln.nuclear.board.no_limits"), 10, 134, 288, GREEN);
+        int index = 0;
+        for (var limit : NuclearGeneration.Limit.values()) {
+            if ((flags & limit.bit()) == 0) continue;
+            draw(g, enumKey("power_limit", limit), 10 + index / 5 * 98, 134 + index % 5 * 10, 97, AMBER);
+            index++;
+        }
+    }
+
+    private static String power(int watts) { return Meters.watts(watts); }
 
     private void fuel(GuiGraphicsExtractor g, NuclearInstrumentation state) {
         var fuel = state.fuel();

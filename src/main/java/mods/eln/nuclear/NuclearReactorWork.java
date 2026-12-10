@@ -13,6 +13,7 @@ public final class NuclearReactorWork {
     public static final int MAX_DAMAGE = 100;
     public static final int MAX_RESIDUAL = 180;
     public static final int JOULES_PER_WORK = 500;
+    private static final int FRESH_JOULES_PER_WORK = 2_500;
     public static final int DEFAULT_FUEL_TICKS = 108_000;
     public static final int MAX_FUEL_TICKS = 2_160_000;
     public static final int WORK_PER_GRADE = 4 * DEFAULT_FUEL_TICKS;
@@ -30,6 +31,8 @@ public final class NuclearReactorWork {
     private int capacity;
     private int carriedResidual;
     private long completedCycles;
+    private boolean upgradedCharge;
+    private int heatJoules;
 
     public NuclearReactorState state() {
         if (damage == MAX_DAMAGE) return NuclearReactorState.FAILED;
@@ -45,6 +48,9 @@ public final class NuclearReactorWork {
     public boolean pendingSpent() { return pendingSpent; }
     int capacity() { return capacity; }
     long completedCycles() { return completedCycles; }
+    int heatJoules() { return heatJoules; }
+    boolean upgradedCharge() { return charge != null && upgradedCharge; }
+    static int joulesPerWork(boolean industrial) { return industrial ? FRESH_JOULES_PER_WORK : JOULES_PER_WORK; }
 
     static int ratedWorkPerTick(int grade) { return 4 * grade; }
 
@@ -87,8 +93,13 @@ public final class NuclearReactorWork {
     }
 
     Start activate(int fuelGrade, int durationTicks) {
+        return activate(fuelGrade, durationTicks, true);
+    }
+
+    Start activate(int fuelGrade, int durationTicks, boolean industrial) {
         running = true;
         if (charge != null) return Start.RESUMED;
+        upgradedCharge = industrial;
         capacity = fuelCapacity(fuelGrade, durationTicks);
         charge = new NuclearActiveCharge(fuelGrade, capacity);
         carriedResidual = residual;
@@ -111,6 +122,7 @@ public final class NuclearReactorWork {
     }
 
     int step(boolean available, double water, int outputPercent, boolean manualSandbox) {
+        heatJoules = 0;
         if (!available) {
             stop();
             return 0;
@@ -125,6 +137,8 @@ public final class NuclearReactorWork {
             int retained = Math.min(Math.min(grade, spent), MAX_RESIDUAL - residual);
             int remaining = charge.remainingWork() - spent;
             heat = spent - retained;
+            // The existing cooldown reserve keeps its original joules per unit, including across grade changes.
+            heatJoules = spent * joulesPerWork(upgradedCharge) - retained * JOULES_PER_WORK;
             residual += retained;
             if (remaining == 0) {
                 charge = null;
@@ -143,6 +157,7 @@ public final class NuclearReactorWork {
             }
         } else {
             heat = Math.min(COOLDOWN_STEP, residual);
+            heatJoules = heat * JOULES_PER_WORK;
             residual -= heat;
             carriedResidual = Math.min(carriedResidual, residual);
             if (heat > 0 && dry) hurt(grade);
@@ -188,6 +203,7 @@ public final class NuclearReactorWork {
             tag.put("active_charge", active);
             tag.putInt("charge_capacity", capacity);
             tag.putInt("fractional_work", fractionalWork);
+            if (upgradedCharge) tag.putBoolean("upgraded_charge", true);
             if (carriedResidual > 0) tag.putInt("carried_residual", carriedResidual);
         }
         return tag;
@@ -211,6 +227,10 @@ public final class NuclearReactorWork {
             work.completedCycles = cycles.value();
         }
         if (work.charge != null) {
+            if (tag.contains("upgraded_charge")) {
+                if (!(tag.get("upgraded_charge") instanceof ByteTag upgraded) || upgraded.value() != 1) return recovery();
+                work.upgradedCharge = true;
+            }
             int rate = ratedWorkPerTick(work.charge.grade());
             work.capacity = LEGACY_WORK_PER_GRADE * work.charge.grade();
             if (tag.contains("charge_capacity")) {
@@ -228,7 +248,8 @@ public final class NuclearReactorWork {
                     || carry.value() > residual.value()) return recovery();
                 work.carriedResidual = carry.value();
             }
-        } else if (tag.contains("charge_capacity") || tag.contains("fractional_work") || tag.contains("carried_residual")) return recovery();
+        } else if (tag.contains("charge_capacity") || tag.contains("fractional_work") || tag.contains("carried_residual")
+            || tag.contains("upgraded_charge")) return recovery();
 
         work.damage = damage.value();
         work.residual = residual.value();
