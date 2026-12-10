@@ -17,20 +17,27 @@ public final class NuclearOperatorBoard {
     private NuclearOperatorBoard() { }
 
     public static List<NodeModel> models() {
-        var model = new NodeModel("nuclear_advanced_board", OilKit.PAINT_200V);
+        var model = new NodeModel("nuclear_advanced_board", "paint_heater");
         List<Mesh> main = new ArrayList<>(List.of(
             box(1.4, 0, -16, 15, 2.7, 32, "darksteel"),
             box(2.5, 2.7, -16, 14, 17.7, 32, "paint"),
             box(4, 17.7, -15.90, 13, 29.6, 31.90, "darksteel"),
             OilKit.obox(Mc.v(4.2, 17.9, 8), Mc.v(.77, .64, 0), Mc.v(-.64, .77, 0), Mc.v(0, 0, 1),
                 2.2, .56, 23.82, "steel"),
-            box(3.7, 29.35, -16, 13.6, 30.65, 32, "steel"),
+            box(3.7, 29.35, -16, 13.6, 30.65, 32, "darksteel"),
             box(2.2, 2.86, -15.6, 2.55, 6.8, 31.6, "castiron")));
         for (int section = 0; section < 3; section++) {
             int z = -16 + section * 16;
+            String trim = switch (section) {
+                case 0 -> "paint_green";
+                case 1 -> "paint_lp";
+                default -> "brass";
+            };
             main.add(box(2.28, 6.95, z + .10, 2.53, 17.1, z + 15.90, "steel"));
-            main.add(box(3.74, 18.06, z + .25, 4.05, 29.15, z + 15.75, "castiron"));
-            NuclearVisuals.label(main, BoardLayout.HEADINGS.get(section), 'w', 3.48, 30.23, z + 8, .135);
+            main.add(box(3.74, 18.06, z + .25, 4.05, 29.15, z + 15.75, "darksteel"));
+            main.add(box(3.58, 29.40, z + .19, 3.70, 29.58, z + 15.81, trim, "w")
+                .layer(1).free("painted console section stripe"));
+            NuclearVisuals.label(main, BoardLayout.HEADINGS.get(section), 'w', 3.48, 30.40, z + 8, .166);
             for (double s : new double[]{z + .65, z + 15.35}) {
                 main.add(prism('x', 7.54, s, .21, 2.02, 2.38, "darksteel", 6));
                 main.add(prism('x', 28.67, s, .23, 3.50, 3.86, "steel", 6));
@@ -42,6 +49,8 @@ public final class NuclearOperatorBoard {
             }
             main.add(prism('x', 3.8, z + 8, .7, 13.85, 14.96, section == 1 ? "brass" : "rubber"));
         }
+        display(main, BoardLayout.OPERATIONS_DISPLAY, "paint_green");
+        display(main, BoardLayout.SUPPLIES_DISPLAY, "brass");
         NuclearVisuals.label(main, "AUX", 'e', 14.43, 13.25, -8, .16);
         for (Control control : Control.values()) control(model, main, control);
         for (Gauge gauge : Gauge.values()) gauge(model, main, gauge.part(), gauge.y, gauge.z, gauge.stencil);
@@ -55,7 +64,7 @@ public final class NuclearOperatorBoard {
                     .free("painted rod scale"));
             }
             NuclearVisuals.label(main, bank == BoardLayout.MASTER ? "M" : "ABCD".substring(bank, bank + 1),
-                'w', 3.52, 28.79, z, .16);
+                'w', 3.52, 28.96, z, .205);
             model.part("rod_" + bank, List.of(box(2.90, BoardLayout.ROD_MIDPOINT - .26, z - .62,
                 3.24, BoardLayout.ROD_MIDPOINT + .26, z + .62, bank == BoardLayout.MASTER ? "led_amber" : "led_green")));
         }
@@ -74,6 +83,12 @@ public final class NuclearOperatorBoard {
         }
     }
 
+    private static void display(List<Mesh> main, double z, String trim) {
+        main.add(box(3.19, 18.27, z - 6.95, 3.77, 23.19, z + 6.95, "steel"));
+        main.add(box(BoardLayout.DISPLAY_FRONT, 18.58, z - 6.62, 3.24, 22.89, z + 6.62, "rubber"));
+        main.add(box(3.13, 18.34, z - 6.62, 3.23, 18.53, z + 6.62, trim));
+    }
+
     private static void control(NodeModel model, List<Mesh> main, Control c) {
         double y = c.y;
         double z = c.z;
@@ -88,8 +103,11 @@ public final class NuclearOperatorBoard {
             model.part(c.part(), List.of(box(c.front(), y - h, z - w, 1.96, y + h, z + w, c.finish)));
         }
         model.origin(c.part(), 2, y, z);
-        if (c == Control.AZ5) NuclearVisuals.label(main, c.stencil, 'w', 1.60, y + 2.35, z, .18);
-        else NuclearVisuals.label(main, c.stencil, 'w', 2.09, y + 1.62, z, .135);
+        if (c == Control.AZ5) {
+            for (double end : new double[]{z - w - .52, z + w + .24})
+                main.add(box(.88, y - h - .13, end, 2.36, y + h + .18, end + .28, "brass"));
+            NuclearVisuals.label(main, c.stencil, 'w', 1.60, y + 2.35, z, .205);
+        } else NuclearVisuals.label(main, c.stencil, 'w', 2.09, y + 1.62, z, .148);
     }
 
     private static void gauge(NodeModel model, List<Mesh> main, String part, double y, double z, String label) {

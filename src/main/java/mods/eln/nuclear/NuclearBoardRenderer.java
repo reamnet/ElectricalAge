@@ -3,6 +3,7 @@ package mods.eln.nuclear;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mods.eln.anim.Led;
 import mods.eln.anim.Travel;
+import mods.eln.api.Meters;
 import mods.eln.client.FrameTime;
 import mods.eln.client.render.GlSubmit;
 import mods.eln.gl.GL11;
@@ -137,12 +138,15 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         }
         for (var lamp : Lamp.values()) {
             var part = mesh.getPart(lamp.part());
-            boolean blinking = state.sandboxProgress() > 0 && state.sandboxProgress() < 100 && lamp == Lamp.CRITICAL;
+            boolean blinking = state.sandboxIntensity() > 0 && state.sandboxProgress() < 100 && lamp == Lamp.SANDBOX;
             if (part != null) Led.draw(part, test || (blinking ? flash : lit(lamp, state)));
         }
         if (device.board() || device == NuclearBoardContent.Device.POWER) {
             if (state.available() && motion != null) {
-                for (var gauge : Gauge.values()) motion.needles.get(gauge).rotate(mesh.getPart(gauge.part()), -96, 96, 1, 0, 0);
+                for (var gauge : Gauge.values()) {
+                    var part = mesh.getPart(gauge.part());
+                    if (part != null) motion.needles.get(gauge).rotate(part, -96, 96, 1, 0, 0);
+                }
             }
         }
         if (state.available() && motion != null && (device.board() || device == NuclearBoardContent.Device.RODS)) {
@@ -157,7 +161,9 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             }
         }
         if (motion == null) return;
-        if (device == NuclearBoardContent.Device.MONITOR) {
+        if (device.board()) {
+            drawBoardDisplays(state);
+        } else if (device == NuclearBoardContent.Device.MONITOR) {
             String mode = !state.available() ? "OFFLINE" : switch (state.mode()) {
                 case NORMAL_SHUTDOWN -> "STOPPING";
                 case EMERGENCY_SHUTDOWN -> "AZ-5 TRIP";
@@ -171,11 +177,44 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
                 panelText(2.70, 9.45, 3.65, "HEAT " + state.generation().thermalPercent() + "%", .009f, 0xacecb4);
                 panelText(2.70, 7.15, 3.65, "WATER " + state.water() + "%", .009f, 0xacecb4);
             }
-        } else if (!state.available() && (device.board() || device == NuclearBoardContent.Device.RODS
-            || device == NuclearBoardContent.Device.POWER)) {
-            panelText(device.board() ? 2.5 : 2.25, device.board() ? 24 : 7, device.board() ? 3 : 4.1,
-                "OFFLINE", device.board() ? .018f : .012f, 0xffc37f);
+        } else if (!state.available() && (device == NuclearBoardContent.Device.RODS || device == NuclearBoardContent.Device.POWER)) {
+            panelText(2.25, 7, 4.1, "OFFLINE", .012f, 0xffc37f);
         }
+    }
+
+    private static void drawBoardDisplays(NuclearInstrumentation state) {
+        double operations = BoardLayout.OPERATIONS_DISPLAY - 6.05;
+        double supplies = BoardLayout.SUPPLIES_DISPLAY - 6.05;
+        int teal = 0x98ead8, amber = 0xffc785, red = 0xff9184;
+        boolean tripped = state.failed() || state.has(NuclearInstrumentation.EMERGENCY);
+        String mode = !state.available() ? "NO LINK" : state.failed() ? "FAILED" : switch (state.mode()) {
+            case MANUAL -> "MAN RUN";
+            case AUTOMATIC -> "AUTO RUN";
+            case STANDBY -> "READY";
+            case EMERGENCY_SHUTDOWN -> state.trip() == NuclearOperation.Trip.EMERGENCY_BUTTON ? "AZ-5 LATCH" : "TRIPPED";
+            case FAULTED -> "FAULT";
+            case COOLDOWN, NORMAL_SHUTDOWN -> "COOLDOWN";
+            case WAITING_FOR_FUEL -> "NEED FUEL";
+            case WAITING_FOR_OUTPUT -> "SPENT FULL";
+            case WAITING_FOR_WATER -> "NEED WATER";
+            case OFF -> "STOPPED";
+        };
+        boardText(22.48, operations, mode, tripped ? red : state.available() ? teal : amber);
+        if (!state.available()) return;
+        String electrical = state.generation().electric() < 0 ? "ELEC --" : "ELEC " + Meters.watts(state.generation().electric());
+        boardText(20.48, operations, electrical, teal);
+        double remaining = state.fuel().remainingFraction(state.charge());
+        String fuel = state.charge() > 0 ? "G" + state.grade() + " FUEL " + Math.round(100 * remaining) + "%"
+            : state.grade() > 0 ? "G" + state.grade() + " QUEUED" : "NO FUEL";
+        boardText(22.48, supplies, fuel, state.grade() > 0 ? teal : amber);
+        String supply = state.fuel().pending() || !state.has(NuclearInstrumentation.WASTE_ROOM) ? "SPENT FULL"
+            : "WATER " + state.water() + "%";
+        boardText(20.48, supplies, supply, state.has(NuclearInstrumentation.WASTE_ROOM)
+            && state.has(NuclearInstrumentation.WATER_READY) ? teal : amber);
+    }
+
+    private static void boardText(double y, double z, String text, int color) {
+        panelText(BoardLayout.DISPLAY_FRONT - .045, y, z, text, .014f, color);
     }
 
     private static void panelText(double x, double y, double z, String text, float scale, int color) {
@@ -191,7 +230,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         if (!state.available()) return false;
         boolean moving = state.positions() != state.targets();
         return switch (lamp) {
-            case AUTO -> state.mode() == NuclearOperation.Mode.AUTOMATIC;
+            case AUTO -> state.selected() == NuclearOperation.Mode.AUTOMATIC;
             case STATE -> state.mode() == NuclearOperation.Mode.AUTOMATIC || state.mode() == NuclearOperation.Mode.MANUAL;
             case LINK -> true;
             case MOVING -> moving;
@@ -200,23 +239,22 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             case WATER -> state.has(NuclearInstrumentation.WATER_READY);
             case STEAM -> state.has(NuclearInstrumentation.STEAM_FLOWING);
             case FUEL -> state.has(NuclearInstrumentation.FUEL_PRESENT) || state.charge() > 0;
-            case WASTE -> state.has(NuclearInstrumentation.WASTE_ROOM);
+            case WASTE -> state.has(NuclearInstrumentation.WASTE_ROOM) && !state.fuel().pending();
             case EMERGENCY -> state.has(NuclearInstrumentation.EMERGENCY);
             case CRITICAL -> (state.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.CRITICAL)) != 0;
             case FAULT -> (state.alarms() & NuclearOperation.bit(NuclearOperation.Alarm.FAULT)) != 0;
+            case SANDBOX -> state.sandboxIntensity() > 0 || state.sandboxProgress() > 0;
+            case RESET_READY -> state.has(NuclearInstrumentation.CAN_RESET);
         };
     }
 
     private static double gaugeValue(Gauge gauge, NuclearInstrumentation state) {
         return switch (gauge) {
             case OUTPUT -> state.generation().thermalPercent() / 100.0;
-            case DEMAND -> state.demand() / 100.0;
-            case WATER -> state.water() / 100.0;
-            case TEMPERATURE -> (state.temperature() - 270) / 450.0;
+            case DEMAND -> state.generation().ratedThermal() == 0 ? 0
+                : (double) state.generation().requestedThermal() / state.generation().ratedThermal();
             case PRESSURE -> state.pressure() / 1500.0;
             case STEAM -> state.steam() / 4000.0;
-            case FUEL -> state.fuel().remainingFraction(state.charge());
-            case STABILITY -> state.stability() / 100.0;
         };
     }
 

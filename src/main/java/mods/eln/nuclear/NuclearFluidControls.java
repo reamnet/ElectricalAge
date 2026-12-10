@@ -35,7 +35,6 @@ final class NuclearFluidControls {
             closes[i] = button(add, "CLOSED", column + 73, top + 65, 71, () -> send.accept(offset + NuclearFluidModule.CLOSED));
             positions[i] = new EaSlider(column, top + 86, 144, 0, 100, 1, 100,
                 value -> Component.literal("Set opening " + (int) value + "%"), value -> send.accept(offset + (int) value));
-            positions[i].setTooltip(Tooltip.create(Component.literal("Position to use when OPEN")));
             add.accept(positions[i]);
             if (!board) {
                 int channel = i;
@@ -58,6 +57,8 @@ final class NuclearFluidControls {
         if (board) {
             links[0].active = manageLink;
             unlinks[0].active = manageLink && linked;
+            local.setTooltip(Tooltip.create(Component.literal("Select Local or Remote on the linked cabinet.")));
+            remote.setTooltip(Tooltip.create(Component.literal("Select Local or Remote on the linked cabinet.")));
         }
         for (int i = 0; i < 2; i++) {
             var valve = data.valve(i);
@@ -66,6 +67,13 @@ final class NuclearFluidControls {
             selection(closes[i], "CLOSED", valve.available() && !valve.open(), canMove);
             positions[i].active = canMove;
             positions[i].setFromDevice(valve.setting());
+            Component reason = !data.available() ? NuclearCommandFeedback.UNAVAILABLE.text()
+                : !authorized ? NuclearCommandFeedback.UNAUTHORIZED.text()
+                : data.remote() != board ? (board ? NuclearCommandFeedback.FLUID_LOCAL : NuclearCommandFeedback.FLUID_REMOTE).text()
+                : Component.literal(status(valve));
+            opens[i].setTooltip(Tooltip.create(canMove ? Component.literal("Use the preset opening.") : reason));
+            closes[i].setTooltip(Tooltip.create(canMove ? Component.literal("Close the valve and keep the preset.") : reason));
+            positions[i].setTooltip(Tooltip.create(canMove ? Component.literal("Position to use when OPEN") : reason));
             if (!board) {
                 links[i].active = authorized;
                 unlinks[i].active = authorized && valve.status() != NuclearEquipmentLinks.Status.UNLINKED;
@@ -86,8 +94,9 @@ final class NuclearFluidControls {
             graphics.text(font, status(valve), x, top + 32, valve.adjustable() ? GREEN : AMBER, false);
             String flow = valve.connected() ? valve.gramsPerSecond() + " g/s" : "—";
             graphics.text(font, "Measured " + flow, x, top + 43, TEXT, false);
+            String requested = data.available() ? valve.requested() + "%" : "—";
             String actual = valve.available() ? valve.actual() + "%" : "—";
-            graphics.text(font, "Req " + valve.requested() + "%  Actual " + actual, x, top + 54, TEXT, false);
+            graphics.text(font, "Req " + requested + "  Actual " + actual, x, top + 54, TEXT, false);
         }
     }
 

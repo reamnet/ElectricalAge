@@ -9,8 +9,8 @@ public final class BoardLayout {
         MANUAL(8, -5, "MAN", "blue"), AUTOMATIC(8, -1, "AUTO", "blue"),
         DEMAND_DOWN(12, -13, "REQ-", "steel"), DEMAND_UP(12, -9, "REQ+", "steel"),
         LIMIT_DOWN(12, -5, "LIM-", "steel"), LIMIT_UP(12, -1, "LIM+", "steel"),
-        FUEL(16, -12, "FUEL", "led_green"), WASTE(16, -7, "WASTE", "led_amber"),
-        MENU(16, -2, "VIEW", "blue"),
+        FUEL(16, -12, "LOAD", "led_green"), WASTE(16, -7, "EXTRACT", "led_amber"),
+        MENU(16, -2, "SCREEN", "blue"),
         A_UP(16, 1.4, "A+", "steel"), B_UP(16, 5.8, "B+", "steel"),
         C_UP(16, 10.2, "C+", "steel"), D_UP(16, 14.6, "D+", "steel"),
         A_DOWN(12, 1.4, "A-", "darksteel"), B_DOWN(12, 5.8, "B-", "darksteel"),
@@ -39,10 +39,8 @@ public final class BoardLayout {
 
     /** Top half instruments. Each has its own CAD needle, scale and label. */
     public enum Gauge {
-        OUTPUT(25.5, -12, "POWER"), DEMAND(25.5, -4, "REQUEST"),
-        WATER(19.8, -12, "WATER"), TEMPERATURE(19.8, -4, "TEMP"),
-        PRESSURE(25.5, 20, "PRESS"), STEAM(25.5, 28, "STEAM"),
-        FUEL(19.8, 20, "FUEL"), STABILITY(19.8, 28, "STABLE");
+        OUTPUT(25.5, -12, "HEAT"), DEMAND(25.5, -4, "REQ"),
+        PRESSURE(25.5, 20, "PRESS"), STEAM(25.5, 28, "STEAM");
 
         public final double y, z;
         public final String stencil;
@@ -61,9 +59,10 @@ public final class BoardLayout {
         LINK(5, -3, "LINK", "led_green"), MOVING(5, 2, "MOVE", "led_amber"),
         STATIONARY(5, 7.5, "HOLD", "led_green"), COOLDOWN(5, 13, "COOL", "blue"),
         WATER(5, 18.5, "WATER", "blue"), STEAM(5, 22.5, "STEAM", "led_green"),
-        FUEL(5, 26.5, "FUEL", "led_green"), WASTE(5, 30, "WASTE", "led_amber"),
+        FUEL(5, 26.5, "FUEL", "led_green"), WASTE(5, 30, "SPACE", "led_green"),
         EMERGENCY(16, 18.5, "TRIP", "red"), CRITICAL(16, 24, "CRIT", "led_amber"),
-        FAULT(16, 29.5, "FAULT", "red");
+        FAULT(16, 29.5, "FAULT", "red"), SANDBOX(13, 18.5, "EVENT", "led_amber"),
+        RESET_READY(13, 30, "RST OK", "led_green");
 
         public final double y, z;
         public final String stencil, finish;
@@ -78,7 +77,10 @@ public final class BoardLayout {
         public String part() { return "lamp_" + name().toLowerCase(java.util.Locale.ROOT); }
     }
 
-    public static final List<String> HEADINGS = List.of("REACTOR CONTROL", "CONTROL RODS", "PROTECTION");
+    public static final List<String> HEADINGS = List.of("OPERATIONS", "ROD INSERTION", "PROTECTION");
+    public static final double OPERATIONS_DISPLAY = -8;
+    public static final double SUPPLIES_DISPLAY = 24;
+    public static final double DISPLAY_FRONT = 3.06;
     public static final int MASTER = 4;
     public static final double ROD_TRAVEL = 7;
     public static final double ROD_MIDPOINT = 23.6;
