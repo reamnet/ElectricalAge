@@ -26,7 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-final class NuclearBoardBlock extends Block implements EntityBlock {
+class NuclearBoardBlock extends Block implements EntityBlock {
     static final IntegerProperty CELL = IntegerProperty.create("cell", 0, NuclearBoardGeometry.CELLS - 1);
     final NuclearBoardContent.Device device;
 
@@ -34,12 +34,22 @@ final class NuclearBoardBlock extends Block implements EntityBlock {
         super(properties);
         this.device = device;
         registerDefaultState(stateDefinition.any().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST)
-            .setValue(CELL, NuclearBoardGeometry.ORIGIN));
+            .setValue(cellProperty(), NuclearBoardGeometry.ORIGIN));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(BlockStateProperties.HORIZONTAL_FACING, CELL);
+        builder.add(BlockStateProperties.HORIZONTAL_FACING, cellProperty());
+    }
+
+    IntegerProperty cellProperty() { return CELL; }
+
+    static final class Main extends NuclearBoardBlock {
+        private static final IntegerProperty MAIN_CELL = IntegerProperty.create("cell", 0, NuclearBoardGeometry.MAIN_CELLS - 1);
+
+        Main(Properties properties) { super(properties, NuclearBoardContent.Device.MAIN); }
+
+        @Override IntegerProperty cellProperty() { return MAIN_CELL; }
     }
 
     @Override
@@ -76,7 +86,7 @@ final class NuclearBoardBlock extends Block implements EntityBlock {
     static Control control(BlockState state, BlockHitResult hit) {
         var block = (NuclearBoardBlock) state.getBlock();
         var facing = NuclearGeometry.front(state);
-        if (block.device.board()) return NuclearBoardGeometry.hit(facing, state.getValue(CELL), hit);
+        if (block.device.board()) return NuclearBoardGeometry.hit(facing, state.getValue(block.cellProperty()), hit);
         if (block.device != NuclearBoardContent.Device.EMERGENCY || hit.getDirection() != facing.toEnumFacing()) return null;
         var delta = hit.getLocation().subtract(net.minecraft.world.phys.Vec3.atCenterOf(hit.getBlockPos()));
         double side = delta.dot(facing.rotateFromXN(new net.minecraft.world.phys.Vec3(0, 0, 1)));
@@ -85,7 +95,7 @@ final class NuclearBoardBlock extends Block implements EntityBlock {
 
     @Override
     protected boolean isSignalSource(BlockState state) {
-        return device.board() && state.getValue(CELL) == NuclearBoardGeometry.ORIGIN;
+        return device.board() && state.getValue(cellProperty()) == NuclearBoardGeometry.ORIGIN;
     }
 
     @Override
@@ -110,12 +120,12 @@ final class NuclearBoardBlock extends Block implements EntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return NuclearBoardGeometry.shape(NuclearGeometry.front(state), state.getValue(CELL), false, device.board());
+        return NuclearBoardGeometry.shape(NuclearGeometry.front(state), state.getValue(cellProperty()), false, device.board());
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return NuclearBoardGeometry.shape(NuclearGeometry.front(state), state.getValue(CELL), true, device.board());
+        return NuclearBoardGeometry.shape(NuclearGeometry.front(state), state.getValue(cellProperty()), true, device.board());
     }
 
     @Override

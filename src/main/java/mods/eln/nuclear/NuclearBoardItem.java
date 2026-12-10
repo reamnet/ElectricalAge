@@ -71,11 +71,12 @@ final class NuclearBoardItem extends Item {
         var root = touched.relative(context.getClickedFace());
         var facing = player.getDirection().getOpposite();
         var front = Direction.fromIntMinecraftSide(facing.get3DDataValue());
-        var state = NuclearBoardContent.block(device).get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
+        var block = NuclearBoardContent.block(device).get();
+        var state = block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
         var cells = cells(device);
         for (int cell : cells) {
             var pos = NuclearBoardGeometry.at(root, front, cell);
-            if (!canPlace(server, player, context, pos, cell < 3)) {
+            if (!canPlace(server, player, context, pos, NuclearBoardGeometry.floor(cell))) {
                 sender.sendOverlayMessage(Component.translatable("eln.nuclear.board.obstructed"));
                 return InteractionResult.FAIL;
             }
@@ -86,7 +87,7 @@ final class NuclearBoardItem extends Item {
         try {
             for (int cell : cells) {
                 var pos = NuclearBoardGeometry.at(root, front, cell);
-                if (!place(server, pos, state.setValue(NuclearBoardBlock.CELL, cell), changes)
+                if (!place(server, pos, state.setValue(block.cellProperty(), cell), changes)
                     || !(NuclearReactorController.loadedEntity(server, pos) instanceof NuclearBoardEntity part)) return InteractionResult.FAIL;
                 part.install(identity, player.getUUID());
             }
@@ -112,7 +113,11 @@ final class NuclearBoardItem extends Item {
     }
 
     static List<Integer> cells(NuclearBoardContent.Device device) {
-        return device.board() ? List.of(0, 2, 3, 4, 5, NuclearBoardGeometry.ORIGIN) : List.of(NuclearBoardGeometry.ORIGIN);
+        return switch (device) {
+            case MAIN -> List.of(0, 2, 3, 4, 5, 6, 7, 8, 9, NuclearBoardGeometry.ORIGIN);
+            case BOARD -> List.of(0, 2, 3, 4, 5, NuclearBoardGeometry.ORIGIN);
+            default -> List.of(NuclearBoardGeometry.ORIGIN);
+        };
     }
 
     private static boolean place(ServerLevel level, BlockPos pos, BlockState state, List<BlockSnapshot> changes) {
@@ -158,7 +163,7 @@ final class NuclearBoardItem extends Item {
         var target = NuclearPanelItem.target(stack);
         tooltip.accept(target == null ? NuclearPanelEntity.Link.UNLINKED.text()
             : Component.translatable("eln.nuclear.link.item_target", NuclearPanelItem.address(target)));
-        if (device.board()) tooltip.accept(Component.translatable("eln.nuclear.board.foundation"));
+        if (device.board()) tooltip.accept(Component.translatable(device.main() ? "eln.nuclear.main.foundation" : "eln.nuclear.board.foundation"));
         tooltip.accept(Component.translatable("eln.nuclear.board.bind_tip"));
         tooltip.accept(Component.translatable("eln.nuclear.board.relink_tip"));
         tooltip.accept(Component.translatable("eln.nuclear.link.item_clear_tip"));

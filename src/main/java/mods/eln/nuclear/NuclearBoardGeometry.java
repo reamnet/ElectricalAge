@@ -15,14 +15,15 @@ import java.util.List;
 final class NuclearBoardGeometry {
     static final int ORIGIN = 1;
     static final int CELLS = 6;
-    private static final ModelHitbox[] SELECTION = new ModelHitbox[CELLS];
-    private static final ModelHitbox[] COLLISION = new ModelHitbox[CELLS];
+    static final int MAIN_CELLS = 10;
+    private static final ModelHitbox[] SELECTION = new ModelHitbox[MAIN_CELLS];
+    private static final ModelHitbox[] COLLISION = new ModelHitbox[MAIN_CELLS];
     private static final ModelHitbox REMOTE = ModelHitbox.fromPixels(List.of(new double[]{2, 0, 1, 13, 15, 15}));
 
     static {
-        for (int cell = 0; cell < CELLS; cell++) {
-            int row = cell / 3;
-            int left = (cell % 3 - 1) * 16;
+        for (int cell = 0; cell < MAIN_CELLS; cell++) {
+            int row = floor(cell) ? 0 : 1;
+            int left = column(cell) * 16;
             var boxes = new ArrayList<double[]>();
             if (row == 0) {
                 boxes.add(new double[]{1.4, 0, 0, 15, 2.7, 16});
@@ -46,8 +47,15 @@ final class NuclearBoardGeometry {
 
     private NuclearBoardGeometry() { }
 
+    // The six center cells keep the compact board's indices. Wings extend both ends of the base and upper rows.
+    private static int column(int cell) {
+        return cell < CELLS ? cell % 3 - 1 : cell % 2 == 0 ? -2 : 2;
+    }
+
+    static boolean floor(int cell) { return cell < 3 || cell == 6 || cell == 7; }
+
     static BlockPos offset(Direction front, int cell) {
-        int[] offset = {0, cell / 3, cell % 3 - 1};
+        int[] offset = {0, floor(cell) ? 0 : 1, column(cell)};
         front.rotateFromXN(offset);
         return new BlockPos(offset[0], offset[1], offset[2]);
     }
@@ -59,8 +67,10 @@ final class NuclearBoardGeometry {
         return (board ? (collision ? COLLISION[cell] : SELECTION[cell]) : REMOTE).shape(front);
     }
 
-    static AABB bounds(BlockPos pos, Direction front, boolean board) {
-        return board ? new AABB(at(pos, front, 0)).minmax(new AABB(at(pos, front, CELLS - 1))) : new AABB(pos);
+    static AABB bounds(BlockPos pos, Direction front, NuclearBoardContent.Device device) {
+        if (!device.board()) return new AABB(pos);
+        return new AABB(at(pos, front, device.main() ? 6 : 0))
+            .minmax(new AABB(at(pos, front, device.main() ? 9 : CELLS - 1)));
     }
 
     static Control hit(Direction front, int cell, BlockHitResult hit) {

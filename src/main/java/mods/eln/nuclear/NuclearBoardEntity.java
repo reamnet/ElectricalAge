@@ -44,7 +44,7 @@ public final class NuclearBoardEntity extends BlockEntity {
 
     NuclearBoardContent.Device device() { return ((NuclearBoardBlock) getBlockState().getBlock()).device; }
     mods.eln.misc.Direction front() { return NuclearGeometry.front(getBlockState()); }
-    int cell() { return getBlockState().getValue(NuclearBoardBlock.CELL); }
+    int cell() { return getBlockState().getValue(((NuclearBoardBlock) getBlockState().getBlock()).cellProperty()); }
     boolean root() { return cell() == NuclearBoardGeometry.ORIGIN; }
     BlockPos rootPos() { return NuclearBoardGeometry.origin(worldPosition, front(), cell()); }
     NuclearReactorBinding target() { return target; }
@@ -86,7 +86,7 @@ public final class NuclearBoardEntity extends BlockEntity {
                 continue;
             }
             if (!(NuclearReactorController.loadedEntity(server, pos) instanceof NuclearBoardEntity part)
-                || !owns(part) || part.cell() != cell || cell < 3 && !NuclearBoardItem.supported(server, pos)) {
+                || !owns(part) || part.cell() != cell || NuclearBoardGeometry.floor(cell) && !NuclearBoardItem.supported(server, pos)) {
                 return NuclearReactorFootprint.Recognition.INVALID;
             }
         }

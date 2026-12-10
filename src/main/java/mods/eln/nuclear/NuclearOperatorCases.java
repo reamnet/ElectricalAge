@@ -37,11 +37,13 @@ public final class NuclearOperatorCases {
     private NuclearOperatorCases() { }
 
     public static void addTo(List<TestCase> cases) {
-        cases.add(new Formation(Direction.XN, 270));
-        cases.add(new Formation(Direction.XP, 90));
-        cases.add(new Formation(Direction.ZN, 0));
-        cases.add(new Formation(Direction.ZP, 180));
-        cases.add(new Controls());
+        for (var device : List.of(NuclearBoardContent.Device.BOARD, NuclearBoardContent.Device.MAIN)) {
+            cases.add(new Formation(Direction.XN, 270, device));
+            cases.add(new Formation(Direction.XP, 90, device));
+            cases.add(new Formation(Direction.ZN, 0, device));
+            cases.add(new Formation(Direction.ZP, 180, device));
+            cases.add(new Controls(device));
+        }
         cases.add(new SpentOutput());
         cases.add(new ContinuousFuel());
         cases.add(new MixedGrades());
@@ -82,8 +84,10 @@ public final class NuclearOperatorCases {
         }
     }
 
-    private record Formation(Direction front, float yaw) implements TestCase {
-        @Override public String id() { return "nuclear_operator_board_" + front.name().toLowerCase(Locale.ROOT); }
+    private record Formation(Direction front, float yaw, NuclearBoardContent.Device device) implements TestCase {
+        @Override public String id() {
+            return (device.main() ? "nuclear_operator_main_console_" : "nuclear_operator_board_") + front.name().toLowerCase(Locale.ROOT);
+        }
         @Override public int width() { return 9; }
         @Override public int height() { return 7; }
         @Override public int depth() { return 7; }
@@ -92,21 +96,27 @@ public final class NuclearOperatorCases {
         @Override
         public void build(TestContext ctx) {
             BlockPos root = ctx.at(4, 1, 3);
-            var kit = NuclearBoardContent.item(NuclearBoardContent.Device.BOARD).toStack().copyWithCount(2);
-            var supported = NuclearBoardGeometry.at(root, front, 0).below();
+            var kit = NuclearBoardContent.item(device).toStack().copyWithCount(2);
+            var supported = NuclearBoardGeometry.at(root, front, device.main() ? 6 : 0).below();
             ctx.level().removeBlock(supported, false);
-            ctx.check("three supports required before payment", !place(ctx.player(), root, yaw, kit)
+            ctx.check("every foundation support is required before payment", !place(ctx.player(), root, yaw, kit)
                 && kit.getCount() == 2 && ctx.level().isEmptyBlock(root), "");
             ctx.level().setBlockAndUpdate(supported, Blocks.STONE.defaultBlockState());
-            var blocked = NuclearBoardGeometry.at(root, front, 5);
+            var blocked = NuclearBoardGeometry.at(root, front, device.main() ? 9 : 5);
             ctx.level().setBlockAndUpdate(blocked, Blocks.STONE.defaultBlockState());
             ctx.check("blocked edge rejects entire placement", !place(ctx.player(), root, yaw, kit)
                 && kit.getCount() == 2 && ctx.level().isEmptyBlock(root), "");
             ctx.level().removeBlock(blocked, false);
-            ctx.check("kit produces six cells for one payment", place(ctx.player(), root, yaw, kit)
+            ctx.check("the whole footprint takes one kit", place(ctx.player(), root, yaw, kit)
                 && kit.getCount() == 1, "");
             var board = (NuclearBoardEntity) ctx.level().getBlockEntity(root);
             ctx.check("formed board has the requested orientation", board.front() == front && board.isAvailable(ctx.level()), "");
+            for (int cell : NuclearBoardItem.cells(device)) {
+                var pos = NuclearBoardGeometry.at(root, front, cell);
+                var part = (NuclearBoardEntity) ctx.level().getBlockEntity(pos);
+                ctx.check("cell " + cell + " resolves to its exact controller",
+                    part != null && part.cell() == cell && part.controller(ctx.level()) == board, String.valueOf(pos));
+            }
             for (var control : Control.values()) {
                 var hit = hit(ctx, root, front, control);
                 ctx.check("native outline selects " + control, hit != null
@@ -114,10 +124,10 @@ public final class NuclearOperatorCases {
             }
             ctx.level().destroyBlock(blocked, true);
             var drops = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(root).inflate(3),
-                item -> item.getItem().is(NuclearBoardContent.item(NuclearBoardContent.Device.BOARD).get()));
+                item -> item.getItem().is(NuclearBoardContent.item(device).get()));
             ctx.check("breaking a fragment refunds exactly one kit and clears owned cells",
                 drops.stream().mapToInt(item -> item.getItem().getCount()).sum() == 1
-                    && NuclearBoardItem.cells(NuclearBoardContent.Device.BOARD).stream()
+                    && NuclearBoardItem.cells(device).stream()
                         .allMatch(cell -> ctx.level().isEmptyBlock(NuclearBoardGeometry.at(root, front, cell))), "");
             drops.forEach(ItemEntity::discard);
         }
@@ -141,6 +151,8 @@ public final class NuclearOperatorCases {
             install(ctx, true);
         }
 
+        NuclearBoardContent.Device boardDevice() { return NuclearBoardContent.Device.BOARD; }
+
         void install(TestContext ctx, boolean fillVessel) {
             player = ctx.listener();
             player.setPos(Vec3.atBottomCenterOf(ctx.at(0, 1, 0)));
@@ -149,7 +161,7 @@ public final class NuclearOperatorCases {
             reactor = (NuclearReactorController) ctx.level().getBlockEntity(reactorPos);
             boardPos = ctx.at(2, 1, 4);
             remotePos = ctx.at(2, 1, 1);
-            board = link(ctx, boardPos, NuclearBoardContent.Device.BOARD);
+            board = link(ctx, boardPos, boardDevice());
             remote = link(ctx, remotePos, NuclearBoardContent.Device.EMERGENCY);
             reactor.serverTick();
             var inlet = reactor.footprint().waterInlet();
@@ -192,7 +204,12 @@ public final class NuclearOperatorCases {
     }
 
     private static final class Controls extends Plant {
-        @Override public String id() { return "nuclear_operator_linked_controls"; }
+        private final NuclearBoardContent.Device device;
+
+        Controls(NuclearBoardContent.Device device) { this.device = device; }
+
+        @Override NuclearBoardContent.Device boardDevice() { return device; }
+        @Override public String id() { return device.main() ? "nuclear_operator_main_console_controls" : "nuclear_operator_linked_controls"; }
         @Override public int ticks() { return 125; }
 
         @Override
@@ -220,7 +237,8 @@ public final class NuclearOperatorCases {
                 press(ctx, player, Control.START);
             });
             ctx.after(26, () -> {
-                var menu = new NuclearBoardMenu(17, player.getInventory(), boardPos, boardPos, board.device(), UUID.randomUUID(), board);
+                var access = device.main() ? NuclearBoardGeometry.at(boardPos, Direction.XN, 6) : boardPos;
+                var menu = new NuclearBoardMenu(17, player.getInventory(), boardPos, access, board.device(), UUID.randomUUID(), board);
                 player.containerMenu = menu;
                 ctx.check("authorized menu sets the wired auxiliary output", NuclearBoardMenu.handle(player,
                     new NuclearBoardMenu.Request(menu.containerId, menu.session(), NuclearOperatorCommand.AUXILIARY.ordinal(), 60)), "");

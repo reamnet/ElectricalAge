@@ -81,6 +81,8 @@ public final class BoardLayout {
     public static final double OPERATIONS_DISPLAY = -8;
     public static final double SUPPLIES_DISPLAY = 24;
     public static final double DISPLAY_FRONT = 3.06;
+    public static final double POWER_WING = -24;
+    public static final double SERVICES_WING = 40;
     public static final int MASTER = 4;
     public static final double ROD_TRAVEL = 7;
     public static final double ROD_MIDPOINT = 23.6;

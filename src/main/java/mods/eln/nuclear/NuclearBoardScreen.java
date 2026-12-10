@@ -20,7 +20,7 @@ import java.util.Locale;
 
 public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoardMenu> {
     private enum Page {
-        OVERVIEW(54), RODS(28), POWER(34), FUEL(25), FLUIDS(34), ALARMS(38), HAZARDS(45), HISTORY(40);
+        DASHBOARD(54), OVERVIEW(54), RODS(28), POWER(34), FUEL(25), FLUIDS(34), ALARMS(38), HAZARDS(45), HISTORY(40);
 
         final int width;
 
@@ -30,6 +30,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private enum FluidPage { CIRCUIT, MODULE, EQUIPMENT }
 
     private static final int WIDTH = 314, HEIGHT = 222;
+    private static final int DASH_WIDTH = 424, DASH_HEIGHT = 234;
+    private static final int POWER_COLUMN = 8, RODS_COLUMN = 145, SAFETY_COLUMN = 282, COLUMN_WIDTH = 134;
     private static final int TEXT = 0xffedf4ed, MUTED = 0xffaabcb9, ACCENT = 0xff91e1d1;
     private static final int GREEN = 0xff9bdfa6, AMBER = 0xffffca82, RED = 0xffffa298, BLUE = 0xff9bd2ff;
     private static final int FRAME = 0xff57706d, DARK = 0xff111a1d, PANEL = 0xff253638, LINE = 0xff3c5353;
@@ -43,6 +45,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private FluidPage fluidPage = FluidPage.CIRCUIT;
     private NuclearFluidControls fluidControls;
     private ConsoleButton sandboxOverdrive;
+    private ConsoleButton dashboardWater, dashboardSteam;
     private EaSlider sandboxIntensity;
     private NuclearEquipmentLinks.Role equipmentRole = NuclearEquipmentLinks.Role.INLET;
     private ConsoleButton linkEquipment, unlinkEquipment, automaticEquipment, lessEquipment, moreEquipment;
@@ -54,6 +57,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             case RODS -> Page.RODS;
             case ALARMS, EMERGENCY -> Page.ALARMS;
             case POWER -> Page.POWER;
+            case MAIN -> Page.DASHBOARD;
             default -> Page.OVERVIEW;
         };
     }
@@ -61,6 +65,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     @Override
     protected void init() {
         super.init();
+        boolean room = menu.device().main() && width >= DASH_WIDTH + 2 && height >= DASH_HEIGHT + 2;
+        if (!room && page == Page.DASHBOARD) page = Page.OVERVIEW;
+        else if (room && page == Page.OVERVIEW) page = Page.DASHBOARD;
+        if (wide()) {
+            leftPos = (width - DASH_WIDTH) / 2;
+            topPos = (height - DASH_HEIGHT) / 2;
+        }
         controls.clear();
         tabs.clear();
         pageControls.clear();
@@ -68,9 +79,12 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         sandboxOverdrive = null;
         sandboxIntensity = null;
         equipmentSetting = null;
+        dashboardWater = null;
+        dashboardSteam = null;
         if (menu.device().board()) {
             int x = 5;
             for (Page candidate : Page.values()) {
+                if (candidate == Page.DASHBOARD && !room || candidate == Page.OVERVIEW && room) continue;
                 var name = enumKey("page", candidate);
                 var tab = button(name, x, 33, candidate.width, 18, () -> {
                     page = candidate;
@@ -85,12 +99,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             pageWidgets();
         }
         if (menu.device().board() || menu.device() == NuclearBoardContent.Device.EMERGENCY)
-            command(NuclearOperatorCommand.AZ5, 250, 196, 54);
+            command(NuclearOperatorCommand.AZ5, wide() ? 362 : 250, wide() ? 210 : 196, 54);
         refresh();
     }
 
     private void pageWidgets() {
         switch (page) {
+            case DASHBOARD -> dashboardWidgets();
             case OVERVIEW -> {
                 command(NuclearOperatorCommand.START, 10, 170, 69);
                 command(NuclearOperatorCommand.STOP, 84, 170, 69);
@@ -145,6 +160,55 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         }
     }
 
+    private boolean wide() { return page == Page.DASHBOARD; }
+
+    @Override public int getImageWidth() { return wide() ? DASH_WIDTH : super.getImageWidth(); }
+    @Override public int getImageHeight() { return wide() ? DASH_HEIGHT : super.getImageHeight(); }
+
+    @Override
+    protected boolean hasClickedOutside(double x, double y, int left, int top) {
+        return x < left || y < top || x >= left + getImageWidth() || y >= top + getImageHeight();
+    }
+
+    private void dashboardWidgets() {
+        command(NuclearOperatorCommand.START, 8, 210, 43);
+        command(NuclearOperatorCommand.STOP, 54, 210, 43);
+        command(NuclearOperatorCommand.MANUAL, 100, 210, 53);
+        command(NuclearOperatorCommand.AUTOMATIC, 156, 210, 43);
+        command(NuclearOperatorCommand.LOAD_ASSEMBLY, 8, 177, 40);
+        command(NuclearOperatorCommand.TAKE_SPENT, 51, 177, 39);
+        command(NuclearOperatorCommand.TOGGLE_REFUEL, 93, 177, 49);
+        command(NuclearOperatorCommand.TOGGLE_FUEL, 8, 194, 64);
+        command(NuclearOperatorCommand.TOGGLE_WASTE, 75, 194, 67);
+        for (int bank = 0; bank < NuclearOperation.BANKS; bank++)
+            slider(NuclearOperatorCommand.read(NuclearOperatorCommand.BANK_A.ordinal() + bank), 202, 64 + bank * 19, 77);
+        slider(NuclearOperatorCommand.MASTER, 145, 142, 84);
+        command(NuclearOperatorCommand.HOLD, 232, 142, 47);
+        slider(NuclearOperatorCommand.DEMAND, 145, 174, 65);
+        slider(NuclearOperatorCommand.LIMIT, 214, 174, 65);
+
+        dashboardWater = pageButton(main("water"), 282, 100, 65, 18, () -> toggleValve(0));
+        dashboardSteam = pageButton(main("steam"), 351, 100, 65, 18, () -> toggleValve(1));
+        sandboxButton(282, 164, 65);
+        sandboxIntensity = addPageWidget(new EaSlider(leftPos + 351, topPos + 164, 65, 18, false, 0, 100, 1,
+            readings().sandboxIntensity(), value -> main("intensity", (int) value),
+            value -> send(NuclearOperatorCommand.SANDBOX_INTENSITY, (int) value)));
+        command(NuclearOperatorCommand.ACKNOWLEDGE, 282, 185, 43);
+        command(NuclearOperatorCommand.RESET, 328, 185, 43);
+        command(NuclearOperatorCommand.LAMP_TEST, 374, 185, 42);
+    }
+
+    private NuclearFluidModule.Readings dashboardFluid() {
+        var panel = menu.panel();
+        return panel == null ? NuclearFluidModule.Readings.OFFLINE : panel.fluidReadings();
+    }
+
+    private void toggleValve(int channel) {
+        var valve = dashboardFluid().valve(channel);
+        send(NuclearOperatorCommand.FLUID_ACTION, channel * NuclearFluidModule.CHANNEL_COMMANDS
+            + (valve.open() ? NuclearFluidModule.CLOSED : NuclearFluidModule.OPEN));
+    }
+
     private <T extends AbstractWidget> T addPageWidget(T widget) {
         pageControls.add(widget);
         return addRenderableWidget(widget);
@@ -167,7 +231,10 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private void command(NuclearOperatorCommand command, int x, int y, int width) {
-        var widget = button(commandLabel(command), x, y, width, 18, () -> send(command, 0));
+        int height = wide() && (command == NuclearOperatorCommand.LOAD_ASSEMBLY || command == NuclearOperatorCommand.TAKE_SPENT
+            || command == NuclearOperatorCommand.TOGGLE_REFUEL || command == NuclearOperatorCommand.TOGGLE_FUEL
+            || command == NuclearOperatorCommand.TOGGLE_WASTE) ? 15 : 18;
+        var widget = button(screenCommand(command), x, y, width, height, () -> send(command, 0));
         controls.put(command, widget);
         if (command == NuclearOperatorCommand.AZ5) widget.emergency = true;
         else pageControls.add(widget);
@@ -210,7 +277,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
 
     private void slider(NuclearOperatorCommand command, int x, int y, int width) {
         var widget = new EaSlider(leftPos + x, topPos + y, width, 18, false, 0, 100, 1, sliderValue(command, readings()),
-            value -> label("slider", commandLabel(command), (int) value), value -> send(command, (int) value));
+            value -> wide() && command.bank() >= 0 && command.bank() < NuclearOperation.BANKS
+                ? ui("rod_target", (int) value) : label("slider", screenCommand(command), (int) value),
+            value -> send(command, (int) value));
         controls.put(command, addPageWidget(widget));
     }
 
@@ -279,8 +348,10 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 case TOGGLE_REFUEL -> NuclearInstrumentation.AUTO_REFUEL;
                 default -> 0;
             };
-            if (flag != 0)
-                widget.setMessage(label("toggle", commandLabel(command), enabled(state.has(flag))));
+            if (flag != 0) {
+                widget.setMessage(wide() && command == NuclearOperatorCommand.TOGGLE_REFUEL ? screenCommand(command)
+                    : label("toggle", screenCommand(command), enabled(state.has(flag))));
+            }
         }
 
         var hazardTab = tabs.get(Page.HAZARDS);
@@ -291,6 +362,23 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             fluidControls.refresh(panel == null ? NuclearFluidModule.Readings.OFFLINE : panel.fluidReadings(),
                 menu.fluidOperator(), menu.operator() && menu.installer(), panel != null && panel.hasFluidModule());
         if (equipmentSetting != null) refreshEquipment(state);
+        if (dashboardWater != null) {
+            var fluid = dashboardFluid();
+            refreshValve(dashboardWater, fluid, 0);
+            refreshValve(dashboardSteam, fluid, 1);
+        }
+    }
+
+    private void refreshValve(ConsoleButton button, NuclearFluidModule.Readings fluid, int channel) {
+        var valve = fluid.valve(channel);
+        button.active = menu.fluidOperator() && fluid.available() && fluid.remote() && valve.adjustable();
+        Component name = main(channel == 0 ? "water" : "steam");
+        button.setMessage(valve.available() ? main(valve.open() ? "close_valve" : "open_valve", name) : name);
+        button.setTooltip(Tooltip.create(!fluid.available() ? ui("module_unavailable")
+            : !fluid.remote() ? NuclearCommandFeedback.FLUID_LOCAL.text()
+            : !menu.fluidOperator() ? NuclearCommandFeedback.UNAUTHORIZED.text()
+            : !valve.adjustable() ? Component.literal(NuclearFluidControls.status(valve))
+            : main("valve_tip", valve.requested(), valve.actual(), valve.gramsPerSecond())));
     }
 
     private Component commandHint(NuclearOperatorCommand command, NuclearInstrumentation state, boolean active, boolean selectedMode) {
@@ -313,7 +401,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             && (page == Page.HAZARDS || state.has(NuclearInstrumentation.SANDBOX_ENABLED) || state.sandboxProgress() > 0);
         sandboxOverdrive.active = canAdjust && (armed ? state.sandboxProgress() < 85 : state.manualSandbox());
         sandboxOverdrive.warning = armed;
-        sandboxOverdrive.setMessage(ui(armed ? "disarm" : "overdrive"));
+        sandboxOverdrive.setMessage(wide() ? main(armed ? "pause" : "arm") : ui(armed ? "disarm" : "overdrive"));
         var reason = menu.operator() ? sandboxStatus(state) : NuclearCommandFeedback.UNAUTHORIZED.text();
         sandboxOverdrive.setTooltip(Tooltip.create(reason));
         if (sandboxIntensity != null) {
@@ -345,31 +433,42 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        g.fill(leftPos, topPos, leftPos + WIDTH, topPos + HEIGHT, DARK);
-        g.fill(leftPos + 1, topPos + 1, leftPos + WIDTH - 1, topPos + HEIGHT - 1, FRAME);
-        g.fill(leftPos + 3, topPos + 3, leftPos + WIDTH - 3, topPos + HEIGHT - 3, DARK);
-        g.fill(leftPos + 4, topPos + 4, leftPos + WIDTH - 4, topPos + 31, PANEL);
-        g.fill(leftPos + 4, topPos + FOOTER_TOP, leftPos + WIDTH - 4, topPos + 218, PANEL);
+        int w = wide() ? DASH_WIDTH : WIDTH;
+        int h = wide() ? DASH_HEIGHT : HEIGHT;
+        g.fill(leftPos, topPos, leftPos + w, topPos + h, DARK);
+        g.fill(leftPos + 1, topPos + 1, leftPos + w - 1, topPos + h - 1, FRAME);
+        g.fill(leftPos + 3, topPos + 3, leftPos + w - 3, topPos + h - 3, DARK);
+        g.fill(leftPos + 4, topPos + 4, leftPos + w - 4, topPos + 31, PANEL);
+        g.fill(leftPos + 4, topPos + (wide() ? 209 : FOOTER_TOP), leftPos + w - 4, topPos + h - 4, PANEL);
+        if (wide()) {
+            for (int x : new int[]{POWER_COLUMN, RODS_COLUMN, SAFETY_COLUMN}) {
+                g.fill(leftPos + x, topPos + 52, leftPos + x + COLUMN_WIDTH, topPos + 63, PANEL);
+                g.fill(leftPos + x + COLUMN_WIDTH + 1, topPos + 52, leftPos + x + COLUMN_WIDTH + 2, topPos + 207, LINE);
+            }
+        }
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         var panel = menu.panel();
         var state = readings();
-        Component heading = menu.device().board() ? ui("title") : title;
-        text(g, heading, 10, 8, menu.device().board() ? 148 : 189, TEXT);
+        Component heading = menu.device().main() ? main("title") : menu.device().board() ? ui("title") : title;
+        text(g, heading, 10, 8, wide() ? 236 : menu.device().board() ? 148 : 189, TEXT);
         var link = panel == null ? NuclearPanelEntity.Link.UNAVAILABLE : panel.link();
         Component address = link == NuclearPanelEntity.Link.LINKED && panel.target() != null
             ? Component.translatable("eln.nuclear.link.coordinates", panel.target().position().getX(),
                 panel.target().position().getY(), panel.target().position().getZ())
             : link.text();
-        text(g, address, 10, 20, 200, state.available() ? ACCENT : AMBER);
+        text(g, address, 10, 20, wide() ? 300 : 200, state.available() ? ACCENT : AMBER);
+        if (wide() && panel != null && panel.target() != null && isHovering(8, 19, 300, 11, mouseX, mouseY))
+            g.setTooltipForNextFrame(Component.literal(panel.target().identity().toString()), mouseX, mouseY);
         if (state.available())
-            right(g, plantState(state), 304, 8, menu.device().board() ? 149 : 105, stateColor(state));
+            right(g, plantState(state), wide() ? 416 : 304, 8, wide() ? 170 : menu.device().board() ? 149 : 105, stateColor(state));
         boolean operator = menu.operator() && (menu.device().board() || menu.device() == NuclearBoardContent.Device.EMERGENCY);
-        right(g, ui(operator ? "operator" : "observer"), 304, 20, 89, operator ? ACCENT : MUTED);
+        right(g, ui(operator ? "operator" : "observer"), wide() ? 416 : 304, 20, 89, operator ? ACCENT : MUTED);
         if (!state.available()) offline(g, panel);
         else switch (page) {
+            case DASHBOARD -> dashboard(g, state, mouseX, mouseY);
             case OVERVIEW -> overview(g, state);
             case RODS -> rods(g, state);
             case POWER -> power(g, state, mouseX, mouseY);
@@ -383,8 +482,113 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         Component feedback = menu.result() != 0 ? menu.feedback() : emergency
             ? ui("latched") : ui(operator ? "authorized" : "view_only");
         int feedbackColor = menu.result() < 0 || emergency ? RED : MUTED;
-        if (font.width(feedback) <= 232) text(g, feedback, 11, 201, 232, feedbackColor);
+        if (wide()) {
+            if (!state.available()) text(g, feedback, 10, 215, 189, feedbackColor);
+            if (isHovering(203, 209, 154, 20, mouseX, mouseY) && state.available()) {
+                var details = Component.translatable(BOARD + "main.last_stop", enumKey("trip", state.trip()));
+                g.setTooltipForNextFrame(details.copy().append("\n").append(dashboardStatus(state))
+                    .append("\n").append(feedback), mouseX, mouseY);
+            }
+        } else if (font.width(feedback) <= 232) text(g, feedback, 11, 201, 232, feedbackColor);
         else wrapped(g, feedback, 11, 197, 232, feedbackColor);
+    }
+
+    private void dashboard(GuiGraphicsExtractor g, NuclearInstrumentation state, int mouseX, int mouseY) {
+        int power = POWER_COLUMN, rods = RODS_COLUMN, protection = SAFETY_COLUMN;
+        var generation = state.generation();
+        var load = equipmentReading(NuclearEquipmentLinks.Role.LOAD);
+        var fuel = state.fuel();
+        Component dash = Component.literal("—");
+        dashHeading(g, power, 54, "power", AMBER);
+        dashPair(g, power, 66, "request", watts(generation.requestedThermal()), AMBER);
+        dashPair(g, power, 76, "heat", watts(generation.actualThermal()), AMBER);
+        dashPair(g, power, 86, "rating", watts(generation.ratedThermal()), TEXT);
+        dashPair(g, power, 96, "turbine", electrical(generation), ACCENT);
+        dashPair(g, power, 106, "net", generation.netAvailable() ? watts(generation.net()) : dash, ACCENT);
+        dashPair(g, power, 116, "load", hasEquipmentReading(load) ? watts(load.watts()) : dash, ACCENT);
+        dashHeading(g, power, 128, "fuel", ACCENT);
+        dashPair(g, power, 139, "assembly", state.charge() > 0 ? main("charge", state.grade(),
+            Math.round(100 * fuel.remainingFraction(state.charge()))) : ui("no_charge"), TEXT);
+        text(g, main("runtime_queue", runtime(fuel.assemblySeconds()), fuel.fresh()), power + 2, 149, 130, TEXT);
+        text(g, main("spent_cycles", fuel.spent(), fuel.spentCapacity(), fuel.cycles()), power + 2, 159, 130,
+            state.has(NuclearInstrumentation.WASTE_ROOM) && !fuel.pending() ? TEXT : RED);
+        text(g, state.has(NuclearInstrumentation.WASTE_ROOM) && !fuel.pending() ? main("refueling", refuelState(state))
+            : main("spent_blocked"), power + 2, 168, 130, state.has(NuclearInstrumentation.WASTE_ROOM) && !fuel.pending() ? ACCENT : RED);
+
+        dashHeading(g, rods, 54, "rod_banks", ACCENT);
+        for (int bank = 0; bank < NuclearOperation.BANKS; bank++) {
+            int y = 64 + bank * 19;
+            int actual = state.position(bank);
+            int target = state.target(bank);
+            text(g, Component.literal(String.valueOf("ABCD".charAt(bank))), rods + 2, y + 2, 12, TEXT);
+            text(g, ui("rod_actual", actual), rods + 16, y + 2, 41, ACCENT);
+            g.fill(rods + 2, y + 13, rods + 53, y + 16, PANEL);
+            g.fill(rods + 2, y + 13, rods + 2 + actual * 50 / 100, y + 16, ACCENT);
+            int pointer = rods + 2 + target * 50 / 100;
+            g.fill(pointer, y + 12, pointer + 1, y + 17, AMBER);
+        }
+        text(g, main("demand"), 147, 163, 61, MUTED);
+        text(g, main("ceiling"), 216, 163, 62, MUTED);
+        text(g, main("mode", selectedMode(state)), rods + 2, 197, 130, state.manualSandbox() ? AMBER : ACCENT);
+
+        dashHeading(g, protection, 54, "fluids", BLUE);
+        var fluid = dashboardFluid();
+        var inlet = fluid.inlet();
+        var outlet = fluid.outlet();
+        dashPair(g, protection, 66, "water", main("water_reading", state.water(),
+            inlet.connected() ? inlet.gramsPerSecond() : state.coolant()),
+            state.has(NuclearInstrumentation.WATER_READY) && state.diagnostics().inletConnected() ? BLUE : AMBER);
+        dashPair(g, protection, 76, "steam", outlet.connected() ? main("grams", outlet.gramsPerSecond())
+            : main("steam_reading", Meters.number(state.steam() / 100.0)),
+            state.diagnostics().outletConnected() ? TEXT : AMBER);
+        String module = !fluid.available() ? "module_missing" : fluid.remote() ? "remote" : "local";
+        Component valves = fluid.available()
+            ? main("valves", main(module), inlet.available() ? inlet.actual() + "%" : "—", outlet.available() ? outlet.actual() + "%" : "—")
+            : main(menu.panel() != null && menu.panel().hasFluidModule() ? "module_offline" : module);
+        text(g, valves, protection + 2, 87, 130, fluid.available() ? ACCENT : MUTED);
+        if (isHovering(protection, 64, COLUMN_WIDTH, 32, mouseX, mouseY)) {
+            var lines = Component.literal(NuclearFluidControls.status(inlet)).append(" / ")
+                .append(NuclearFluidControls.status(outlet)).append("\n")
+                .append(connection(state.diagnostics().inletConnected())).append(" / ")
+                .append(connection(state.diagnostics().outletConnected()));
+            g.setTooltipForNextFrame(lines, mouseX, mouseY);
+        }
+
+        dashHeading(g, protection, 121, "protection", AMBER);
+        String reset = state.has(NuclearInstrumentation.CAN_RESET) ? "reset_ready"
+            : hasResetBlock(state, NuclearDiagnostics.ResetBlock.NO_FAULT) ? "reset_none" : "reset_blocked";
+        dashPair(g, protection, 132, "alarms", main(reset, Integer.bitCount(state.alarms())),
+            state.has(NuclearInstrumentation.EMERGENCY) ? RED : state.alarms() != 0 ? AMBER : GREEN);
+        text(g, state.has(NuclearInstrumentation.SANDBOX_ENABLED) || state.sandboxProgress() > 0
+            ? main("event_progress", ui("stage." + key(state.sandboxStage())), state.sandboxProgress())
+            : ui("sandbox_disabled"), protection + 2, 143, 130, state.sandboxProgress() > 0 ? AMBER : MUTED);
+        text(g, main("hazard_effects", state.damage(), enabled((state.sandboxEffects() & 8) != 0),
+            enabled((state.sandboxEffects() & 16) != 0)), protection + 2, 154, 130, state.damage() > 0 ? RED : MUTED);
+        if (isHovering(protection, 140, COLUMN_WIDTH, 23, mouseX, mouseY))
+            g.setTooltipForNextFrame(sandboxStatus(state).copy().append("\n").append(main("secondary_effects",
+                enabled((state.sandboxEffects() & 64) != 0), enabled((state.sandboxEffects() & 512) != 0))), mouseX, mouseY);
+
+        text(g, main("last_stop", enumKey("trip", state.trip())), 204, 211, 153,
+            state.has(NuclearInstrumentation.EMERGENCY) ? RED : TEXT);
+        text(g, dashboardStatus(state), 204, 221, 153, state.has(NuclearInstrumentation.READY) || running(state) ? ACCENT : AMBER);
+    }
+
+    private Component dashboardStatus(NuclearInstrumentation state) {
+        if (!running(state)) return startHint(state);
+        int limits = state.generation().limits();
+        for (var limit : NuclearGeneration.Limit.values()) {
+            if ((limits & limit.bit()) != 0) return main("first_limit", ui("limit." + key(limit)), Integer.bitCount(limits));
+        }
+        return label("no_limits");
+    }
+
+    private void dashHeading(GuiGraphicsExtractor g, int x, int y, String name, int color) {
+        text(g, main(name), x + 2, y, COLUMN_WIDTH - 4, color);
+    }
+
+    private void dashPair(GuiGraphicsExtractor g, int x, int y, String name, Component value, int color) {
+        text(g, main(name), x + 2, y, 56, MUTED);
+        right(g, value, x + COLUMN_WIDTH - 2, y, 74, color);
     }
 
     private void offline(GuiGraphicsExtractor g, NuclearBoardEntity panel) {
@@ -781,6 +985,23 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private static Component ui(String key, Object... args) { return label("ui." + key, args); }
     private static Component enumKey(String group, Enum<?> value) { return label(group + "." + key(value)); }
     private static Component commandLabel(NuclearOperatorCommand command) { return enumKey("command", command); }
+    private Component screenCommand(NuclearOperatorCommand command) {
+        if (!wide()) return commandLabel(command);
+        return switch (command) {
+            case LOAD_ASSEMBLY -> main("load_fuel");
+            case TAKE_SPENT -> main("take_spent");
+            case TOGGLE_REFUEL -> main("refuel");
+            case TOGGLE_FUEL -> main("feed");
+            case TOGGLE_WASTE -> main("extract");
+            case HOLD -> main("hold");
+            case ACKNOWLEDGE -> main("ack");
+            case LAMP_TEST -> main("test");
+            case RESET -> main("reset");
+            default -> commandLabel(command);
+        };
+    }
+
+    private static Component main(String key, Object... args) { return label("main." + key, args); }
     private static Component equipmentText(String key, Object... args) { return label("equipment." + key, args); }
 
     private static Component runtime(long seconds) {

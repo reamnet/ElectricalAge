@@ -34,6 +34,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         Direction front;
         NuclearBoardContent.Device device;
         NuclearInstrumentation readings;
+        NuclearEquipmentLinks.Reading load;
         Motion motion;
         boolean test;
         boolean root;
@@ -103,6 +104,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         state.device = board.device();
         state.test = board.lampTest();
         state.readings = board.instruments();
+        state.load = board.equipmentReadings().get(NuclearEquipmentLinks.Role.LOAD.ordinal());
         state.motion = motions.computeIfAbsent(board, ignored -> new Motion());
         state.motion.update(board, state.readings);
         if (board.getLevel() != null) {
@@ -121,6 +123,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             UtilsClient.glDefaultColor();
             boolean flash = System.nanoTime() / 250_000_000L % 2 == 0;
             draw(state.device, state.readings, state.motion, state.test, flash);
+            if (state.device.main()) drawConsoleWings(state.readings, state.load);
         } finally {
             GlFrame.close();
         }
@@ -220,6 +223,29 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         panelText(BoardLayout.DISPLAY_FRONT - .045, y, z, text, scale, color);
     }
 
+    private static void drawConsoleWings(NuclearInstrumentation state, NuclearEquipmentLinks.Reading load) {
+        double power = BoardLayout.POWER_WING - 6.2;
+        double fluids = BoardLayout.SERVICES_WING - 6.2;
+        int green = 0x98ead8, amber = 0xffc785;
+        if (!state.available()) {
+            boardText(27.7, power, "NO LINK", amber);
+            boardText(27.7, fluids, "NO TELEMETRY", amber);
+            return;
+        }
+        var generation = state.generation();
+        boolean meteredLoad = load.status() == NuclearEquipmentLinks.Status.READY
+            || load.status() == NuclearEquipmentLinks.Status.EXTERNAL;
+        boardText(27.7, power, "REQ " + Meters.watts(generation.requestedThermal()), amber);
+        boardText(25.4, power, "HEAT " + Meters.watts(generation.actualThermal()), amber);
+        boardText(23.1, power, "NET " + (generation.netAvailable() ? Meters.watts(generation.net()) : "--"), green);
+        boardText(20.8, power, "LOAD " + (meteredLoad ? Meters.watts(load.watts()) : "--"), green);
+        boardText(27.7, fluids, "WATER " + state.water() + "%", state.has(NuclearInstrumentation.WATER_READY) ? green : amber);
+        boardText(25.4, fluids, "IN " + state.coolant() + "g/s", green);
+        boardText(23.1, fluids, "OUT " + (state.has(NuclearInstrumentation.STEAM_FLOWING) ? "FLOW" : "IDLE"), green);
+        boardText(20.8, fluids, state.sandboxProgress() > 0 ? "EVENT " + state.sandboxProgress() + "%"
+            : "ALARMS " + Integer.bitCount(state.alarms()), state.sandboxProgress() > 0 || state.alarms() != 0 ? amber : green);
+    }
+
     private static void panelText(double x, double y, double z, String text, float scale, int color) {
         GL11.glPushMatrix();
         GL11.glTranslatef((float) (x / 16 - .5), (float) (y / 16 - .5), (float) (z / 16 - .5));
@@ -263,7 +289,8 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
 
     @Override
     public AABB getRenderBoundingBox(NuclearBoardEntity entity) {
-        return NuclearBoardGeometry.bounds(entity.getBlockPos(), entity.front(), entity.root() && entity.device().board());
+        return entity.root() ? NuclearBoardGeometry.bounds(entity.getBlockPos(), entity.front(), entity.device())
+            : new AABB(entity.getBlockPos());
     }
 
     public static void preview(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent event) {
@@ -276,7 +303,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         boolean valid = true;
         for (int cell : NuclearBoardItem.cells(kit.device)) {
             var pos = NuclearBoardGeometry.at(origin, front, cell);
-            valid &= mc.level.getBlockState(pos).isAir() && (cell >= 3 || NuclearBoardItem.supported(mc.level, pos));
+            valid &= mc.level.getBlockState(pos).isAir() && (!NuclearBoardGeometry.floor(cell) || NuclearBoardItem.supported(mc.level, pos));
         }
         int ghost = valid ? 0x88ffffff : 0x88ff6050;
         event.addCustomRenderer((state, collector, pose, level) -> {

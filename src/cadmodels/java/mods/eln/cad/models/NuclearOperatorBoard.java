@@ -17,7 +17,16 @@ public final class NuclearOperatorBoard {
     private NuclearOperatorBoard() { }
 
     public static List<NodeModel> models() {
-        var model = new NodeModel("nuclear_advanced_board", "paint_heater");
+        var out = new ArrayList<NodeModel>();
+        out.add(board("nuclear_advanced_board", false));
+        out.add(board("nuclear_main_console", true));
+        for (String device : List.of("nuclear_rod_panel", "nuclear_alarm_panel", "nuclear_power_meter",
+            "nuclear_emergency_station", "nuclear_monitor")) out.add(remote(device));
+        return List.copyOf(out);
+    }
+
+    private static NodeModel board(String id, boolean wide) {
+        var model = new NodeModel(id, "paint_heater");
         List<Mesh> main = new ArrayList<>(List.of(
             box(1.4, 0, -16, 15, 2.7, 32, "darksteel"),
             box(2.5, 2.7, -16, 14, 17.7, 32, "paint"),
@@ -68,13 +77,31 @@ public final class NuclearOperatorBoard {
             model.part("rod_" + bank, List.of(box(2.90, BoardLayout.ROD_MIDPOINT - .26, z - .62,
                 3.24, BoardLayout.ROD_MIDPOINT + .26, z + .62, bank == BoardLayout.MASTER ? "led_amber" : "led_green")));
         }
+        if (wide) {
+            wing(main, BoardLayout.POWER_WING, "POWER", "paint_green");
+            wing(main, BoardLayout.SERVICES_WING, "SERVICES", "brass");
+        }
         model.part("main", main);
-        checkEnvelope(model, box(0, 0, -16, 16, 32, 32, "steel"));
-        var out = new ArrayList<NodeModel>();
-        out.add(model);
-        for (String device : List.of("nuclear_rod_panel", "nuclear_alarm_panel", "nuclear_power_meter",
-            "nuclear_emergency_station", "nuclear_monitor")) out.add(remote(device));
-        return List.copyOf(out);
+        checkEnvelope(model, box(0, 0, wide ? -32 : -16, 16, 32, wide ? 48 : 32, "steel"));
+        return model;
+    }
+
+    private static void wing(List<Mesh> main, double z, String heading, String trim) {
+        main.add(box(1.4, 0, z - 7.96, 15, 2.7, z + 7.96, "darksteel"));
+        main.add(box(2.5, 2.7, z - 7.96, 14, 17.7, z + 7.96, "paint"));
+        main.add(box(4, 17.7, z - 7.85, 13, 29.6, z + 7.85, "darksteel"));
+        main.add(box(3.19, 18.22, z - 7.35, 4.14, 29.09, z + 7.35, "steel"));
+        main.add(box(BoardLayout.DISPLAY_FRONT, 18.59, z - 6.95, 3.28, 28.75, z + 6.95, "rubber"));
+        main.add(box(3.7, 29.35, z - 7.94, 13.6, 30.65, z + 7.94, "darksteel"));
+        main.add(box(3.58, 29.43, z - 7.62, 3.70, 29.64, z + 7.62, trim, "w")
+            .layer(1).free("painted console wing stripe"));
+        NuclearVisuals.label(main, heading, 'w', 3.48, 30.40, z, .185);
+        main.add(box(2.2, 7.04, z - 6.9, 2.58, 13.84, z + 6.9, "castiron"));
+        NuclearVisuals.label(main, "DASHBOARD", 'w', 2.14, 11.3, z, .175);
+        for (int i = 0; i < 4; i++) {
+            double y = 3.4 + .71 * i;
+            main.add(box(2.35, y, z - 5.2, 2.55, y + .22, z + 5.2, "louvre"));
+        }
     }
 
     private static void checkEnvelope(NodeModel model, Mesh envelope) {

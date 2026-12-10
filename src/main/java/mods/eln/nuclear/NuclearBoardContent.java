@@ -27,12 +27,14 @@ import java.util.EnumMap;
 public final class NuclearBoardContent {
     public enum Device {
         BOARD("nuclear_advanced_board"), RODS("nuclear_rod_panel"), ALARMS("nuclear_alarm_panel"),
-        POWER("nuclear_power_meter"), EMERGENCY("nuclear_emergency_station"), MONITOR("nuclear_monitor");
+        POWER("nuclear_power_meter"), EMERGENCY("nuclear_emergency_station"), MONITOR("nuclear_monitor"),
+        MAIN("nuclear_main_console");
 
         public final String id;
 
         Device(String id) { this.id = id; }
-        public boolean board() { return this == BOARD; }
+        public boolean board() { return this == BOARD || main(); }
+        public boolean main() { return this == MAIN; }
     }
 
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Eln.MODID);
@@ -44,7 +46,7 @@ public final class NuclearBoardContent {
 
     static {
         for (var device : Device.values()) {
-            DEVICES.put(device, BLOCKS.registerBlock(device.id, p -> new NuclearBoardBlock(p, device),
+            DEVICES.put(device, BLOCKS.registerBlock(device.id, p -> device.main() ? new NuclearBoardBlock.Main(p) : new NuclearBoardBlock(p, device),
                 p -> p.strength(3.5f, 8).dynamicShape().sound(SoundType.METAL).pushReaction(PushReaction.IMMOVEABLE).noLootTable()));
             KITS.put(device, ITEMS.registerItem(device.id, p -> new NuclearBoardItem(p, device)));
         }
