@@ -30,6 +30,7 @@ final class NuclearFluidCases implements TestCase {
 
     @Override public String id() { return "nuclear_fluid_module_native_valves"; }
     @Override public int width() { return 9; }
+    @Override public int height() { return 7; }
     @Override public int depth() { return 7; }
     @Override public int floorDepth() { return 7; }
     @Override public int ticks() { return 100; }
