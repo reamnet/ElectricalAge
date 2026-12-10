@@ -274,12 +274,22 @@ def restart(child, window):
     assert "0 points" in game.rcon(f"eln reactorSandbox exposure {v2.REACTOR}")
     assert v2.data("sandbox_receipt").strip() == REPORT["terminal_receipt"]
     game.stock(game.builder, 8, "minecraft:diamond_pickaxe")
-    game.keys(window, ["8", "DIG"])
+    game.keys(window, ["8"])
+    # This client's attack binding is G. Allow the Survival break to finish without changing the pregenerated options.
+    script = game.run / "hold-attack.ps1"
+    script.write_text((game.qualified / "window-input.ps1").read_text().replace(
+        "Start-Sleep -Milliseconds 2600", "Start-Sleep -Milliseconds 7500"))
+    game.powershell(script, {
+        "ELN_NUCLEAR_PLAYER": window, "ELN_NUCLEAR_CLICK": "",
+        "ELN_NUCLEAR_SEQUENCE": json.dumps(["ATTACK"]),
+    })
     game.check_block((1203, 96, 1198), "minecraft:air")
     game.position(game.builder, (1199.5, 96, 1196.5), (1203.5, 97.5, 1198.5))
     snap(window, "chassis-cleaned")
+    # A sustained break may also remove the exposed support. Restore the disposable fixture's floor before placement.
+    game.rcon("setblock 1203 95 1198 minecraft:stone")
     game.stock(game.builder, 9, "eln:nuclear_reactor")
-    game.use(game.builder, window, (1201.5, 96, 1198.5), game.hit((1203, 95, 1198), dy=1), ["9", "USE"])
+    game.use(game.builder, window, (1202.35, 96, 1198.5), game.hit((1203, 95, 1198), dy=1), ["9", "USE"])
     game.check_block((1203, 96, 1198), "eln:nuclear_reactor[facing=west]")
     assert v2.data("nuclear.damage").split(": ")[-1].strip() == "0"
     assert "Found no elements" in v2.data("sandbox_receipt")

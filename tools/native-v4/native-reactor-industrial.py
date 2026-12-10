@@ -13,7 +13,9 @@ HOPPER = "1202 97 1197"
 
 
 def describe(pos):
-    return json.loads(game.rcon(f"eln describe {game.packed(pos)} json"))["reports"][0]
+    reply = game.rcon(f"eln describe {game.packed(pos)} json")
+    assert reply.startswith("{"), f"Expected a native device at {pos}: {reply}"
+    return json.loads(reply)["reports"][0]
 
 
 def circuit(report, terminal):
@@ -80,8 +82,22 @@ def install(window):
     game.rcon("setblock 1201 98 1196 minecraft:air")
     game.check_block((1201, 97, 1198), "eln:voxel_node")
     assert "tier:2" in game.rcon("elnlab inspect 1201 97 1198")
+    # Commission the relief before the first charge. Upgrades to the old pipe run displaced its fitting.
+    relief = "1203 99 1198"
+    game.rcon("setblock 1203 99 1197 minecraft:stone")
+    game.stock(game.builder, 8, "eln:pipe_safety_valve")
+    feet = (1203.5, 100, 1197.75)
+    game.use(game.builder, window, feet, (1203.5, 99.5, 1198.5), ["8", "USE"])
+    assert "safety_valve" in game.rcon(f"elnlab inspect {relief}")
+    game.stock(game.builder, 4, "minecraft:air")
+    game.use(game.builder, window, feet, (1203.5, 99.82, 1198.5), ["4", "USE"])
+    game.capture(game.builder, window, "industrial-pressure-relief", ["CLICK:427,243,left"])
+    game.keys(window, ["{ESC}"])
+    assert "set:1200000.0d" in game.rcon(f"elnlab inspect {relief}")
+    game.rcon("setblock 1203 99 1197 minecraft:air")
+    game.rcon("time set noon")
     game.position(game.builder, (1198.2, 97, 1195.4), (1203.9, 98.8, 1198.3))
-    game.capture(game.builder, window, "industrial-plant")
+    game.capture(game.builder, window, "industrial-plant", ["4"])
 
 
 def sprint(child, ticks):
@@ -104,11 +120,6 @@ def measure_grade(child, window, grade):
     grade_path = f"data get block {v2.REACTOR} nuclear.active_charge.grade"
     game.wait_for(child, grade_path, f": {grade}", 170)
     game.wait_for(child, f"data get block {v2.REACTOR} nuclear.active_charge", "remaining_work", 5)
-    watts = grade * 15_000
-    if grade > 1:
-        game.keys(window, ["{ESC}"])
-        set_load(window, watts)
-        v2.open_board(window)
     sprint(child, 1_100)
     game.capture(game.builder, window, f"industrial-grade-{grade}-overview")
     measurements = []
@@ -135,6 +146,10 @@ def measure_grade(child, window, grade):
     }
     save_results()
     if grade < 3:
+        # Match the next grade before accelerating the charge exchange.
+        game.keys(window, ["{ESC}"])
+        set_load(window, (grade + 1) * 15_000)
+        v2.open_board(window)
         remaining = v2.data("nuclear.active_charge.remaining_work")
         match = re.search(r": (\d+)\s*$", remaining)
         assert match, remaining
