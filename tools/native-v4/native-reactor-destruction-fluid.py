@@ -273,6 +273,8 @@ def restart(child, window):
     assert "No active marker" in game.rcon(f"eln reactorSandbox clearMarker {identity[1]}")
     assert "0 points" in game.rcon(f"eln reactorSandbox exposure {v2.REACTOR}")
     assert v2.data("sandbox_receipt").strip() == REPORT["terminal_receipt"]
+    # Keep the held break on the chassis from also mining the disposable world's foundation.
+    game.rcon("setblock 1203 95 1198 minecraft:bedrock")
     game.stock(game.builder, 8, "minecraft:diamond_pickaxe")
     game.keys(window, ["8"])
     # This client's attack binding is G. Allow the Survival break to finish without changing the pregenerated options.
@@ -286,7 +288,6 @@ def restart(child, window):
     game.check_block((1203, 96, 1198), "minecraft:air")
     game.position(game.builder, (1199.5, 96, 1196.5), (1203.5, 97.5, 1198.5))
     snap(window, "chassis-cleaned")
-    # A sustained break may also remove the exposed support. Restore the disposable fixture's floor before placement.
     game.rcon("setblock 1203 95 1198 minecraft:stone")
     game.stock(game.builder, 9, "eln:nuclear_reactor")
     game.use(game.builder, window, (1202.35, 96, 1198.5), game.hit((1203, 95, 1198), dy=1), ["9", "USE"])
