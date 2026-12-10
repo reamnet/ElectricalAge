@@ -100,13 +100,14 @@ public final class NuclearOperatorBoard {
             model.part(c.part(), List.of(box(c.front(), y - .11, z - .23, 2.22, y + .11, z + .23, "steel"),
                 box(c.front() - .12, y - .17, z - .32, c.front() + .23, y + .17, z + .32, c.finish)));
         } else {
-            model.part(c.part(), List.of(box(c.front(), y - h, z - w, 1.96, y + h, z + w, c.finish)));
+            var cap = new ArrayList<>(List.of(box(c.front(), y - h, z - w, 1.96, y + h, z + w, c.finish)));
+            if (c == Control.AZ5) NuclearVisuals.label(cap, c.stencil, 'w', c.front() - .03, y + .63, z, .23);
+            model.part(c.part(), cap);
         }
         model.origin(c.part(), 2, y, z);
         if (c == Control.AZ5) {
             for (double end : new double[]{z - w - .52, z + w + .24})
                 main.add(box(.88, y - h - .13, end, 2.36, y + h + .18, end + .28, "brass"));
-            NuclearVisuals.label(main, c.stencil, 'w', 1.60, y + 2.35, z, .205);
         } else NuclearVisuals.label(main, c.stencil, 'w', 2.09, y + 1.62, z, .148);
     }
 

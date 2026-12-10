@@ -77,6 +77,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     rebuildBoardWidgets();
                 });
                 tab.setTooltip(Tooltip.create(name));
+                tab.navigation = true;
                 tab.select(page == candidate);
                 tabs.put(candidate, tab);
                 x += candidate.width + 1;
@@ -186,7 +187,8 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         }
         int role = equipmentRole.ordinal();
         equipmentSetting = addPageWidget(new EaSlider(leftPos + 42, topPos + 139, 229, 0, 100, 1,
-            equipmentReading(equipmentRole).requested(), value -> equipmentText("request", (int) value),
+            equipmentReading(equipmentRole).requested(), value -> hasEquipmentReading(equipmentReading(equipmentRole))
+                ? equipmentText("request", (int) value) : ui("command_unmeasured"),
             value -> send(NuclearOperatorCommand.EQUIPMENT_SET, role * 101 + (int) value)));
         lessEquipment = pageButton(equipmentText("less"), 10, 139, 30, 20, () -> adjustEquipment(-5));
         moreEquipment = pageButton(equipmentText("more"), 273, 139, 31, 20, () -> adjustEquipment(5));
@@ -789,7 +791,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private final class ConsoleButton extends Button {
-        private boolean selected, emergency, warning;
+        private boolean selected, emergency, warning, navigation;
 
         ConsoleButton(Component message, int x, int y, int width, int height, Runnable action) {
             super(leftPos + x, topPos + y, width, height, message, ignored -> action.run(), DEFAULT_NARRATION);
@@ -811,8 +813,19 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             g.fill(x, y, right, bottom, border);
             g.fill(x + 1, y + 1, right - 1, bottom - (selected ? 2 : 1), body);
             int color = selected || warning || emergency && active ? accent : active ? TEXT : MUTED;
-            String line = fit(getMessage(), getWidth() - 5);
-            g.text(font, line, x + (getWidth() - font.width(line)) / 2, y + (getHeight() - 8) / 2, color, false);
+            String line = navigation ? getMessage().getString() : fit(getMessage(), getWidth() - 5);
+            int textWidth = font.width(line);
+            int baseline = y + (getHeight() - 8) / 2;
+            if (navigation && textWidth > getWidth() - 4) {
+                float scale = (getWidth() - 4f) / textWidth;
+                var pose = g.pose();
+                pose.pushMatrix();
+                pose.translate(x + 2, baseline).scale(scale, 1);
+                g.text(font, line, 0, 0, color, false);
+                pose.popMatrix();
+            } else {
+                g.text(font, line, x + (getWidth() - textWidth) / 2, baseline, color, false);
+            }
         }
     }
 }

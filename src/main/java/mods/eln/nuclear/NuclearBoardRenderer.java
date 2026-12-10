@@ -15,6 +15,7 @@ import mods.eln.nuclear.layout.BoardLayout;
 import mods.eln.nuclear.layout.BoardLayout.Control;
 import mods.eln.nuclear.layout.BoardLayout.Gauge;
 import mods.eln.nuclear.layout.BoardLayout.Lamp;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -214,7 +215,9 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
     }
 
     private static void boardText(double y, double z, String text, int color) {
-        panelText(BoardLayout.DISPLAY_FRONT - .045, y, z, text, .014f, color);
+        int width = Minecraft.getInstance().font.width(text);
+        float scale = Math.min(.014f, 12f / (16 * Math.max(1, width)));
+        panelText(BoardLayout.DISPLAY_FRONT - .045, y, z, text, scale, color);
     }
 
     private static void panelText(double x, double y, double z, String text, float scale, int color) {

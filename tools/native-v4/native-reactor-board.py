@@ -2,6 +2,7 @@
 import importlib
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -25,6 +26,10 @@ contaminationTicks = 100
 
 
 def capture(window, name, actor=game.builder):
+    if os.environ.get("ELN_NATIVE_X11_CLICKS") == "1":
+        game.keys(window, [])
+        active = subprocess.check_output(["xdotool", "getactivewindow"], text=True).strip()
+        subprocess.run(["xdotool", "mousemove", "--window", active, "110", "440"], check=True)
     game.capture(actor, window, name)
 
 
@@ -51,11 +56,11 @@ def link_industrial_meters(window):
         v2.equipment_tab(window, role)
         capture(window, f"commission-{name}")
         v2.press(window, "link_equipment")
-        capture(window, f"pairing-{name}")
+        game.capture(game.builder, window, f"pairing-{name}")
         game.stock(game.builder, 7, "eln:scada_linker")
         game.use(game.builder, window, feet, point, ["7", "USE"])
         if "id:" not in game.rcon(f"data get block {v2.BOARD} equipment.{name}"):
-            capture(window, f"unlinked-{name}")
+            game.capture(game.builder, window, f"unlinked-{name}")
             game.keys(window, ["{ESC}"])
             return False
     return True
@@ -67,7 +72,7 @@ def new_board(window):
     game.rcon("fill 1186 96 1201 1191 99 1207 minecraft:air")
     game.stock(game.builder, 5, "eln:nuclear_advanced_board")
     game.use(game.builder, window, (1187.0, 96, 1204.5), game.hit((1189, 95, 1204), dy=1), ["5"])
-    capture(window, "placement-preview")
+    game.capture(game.builder, window, "placement-preview")
     game.keys(window, ["USE"])
     game.check_block(place, "eln:nuclear_advanced_board[facing=west,cell=1]")
     for cell in range(6):
@@ -167,7 +172,7 @@ def console(child, window, observer):
     assert "blast" not in v2.data("sandbox_receipt")
 
 
-def restart(child, window):
+def restart(window):
     prior = json.loads(Path(os.environ["ELN_REACTOR_BOARD_PRIOR"]).read_text())
     assert prior["jar_sha256"] == report["jar_sha256"]
     assert reactor_fields() == prior["reactor"]
@@ -183,6 +188,35 @@ def restart(child, window):
     report["persisted"] = True
 
 
+def fluid_restart(child, window):
+    prior = json.loads(Path(os.environ["ELN_REACTOR_BOARD_PRIOR"]).read_text())["fluid"]
+    assert fluid.module_data("settings") == prior["saved_module"]
+    assert game.rcon(f"data get block {v2.BOARD} fluid_module").strip() == prior["saved_board_link"]
+    v2.open_board(window)
+    v2.page(window, "module")
+    capture(window, "restored-module")
+    v2.slide(window, "water", 100)
+    fluid.valve_settings(1, 1)
+    v2.page(window, "overview")
+    v2.control.wait_cooled(child)
+    v2.press(window, "start")
+    game.wait_for(child, f"data get block {v2.REACTOR} nuclear.state", '"RUNNING"', 10)
+    report["both_flows"] = fluid.wait_flows(child)
+    v2.page(window, "module")
+    capture(window, "restored-module-flowing")
+    v2.press(window, "steam_closed")
+    fluid.valve_settings(1, 0)
+    capture(window, "restored-steam-closed")
+    v2.press(window, "steam_open")
+    fluid.valve_settings(1, 1)
+    v2.page(window, "overview")
+    v2.press(window, "stop")
+    v2.page(window, "hazards")
+    capture(window, "sandbox-disabled")
+    game.keys(window, ["{ESC}"])
+    report["persisted"] = True
+
+
 def verify(child, window, observer):
     game.rcon("forceload add 1185 1190 1216 1209")
     game.rcon("time set noon")
@@ -193,7 +227,7 @@ def verify(child, window, observer):
     if scenario == "console":
         console(child, window, observer)
     elif scenario == "restart":
-        restart(child, window)
+        restart(window)
     elif scenario == "fluid":
         fluid.fluid(child, window, observer)
         report["fluid"] = fluid.REPORT
@@ -201,6 +235,8 @@ def verify(child, window, observer):
         v2.page(window, "hazards")
         capture(window, "sandbox-disabled")
         game.keys(window, ["{ESC}"])
+    elif scenario == "fluid-restart":
+        fluid_restart(child, window)
     else:
         raise ValueError(scenario)
     game.rcon("save-all flush")
@@ -212,4 +248,4 @@ if __name__ == "__main__":
         raise SystemExit("Set ELN_V4_RESUME_WORLD to a retained native plant; the harness uses a disposable copy.")
     v2.verify = verify
     v2.replay(sandbox_settings=test_settings if scenario in ("console", "restart") else None,
-              second_client=scenario != "restart")
+              second_client=scenario in ("console", "fluid"))
