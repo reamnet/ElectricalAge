@@ -88,12 +88,12 @@ def verify(child, window, observer):
     game.rcon("forceload add 980 980 1010 1005")
     game.stock(player, 4, "minecraft:air")
     # The earlier native progression site supplies the working 48 V raw-ore macerator.
-    game.stock(player, 5, "eln:raw_uranium_ore 2")
+    game.stock(player, 5, "eln:nuclear_raw_ore 2")
     game.use(player, window, (985.5, 91, 1002.5), (983.5, 91.8, 1002.5), ["4", "USE"])
-    game.keys(window, ["CLICK:433,421,shiftleft"])
+    game.keys(window, ["CLICK:433,364,shiftleft"])
     sprint(child, 2800)
     game.capture(player, window, "macerated-grade-one")
-    game.keys(window, ["CLICK:432,146,left", "CLICK:360,421,left", "{ESC}"])
+    game.keys(window, ["CLICK:432,146,left", "CLICK:360,364,left", "{ESC}"])
     assert "eln:nuclear_concentrate" in inventory()
 
     # Craft the processors and rod blanks from ordinary crafting ingredients.

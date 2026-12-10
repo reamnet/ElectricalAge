@@ -116,12 +116,15 @@ def minecraft_windows():
 def keys(window, actions):
     if os.environ.get("ELN_NATIVE_X11_CLICKS") == "1" and any(action.startswith("CLICK:") for action in actions):
         pending = []
+        focused = False
         for action in actions:
             if not action.startswith("CLICK:"):
                 pending.append(action)
                 continue
-            windows_keys(window, pending)
-            pending.clear()
+            if pending or not focused:
+                windows_keys(window, pending)
+                pending.clear()
+                focused = True
             active = subprocess.check_output(["xdotool", "getactivewindow"], text=True).strip()
             x, y, click = action[6:].split(",")
             subprocess.run(["xdotool", "mousemove", "--window", active, x, y], check=True)

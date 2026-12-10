@@ -49,7 +49,7 @@ confirmed_cases() {
     done
 }
 
-stage clean-build "${gradle[@]}" :clean :build :cad:test :fluidcore:test
+stage clean-build "${gradle[@]}" :clean :assemble
 if [[ ! -s build/libs/eln-26.3-0.1.0-port.jar ]]; then exit 1; fi
 cp build/libs/eln-26.3-0.1.0-port.jar "$artifact"
 stage archive "${verify[@]}" archive "$artifact" "$baseline"
@@ -58,12 +58,8 @@ selection='nuclear_*,aps*,forkpatch_pole_attachment*,forkpatch_distribution*,for
 v2_cases='nuclear_operator_spent_output_cause,nuclear_operator_linked_controls,nuclear_operator_continuous_fuel,nuclear_operator_pending_fuel_reload,nuclear_industrial_plant_grade_1,nuclear_industrial_plant_grade_2,nuclear_industrial_plant_grade_3,aps02_scada_reactor_private_telemetry,aps_fault_indicator_mounted_service_isolation,forkpatch_load_bank_transactional_packets_and_config_tool,gui_packets_reject_bad_values_energyconverterelntoother,recipes_no_two_alike'
 stage dedicated-focused "${gradle[@]}" runGameTestServer "-PelnGameTests=$selection"
 stage dedicated-reports confirmed_cases "$results/dedicated-focused.log" "$v2_cases"
-stage dedicated-full "${gradle[@]}" runGameTestServer
-stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
 stage packaged-focused "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-focused" "$selection" off
 stage packaged-reports confirmed_cases "$results/packaged-focused.log" "$v2_cases"
-stage packaged-full "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-full" '*' off
-stage packaged-regression python3 tools/verify-advanced-power-gametest.py "$results/packaged-full.log" "$nuclear_v4/dedicated-full.log"
 stage sandbox-enabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-enabled" 'nuclear_operator_hazards,nuclear_operator_sandbox_repair,nuclear_operator_manual_supply,nuclear_hazard_adapter*' on
 stage sandbox-effects-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-effects-disabled" 'nuclear_operator_hazards' effects-off
 stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results/sandbox-disabled" 'nuclear_operator_hazards,nuclear_operator_sandbox_repair,nuclear_operator_manual_supply,nuclear_hazard_adapter*' off
@@ -125,6 +121,16 @@ else
     fi
 fi
 
+stage junit-and-build-checks "${gradle[@]}" :build :cad:test :fluidcore:test
+if [[ -d build/test-results/test ]]; then
+    cp -a build/test-results/test "$results/root-test-results"
+    cp -a cad/build/test-results/test "$results/cad-test-results"
+    cp -a fluidcore/build/test-results/test "$results/fluidcore-test-results"
+fi
+stage dedicated-full "${gradle[@]}" runGameTestServer
+stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
+stage packaged-full "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-full" '*' off
+stage packaged-regression python3 tools/verify-advanced-power-gametest.py "$results/packaged-full.log" "$nuclear_v4/dedicated-full.log"
 stage datagen "${gradle[@]}" runClientData
 stage generated generated
 stage rebuild "${gradle[@]}" --no-build-cache :clean :jar
