@@ -27,6 +27,33 @@ Start with a Programmable Load Bank at 400 V. The dedicated test used 15 kW for 
 
 ## Advanced Reactor Control Board
 
+### Main Console
+
+The **Advanced Reactor Main Console** extends the compact board with a power wing and a services wing. It occupies five blocks across and two blocks high. One kit places the ten cells. Craft it with an Advanced Reactor Control Board, two Advanced Machine Blocks, two Alloy Plates, one Glass Pane, two Iron Plates and one Redstone Dust.
+
+```text
+P G P
+A B A
+I R I
+```
+
+Sneak-use the new kit on a reactor housing or hatch to store its address. Place it on the middle of five solid floor blocks with the full space above clear. Face the middle of the installation from the side where you want to operate it. The preview shows the footprint. Click either wing's panel, the center face, or the **SCREEN** key to open it. The complete installation uses one owner and one reactor link. Breaking an owned section dismantles the console and refunds one kit in Survival. An unloaded section pauses access until the console is available again. Use the kit's usual sneak-use binding on an installed face to relink it.
+
+The existing three-wide board keeps its own footprint, saved link and recipe. It can monitor the same reactor from another location. Crafting the upgrade uses a board item. Bind the resulting kit to the desired reactor before placement.
+
+The Main Console opens on **Dashboard** when the GUI viewport is at least 426 × 236 logical pixels. At higher GUI scales with less room it opens the compact pages. Reduce Minecraft's GUI Scale to recover the full dashboard. The dashboard has three columns and a permanent operation bar.
+
+| Dashboard area | Readings and controls |
+| --- | --- |
+| Power and fuel | Requested, actual and rated heat; gross turbine, net plant and linked load watts; grade, fuel percentage, assembly runtime, queued assemblies, spent space, cycles and automatic refueling. Load a held assembly, take spent fuel, and switch refueling, feeding or extraction. A dash indicates an unavailable measurement. |
+| Rods and output | The teal bars and **Act** values show measured insertion. The amber marks and **Cmd** sliders show the bank targets. Manual enables bank and master adjustment and Hold. Auto enables the demand slider. The shared output limit applies in both modes. |
+| Fluids and protection | Water reserve and intake, steam outflow, and linked module mode and openings. The two valve buttons use the cabinet's remembered presets and require a ready, authorized Remote module. Read the active alarm count and reset state, acknowledge alarms, reset an eligible fault, or test the lamps. With the sandbox enabled, read the event stage, progress, wear, meltdown and blast settings. Overdrive and its intensity control appear here, with more effect details on **Hazards**. |
+| Operation bar | Start, Stop, Manual, Auto and AZ-5 stay together. The status line shows the first current interlock or output limit. The line above shows the last stop. Hover for the full reason and server command feedback. A trip needs Fault reset when eligible and then a separate Start. |
+
+The secondary tabs give the full limit and alarm lists, extended fuel estimates, equipment linking, full valve readouts, hazard settings and history. The physical power wing meters requested heat, actual heat, attributable net electricity and linked load. The services wing meters water reserve and intake and reports steam activity, alarms or event progress.
+
+### Compact board and detail pages
+
 The board uses three solid floor blocks and a two-block-high, three-block-wide space. Sneak-use its kit on the reactor housing or a hatch to copy the address before placing it. Press **SCREEN** or use the face away from a button to open the menu. **Linked reactor at** and its coordinates confirm the address. **Unlinked** calls for binding. A stored but unavailable address can indicate range, a different level, or an unloaded or missing reactor. Access appears in the upper right. Read-only viewers can inspect every tab.
 
 | Physical section | What it tells you |
