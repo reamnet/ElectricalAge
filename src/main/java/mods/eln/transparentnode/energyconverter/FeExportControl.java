@@ -15,6 +15,7 @@ final class FeExportControl {
     }
 
     static double power(double demand, double buffer, double limit) {
+        if (limit <= 0) return 0;
         double refill = Math.max(0, bufferTarget(demand, limit) - buffer) / FOLLOW_TIME;
         return Math.clamp(demand + refill, 0, limit);
     }

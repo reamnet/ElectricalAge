@@ -711,11 +711,22 @@ public final class Wp11Cases {
                 ctx.check("line energy pays both converted joules and any Machine API reserve",
                     machine.joulesDelivered() + 1e-6 >= machine.joulesTaken(), "");
                 var handler = exporter.getEnergyHandler(Direction.XN.toEnumFacing());
+                long balance = handler.getAmountAsLong();
+                double stored = exporter.energyBuffer;
+                int withdrawn;
                 try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                    long balance = handler.getAmountAsLong();
                     ctx.check("capability cannot feed FE back into the exporter",
                         handler.insert(100, tx) == 0 && handler.getAmountAsLong() == balance, "");
+                    withdrawn = handler.extract(10, tx);
+                    ctx.check("transaction reserves energy immediately", withdrawn == 10 && handler.getAmountAsLong() <= balance - 10,
+                        handler.getAmountAsLong() + " FE remaining");
                 }
+                ctx.checkValue("rollback restores the converter reserve", stored, exporter.energyBuffer);
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    ctx.check("a new transaction can withdraw the same FE", handler.extract(10, tx) == withdrawn, "");
+                    tx.commit();
+                }
+                ctx.checkValue("commit debits only the converted joules", stored - withdrawn / ratio, exporter.energyBuffer);
             } finally {
                 mods.eln.gametest.TestEnergySinks.remove(sinkPos);
                 ctx.world().removeBlock(sinkPos, false);
