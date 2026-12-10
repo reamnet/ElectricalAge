@@ -38,7 +38,17 @@ These dedicated GameTests use the native reactor, Large Alloy Pipe, 400 V Feed P
 
 The reactor debits fuel before depositing heat. It transfers heat once through the native fluid solver, where steam expansion debits fluid work before the turbine makes electrical output. The industrial generator's electrical offer is capped by both the nameplate and available shaft energy. Use the measured turbine and pump terminals to compare loads on a shared electrical or steam system. A boiler, another reactor or a shaft train sharing the steam circuit prevents attributing direct electrical output to one reactor.
 
-In the player-built loop, Grade 1 and 2 averaged 11.06 kW and 28.04 kW gross. The turbine still encountered short Grade 3 inlet surges after the steam line's 12 bar relief was installed. The industrial turbine now has its own 14 bar inlet relief, using the native pressure regulator to release fluid and enthalpy in the same solve. Normal steady inlet pressure in the dedicated benchmark was 4.42–6.37 bar. The turbine nameplate, conversion efficiency, electrical limits and 25 bar casing-failure rule are unchanged.
+In the player-built loop, a short Grade 3 inlet surge exceeded the turbine's casing rating with the steam line's 12 bar relief installed. The industrial turbine now has its own 14 bar inlet relief. It uses the native pressure regulator to release fluid and enthalpy in the same solve. The protected controller also watches pressure at the source vessel and reduces fuel work as the hottest reactor reading rises from 650 K to 750 K. The steam outlet gauge can read below the pressure in the source vessel. Both pressures are on Supplies. Normal steady inlet pressure in the dedicated benchmark was 4.42–6.37 bar. The turbine nameplate, conversion efficiency, electrical limits and 25 bar casing-failure rule are unchanged.
+
+The packaged Survival replay used the same three load-bank settings. Each grade averaged 15 live terminal samples over about 81 seconds. The feed pump drew 1.60 kW throughout. One Start carried the installation through both grade exchanges. The spent inventory increased by exactly two.
+
+| Grade | Gross turbine | Measured net | Delivered to load |
+| --- | ---: | ---: | ---: |
+| 1 | 11.06 kW | 9.46 kW | 11.04 kW |
+| 2 | 28.04 kW | 26.44 kW | 27.91 kW |
+| 3 | 46.00 kW | 44.40 kW | 45.45 kW |
+
+At the same Grade 3 load, the client set the master to 76% insertion and measured 8.65 kW at the load after settling. With the banks commanded back to 0%, the first sample after the adjustment was 13.97 kW and a later sample reached 35.43 kW. The server recorded rod travel and the higher request before the turbine and electrical circuit settled.
 
 ## APS ratings and progression
 
