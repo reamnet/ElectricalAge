@@ -334,6 +334,8 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
     FluidDevice.Link nozzle;
     FluidNode exhaust;
     FluidDevice.Vent exhaustVent;
+    private FluidDevice.Vent inletRelief;
+    private List<FluidDevice.Vent> vents = List.of();
     /** What the last fluid step passed (kg of water) and the work it gave (J), for Run. */
     double stepGot, stepWorkJ;
 
@@ -344,7 +346,12 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
 
     @Override
     public List<FluidDevice.Vent> fluidVents() {
-        return exhaustVent == null ? List.of() : List.of(exhaustVent);
+        return vents;
+    }
+
+    public boolean inletReliefVenting() {
+        return inletRelief != null && inletRelief.edge != null
+            && inletRelief.edge.fVapour + inletRelief.edge.fLiquid > 0.0001;
     }
 
     /** The nozzle to wherever its exhaust goes now (made again, and the network rebuilt, when a condenser comes or goes). */
@@ -450,6 +457,15 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         exhaust = new FluidNode(volume / 4, c.y, 1.0, false);
         exhaust.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
         exhaustVent = new FluidDevice.Vent(exhaust, 0.5, desc.portK);
+        if (desc.industrial) {
+            // The factory relief removes mass and heat at the inlet during the same native pressure solve.
+            inletRelief = new FluidDevice.Vent(inlet, 1.0, 2 * desc.portK);
+            inletRelief.open = 1;
+            inletRelief.setPa = SteamGeneratorDescriptor.INDUSTRIAL_RELIEF_PA;
+            vents = List.of(exhaustVent, inletRelief);
+        } else {
+            vents = List.of(exhaustVent);
+        }
         condenser = findCondenser();
         nozzle = null;
         aimNozzle();
@@ -526,6 +542,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         if (condenser != null) info.detail(I18N.tr("Exhaust"), String.format(I18N.tr("Condenser (%.2f bar)"), condenser.vessel.P() / 1e5));
         if (inlet != null) info.detail(I18N.tr("Pressure efficiency"), String.format("%.0f%%", pressureEfficiency() * 100));
         info.detail(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));
+        if (desc.industrial) info.detail(I18N.tr("Inlet relief"), inletReliefVenting() ? I18N.tr("Venting") : I18N.tr("Closed"));
         info.detail(I18N.tr("Control"), controls.controlExternal ? String.format(I18N.tr("External (%.0f%%)"), limit * 100)
             : controls.hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), controls.targetBar) : String.format(I18N.tr("Throttle (%.0f%%)"), controls.throttle * 100));
         return info;

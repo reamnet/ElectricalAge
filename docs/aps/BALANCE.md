@@ -38,6 +38,8 @@ These dedicated GameTests use the native reactor, Large Alloy Pipe, 400 V Feed P
 
 The reactor debits fuel before depositing heat. It transfers heat once through the native fluid solver, where steam expansion debits fluid work before the turbine makes electrical output. The industrial generator's electrical offer is capped by both the nameplate and available shaft energy. Use the measured turbine and pump terminals to compare loads on a shared electrical or steam system. A boiler, another reactor or a shaft train sharing the steam circuit prevents attributing direct electrical output to one reactor.
 
+In the player-built loop, Grade 1 and 2 averaged 11.06 kW and 28.04 kW gross. The turbine still encountered short Grade 3 inlet surges after the steam line's 12 bar relief was installed. The industrial turbine now has its own 14 bar inlet relief, using the native pressure regulator to release fluid and enthalpy in the same solve. Normal steady inlet pressure in the dedicated benchmark was 4.42–6.37 bar. The turbine nameplate, conversion efficiency, electrical limits and 25 bar casing-failure rule are unchanged.
+
 ## APS ratings and progression
 
 | Feature | Donor ratings and recipe | Native comparison | Selected ratings and recipe | Energy and progression evidence |

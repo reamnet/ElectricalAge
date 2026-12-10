@@ -20,6 +20,7 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
     public static final double ETA = 0.70;
     /** The inlet pressure it is rated for (saturated steam, venting to air), and the one its casing bursts over (Pa). */
     public static final double NOMINAL_PA = 10e5, BURST_PA = 25e5;
+    static final double INDUSTRIAL_RELIEF_PA = 14e5;
     /** Work per kg at the rating (J/kg): 0.7 x 409 kJ/kg. */
     public static final double NOMINAL_J_PER_KG = ETA * mods.eln.sim.fluid.Water.isentropicDrop(
         mods.eln.sim.fluid.Water.tsat(NOMINAL_PA), NOMINAL_PA, mods.eln.sim.fluid.Water.P_ATM);
@@ -93,7 +94,10 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
         list.add(String.format("Steam turbine: up to %.0f W at %.0f bar (%s/s).", nominalP, NOMINAL_PA / 1e5,
             mods.eln.sim.fluid.EaUnits.steamGrams(nominalSteam())));
         list.add(String.format("Casing bursts over %.0f bar.", BURST_PA / 1e5));
-        if (industrial) list.add("Use a short, large alloy header and a matched 400 V load.");
+        if (industrial) {
+            list.add(String.format("Inlet relief opens at %.0f bar.", INDUSTRIAL_RELIEF_PA / 1e5));
+            list.add("Use a short, large alloy header and a matched 400 V load.");
+        }
         list.add("Might want a boiler with that.");   // (Baughn: the heat turbine gave way to steam, with no hint)
         mods.eln.client.ItemTooltips.detail(list,
             "Screen: throttle or inlet pressure regulator. Left signal: external control.");

@@ -13,7 +13,7 @@ Click the Rod Former's solid frame to open its inventory. If a processor stays i
 
 ## Industrial plant
 
-Use the 400 V Reactor Feed Pump, short Large Alloy Pipe runs and the 400 V Industrial Steam Turbine. The new turbine is rated at 64 kW with its native governor and a matched load. The feed pump uses up to 1.6 kW at nominal voltage. Power its initial water fill from a separate source. Fit a pipe relief valve and leave the water and steam channels open before starting.
+Use the 400 V Reactor Feed Pump, short Large Alloy Pipe runs and the 400 V Industrial Steam Turbine. The new turbine is rated at 64 kW with its native governor and a matched load. The feed pump uses up to 1.6 kW at nominal voltage. Power its initial water fill from a separate source. Fit a 12 bar pipe relief valve and leave the water and steam channels open before starting. The turbine's built-in 14 bar relief protects the inlet during a pressure surge. The turbine meter shows when it vents, and the board reports a steam limit.
 
 | Fuel grade | Small-plant thermal rating | Industrial thermal rating |
 | --- | ---: | ---: |

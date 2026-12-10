@@ -105,6 +105,7 @@ public final class NuclearReactorCases {
             cases.add(new TurbinePlant(grade));
             cases.add(new IndustrialPlant(grade));
         }
+        cases.add(new IndustrialTurbineRelief());
         cases.add(new LinkedPanels());
         cases.add(new Reload());
         cases.add(new ProtectedPlacement());
@@ -517,6 +518,39 @@ public final class NuclearReactorCases {
                 mods.eln.Eln.simulator.removeElectricalComponent(load);
                 ctx.level().removeBlock(reactor.getBlockPos(), false);
             }
+        }
+    }
+
+    private static final class IndustrialTurbineRelief implements Fixture {
+        private SteamGeneratorElement turbine;
+        private double initialWater, initialEnergy;
+        private boolean relieved;
+
+        @Override public String id() { return "nuclear_industrial_turbine_inlet_relief"; }
+        @Override public int ticks() { return 34; }
+
+        @Override
+        public void build(TestContext ctx) {
+            turbine = (SteamGeneratorElement) ctx.placeTransparent(5340, origin(ctx));
+            ctx.check("industrial turbine relief operates with its throttle closed", turbine.controls.setLocalThrottle(0), "");
+            ctx.after(4, () -> {
+                double temperature = 525;
+                turbine.inlet.fill(0, 0, temperature);
+                EaUnits.addWater(turbine.inlet, 19e5 * turbine.inlet.volume / (Water.R_V * temperature), temperature, true);
+                initialWater = turbine.inlet.mWater;
+                initialEnergy = turbine.inlet.energy;
+                ctx.check("test charge starts above relief setting and below casing failure", turbine.inlet.P() > 16e5
+                    && turbine.inlet.P() < 25e5, Double.toString(turbine.inlet.P()));
+            });
+            for (int tick = 5; tick < 25; tick++) ctx.after(tick, () -> relieved |= turbine.inletReliefVenting());
+        }
+
+        @Override
+        public void measure(TestContext ctx) {
+            ctx.check("the native inlet relief releases steam and heat without making electricity",
+                relieved && turbine.inlet.mWater < initialWater && turbine.inlet.energy < initialEnergy
+                    && turbine.inlet.P() < 15e5 && !turbine.isBurnt() && Math.abs(turbine.source.getEffectiveP()) < 1,
+                "%s Pa, %s kg, %s J".formatted(turbine.inlet.P(), turbine.inlet.mWater, turbine.inlet.energy));
         }
     }
 

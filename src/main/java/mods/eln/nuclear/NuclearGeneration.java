@@ -51,6 +51,7 @@ record NuclearGeneration(int ratedThermal, int requestedThermal, int actualTherm
             if (device instanceof SteamGeneratorElement turbine && !turbine.isBurnt()) {
                 watts += Math.max(0, turbine.source.getEffectiveP());
                 rating += turbine.ratedElectricalWatts();
+                if (turbine.inletReliefVenting()) flags |= Limit.STEAM.bit();
             }
         }
         for (var device : feed) {
