@@ -653,7 +653,7 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
         boolean wasPermitted = operatingPermission;
         boolean manualSandbox = manualSandbox();
         double headroom = fluid.water() - NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade));
-        operation.tick(running, hazards.enabled(), manualSandbox, headroom, fluid.steamBar());
+        operation.tick(running, hazards.enabled(), manualSandbox, headroom, fluid.pressureForControl(), fluid.heatTransferLimit());
         if (running && operation.advanced()) {
             if (operation.risk() == NuclearOperation.FULL) {
                 operation.emergency(NuclearOperation.Trip.INSTABILITY, tick);

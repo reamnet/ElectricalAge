@@ -404,6 +404,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                     fuelColumn(g, "outlet_connection", connection(supply.outletConnected()), 160, 70);
                     fuelColumn(g, "pressure", decimal(state.pressure()) + " bar", 160, 82);
                     fuelColumn(g, "steam", decimal(state.steam()) + " mB/s", 160, 94);
+                    fuelColumn(g, "source_pressure", decimal(state.generation().sourcePressure()) + " bar", 160, 106);
                     limits(g, state);
                 }
                 case ALARMS -> alarms(g, state);

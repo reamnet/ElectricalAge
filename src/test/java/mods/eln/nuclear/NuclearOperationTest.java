@@ -70,6 +70,27 @@ class NuclearOperationTest {
     }
 
     @Test
+    void industrialHeatTransferLimitCapsProtectedModesAndRestoresDemand() {
+        var controls = new NuclearOperation();
+        assertTrue(controls.select(NuclearOperation.Mode.AUTOMATIC));
+        assertTrue(controls.demand(80));
+        for (int i = 0; i < 20; i++) controls.tick(true, false, false, 1, 5, 22);
+        assertEquals(80, controls.requestedPercent());
+        assertEquals(22, controls.outputPercent());
+        tick(controls, 20, true, false);
+        assertEquals(80, controls.outputPercent());
+
+        assertTrue(controls.select(NuclearOperation.Mode.MANUAL));
+        assertTrue(controls.target(NuclearOperation.BANKS, 0));
+        tick(controls, 20, true, false);
+        controls.tick(true, false, false, 1, 5, 0);
+        assertEquals(100, controls.requestedPercent());
+        assertEquals(0, controls.outputPercent());
+        controls.tick(true, true, true, 1, 5, 0);
+        assertEquals(100, controls.outputPercent());
+    }
+
+    @Test
     void emergencyDominatesAndPersistsUntilEligibleReset() {
         var controls = new NuclearOperation();
         assertTrue(controls.select(NuclearOperation.Mode.MANUAL));

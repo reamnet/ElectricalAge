@@ -263,6 +263,8 @@ public final class NuclearLang {
         Map.entry("eln.nuclear.board.power_limit.turbine", "Turbine unavailable"),
         Map.entry("eln.nuclear.board.power_limit.load", "Check electrical load"),
         Map.entry("eln.nuclear.board.power_limit.generator_cap", "Generator at rating"),
+        Map.entry("eln.nuclear.board.power_limit.heat_transfer", "Heat transfer"),
+        Map.entry("eln.nuclear.board.reading.source_pressure", "Vessel pressure: %s"),
         Map.entry("eln.nuclear.board.mode.automatic", "Automatic"),
         Map.entry("eln.nuclear.board.mode.cooldown", "Cooldown"),
         Map.entry("eln.nuclear.board.mode.emergency_shutdown", "Emergency shutdown"),

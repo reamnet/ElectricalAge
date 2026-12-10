@@ -18,6 +18,9 @@ import java.util.List;
 final class NuclearReactorFluid {
     static final double REARM_K = 333.15;
     static final double RATED_WATER_KG = 2;
+    private static final double INDUSTRIAL_FULL_HEAT_K = 650;
+    private static final double INDUSTRIAL_PAUSE_HEAT_K = 750;
+    private static final double INDUSTRIAL_SOURCE_HEADROOM_BAR = 8;
     private static final double LEGACY_PORT_K = 6e-11;
     private static final double INDUSTRIAL_PORT_K = PipePart.LARGE_END_K;
     private static final double MAX_INTAKE_KG = 0.03;
@@ -68,6 +71,19 @@ final class NuclearReactorFluid {
     double shellKelvin() { return shell.Tc + PhysicalConstant.Tref; }
     double steamRate() { return steamRate; }
     double steamBar() { return dome.pressureAt(1) / 100_000; }
+    double sourceSteamBar() { return vessel.pressureAt(1) / 100_000; }
+
+    double pressureForControl() {
+        // A restriction can leave the outlet at ordinary pressure while the source vessel builds pressure.
+        return industrial() ? Math.max(steamBar(), sourceSteamBar() - INDUSTRIAL_SOURCE_HEADROOM_BAR) : steamBar();
+    }
+
+    int heatTransferLimit() {
+        if (!industrial()) return NuclearOperation.FULL;
+        double hottest = Math.max(shellKelvin(), vessel.T());
+        return (int) Math.clamp(100 * (INDUSTRIAL_PAUSE_HEAT_K - hottest)
+            / (INDUSTRIAL_PAUSE_HEAT_K - INDUSTRIAL_FULL_HEAT_K), 0, 100);
+    }
     double coolantRate() { return coolantRate; }
     boolean inletConnected() { return !FluidWorld.edgesOf(feed).isEmpty(); }
     boolean outletConnected() { return FluidWorld.edgesOf(dome).stream().anyMatch(edge -> edge != steamCheck.edge); }

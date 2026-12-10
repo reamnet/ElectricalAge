@@ -11,15 +11,15 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Quantized server readings. Electrical power is available on a dedicated direct-drive circuit. */
 record NuclearGeneration(int ratedThermal, int requestedThermal, int actualThermal, int electric, int net,
-                         boolean netAvailable, int limits) {
-    static final NuclearGeneration OFFLINE = new NuclearGeneration(0, 0, 0, -1, 0, false, 0);
+                         boolean netAvailable, int limits, int sourcePressure) {
+    static final NuclearGeneration OFFLINE = new NuclearGeneration(0, 0, 0, -1, 0, false, 0, 0);
 
     int thermalPercent() {
         return ratedThermal == 0 ? 0 : (int) Math.clamp(Math.round(100.0 * actualThermal / ratedThermal), 0, 100);
     }
 
     enum Limit {
-        STOPPED, CAP, RODS, WATER, STEAM, FUEL, SPENT, INLET, OUTLET, TURBINE, LOAD, GENERATOR_CAP;
+        STOPPED, CAP, RODS, WATER, STEAM, FUEL, SPENT, INLET, OUTLET, TURBINE, LOAD, GENERATOR_CAP, HEAT_TRANSFER;
 
         int bit() { return 1 << ordinal(); }
     }
@@ -35,6 +35,8 @@ record NuclearGeneration(int ratedThermal, int requestedThermal, int actualTherm
             || fluid.water() < NuclearReactorWork.minimumWater(Math.max(NuclearGrade.BASE, grade))) flags |= Limit.WATER.bit();
         if (operation.automaticLimit() == NuclearOperation.AutoLimit.STEAM || operation.automaticLimit() == NuclearOperation.AutoLimit.BOTH)
             flags |= Limit.STEAM.bit();
+        if (running && !reactor.manualSandbox()
+            && fluid.heatTransferLimit() < Math.min(operation.requestedPercent(), operation.limit())) flags |= Limit.HEAT_TRANSFER.bit();
         if (!reactor.inventory().hasSpentRoom()) flags |= Limit.SPENT.bit();
         if (!fluid.inletConnected()) flags |= Limit.INLET.bit();
         if (!fluid.outletConnected()) flags |= Limit.OUTLET.bit();
@@ -64,7 +66,8 @@ record NuclearGeneration(int ratedThermal, int requestedThermal, int actualTherm
         boolean grossAvailable = dedicated && !shaft && rating > 0;
         boolean netMeasured = grossAvailable && !sharedFeed && steam.stream().noneMatch(PlantCondenserElement.class::isInstance);
         return new NuclearGeneration(ratedWatts, requested, thermalWatts, grossAvailable ? (int) Math.round(watts) : -1,
-            netMeasured ? (int) Math.round(watts - auxiliary) : 0, netMeasured, flags);
+            netMeasured ? (int) Math.round(watts - auxiliary) : 0, netMeasured, flags,
+            (int) Math.round(Math.clamp(100 * fluid.sourceSteamBar(), 0, Integer.MAX_VALUE)));
     }
 
     CompoundTag write() {
@@ -76,11 +79,13 @@ record NuclearGeneration(int ratedThermal, int requestedThermal, int actualTherm
         tag.putInt("net", net);
         tag.putBoolean("net_available", netAvailable);
         tag.putInt("limits", limits);
+        tag.putInt("source_pressure", sourcePressure);
         return tag;
     }
 
     static NuclearGeneration read(CompoundTag tag) {
         return new NuclearGeneration(tag.getIntOr("rated", 0), tag.getIntOr("requested", 0), tag.getIntOr("thermal", 0),
-            tag.getIntOr("electrical", -1), tag.getIntOr("net", 0), tag.getBooleanOr("net_available", false), tag.getIntOr("limits", 0));
+            tag.getIntOr("electrical", -1), tag.getIntOr("net", 0), tag.getBooleanOr("net_available", false),
+            tag.getIntOr("limits", 0), tag.getIntOr("source_pressure", 0));
     }
 }

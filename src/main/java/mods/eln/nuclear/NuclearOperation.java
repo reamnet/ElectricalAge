@@ -110,6 +110,11 @@ final class NuclearOperation {
     }
 
     void tick(boolean running, boolean hazardsEnabled, boolean manualSandbox, double waterHeadroom, double steamBar) {
+        tick(running, hazardsEnabled, manualSandbox, waterHeadroom, steamBar, FULL);
+    }
+
+    void tick(boolean running, boolean hazardsEnabled, boolean manualSandbox, double waterHeadroom, double steamBar,
+              int heatTransferLimit) {
         automaticLimit = AutoLimit.NONE;
         supplyLimit = FULL;
         if (running && (advancedAutomatic || selected == Mode.MANUAL) && !manualSandbox) {
@@ -119,6 +124,7 @@ final class NuclearOperation {
             if (supplyLimit < Math.min(requestedPercent(), limit)) {
                 automaticLimit = waterLimit == steamLimit ? AutoLimit.BOTH : waterLimit < steamLimit ? AutoLimit.WATER : AutoLimit.STEAM;
             }
+            supplyLimit = Math.min(supplyLimit, heatTransferLimit);
         }
         if (running && selected == Mode.AUTOMATIC) {
             int output = Math.min(Math.min(demand, limit), supplyLimit);
