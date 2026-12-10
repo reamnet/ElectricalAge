@@ -49,19 +49,24 @@ def verify_archive(candidate, prior):
                      "data/eln/recipe/400v_industrial_steam_turbine.json", "data/eln/recipe/400v_reactor_feed_pump.json"):
             assert jar.read(path), path
         assert not any(name.startswith(("world/", "run/", "logs/")) or name.endswith("server.properties") for name in paths)
-        for path in sorted(name for name in aps.namelist() if re.fullmatch(r"assets/eln/licenses/aps0[1-5]-donor.txt", name)):
+        licenses = sorted(name for name in aps.namelist() if not name.endswith("/")
+                          and name.startswith(("assets/eln/licenses/", "META-INF/licenses/")))
+        for path in licenses:
             assert jar.read(path) == aps.read(path)
     print(f"Source {revision}")
     print(f"Preserved {len(before)} APS registry identities, including the standalone fault pole")
+    print(f"Preserved {len(licenses)} bundled license and attribution files byte for byte")
     print(f"Archive size {Path(candidate).stat().st_size} bytes")
     print(f"Archive {candidate}\nSHA-256 {digest(candidate)}")
 
 
-def packaged(candidate, fixtures, output, selection, sandbox):
+def packaged(candidate, fixtures, output, selection, sandbox, *companions):
     output.mkdir()
     mods = output / "mods"
     mods.mkdir()
     shutil.copyfile(candidate, mods / "eln.jar")
+    for companion in map(Path, companions):
+        shutil.copyfile(companion, mods / companion.name)
     config = output / "config"
     config.mkdir()
     enabled = "true" if sandbox in ("on", "effects-off") else "false"

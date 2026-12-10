@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require full completion and compare each surviving exception with qualified V4 evidence."""
+"""Require full completion and compare each surviving exception with the pinned baseline."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -14,7 +14,7 @@ def assertions(text, case):
     return Counter(re.findall(rf"\[{case}\] FAIL (.*)", text))
 
 
-def verify(new_path, baseline_path):
+def verify(new_path, baseline_path, resolved=()):
     current = new_path.read_text(errors="replace")
     baseline = baseline_path.read_text(errors="replace")
     known = {"golden_descriptors", "golden_slots", "jei_every_item_reachable"}
@@ -22,7 +22,9 @@ def verify(new_path, baseline_path):
     current_total, = re.findall(r"(\d+) GAME TESTS COMPLETE", current)
     assert int(current_total) >= int(baseline_total), "Full GameTest suite shrank"
     prior, actual = failures(baseline), failures(current)
-    assert set(prior) == known and not (actual - prior), (prior, actual)
+    fixed = set(resolved)
+    assert set(prior) == known | fixed and not (actual - prior), (prior, actual)
+    assert not set(actual) & fixed, f"Required fixes still failing: {set(actual) & fixed}"
     for case in actual:
         if case != "jei_every_item_reachable":
             expected = assertions(baseline, case)
@@ -41,4 +43,5 @@ def verify(new_path, baseline_path):
 
 
 if __name__ == "__main__":
-    verify(*(Path(arg) for arg in sys.argv[1:]))
+    candidate, prior, *resolved = sys.argv[1:]
+    verify(Path(candidate), Path(prior), resolved)

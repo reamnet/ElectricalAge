@@ -16,7 +16,7 @@ aps_root="$(dirname "$checkout")/ElectricalAge-advanced-power-systems-v1"
 aps_run="${ELN_RUV2_APS_RESULTS:-$aps_root/.gradle/eln-advanced-power-systems-v1/run.74c545dee0fe.uF7mkQ}"
 baseline="$aps_run/eln-26.3-0.1.0-port.jar"
 fixtures="$(realpath "${ELN_NUCLEAR_FIXTURES:-$(dirname "$checkout")/ElectricalAge-nuclear}")"
-nuclear_v4="${ELN_APS_BASELINE_RESULTS:-$(dirname "$checkout")/ElectricalAge-nuclear-advanced-controls-v4/.gradle/eln-nuclear-controls-v4/run.699f09e50edb.r8Ag0n}"
+resolved_baseline_case='gui_packets_reject_bad_values_energyconverterelntoother'
 root="$checkout/.gradle/eln-reactor-utility-refinement-v2"
 mkdir -p "$root"
 results="$(mktemp -d "$root/run.$(git rev-parse --short=12 HEAD).XXXXXX")"
@@ -66,19 +66,35 @@ stage sandbox-disabled "${verify[@]}" packaged "$artifact" "$fixtures" "$results
 cc_cases='aps02_cc_tweaked_capability_and_authorized_control,aps03_battery_computercraft_telemetry,aps04_cc_inverter_telemetry,aps05_cc_board_readings'
 stage optional-computercraft "${gradle[@]}" -PelnComputerCraftRuntime runGameTestServer "-PelnGameTests=$cc_cases"
 stage optional-computercraft-reports confirmed_cases "$results/optional-computercraft.log" "$cc_cases"
+optional_cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/maven.modrinth"
+stage packaged-optional "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-optional" "$cc_cases" off \
+    "$optional_cache"/gu7yAYhd/dNPuF2s9/*/gu7yAYhd-dNPuF2s9.jar \
+    "$optional_cache"/jade/26.3.5+neoforge/*/jade-26.3.5+neoforge.jar \
+    "$optional_cache"/curios/17.0.0-beta.3+26.3/*/curios-17.0.0-beta.3+26.3.jar
+stage packaged-optional-reports confirmed_cases "$results/packaged-optional.log" "$cc_cases"
 
 export ELN_NUCLEAR_FIXTURES="$fixtures" ELN_NATIVE_OUTPUT_ROOT="$results"
 export ELN_NATIVE_X11_CLICKS="${ELN_NATIVE_X11_CLICKS:-1}"
 industrial_world="${ELN_RUV2_INDUSTRIAL_WORLD:-$root/evidence/baseline/server/world}"
 stage native-industrial env ELN_V4_RESUME_WORLD="$industrial_world" \
     python3 tools/native-v4/native-reactor-industrial.py "$artifact" native-industrial
-stage native-progression env -u ELN_V4_RESUME_WORLD \
-    python3 tools/native-v4/native-reactor-progression.py "$artifact" native-progression
+if [[ -n "${ELN_RUV2_PROGRESSION_WORLD:-}" ]]; then
+    stage native-progression env ELN_V4_RESUME_WORLD="$ELN_RUV2_PROGRESSION_WORLD" \
+        python3 tools/native-v4/native-reactor-progression.py "$artifact" native-progression
+else
+    stage native-progression env -u ELN_V4_RESUME_WORLD \
+        python3 tools/native-v4/native-reactor-progression.py "$artifact" native-progression
+fi
 if [[ -n "${ELN_RUV2_NATIVE_EVIDENCE:-}" && -n "${ELN_RUV2_SANDBOX_EVIDENCE:-}" && -n "${ELN_RUV2_RESTART_EVIDENCE:-}" ]]; then
     stage native "${verify[@]}" evidence "$artifact" "$ELN_RUV2_NATIVE_EVIDENCE" \
         "$ELN_RUV2_SANDBOX_EVIDENCE" "$ELN_RUV2_RESTART_EVIDENCE"
 else
-    stage native-normal env -u ELN_V4_RESUME_WORLD python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-normal
+    if [[ -n "${ELN_RUV2_NATIVE_WORLD:-}" ]]; then
+        stage native-normal env ELN_V4_RESUME_WORLD="$ELN_RUV2_NATIVE_WORLD" \
+            python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-normal
+    else
+        stage native-normal env -u ELN_V4_RESUME_WORLD python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-normal
+    fi
     if [[ -f "$results/native-normal/reactor-utility-results.json" ]]; then
         stage native-sandbox env ELN_RUV2_SANDBOX=1 ELN_V4_RESUME_WORLD="$results/native-normal/server/world" \
             python3 tools/native-v4/native-reactor-utility-v2.py "$artifact" native-sandbox
@@ -128,9 +144,9 @@ if [[ -d build/test-results/test ]]; then
     cp -a fluidcore/build/test-results/test "$results/fluidcore-test-results"
 fi
 stage dedicated-full "${gradle[@]}" runGameTestServer
-stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$nuclear_v4/dedicated-full.log"
+stage regression python3 tools/verify-advanced-power-gametest.py "$results/dedicated-full.log" "$aps_run/dedicated-full.log" "$resolved_baseline_case"
 stage packaged-full "${verify[@]}" packaged "$artifact" "$fixtures" "$results/packaged-full" '*' off
-stage packaged-regression python3 tools/verify-advanced-power-gametest.py "$results/packaged-full.log" "$nuclear_v4/dedicated-full.log"
+stage packaged-regression python3 tools/verify-advanced-power-gametest.py "$results/packaged-full.log" "$aps_run/dedicated-full.log" "$resolved_baseline_case"
 stage datagen "${gradle[@]}" runClientData
 stage generated generated
 stage rebuild "${gradle[@]}" --no-build-cache :clean :jar

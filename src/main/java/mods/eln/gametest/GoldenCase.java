@@ -239,6 +239,8 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@5328",   // the Large Boiler, 2x2x2 (todo #472, Baughn 2026-11-15)
         "eln:transparent_node@5332",   // the Still Pot, 2x2x2 (refinery M2, todo #591, Baughn 2026-11-24)
         "eln:transparent_node@5336",   // the Condenser Coil, 1x1x2 (refinery M2, Baughn 2026-11-24)
+        "eln:transparent_node@5340", "eln:transparent_node@5344",   // industrial steam turbine and reactor feed pump
+        "eln:shared_item@7897",   // attachable fault indicator
         "eln:transparent_node@5400",   // the Pipe Heater (todo #623, Baughn 2026-11-26)
         "eln:transparent_node@5200",   // the steam injection wellhead (oil lakes, todo #138; Baughn 2026-10-30)
         "eln:transparent_node@5504",   // the Linear Servo Drive (the servo layer, Baughn 2026-11-02)
@@ -251,7 +253,7 @@ final class GoldenCase implements TestCase {
     /** Devices new in 26.x by display name (no 1.12 container to compare slots with). */
     static final java.util.Set<String> NEW_IN_26_NAMES = java.util.Set.of("230V Pipe Heater", "48V Tar Sand Separator", "230V Tar Sand Separator", "Signal-Tapped DC-DC Converter",
         "48V Electric Heater", "230V Electric Heater", "Smelter", "Steam Oven", "Small Steam Condenser", "Steam Condenser",
-        "48V Steam Turbine", "230V Steam Turbine", "48V Compact Steam Turbine",
+        "48V Steam Turbine", "230V Steam Turbine", "48V Compact Steam Turbine", "400V Industrial Steam Turbine",
         "Electrical Anvil",   // (their screen: Baughn 2026-10-26)
         "Three-Channel Data Logger", "Tilted Terminal Logger",   // (Baughn 2026-10-30, board #45)
         "Bus I/O Module",   // (the field bus)
