@@ -26,7 +26,6 @@ final class NuclearFluidCases implements TestCase {
     private final FluidNode[] sources = new FluidNode[2], sinks = new FluidNode[2];
     private final ValvePart[] valves = new ValvePart[2];
     private double totalWater;
-    private int inletFlow;
 
     @Override public String id() { return "nuclear_fluid_module_native_valves"; }
     @Override public int width() { return 9; }
@@ -75,21 +74,29 @@ final class NuclearFluidCases implements TestCase {
             address != null && !address.equals(NuclearFluidModule.capture(actor, second))
                 && spare.sample(world, null).inlet().status() == NuclearEquipmentLinks.Status.UNLINKED, "");
         ctx.after(4, () -> totalWater = water(ctx));
-        ctx.after(12, () -> {
-            var reading = NuclearScadaTelemetry.readFluidModule(actor, at, address);
-            ctx.check("SCADA reads actual water and steam rates from two native valve edges",
-                reading != null && reading.inletGramsPerSecond() > 0 && reading.outletGramsPerSecond() > 0
-                    && reading.inletPosition() == 100 && reading.outletPosition() == 100 && reading.mode().equals("Local")
-                    && reading.inletAvailable() && reading.outletConnected(), String.valueOf(reading));
-            ctx.check("bystander cannot collect or read private module telemetry",
-                NuclearFluidModule.capture(outsider, at) == null
-                    && NuclearScadaTelemetry.readFluidModule(outsider, at, address) == null, "");
-            inletFlow = reading == null ? 0 : reading.inletGramsPerSecond();
-            ctx.check("partial command reaches just the actual inlet valve",
-                entry.command(actor, null, 37) == NuclearCommandFeedback.ACCEPTED
-                    && valves[0].opening() == .37 && valves[1].opening() == 1, "");
-        });
-        ctx.after(23, () -> {
+        ctx.after(12, () -> exercise(ctx, actor, outsider, at, entry, address, 33));
+    }
+
+    private void exercise(TestContext ctx, ServerPlayer actor, ServerPlayer outsider, BlockPos at,
+                          NuclearFluidModule entry, NuclearReactorBinding address, int wait) {
+        var reading = NuclearScadaTelemetry.readFluidModule(actor, at, address);
+        boolean flowing = reading != null && reading.inletGramsPerSecond() > 0 && reading.outletGramsPerSecond() > 0;
+        if (!flowing && wait > 0) {
+            ctx.after(1, () -> exercise(ctx, actor, outsider, at, entry, address, wait - 1));
+            return;
+        }
+        ctx.check("SCADA reads actual water and steam rates from two native valve edges",
+            flowing && reading.inletPosition() == 100 && reading.outletPosition() == 100 && reading.mode().equals("Local")
+                && reading.inletAvailable() && reading.outletConnected(), String.valueOf(reading));
+        ctx.check("bystander cannot collect or read private module telemetry",
+            NuclearFluidModule.capture(outsider, at) == null
+                && NuclearScadaTelemetry.readFluidModule(outsider, at, address) == null, "");
+        int inletFlow = reading == null ? 0 : reading.inletGramsPerSecond();
+        ctx.check("partial command reaches just the actual inlet valve",
+            entry.command(actor, null, 37) == NuclearCommandFeedback.ACCEPTED
+                && valves[0].opening() == .37 && valves[1].opening() == 1, "");
+        var world = ctx.level();
+        ctx.after(11, () -> {
             var data = entry.sample(world, null);
             ctx.check("requested opening and independently measured flow follow the partial inlet",
                 data.inlet().requested() == 37 && data.inlet().actual() == 37 && data.inlet().gramsPerSecond() > 0
@@ -99,7 +106,7 @@ final class NuclearFluidCases implements TestCase {
             world.getBlockState(at).useWithoutItem(world, actor, hit);
             ctx.check("steam closes while partial inlet stays open", valves[1].opening() == 0 && valves[0].opening() == .37, "");
         });
-        ctx.after(36, () -> {
+        ctx.after(24, () -> {
             var data = entry.sample(world, null);
             ctx.check("closed valve has zero measured flow and preserves its requested open setting",
                 data.outlet().gramsPerSecond() == 0 && data.outlet().requested() == 0 && data.outlet().setting() == 100, data.toString());
@@ -109,7 +116,7 @@ final class NuclearFluidCases implements TestCase {
                 == NuclearCommandFeedback.UNAUTHORIZED && entry.command(actor, null, NuclearFluidModule.REMOTE_MODE)
                 == NuclearCommandFeedback.ACCEPTED, "");
         });
-        ctx.after(48, () -> {
+        ctx.after(36, () -> {
             ctx.check("local attempt cannot move a Remote-selected valve", entry.command(actor, null, 85) == NuclearCommandFeedback.FLUID_REMOTE
                 && valves[0].opening() == .37, "");
             var saved = entry.saveWithFullMetadata(world.registryAccess());

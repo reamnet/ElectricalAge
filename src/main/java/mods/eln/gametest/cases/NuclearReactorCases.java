@@ -1812,7 +1812,10 @@ public final class NuclearReactorCases {
             var binding = reactor.binding();
             // A linked panel position: inside the 64-block link cap, far outside the 8-block menu cap.
             access = binding.position().west(40);
-            ctx.level().getChunkSource().addTicketWithRadius(TicketType.FORCED, new ChunkPos(access.getX() >> 4, access.getZ() >> 4), 0);
+            var accessChunk = new ChunkPos(access.getX() >> 4, access.getZ() >> 4);
+            ctx.level().getChunkSource().addTicketWithRadius(TicketType.FORCED, accessChunk, 0);
+            // A full dedicated batch can still be generating this distant chunk when the ticket is queued.
+            ctx.level().getChunk(accessChunk.x(), accessChunk.z());
             // A synthetic same-world witness: like a linked panel it rechecks live identity on every use.
             NuclearReactorControls.AccessPoint witness = (level, pos, target) ->
                 level == ctx.level() && pos.equals(access) && target.equals(binding) && witnessLive;
