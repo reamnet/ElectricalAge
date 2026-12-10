@@ -39,6 +39,7 @@ import mods.eln.nuclear.hazard.NuclearHazardData;
 import mods.eln.nuclear.hazard.NuclearHazardSettings;
 import mods.eln.nuclear.hazard.NuclearHazards;
 import mods.eln.sim.fluid.EaUnits;
+import mods.eln.sim.fluid.FluidEdge;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.core.BlockPos;
@@ -524,7 +525,6 @@ public final class NuclearReactorCases {
     private static final class IndustrialTurbineRelief implements Fixture {
         private SteamGeneratorElement turbine;
         private double initialWater, initialEnergy;
-        private boolean relieved;
 
         @Override public String id() { return "nuclear_industrial_turbine_inlet_relief"; }
         @Override public int ticks() { return 34; }
@@ -542,15 +542,22 @@ public final class NuclearReactorCases {
                 ctx.check("test charge starts above relief setting and below casing failure", turbine.inlet.P() > 16e5
                     && turbine.inlet.P() < 25e5, Double.toString(turbine.inlet.P()));
             });
-            for (int tick = 5; tick < 25; tick++) ctx.after(tick, () -> relieved |= turbine.inletReliefVenting());
         }
 
         @Override
         public void measure(TestContext ctx) {
+            // Each solve can clear the surge in one tick. Check the only open outlet and what the inlet actually lost.
+            var edges = FluidWorld.edgesOf(turbine.inlet);
+            ctx.check("the closed nozzle leaves the native relief as the only open inlet outlet",
+                edges.size() == 2 && edges.stream().anyMatch(edge -> edge.a == turbine.inlet && edge.b.fixed
+                    && edge.kind == FluidEdge.Kind.REGULATOR && edge.relief && edge.setPa == 14e5)
+                    && edges.stream().anyMatch(edge -> edge.kind == FluidEdge.Kind.TURBINE && edge.open == 0),
+                edges.toString());
             ctx.check("the native inlet relief releases steam and heat without making electricity",
-                relieved && turbine.inlet.mWater < initialWater && turbine.inlet.energy < initialEnergy
+                initialWater - turbine.inlet.mWater > .1 && initialEnergy - turbine.inlet.energy > 200_000
                     && turbine.inlet.P() < 15e5 && !turbine.isBurnt() && Math.abs(turbine.source.getEffectiveP()) < 1,
-                "%s Pa, %s kg, %s J".formatted(turbine.inlet.P(), turbine.inlet.mWater, turbine.inlet.energy));
+                "%s Pa, vented %s kg and %s J, turbine %s W".formatted(turbine.inlet.P(), initialWater - turbine.inlet.mWater,
+                    initialEnergy - turbine.inlet.energy, turbine.source.getEffectiveP()));
         }
     }
 
