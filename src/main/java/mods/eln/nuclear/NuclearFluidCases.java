@@ -8,6 +8,7 @@ import mods.eln.gametest.cases.TransportTestPlayer;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.ValvePart;
 import mods.eln.sim.fluid.FluidDevice;
+import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.node.voxel.PipeKitItem;
 import net.minecraft.core.BlockPos;
@@ -23,7 +24,6 @@ import java.util.UUID;
 final class NuclearFluidCases implements TestCase {
     private final FluidDevice[] fixtures = new FluidDevice[2];
     private final FluidNode[] sources = new FluidNode[2], sinks = new FluidNode[2];
-    private final BlockPos[] pipes = new BlockPos[2];
     private final ValvePart[] valves = new ValvePart[2];
     private double totalWater;
     private int inletFlow;
@@ -46,17 +46,19 @@ final class NuclearFluidCases implements TestCase {
         actor.setPos(Vec3.atBottomCenterOf(at.north()));
         outsider.setPos(actor.position());
         for (int i = 0; i < 2; i++) {
-            var pipe = pipes[i] = ctx.at(5, 1, 2 + i * 2);
+            var pipe = ctx.at(5, 1, 2 + i * 2);
             String error = PipeKitItem.place(world, pipe, new PipePart(1, new int[] {0, 8, 8, 8, 8, 8, 16, 8, 8}), null);
             ctx.check("native valve pipe installed", error == null, String.valueOf(error));
             var voxel = ctx.voxelByEntity(pipe);
             voxel.addValve(8, 8, 8, ValvePart.THROTTLE);
             valves[i] = voxel.parts.stream().filter(ValvePart.class::isInstance).map(ValvePart.class::cast).findFirst().orElseThrow();
-            sources[i] = i == 0 ? new FluidNode(10, pipe.getY(), 1, false).fill(9800, 6e5, 293.15)
-                : new FluidNode(10, pipe.getY(), 1, false).fill(1, 6e5, 450);
-            sinks[i] = FluidNode.air(10, pipe.getY(), 1);
-            var connections = List.of(new FluidDevice.FluidPort(sources[i], pipe.west().asLong(), 5, .5, 1),
-                new FluidDevice.FluidPort(sinks[i], pipe.east().asLong(), 4, .5, 1));
+            sources[i] = new FluidNode(.1, pipe.getY(), 1, false).fill(i == 0 ? 60 : 0,
+                i == 0 ? 6e5 : 1e5, i == 0 ? 293.15 : 450);
+            if (i == 1) EaUnits.addWater(sources[i], .2, 450, true);
+            sinks[i] = FluidNode.air(.1, pipe.getY(), 1);
+            double portK = 2 * PipePart.K_PER_BLOCK[1];
+            var connections = List.of(new FluidDevice.FluidPort(sources[i], pipe.west().asLong(), 5, .5, portK),
+                new FluidDevice.FluidPort(sinks[i], pipe.east().asLong(), 4, .5, portK));
             fixtures[i] = new FluidDevice() {
                 @Override public Object fluidLevel() { return voxel.fluidLevel(); }
                 @Override public long fluidPos() { return pipe.asLong(); }
@@ -101,7 +103,8 @@ final class NuclearFluidCases implements TestCase {
             var data = entry.sample(world, null);
             ctx.check("closed valve has zero measured flow and preserves its requested open setting",
                 data.outlet().gramsPerSecond() == 0 && data.outlet().requested() == 0 && data.outlet().setting() == 100, data.toString());
-            ctx.check("native closed fluid circuit conserves water across valve commands", Math.abs(water(ctx) - totalWater) < 1e-6, Double.toString(water(ctx) - totalWater));
+            double delta = water(ctx) - totalWater;
+            ctx.check("native closed fluid circuit conserves water across valve commands", Math.abs(delta) < 1e-6, Double.toString(delta));
             ctx.check("Local and Remote selection is authorized", entry.command(outsider, null, NuclearFluidModule.REMOTE_MODE)
                 == NuclearCommandFeedback.UNAUTHORIZED && entry.command(actor, null, NuclearFluidModule.REMOTE_MODE)
                 == NuclearCommandFeedback.ACCEPTED, "");
@@ -132,13 +135,10 @@ final class NuclearFluidCases implements TestCase {
     private double water(TestContext ctx) {
         double total = 0;
         for (int i = 0; i < 2; i++) {
-            total += sources[i].mWater + sinks[i].mWater;
-            for (var part : ctx.voxelByEntity(pipes[i]).parts) {
-                if (part instanceof PipePart pipe) {
-                    FluidWorld.writeBackOf(pipe.fluid);
-                    total += pipe.fluid.mWater;
-                }
-            }
+            var network = FluidWorld.networkOf(sources[i]);
+            ctx.check("both test vessels are in the same sealed native circuit",
+                network != null && network == FluidWorld.networkOf(sinks[i]) && network.nodes.stream().noneMatch(node -> node.fixed), "");
+            if (network != null) total += network.nodes.stream().mapToDouble(node -> node.mWater).sum();
         }
         return total;
     }
