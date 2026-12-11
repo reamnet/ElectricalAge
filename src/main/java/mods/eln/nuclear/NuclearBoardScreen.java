@@ -494,7 +494,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             if (!state.available()) text(g, feedback, 10, 215, 189, feedbackColor);
             if (isHovering(203, 209, 154, 20, mouseX, mouseY) && state.available()) {
                 var details = Component.translatable(BOARD + "main.last_stop", enumKey("trip", state.trip()));
-                g.setTooltipForNextFrame(details.copy().append("\n").append(dashboardStatus(state))
+                g.setTooltipForNextFrame(details.copy().append("\n").append(running(state) ? dashboardStatus(state) : startHint(state))
                     .append("\n").append(feedback), mouseX, mouseY);
             }
         } else if (font.width(feedback) <= 232) text(g, feedback, 11, 201, 232, feedbackColor);
@@ -529,7 +529,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             int actual = state.position(bank);
             int target = state.target(bank);
             text(g, Component.literal(String.valueOf("ABCD".charAt(bank))), rods + 2, y + 2, 12, TEXT);
-            text(g, ui("rod_actual", actual), rods + 16, y + 2, 41, ACCENT);
+            text(g, Component.literal(actual + "%"), rods + 16, y + 2, 41, ACCENT);
             g.fill(rods + 2, y + 13, rods + 53, y + 16, PANEL);
             g.fill(rods + 2, y + 13, rods + 2 + actual * 50 / 100, y + 16, ACCENT);
             int pointer = rods + 2 + target * 50 / 100;
@@ -565,18 +565,19 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         dashHeading(g, protection, 121, "protection", AMBER);
         String reset = state.has(NuclearInstrumentation.CAN_RESET) ? "reset_ready"
             : hasResetBlock(state, NuclearDiagnostics.ResetBlock.NO_FAULT) ? "reset_none" : "reset_blocked";
-        dashPair(g, protection, 132, "alarms", main(reset, Integer.bitCount(state.alarms())),
+        text(g, main(reset, Integer.bitCount(state.alarms())), protection + 2, 132, 130,
             state.has(NuclearInstrumentation.EMERGENCY) ? RED : state.alarms() != 0 ? AMBER : GREEN);
         text(g, state.has(NuclearInstrumentation.SANDBOX_ENABLED) || state.sandboxProgress() > 0
-            ? main("event_progress", ui("stage." + key(state.sandboxStage())), state.sandboxProgress())
-            : ui("sandbox_disabled"), protection + 2, 143, 130, state.sandboxProgress() > 0 ? AMBER : MUTED);
-        text(g, main("hazard_effects", state.damage(), enabled((state.sandboxEffects() & 8) != 0),
+            ? main("event_progress", main("stage." + key(state.sandboxStage())), state.sandboxProgress())
+            : main("sandbox_off"), protection + 2, 143, 83, state.sandboxProgress() > 0 ? AMBER : MUTED);
+        right(g, main("wear", state.damage()), 414, 143, 47, state.damage() > 0 ? RED : MUTED);
+        text(g, main("hazard_effects", enabled((state.sandboxEffects() & 8) != 0),
             enabled((state.sandboxEffects() & 16) != 0)), protection + 2, 154, 130, state.damage() > 0 ? RED : MUTED);
         if (isHovering(protection, 140, COLUMN_WIDTH, 23, mouseX, mouseY))
             g.setTooltipForNextFrame(sandboxStatus(state).copy().append("\n").append(main("secondary_effects",
                 enabled((state.sandboxEffects() & 64) != 0), enabled((state.sandboxEffects() & 512) != 0))), mouseX, mouseY);
 
-        text(g, main("last_stop", enumKey("trip", state.trip())), 204, 211, 153,
+        text(g, main("last_stop", main("trip." + key(state.trip()))), 204, 211, 153,
             state.has(NuclearInstrumentation.EMERGENCY) ? RED : TEXT);
         boolean rejected = menu.result() < 0;
         text(g, rejected ? menu.feedback() : dashboardStatus(state), 204, 221, 153,
@@ -584,7 +585,12 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private Component dashboardStatus(NuclearInstrumentation state) {
-        if (!running(state)) return startHint(state);
+        if (!running(state)) {
+            if (state.has(NuclearInstrumentation.EMERGENCY)) return main("latch", main("trip." + key(state.trip())));
+            if (hasResetBlock(state, NuclearDiagnostics.ResetBlock.RESIDUAL) || hasResetBlock(state, NuclearDiagnostics.ResetBlock.HOT))
+                return main("wait_cooldown");
+            return startHint(state);
+        }
         int limits = state.generation().limits();
         for (var limit : NuclearGeneration.Limit.values()) {
             if ((limits & limit.bit()) != 0) return main("first_limit", ui("limit." + key(limit)), Integer.bitCount(limits));

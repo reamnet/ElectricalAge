@@ -93,7 +93,7 @@ def observe(window, observer):
     open_console(observer, game.observer, -1)
     capture(observer, "observer-dashboard", game.observer)
     dash_click(observer, 28, 219, game.observer)
-    dash_click(observer, 127, 219, game.observer)
+    dash_click(observer, 177, 219, game.observer)
     dash_click(observer, 240, 72, game.observer)
     assert baseline.reactor_fields() == before
     game.keys(observer, ["{ESC}"])
