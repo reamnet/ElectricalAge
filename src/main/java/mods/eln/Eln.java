@@ -274,6 +274,17 @@ public class Eln {
                 org.slf4j.LoggerFactory.getLogger("eln").info("Weather from {}", m.senderModId());
             }
         }));
+        // and its own time of day (Stasis's time fields) for solar panels, light sensors and streetlights: IMC "daylight",
+        // a supplier of BiFunction<Level, BlockPos, float[]> ({sun angle degrees, sky darkening}; null = the world's)
+        modBus.addListener(net.neoforged.fml.event.lifecycle.InterModProcessEvent.class, e -> e.getIMCStream("daylight"::equals).forEach(m -> {
+            Object f = m.messageSupplier().get();
+            if (f instanceof java.util.function.BiFunction<?, ?, ?> fn) {
+                @SuppressWarnings("unchecked")
+                var d = (java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, float[]>) fn;
+                mods.eln.misc.Utils.daylightSource = d;
+                org.slf4j.LoggerFactory.getLogger("eln").info("Daylight from {}", m.senderModId());
+            }
+        }));
         modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, e -> {
             if (e.getConfig().getSpec() == ElnConfig.SPEC) ElnConfig.refresh();
         });
@@ -325,6 +336,10 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true,
             net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, mods.eln.bike.ElectricBike::ownerMayAttack);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.node.voxel.ChiselItem::onLeftClick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, false,
+            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.item.electricalitem.DrillFaces::onLeftClick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
+            e -> mods.eln.item.electricalitem.DrillFaces.forget(e.getEntity()));
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.node.voxel.ToolbagShears::onLeftClick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, mods.eln.node.voxel.ChiselItem::forget);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.KitPreview::tick);
@@ -361,6 +376,8 @@ public class Eln {
         mods.eln.robotics.Robotics.register(modBus);
         mods.eln.item.belt.CuriosCompat.register(modBus);
         mods.eln.oil.Oil.register(modBus);
+        // jrddunbr's trainmod (optional): the pressure tank cars (Baughn 2026-12-07); nothing else loads its classes
+        if (net.neoforged.fml.ModList.get().isLoaded("trainmod")) mods.eln.compat.trainmod.PressureTankCars.register(modBus);
         mods.eln.rubber.RubberTrees.register(modBus);   // rubber trees (Baughn 2026-11-07)
         mods.eln.sound.ElnSounds.register(modBus);
         mods.eln.datagen.ElnDataGen.register(modBus);

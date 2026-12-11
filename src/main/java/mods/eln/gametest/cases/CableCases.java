@@ -903,9 +903,10 @@ public final class CableCases {
             return "cable kits";
         }
 
-        /** Real crafts in a crafting table: {tier, plates in one slot}: a craft takes one plate a slot (Lashtear
-         *  2026-11-28: whole stacks went by a crafted event that AE2's terminal didn't raise the same way). */
-        static final int[][] TABLE = {{1, 4}, {1, 7}, {0, 5}};
+        /** Real crafts in a crafting table: {tier, plates in each slot, slots}: a craft takes one plate a slot (Lashtear
+         *  2026-11-28: whole stacks went by a crafted event that AE2's terminal didn't raise the same way); alloy plates
+         *  make no kit (Baughn 2026-12-06: alloy pipe only from the 230V Pipe Bender). */
+        static final int[][] TABLE = {{0, 4, 2}, {0, 7, 2}, {0, 5, 1}, {1, 5, 1}};
         net.minecraft.world.inventory.CraftingMenu[] menus = new net.minecraft.world.inventory.CraftingMenu[TABLE.length];
         net.minecraft.world.item.ItemStack[] results = new net.minecraft.world.item.ItemStack[TABLE.length];
 
@@ -915,8 +916,9 @@ public final class CableCases {
                 var fp = c.player();
                 var cm = new net.minecraft.world.inventory.CraftingMenu(7, fp.getInventory(),
                     net.minecraft.world.inventory.ContainerLevelAccess.create(c.level(), net.minecraft.core.BlockPos.ZERO));
-                cm.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                    net.minecraft.resources.Identifier.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
+                for (int k = 1; k <= t[2]; k++)
+                    cm.getSlot(k).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                        net.minecraft.resources.Identifier.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
                 cm.slotsChanged(cm.getSlot(1).container);
                 results[q] = cm.getSlot(0).getItem().copy();
                 cm.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, fp);
@@ -985,8 +987,8 @@ public final class CableCases {
             for (int q = 0; q < 4; q++) plates.add(plate.copyWithCount(10));
             var pk = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, plates));
             int[] pu = mods.eln.node.voxel.PipeKitRecipes.FromPlates.use(plates);
-            c.check("pipe kit: 2x2 stacks of 10 iron plates make a 2-block kit, one plate from each slot", mods.eln.node.voxel.PipeKitItem.length(pk) == 32
-                && pu != null && pu[0] + pu[1] + pu[2] + pu[3] == 4, mods.eln.node.voxel.PipeKitItem.length(pk) + " " + java.util.Arrays.toString(pu));
+            c.check("pipe kit: 2x2 stacks of 10 iron plates make a 2-block kit, one plate from each slot", mods.eln.node.voxel.PipeKitItem.voxelsOf(pk) == 32
+                && pu != null && pu[0] + pu[1] + pu[2] + pu[3] == 4, mods.eln.node.voxel.PipeKitItem.voxelsOf(pk) + " " + java.util.Arrays.toString(pu));
             var odd = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 1, plates.subList(0, 3)));
             c.check("pipe kit: three slots of iron plates make nothing (two to a block, none left over)", odd.isEmpty(), odd.toString());
             var one = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(plate.copy())));
@@ -1002,10 +1004,10 @@ public final class CableCases {
             // the table crafts from build()
             for (int q = 0; q < TABLE.length; q++) {
                 int[] t = TABLE[q];
-                int blocks = t[0] == 0 ? 0 : 1, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
-                c.check("pipe kit: a table craft of a slot of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks),
-                    mods.eln.node.voxel.PipeKitItem.length(results[q]) == 16 * blocks && left == t[1] - blocks,
-                    "result " + mods.eln.node.voxel.PipeKitItem.length(results[q]) / 16 + " blocks, " + left + " left");
+                int blocks = t[0] == 0 ? t[2] / 2 : 0, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
+                c.check("pipe kit: a table craft of " + t[2] + " slots of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks) + " a slot",
+                    mods.eln.node.voxel.PipeKitItem.voxelsOf(results[q]) == 16 * blocks && left == t[1] - blocks,
+                    "result " + mods.eln.node.voxel.PipeKitItem.voxelsOf(results[q]) / 16 + " blocks, " + left + " left");
             }
             // kits merge wherever they meet (Baughn 2026-11-28): in an inventory (the held one takes the others), and a
             // shift-clicked kit pours into the kits among its target slots, all of it or none
@@ -1035,7 +1037,7 @@ public final class CableCases {
             chest.getSlot(9).set(net.minecraft.world.item.ItemStack.EMPTY);
             c.check("kits merge: a real shift-click into a chest pours into the kit there (the menu hook is in)", poured,
                 chest.getSlot(0).getItem() + " " + mods.eln.node.voxel.KitItem.length(chest.getSlot(2).getItem()));
-            var pkit = mods.eln.node.voxel.PipeKitItem.kit(0, 16);
+            var pkit = mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16);
             var pbox = new net.minecraft.world.SimpleContainer(1);
             var pslot = new net.minecraft.world.inventory.Slot(pbox, 0, 0, 0);
             pbox.setItem(0, pkit);
@@ -1043,8 +1045,8 @@ public final class CableCases {
             pkit.getItem().overrideOtherStackedOnMe(pkit, pstack, pslot, net.minecraft.world.inventory.ClickAction.PRIMARY,
                 c.player(),
                 net.minecraft.world.entity.SlotAccess.of(() -> net.minecraft.world.item.ItemStack.EMPTY, x -> { }));
-            c.check("pipe kit: 7 plates clicked on fill 3 blocks and leave 1", mods.eln.node.voxel.PipeKitItem.length(pkit) == 64 && pstack.getCount() == 1,
-                mods.eln.node.voxel.PipeKitItem.length(pkit) + " / " + pstack.getCount());
+            c.check("pipe kit: 7 plates clicked on fill 3 blocks and leave 1", mods.eln.node.voxel.PipeKitItem.voxelsOf(pkit) == 64 && pstack.getCount() == 1,
+                mods.eln.node.voxel.PipeKitItem.voxelsOf(pkit) + " / " + pstack.getCount());
             // Baughn: topping a kit up with cables like a bundle (a stack clicked onto the kit, or the kit onto a stack)
             var player = c.player();
             var box = new net.minecraft.world.SimpleContainer(1);

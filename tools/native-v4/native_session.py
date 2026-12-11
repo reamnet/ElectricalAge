@@ -22,7 +22,8 @@ port, rcon_port = 26262, 26263
 password = "eln-sync-disposable"
 os.environ.update(MCTEST_RCON_HOST="127.0.0.1", MCTEST_RCON_PORT=str(rcon_port), MCTEST_RCON_PASSWORD=password)
 tool = importlib.machinery.SourceFileLoader("mctest", str(original / "tools/mctest/mctest")).load_module()
-args = json.loads((original / "build/nuclear-queue-b/package-runtime.json").read_text())
+runtime = Path(os.environ.get("ELN_PACKAGE_RUNTIME", original / "build/nuclear-queue-b/package-runtime.json"))
+args = json.loads(runtime.read_text())
 cp_idx = args.index("-cp") + 1
 args[cp_idx] = os.pathsep.join(part for part in args[cp_idx].split(os.pathsep) if "/guideme/" not in part)
 base = [a for a in args if a != "-Xmx2G" and a != "-XX:ActiveProcessorCount=4"]

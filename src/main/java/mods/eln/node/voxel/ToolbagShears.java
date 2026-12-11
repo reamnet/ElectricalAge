@@ -215,7 +215,10 @@ public final class ToolbagShears {
         }
         ToolbagItem.setContents(bag, c0);
         int dropped = 0;
-        for (ItemStack k : back) dropped += give(p, bag, k);
+        for (ItemStack k : back) {   // (in voxels: a pipe kit's stock as the voxels of its pipe)
+            int d = give(p, bag, k);
+            dropped += k.getItem() instanceof PipeKitItem ? KitSupply.PipeStock.voxels(d, PipeKitItem.specOf(k)) : d;
+        }
         p.sendOverlayMessage(Component.literal(dropped > 0
             ? mods.eln.i18n.I18N.tr("Cut %1$ blocks (%2$ dropped — bag full)", String.format("%.1f", len / 16.0), String.format("%.1f", dropped / 16.0))
             : mods.eln.i18n.I18N.tr("Cut %1$ blocks", String.format("%.1f", len / 16.0))));
@@ -232,14 +235,14 @@ public final class ToolbagShears {
         }
         for (int i = 0; i < ToolbagItem.KITS && len > 0; i++) {
             if (!c.get(i).isEmpty()) continue;
-            int t = Math.min(KitItem.MAX, len);
+            int t = Math.min(KitItem.capacityOf(k), len);
             c.set(i, ((KitItem) k.getItem()).make(k, t));
             len -= t;
         }
         ToolbagItem.setContents(bag, c);
         int dropped = len;
         while (len > 0) {
-            int t = Math.min(KitItem.MAX, len);
+            int t = Math.min(KitItem.capacityOf(k), len);
             p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY() + 0.5, p.getZ(),
                 ((KitItem) k.getItem()).make(k, t)));
             len -= t;

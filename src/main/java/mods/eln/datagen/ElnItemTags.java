@@ -63,6 +63,9 @@ public class ElnItemTags extends ItemTagsProvider {
         tag(itemTag("c", "storage_blocks/aluminum")).add(key(BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("eln", "arc_clay_block")).asItem()));
         // ForkPatch 1.21.1: the arc metal block is the steel storage block (source ore name ingotSteel)
         tag(itemTag("c", "storage_blocks/steel")).add(key(BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("eln", "arc_metal_block")).asItem()));
+        // sulfur dust is a convention dust, so EA's rubber takes any mod's sulfur and other mods take EA's (Baughn 2026-12-03)
+        tag(itemTag("c", "dusts/sulfur")).add(key(mods.eln.registry.ElnRegistry.SULFUR_DUST.get()));
+        tag(itemTag("c", "dusts")).addTag(itemTag("c", "dusts/sulfur"));
         // the X-ray scanner's filters (XRayFilter): coal is what coal ore drops, but has no convention tag of its own
         tag(itemTag("eln", "ore_drops/coal")).add(key(net.minecraft.world.item.Items.COAL));
         // E-Coal armour takes armour enchantments (Baughn 2026-11-07): the per-slot enchantable tags, durability and

@@ -20,10 +20,12 @@ public interface KitSupply {
     /** CablePart.TIERS or PipePart tier. */
     int tier();
 
-    /** A power cable's spec (CableKitItem.specOf: the tier's preset if none is set), else null. */
-    CableSpec spec();
+    /** What it lays beyond its tier (KitSpec): a power cable's spec (CableKitItem.specOf: the tier's preset if none is
+     *  set) or a pipe's (PipeKitItem.specOf: the kit's size and wall), else null. */
+    KitSpec spec();
 
-    /** Voxels it holds (several kits together may hold more than one kit's KitItem.MAX). */
+    /** Voxels it holds (several kits together may hold more than one kit's KitItem.MAX; a pipe kit: voxels of the pipe
+     *  it lays its stock makes, PipeSpec.stockPerVoxel). */
     int length();
 
     /** Use up len voxels (no more than length()). */
@@ -51,9 +53,15 @@ public interface KitSupply {
 
     /** One kit. */
     static KitSupply of(ItemStack kit) {
+        return of(kit, null);
+    }
+
+    /** One kit; a pipe kit laying `lays` (null: its setting) from its stock. */
+    static KitSupply of(ItemStack kit, PipeSpec lays) {
         boolean pipe = kit.getItem() instanceof PipeKitItem, track = kit.getItem() instanceof TrackKitItem;
-        int tier = kit.getItem() instanceof PipeKitItem p ? p.tier : kit.getItem() instanceof CableKitItem c ? c.tier : -1;
-        CableSpec spec = CableKitItem.specOf(kit);
+        PipeSpec pipeSpec = !pipe ? null : lays != null ? lays : PipeKitItem.specOf(kit);
+        int tier = pipe ? pipeSpec.legacyTier() : kit.getItem() instanceof CableKitItem c ? c.tier : -1;
+        KitSpec spec = pipe ? pipeSpec : CableKitItem.specOf(kit);
         return new KitSupply() {
             public boolean pipe() {
                 return pipe;
@@ -77,16 +85,16 @@ public interface KitSupply {
                 return tier;
             }
 
-            public CableSpec spec() {
+            public KitSpec spec() {
                 return spec;
             }
 
             public int length() {
-                return KitItem.length(kit);
+                return pipe ? PipeStock.voxels(KitItem.length(kit), pipeSpec) : KitItem.length(kit);
             }
 
             public void take(int len) {
-                int left = KitItem.length(kit) - len;
+                int left = KitItem.length(kit) - (pipe ? PipeStock.stock(len, pipeSpec) : len);
                 if (left <= 0) kit.shrink(1);
                 else KitItem.setLength(kit, left);
             }
@@ -114,22 +122,38 @@ public interface KitSupply {
         };
     }
 
+    /** Pipe stock and the voxels of a pipe it makes (PipeKitItem's stock; Baughn 2026-12-05). */
+    final class PipeStock {
+        private PipeStock() {
+        }
+
+        /** Whole voxels of spec's pipe that stock makes. */
+        static int voxels(int stock, PipeSpec spec) {
+            return stock / spec.stockPerVoxel();
+        }
+
+        /** The stock len voxels of spec's pipe take. */
+        static int stock(int len, PipeSpec spec) {
+            return len * spec.stockPerVoxel();
+        }
+    }
+
     /**
-     * Pipe of a tier for something another item builds (a valve clicked on a tank builds its stub: SafetyValveItem),
-     * from what p carries: a pipe kit of the tier in the inventory, or a Toolbag's kits of it there, holding at least
-     * need voxels. Loose kits are not added up (they merge by themselves within a second: KitItem.tick). Not from a
+     * Pipe of a spec for something another item builds (a valve clicked on a tank builds its stub: SafetyValveItem),
+     * from what p carries: a pipe kit of its metal in the inventory, or a Toolbag's kits of it there, with the stock for
+     * need voxels of it. Loose kits are not added up (they merge by themselves within a second: KitItem.tick). Not from a
      * Toolbag whose menu is open: the menu holds its own copy of the bag's slots and writes it back over the bag at any
      * change, which would give the pipe back. Null if nothing carried has that much.
      */
-    static KitSupply pipeCarried(Player p, int tier, int need) {
+    static KitSupply pipeCarried(Player p, PipeSpec spec, int need) {
         if (p == null) return null;
         var inv = p.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             KitSupply k = null;
-            if (s.getItem() instanceof PipeKitItem kit && kit.tier == tier) k = of(s);
+            if (s.getItem() instanceof PipeKitItem kit && kit.alloy() == spec.alloy()) k = of(s, spec);
             else if (s.getItem() instanceof ToolbagItem && !(p.containerMenu instanceof ToolbagMenu m && m.bag == s))
-                k = ToolbagItem.supply(s, new ToolbagItem.Kind(true, tier, -1, -1));
+                k = ToolbagItem.supply(s, ToolbagItem.Kind.pipe(spec));
             if (k != null && k.length() >= need) return k;
         }
         return null;

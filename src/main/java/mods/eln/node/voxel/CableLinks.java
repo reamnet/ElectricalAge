@@ -28,10 +28,17 @@ import java.util.Set;
 public final class CableLinks {
     public static final int CONT = 1, SPLICE = 2, TERM_ELEMENT = 3, TERM_NEIGHBOUR = 4, TERM_FITTING = 5, TOUCH = 6;
     public static final int IMPLIED = 0x100;
-    /** On a CONT: written where a route was laid onto another run's open end (its join End), so the two runs, laid
-     *  apart, show a joint (CableMarks' butt sleeve); between consecutive pieces of one lay there is none. Saved with
-     *  the joint; older jars ignore it (kind() reads the low byte), and joints from before it have none. */
+    /** On a CONT: written where a route was laid onto another run's open end (its join End), so the two runs were laid
+     *  apart; between consecutive pieces of one lay there is none. Nothing draws from it (joins are fused, Baughn
+     *  2026-12-03). Saved with the joint; older jars ignore it (kind() reads the low byte), and joints from before it
+     *  have none. */
     public static final int JOIN = 0x200;
+    /** On a joint between consecutive pieces of one lay (laid): the route's own corner, inner or outer (a riser filling
+     *  an outer corner reaches past the next run's end, so that end lies on its line: a SPLICE), not a branch, and
+     *  CableMarks draws no sleeve for it (AdventurAgent's client check of resting climbs, 2026-12-03). Also on a TOUCH
+     *  between consecutive pieces across a face (an outer corner on the boundary): no band, a KNEE hint instead. Saved
+     *  with the joint; older jars ignore it (a TOUCH then draws its band). */
+    public static final int OWN = 0x400;
     public static final int TERM_EDGE = 0, TERM_BUS = 1, TERM_PIN = 2;
     static final String[] NAMES = {"?", "continue", "splice", "device", "neighbour", "fitting", "touch"};
 
@@ -91,6 +98,7 @@ public final class CableLinks {
                     o[0] &= ~IMPLIED;
                     c.ruleOnly.remove(o);
                 }
+                o[0] |= j[0] & OWN;   // (a lay's own corner, written over what its record pass found)
                 if (pass != null) pass.add(o);
                 return o;
             }
@@ -216,7 +224,8 @@ public final class CableLinks {
 
     /**
      * A route was laid (Laying.lay: parts at their blocks, in route order): consecutive pieces of the run are joined by
-     * the layer's own joints (CONT, or a SPLICE through a knuckle), written now, before the new blocks connect. The
+     * the layer's own joints (CONT, or a SPLICE through a knuckle; across a face where no end meets an end, a TOUCH),
+     * written now, before the new blocks connect. The
      * route's two free ends keep what the rules give them (implied: a splice onto the cable it starts from, a device).
      */
     static void laid(java.util.List<net.minecraft.core.BlockPos> at, java.util.List<? extends VoxelPart> parts) {
@@ -226,17 +235,34 @@ public final class CableLinks {
             var pb = at.get(i + 1);
             int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
             if (dx == 0 && dy == 0 && dz == 0) {
-                if (a.touches(b)) recordTouching(a, b, 0);
+                if (a.touches(b)) recordTouching(a, b, OWN);
                 continue;
             }
             if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) continue;
             int f = net.minecraft.core.Direction.getNearest(dx, dy, dz, null).get3DDataValue();
+            boolean across = false;
             for (CablePart.Port p : a.cablePorts()) {
                 if (p.face() != f) continue;
                 CablePart.Port m = p.mirrored();
                 for (CablePart.Port q : b.cablePorts())
-                    if (q.equals(m)) recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
+                    if (q.equals(m)) {
+                        recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
+                        across = true;
+                    }
             }
+            // an outer corner on the face between the blocks: the riser lies on the face, reaching past the run's end
+            // there, so no end meets an end; their bodies touch: a TOUCH, the lay's own (no band drawn; a knee hint)
+            if (!across) ownTouch(a, b, dx, dy, dz);
+        }
+        // a lay's pieces two apart touching across a face (a climb's riser just past the face, against the floor piece
+        // before the one it turns from): the lay's own contact too, not a band (AdventurAgent 2026-12-03; the connect
+        // had recorded it as a TOUCH, so the link is as before)
+        for (int i = 0; i + 2 < parts.size(); i++) {
+            if (!(parts.get(i) instanceof CablePart a) || !(parts.get(i + 2) instanceof CablePart b) || a.isKnuckle() || b.isKnuckle()) continue;
+            var pa = at.get(i);
+            var pb = at.get(i + 2);
+            int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1) ownTouch(a, b, dx, dy, dz);
         }
         // the route's own ends (the first and last pieces' ends no piece of the lay continues): a run met there end to
         // end was laid apart, and its continuation is written JOIN when the connect records it (VoxelNode.settle)
@@ -252,6 +278,15 @@ public final class CableLinks {
                 for (int[] j : c.joints) held |= j[1] == e;
                 if (!held) c.joinEnds |= 1 << e;
             }
+    }
+
+    /** a and b (b in the block (dx, dy, dz) from a's), pieces of one lay, touching across the face between them: a
+     *  TOUCH flagged OWN on both (CableMarks draws no band for it). */
+    private static void ownTouch(CablePart a, CablePart b, int dx, int dy, int dz) {
+        int axis = dx != 0 ? 0 : dy != 0 ? 1 : 2, plane = dx + dy + dz > 0 ? 16 : 0;
+        if (!VoxelNode.touchAcross(a, b, axis, plane)) return;
+        add(a, joint(TOUCH | OWN, -1, dx, dy, dz, b.id));
+        add(b, joint(TOUCH | OWN, -1, -dx, -dy, -dz, a.id));
     }
 
     /** Joint j of piece c (a fresh continuation an edit's record pass wrote) joins c, or the piece it names (other),

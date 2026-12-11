@@ -52,6 +52,8 @@ public final class PlumbingCases {
         cases.add(new LiquidStaysIncompressible());
         cases.add(new TankTakesOil());
         cases.add(new TankStandsWithoutFloor());
+        cases.add(new SealedRiserDrains(false));
+        cases.add(new SealedRiserDrains(true));
         cases.add(new PurgeValve(false));
         cases.add(new PurgeValve(true));
         for (Breather.Row r : Breather.Row.values()) cases.add(new Breather(r));
@@ -136,7 +138,7 @@ public final class PlumbingCases {
                         check("nothing is placed over it", ctx.level().getBlockState(up).isAir(), "" + ctx.level().getBlockState(up));
                     }
                     case VALVE -> {
-                        p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 64));
+                        p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 64));
                         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(ValveOnTank.item(ValveOnTank.BREATHER)));
                         var r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
                         var v = ctx.voxelAt(up);
@@ -360,7 +362,9 @@ public final class PlumbingCases {
     /**
      * A tank needs no floor (Baughn 2026-11-10): tank A stands on a stone block, the block is taken away (it used to
      * break the tank), and a pipe in its place runs from A's underside port down into tank B's top port. A stays, and
-     * its water runs down into B (slowly: both are sealed, so B's air has to climb the same pipe, ~2 g/s).
+     * its water runs down into B (both are sealed, so B's air has to climb the same pipe: ~10 g/s with the counter-current
+     * exchange on its two couplings across horizontal faces; with their plain edges alone, before it, 4.4 g/s, 44 g in its
+     * 10 s, the air coming up only through the edges' two-way stream at rest).
      */
     static final class TankStandsWithoutFloor extends Big {
         TankElement a, b;
@@ -394,6 +398,86 @@ public final class PlumbingCases {
             ctx.check("tank: it stays when the block under it goes", stands, "");
             ctx.check("tank: its water runs out of its underside port into B below", b.vessel.mLiquid() > 0.05 * aWater0,
                 String.format("%.3f of %.3f kg", b.vessel.mLiquid(), aWater0));
+        }
+    }
+
+    /**
+     * A sealed iron pipe standing three blocks up from an empty tank's top port, 60 % full of water (47 g), the tank's air
+     * under it: the water runs down into the tank while the air comes up through the same port (the core's
+     * counter-current exchange on a coupling across a horizontal face, FluidWorld.EXCHANGE_PER_K, ~2 g/s here, beside the
+     * plain edge's two-way stream at rest), all of it in 13 s. With the plain edge alone it ran at 1.6 g/s and left a
+     * puddle of 1.1 g standing in the pipe: 19 g were still up after 15 s. With an open valve in the riser's middle block
+     * the water (21.6 g) starts above it and goes down through the valve's own exchange too (an upright valve's link):
+     * gone in 12 s; without any exchange 11.4 g were still up at 16 s.
+     */
+    static final class SealedRiserDrains extends Big {
+        final boolean valve;
+        TankElement t;
+        mods.eln.node.voxel.PipePart foot, top;
+        IProcess clock;
+        double water0, start = -1;
+        int tick;
+        String err;
+        final StringBuilder trace = new StringBuilder();
+
+        SealedRiserDrains(boolean valve) {
+            this.valve = valve;
+        }
+
+        public String id() {
+            return valve ? "pipe_sealed_riser_drains_through_a_valve" : "pipe_sealed_riser_drains_into_a_tank";
+        }
+
+        /** The water in the riser's runs (below and above the valve). */
+        double inPipe() {
+            var lo = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+            var hi = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
+            return lo.mLiquid() + (hi == lo ? 0 : hi.mLiquid());
+        }
+
+        double pipeWater() {
+            var lo = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+            var hi = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
+            return lo.mWater + (hi == lo ? 0 : hi.mWater);
+        }
+
+        public int ticks() {
+            return 320;
+        }
+
+        public void build(TestContext ctx) {
+            t = tank(ctx, IRON_TANK, ctx.at(2, 1, 1), Direction.XN);
+            PipeCases.lay(ctx, ctx.at(2, 2, 1), 0, 8, 0, 8, 8, 16, 8);
+            PipeCases.lay(ctx, ctx.at(2, 3, 1), 0, 8, 0, 8, 8, 16, 8);
+            PipeCases.lay(ctx, ctx.at(2, 4, 1), 0, 8, 0, 8, 8, 12, 8);   // (its top end inside the block: sealed)
+            foot = (mods.eln.node.voxel.PipePart) ctx.voxelByEntity(ctx.at(2, 2, 1)).parts.get(0);
+            top = (mods.eln.node.voxel.PipePart) ctx.voxelByEntity(ctx.at(2, 4, 1)).parts.get(0);
+            if (valve) err = ctx.voxelByEntity(ctx.at(2, 3, 1)).addValve();
+            Eln.simulator.addSlowProcess(clock = dt -> {
+                if (t.vessel == null || mods.eln.fluid.FluidWorld.networkOf(foot.fluid) == null || mods.eln.fluid.FluidWorld.networkOf(top.fluid) == null) return;
+                if (start < 0) {
+                    // (the run the water starts in: the whole riser, or the part above the valve)
+                    var run = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
+                    fill(run, 0.6 * run.volume * Water.RHO_L, Water.P_ATM, 293.15);
+                    start = run.mLiquid();
+                    water0 = pipeWater() + t.vessel.mWater;
+                    return;
+                }
+                tick++;
+                if (tick % 60 == 0) trace.append(String.format(" %ds %.1f g;", tick / 20, inPipe() * 1000));
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            Eln.simulator.removeSlowProcess(clock);
+            double water = pipeWater() + t.vessel.mWater, left = inPipe();
+            String id = valve ? "sealed riser through a valve" : "sealed riser";
+            ctx.line(String.format("%s over a tank: %.1f g of water in the pipe at the start, %.1f g left, %.1f g in the tank; tank %.3f bar; in the pipe:%s",
+                id, start * 1000, left * 1000, t.vessel.mLiquid() * 1000, t.vessel.P() / 1e5, trace));
+            if (valve) ctx.check(id + ": the valve fits", err == null, "" + err);
+            ctx.check(id + ": its water runs down into the tank in 15 s (under 5 % left in the pipe)", start > 0 && left < 0.05 * start,
+                String.format("%.1f of %.1f g", left * 1000, start * 1000));
+            ctx.check(id + ": no water made or lost (within 0.1 %)", Math.abs(water - water0) < 1e-3 * water0, String.format("%.4f -> %.4f kg", water0, water));
         }
     }
 
@@ -744,7 +828,7 @@ public final class PlumbingCases {
         static String click(TestContext ctx, BlockPos on, int mode) {
             var p = ctx.listener();
             int tier = ctx.nodeAt(on) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement te ? te.descriptor().pipeTier() : 0;
-            p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(tier, 64));
+            p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(tier, 64));
             return top(ctx, p, on, mode);
         }
 
@@ -754,9 +838,10 @@ public final class PlumbingCases {
             var inv = p.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 var s = inv.getItem(i);
-                if (s.getItem() instanceof mods.eln.node.voxel.PipeKitItem k && k.tier == tier) n += mods.eln.node.voxel.PipeKitItem.length(s);
+                if (s.getItem() instanceof mods.eln.node.voxel.PipeKitItem k && k.tier == tier) n += mods.eln.node.voxel.PipeKitItem.voxelsOf(s);
                 if (s.getItem() instanceof mods.eln.node.voxel.ToolbagItem)
-                    for (var e : mods.eln.node.voxel.ToolbagItem.kinds(s).entrySet()) if (e.getKey().pipe() && e.getKey().tier() == tier) n += e.getValue();
+                    for (var e : mods.eln.node.voxel.ToolbagItem.kinds(s).entrySet())   // (stock: in voxels of the tier's pipe)
+                        if (e.getKey().pipe() && e.getKey().tier() == tier) n += e.getValue() / mods.eln.node.voxel.PipeSpec.ofTier(tier).stockPerVoxel();
             }
             return n;
         }
@@ -807,7 +892,7 @@ public final class PlumbingCases {
                     t = tank(ctx, IRON_TANK, tp, Direction.XN);
                     var p = ctx.listener();
                     p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item(mode), 3));
-                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));   // (not the hand's slot)
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));   // (not the hand's slot)
                     String side = click(ctx, p, tp, net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(tp).add(0, 0.5, 0.5), mode);
                     check("clicked on the tank's side it builds nothing, and says to click its top",
                         side != null && side.contains("valve: click the tank's top to fit it on a stub") && bare(ctx, tp) && carried(p, 0) == 100, "" + side);
@@ -816,7 +901,7 @@ public final class PlumbingCases {
                     check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
                         none != null && none.contains("needs half a block of iron pipe from a pipe kit in your inventory") && bare(ctx, tp)
                             && p.getMainHandItem().getCount() == 3, "" + none);
-                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
                     String err = top(ctx, p, tp, mode);
                     VoxelNode n = ctx.voxelByEntity(above);
                     var sv = valve(n);
@@ -857,7 +942,7 @@ public final class PlumbingCases {
                     tank(ctx, ALLOY_TANK, a, Direction.XN);
                     for (BlockPos q : List.of(b, c, d)) tank(ctx, IRON_TANK, q, Direction.XN);
                     var p = ctx.listener();
-                    var bag = ToolbagCases.bag(mods.eln.node.voxel.PipeKitItem.kit(1, 8), mods.eln.node.voxel.PipeKitItem.kit(0, 50));
+                    var bag = ToolbagCases.bag(mods.eln.node.voxel.PipeKitItem.kitVoxels(1, 8), mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 50));
                     p.getInventory().setItem(9, bag);
                     String err = top(ctx, p, a, BREATHER);
                     boolean slotEmpty = mods.eln.node.voxel.ToolbagItem.contents(bag).get(0).isEmpty();
@@ -866,7 +951,7 @@ public final class PlumbingCases {
                     err = top(ctx, p, b, BREATHER);
                     check("an Iron Tank takes the bag's iron", err == null && built(ctx, b, 0, BREATHER) && carried(p, 0) == 42, err + "; iron " + carried(p, 0));
                     // a loose kit of exactly 8 voxels (in a slot before the bag's): gone
-                    p.getInventory().setItem(5, mods.eln.node.voxel.PipeKitItem.kit(0, 8));
+                    p.getInventory().setItem(5, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 8));
                     err = top(ctx, p, c, BREATHER);
                     check("a kit of exactly 8 voxels is used up: its slot is empty", err == null && built(ctx, c, 0, BREATHER) && p.getInventory().getItem(5).isEmpty()
                         && carried(p, 0) == 42, err + "; slot " + p.getInventory().getItem(5) + ", iron " + carried(p, 0));
@@ -884,11 +969,11 @@ public final class PlumbingCases {
                     for (BlockPos q : List.of(a, b, c)) tank(ctx, ALLOY_TANK, q, Direction.XN);
                     var hot = tank(ctx, IRON_TANK, d, Direction.XN);
                     var p = ctx.listener();
-                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
                     String err = top(ctx, p, b, SAFETY);
                     check("an Alloy Tank with only iron pipe carried is refused, naming alloy", err != null
                         && err.contains("needs half a block of alloy pipe from a pipe kit in your inventory") && bare(ctx, b) && carried(p, 0) == 100, "" + err);
-                    p.getInventory().setItem(10, mods.eln.node.voxel.PipeKitItem.kit(1, 100));
+                    p.getInventory().setItem(10, mods.eln.node.voxel.PipeKitItem.kitVoxels(1, 100));
                     err = top(ctx, p, a, SAFETY);
                     var sv = valve(ctx.voxelByEntity(a.above()));
                     check("an Alloy Tank with both carried gets an alloy stub; the iron is untouched", err == null && built(ctx, a, 1, SAFETY) && carried(p, 1) == 92
@@ -913,7 +998,7 @@ public final class PlumbingCases {
                 case REFUSED -> {
                     int mode = BREATHER;
                     var p = ctx.listener();
-                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 100));
+                    p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
                     // the top port piped
                     tank(ctx, IRON_TANK, tp, Direction.XN);
                     PipeCases.lay(ctx, above, 0, 8, 0, 8, 8, 16, 8);
@@ -1071,7 +1156,7 @@ public final class PlumbingCases {
                 int valves = 0, voxels = 0;
                 for (var d : drops) {
                     if (d.getItem().is(item(mode))) valves += d.getItem().getCount();
-                    voxels += mods.eln.node.voxel.PipeKitItem.length(d.getItem());
+                    voxels += mods.eln.node.voxel.PipeKitItem.voxelsOf(d.getItem());
                 }
                 ctx.check(name + "broken, the valve and the stub's 8 voxels of pipe come back", valves == 1 && voxels == 8, valves + " valves, " + voxels + " voxels");
             }
@@ -1238,6 +1323,10 @@ public final class PlumbingCases {
                 public void afterFluidStep(double dt) {
                     inStep = false;
                     if (mode == AFTER_STEP && ticked <= ASK) {
+                        // (this step's edges, read just before asking: not in the reader's beforeFluidStep, after which
+                        // another test's device asking in its own beforeFluidStep still rebuilt them before the step;
+                        // queue #163 flaked on that, 1 tick of 40)
+                        before = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
                         asked++;
                         mods.eln.fluid.FluidWorld.changed(this);
                     }
@@ -1246,7 +1335,7 @@ public final class PlumbingCases {
             mods.eln.fluid.FluidWorld.add(asker);
             if (mode == AFTER_STEP) {
                 // (after the asker in the loop: the edges it reads in afterFluidStep are the ones the step just moved,
-                // the same objects as before the step, not a rebuild's new ones with no flow yet)
+                // the same objects the asker read just before it asked, not a rebuild's new ones with no flow yet)
                 reader = new mods.eln.sim.fluid.FluidDevice() {
                     public Object fluidLevel() {
                         return a.fluidLevel();
@@ -1254,10 +1343,6 @@ public final class PlumbingCases {
 
                     public List<FluidPort> fluidPorts() {
                         return List.of();
-                    }
-
-                    public void beforeFluidStep(double dt) {
-                        before = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
                     }
 
                     public void afterFluidStep(double dt) {
@@ -2064,10 +2149,10 @@ public final class PlumbingCases {
             var hit = new net.minecraft.world.phys.Vec3(pos.getX() + 0.7, pos.getY() + 0.3, pos.getZ() + 0.75);
             var e = mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.EAST, hit);
             ctx.check("a click inside a corner block on an inner-facing step takes its nearest side port (west, low)",
-                e != null && e.dir() == 0 && e.x() == pos.getX() * 16L && e.y() == pos.getY() * 16L + 4, String.valueOf(e));
+                e != null && e.dir() == 4 && e.x() == pos.getX() * 16L && e.y() == pos.getY() * 16L + 4, String.valueOf(e));
             var hit2 = new net.minecraft.world.phys.Vec3(pos.getX() + 0.3, pos.getY() + 0.8, pos.getZ() + 0.6);
             var e2 = mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.SOUTH, hit2);
-            ctx.check("... and high up, its west high port", e2 != null && e2.dir() == 0 && e2.y() == pos.getY() * 16L + 12, String.valueOf(e2));
+            ctx.check("... and high up, its west high port", e2 != null && e2.dir() == 4 && e2.y() == pos.getY() * 16L + 12, String.valueOf(e2));
             var onFace = new net.minecraft.world.phys.Vec3(pos.getX() + 1, pos.getY() + 0.3, pos.getZ() + 0.5);
             ctx.check("a click on a block's own face with no port takes none",
                 mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.EAST, onFace) == null, "");

@@ -221,6 +221,7 @@ final class GoldenCase implements TestCase {
         "eln:six_node@6402", "eln:six_node@6403", "eln:six_node@6404",   // the pipe sensors as devices (Baughn 2026-11-02)
         "eln:transparent_node@5120", "eln:transparent_node@5124",   // 26.x oil: tar sand separators
         "eln:transparent_node@5184", "eln:transparent_node@5188",   // 26.x oil: pumps
+        "eln:transparent_node@5204",   // the 400V Oil Pump (Baughn 2026-12-07)
         "eln:transparent_node@5192", "eln:transparent_node@5196",   // submersible pumps (Baughn 2026-10-25)
         "eln:transparent_node@5248", "eln:transparent_node@5252", "eln:transparent_node@5256",  // heaters, boiler
         "eln:transparent_node@5260", "eln:transparent_node@5264",  // small steam turbines
@@ -247,6 +248,7 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@5568",   // the computer (robotics phase 3, Baughn 2026-11-05)
         "eln:transparent_node@135",   // the Signal-Tapped DC-DC Converter (real-world voltages, Baughn 2026-11-06)
         "eln:transparent_node@5632", "eln:transparent_node@5636",   // the wire-drawing machines (Wires stage 4, Baughn 2026-11-06)
+        "eln:transparent_node@5696", "eln:transparent_node@5700",   // the pipe benders (Baughn 2026-12-06)
         "eln:shared_item@451", "eln:shared_item@452",   // the better cores' intermediates (Baughn 2026-11-06)
         "eln:transparent_node@8300", "eln:transparent_node@8301",   // the new nuclear processors
         "eln:ore@7");   // Deepslate Lead Ore: lead in deepslate's middle (Baughn 2026-10-20)
@@ -261,6 +263,7 @@ final class GoldenCase implements TestCase {
         "Addressable Button", "Addressable Light", "Floor Sensor", "Linear Servo Drive",   // (their address screen)
         "Computer",   // (its terminal, chips and drives)
         "48V Wire Drawing Machine", "230V Wire Drawing Machine",   // (what to make: Wires stage 4)
+        "48V Pipe Bender", "230V Pipe Bender",   // (the pipe to bend: Baughn 2026-12-06)
         "Utility Pole", "Utility Pole w/DC-DC Converter",   // (its equipment: Baughn 2026-11-08)
         "Nuclear Centrifuge", "Nuclear Rod Former",
         "Steam Turbine", "LP Steam Turbine");   // (the shaft ones' controls, as the 50V/200V's: Baughn 2026-10-29)

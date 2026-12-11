@@ -71,9 +71,9 @@ public final class OilLakeCases {
     }
 
     /**
-     * A pumped-out lake (empty: at most seepage, under 25 % full) under the test floor, a 50V oil pump on well casing down to it:
+     * A pumped-out lake (empty: at most seepage, under 25 % full) under the test floor, a 230V oil pump (1 kW) on well casing down to it:
      * <ul>
-     * <li>SEEPAGE: it never runs dry: it seeps 25 % of a 230V pump's nominal rate (OilRecovery.seepRate) into the lake,
+     * <li>SEEPAGE: it never runs dry: it seeps 25 % of a 4 kW pump's nominal rate (OilRecovery.seepRate) into the lake,
      * which its pump drains, so the lake stays near empty; Jade says so;</li>
      * <li>TWO_PUMPS: two pumps on it share that one seepage (Baughn 2026-11-08: more pumps mustn't mean more oil);</li>
      * <li>STEAM: steam at 3 bar down a second casing through a wellhead (more than the well's head) raises the seepage to
@@ -127,11 +127,17 @@ public final class OilLakeCases {
             amount0 = r.amount();
             for (int x : new int[]{1, 4}) level.setBlock(ctx.at(x, 0, 1), mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
-            pump = (mods.eln.oil.OilPumpElement) l.device(0 + (81 << 6), 1, 1);
-            l.feed(ctx.at(1, 1, 1), pump.front.left());
-            if (mode == Mode.TWO_PUMPS) {
-                pump2 = (mods.eln.oil.OilPumpElement) l.device(0 + (81 << 6), 4, 1);
-                l.feed(ctx.at(4, 1, 1), pump2.front.left());
+            // (the 230V pump: 1 kW, the rate a seeping lake's 25 % of a 4 kW pump matches; the 48V one is 500 W since 2026-12-08.
+            // Two pumps sharing the seepage: the 400V ones, each well over it so both are throttled to a share; a 1 kW pump sits
+            // right at the seepage, and which of two takes it all then depends on the order they run in)
+            boolean two = mode == Mode.TWO_PUMPS;
+            String name = two ? "400V Oil Pump" : "230V Oil Pump", cable = two ? "High Voltage Cable" : "Medium Voltage Cable";
+            double volts = two ? mods.eln.Eln.HVU : mods.eln.Eln.MVU;
+            pump = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), 1, 1);
+            l.feed(ctx.at(1, 1, 1), pump.front.left(), Ids.six(cable), volts);
+            if (two) {
+                pump2 = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), 4, 1);
+                l.feed(ctx.at(4, 1, 1), pump2.front.left(), Ids.six(cable), volts);
             } else if (mode != Mode.SEEPAGE) {
                 well = (mods.eln.oil.SteamInjectionElement) ctx.placeTransparent(16 + (81 << 6), ctx.at(4, 1, 1));
                 net.minecraft.core.BlockPos above = ctx.at(4, 2, 1);
@@ -162,12 +168,12 @@ public final class OilLakeCases {
             if (fx != null) mods.eln.fluid.FluidWorld.remove(fx);
             int got = (int) pump.producedMb - tank0;
             int got2 = pump2 == null ? 0 : (int) pump2.producedMb - tank20;
-            double rate = got / window, nominal = 1000 / mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1);
+            double rate = got / window, nominal = pump.nominalW() / mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1);
             double steam = well == null ? 0 : field(well, "totalKg") - steam0;
             var info = pump.getWaila();
             ctx.line(String.format("%s: pump %.2f mB/s (nominal %.2f, %.0f%%); lake %d -> %d mB of %d; steam %.4f kg; pump %s%s", mode, rate, nominal,
                 100 * rate / nominal, amount0, r.amount(), r.capacity(), steam, info, well == null ? "" : "; wellhead " + well.getWaila()));
-            if (mode == Mode.STEAM)   // (steam raises the seepage to a 230V pump's rate, 4x what this 50V pump takes)
+            if (mode == Mode.STEAM)   // (steam raises the seepage to a 4 kW (400V) pump's rate, 4x what this 230V pump takes)
                 ctx.check("steam: the lake fills with what its pump doesn't take", r.amount() > 200, r.amount() + " mB");
             else ctx.check(mode + ": the lake stays near empty (its pumps drain what seeps in)", r.amount() < 2 * mods.eln.oil.OilRecovery.seepRate() + 50,
                 r.amount() + " mB");

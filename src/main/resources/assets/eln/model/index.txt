@@ -214,6 +214,7 @@ offshorecagedwellglass/offshorecagedwellglass.obj
 offshoreplatformfloodlight/offshoreplatformfloodlight.obj
 offshoresealedlinearlight/offshoresealedlinearlight.obj
 oilpump200v/oilpump200v.obj
+oilpump400v/oilpump400v.obj
 oilpump50v/oilpump50v.obj
 oscilloscope/oscilloscope.obj
 outdoormotionlight/outdoormotionlight.obj
@@ -225,6 +226,8 @@ passivethermaldissipatora/passivethermaldissipatora.obj
 patioglobestring/patioglobestring.obj
 patiotropicalfan/patiotropicalfan.obj
 pierlanternpost/pierlanternpost.obj
+pipebender230/pipebender230.obj
+pipebender48/pipebender48.obj
 pipeheater200v/pipeheater200v.obj
 pipemixer/pipemixer.obj
 plantcondenser/plantcondenser.obj

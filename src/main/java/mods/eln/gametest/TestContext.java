@@ -75,6 +75,28 @@ public interface TestContext {
         }
     }
 
+    /** The entity as it saves now (its tag as a chunk save writes it, without the id). */
+    default net.minecraft.nbt.CompoundTag saved(net.minecraft.world.entity.Entity e) {
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level().registryAccess());
+        e.saveWithoutId(out);
+        return out.buildResult();
+    }
+
+    /** Loads tag into e (as a chunk load or a command's data merge does: Entity.load). */
+    default void load(net.minecraft.world.entity.Entity e, net.minecraft.nbt.CompoundTag tag) {
+        e.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level().registryAccess(), tag));
+    }
+
+    /** The item stacks lying within r blocks of p (copies), their entities taken away. */
+    default java.util.List<net.minecraft.world.item.ItemStack> drops(BlockPos p, double r) {
+        java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
+        for (var e : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(p).inflate(r))) {
+            out.add(e.getItem().copy());
+            e.discard();
+        }
+        return out;
+    }
+
     /** {@link #kitClick} with one kit, sneaking as the player is (the kit item's own click). */
     default boolean kitClick(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.item.ItemStack kit, BlockPos on,
                              net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {

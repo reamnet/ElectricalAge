@@ -57,6 +57,7 @@ final class SurfaceRouter {
         "no support to turn round",                       // 13
         "the corner is in the way",                       // 14
         "too thick to lie on that face there",            // 15
+        "round the support's edge: an outer corner",      // 16
     };
 
     // --- routing ---
@@ -88,8 +89,8 @@ final class SurfaceRouter {
         // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
         // rather than search everything: a client test's valve had an old floor cable right under its pin)
         // (the pin's own contact is no wire in the way of a cable to it)
-        if (kind.airLimit() > 0 && (end.pin() && Router.lineBlocked(World.wiresFreeNear(space, List.of(end)), kind, end, false)
-            || waypoints.isEmpty() && start.pin() && Router.lineBlocked(World.wiresFreeNear(space, List.of(start)), kind, start, true))) {
+        if (kind.airLimit() > 0 && (end.pin() && Router.lineBlocked(space, kind, end, false)
+            || waypoints.isEmpty() && start.pin() && Router.lineBlocked(space, kind, start, true))) {
             Router.LAST_EXPANSIONS.set(0);   // (no search)
             return new CableRouter.Result(null, Router.PIN_BLOCKED);
         }
@@ -117,7 +118,6 @@ final class SurfaceRouter {
                                             Router.Trace trace) {
         World w = new World(space, base, near, kind, cache, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
-        w.ends(stops);
         List<CableRouter.Step> out = new ArrayList<>();
         int lastDir = -1;   // (an end has no direction, Baughn 2026-11-30: a device's port is left any way the geometry allows)
         int[] air = {0};   // (voxels off a support at the end of the last leg: a waypoint in mid-air doesn't reset it)
@@ -261,7 +261,7 @@ final class SurfaceRouter {
                     if (CableRouter.axis(d) == n || next == CableRouter.reverse(d) || lifts && d != next) continue;
                     if ((q[3 - n - CableRouter.axis(d)] & 15) == 0) continue;   // (along a block's edge)
                     for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
-                    if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) continue;
+                    if (Router.out(p, lo, hi)) continue;
                     boolean sup = asks.ask(0, p, a, d);
                     if (!sup && (lifts || next >= 0 && next != d)) continue;   // (off a support, the next step goes straight on)
                     int nAir = sup ? 0 : air + l;
@@ -293,7 +293,7 @@ final class SurfaceRouter {
     private static boolean supportedInto(Asks asks, long[] q, int c, int d, long[] p, long[] lo, long[] hi, int l) {
         if (CableRouter.axis(d) == CableRouter.axis(c)) return false;
         for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
-        if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) return false;
+        if (Router.out(p, lo, hi)) return false;
         return asks.ask(0, p, c, d);
     }
 
@@ -327,7 +327,9 @@ final class SurfaceRouter {
                 case 2 -> w.blocked(p, a, d, true);
                 case 3 -> w.wall(p, a, d);
                 case 4 -> w.beyond(p, a, d);
-                default -> w.knuckle(p, a, d);
+                case 5 -> w.knuckle(p, a, d);
+                case 7 -> w.edgeReach(p, a, d);
+                default -> w.onSolid(p, a, d);
             };
             known.put(k, kn | bit);
             if (r) value.put(k, value.get(k) | bit);
@@ -352,7 +354,6 @@ final class SurfaceRouter {
     /** Lab and tests: refuted over the leg box of a to b (its own search's: margin round them). */
     static boolean refutedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
         return refuted(w, b, a, l.lo, l.hi, FLOOD_STATES);
     }
@@ -360,7 +361,6 @@ final class SurfaceRouter {
     /** Lab: the flood before (the forward search from the far end, FLOOD expansions): did it run out of states? */
     static boolean oldFloodForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg back = new Leg(w, flip(b), b.attach(), -1, 0, flip(a), true, true);
         try {
             return back.search(new int[1], Long.MAX_VALUE, null, null, FLOOD) == null;
@@ -372,7 +372,6 @@ final class SurfaceRouter {
     /** Lab and tests: the leg a to b searched to the end, no flood (null: no route; "gave up": capped). */
     static String uncappedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
         try {
             return l.search(new int[1], Long.MAX_VALUE, null, null, 0) == null ? null : "route";
@@ -479,11 +478,8 @@ final class SurfaceRouter {
             why = "pin";
             if (aim.attach() < 0 || aim.pin()) return null;
             // (a start pin whose line meets a part: as the full search says it, route)
-            if (first && start.pin() && kind.airLimit() > 0 && Router.lineBlocked(World.wiresFreeNear(space, List.of(start)), kind, start, true))
+            if (first && start.pin() && kind.airLimit() > 0 && Router.lineBlocked(space, kind, start, true))
                 return new CableRouter.Result(null, Router.PIN_BLOCKED);
-            int r = World.END_NEAR;
-            why = "wires";
-            if (space.wires(aim.x() - r, aim.y() - r, aim.z() - r, aim.x() + r, aim.y() + r, aim.z() + r)) return null;
             long[] t = {aim.x(), aim.y(), aim.z()}, s = {start.x(), start.y(), start.z()};
             why = "lattice";
             for (int i = 0; i < 3; i++) if (Math.floorMod(t[i], kind.lattice()) != 0) return null;
@@ -509,7 +505,7 @@ final class SurfaceRouter {
                 // the cheapest settled state at the aim, and the cheapest arrival through the air from a settled state
                 // near it (no state is kept for those: re-walked here)
                 int n = leg.settledGoal();
-                leg.scanAir();
+                leg.scanAir(n < 0 ? Long.MAX_VALUE : leg.g[n]);
                 if (n < 0 && leg.bestAirG == Long.MAX_VALUE) {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
                     if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
@@ -576,7 +572,6 @@ final class SurfaceRouter {
             if (w != null) {
                 w.space = s;
                 w.base = base;
-                w.ends(List.of(start));
             }
         }
 
@@ -714,7 +709,6 @@ final class SurfaceRouter {
                 covPart = part(lo, hi, cache.cov);
             }
             w = new World(space, base == null ? space : base, near, kind, cache, s);
-            w.ends(List.of(start));
             leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
             began = System.nanoTime();
             searches++;
@@ -752,7 +746,6 @@ final class SurfaceRouter {
         if (steps == null || steps.isEmpty()) return new Replay("no steps", 0, 0);
         World w = new World(space, space, null, kind, null, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
-        w.ends(stops);
         int lattice = kind.lattice();
         CableRouter.Step s0 = steps.get(0);
         if (s0.x() != start.x() || s0.y() != start.y() || s0.z() != start.z()) return new Replay("doesn't begin at the start", 0, 0);
@@ -888,62 +881,11 @@ final class SurfaceRouter {
             memo = cache == null ? null : cache.memo(kind, origin);
         }
 
-        /** The route's ends: an air step near one may touch its wires (the pin or cable it connects to there). */
-        private long[][] ends = new long[0][];
-        private CableRouter.Space endsFree;
-
-        /** Within this many voxels (each axis) of an end, an air step's box may meet wires. */
-        static final int END_NEAR = 6;
-
-        void ends(List<CableRouter.End> stops) {
-            ends = new long[stops.size()][];
-            for (int i = 0; i < ends.length; i++) ends[i] = new long[]{stops.get(i).x(), stops.get(i).y(), stops.get(i).z()};
-            endsFree = wiresFreeNear(space, stops);
-        }
-
-        /** The space with no wires within END_NEAR voxels of these ends (what a cable connects to there). */
-        static CableRouter.Space wiresFreeNear(CableRouter.Space sp, List<CableRouter.End> stops) {
-            long[][] e = new long[stops.size()][];
-            for (int i = 0; i < e.length; i++) e[i] = new long[]{stops.get(i).x(), stops.get(i).y(), stops.get(i).z()};
-            return new CableRouter.Space() {
-                @Override
-                public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.blocked(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.solid(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.hard(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    for (long[] q : e)
-                        if (x0 < q[0] + END_NEAR && q[0] - END_NEAR < x1 && y0 < q[1] + END_NEAR && q[1] - END_NEAR < y1 && z0 < q[2] + END_NEAR && q[2] - END_NEAR < z1)
-                            return false;
-                    return sp.wires(x0, y0, z0, x1, y1, z1);
-                }
-            };
-        }
-
-        boolean nearEnd(long[] p) {
-            for (long[] q : ends)
-                if (Math.abs(p[0] - q[0]) <= END_NEAR + 4 && Math.abs(p[1] - q[1]) <= END_NEAR + 4 && Math.abs(p[2] - q[2]) <= END_NEAR + 4) return true;
-            return false;
-        }
-
         boolean sup(long[] p, int attach, int d) {
             return ask(0, p, attach, d);
         }
 
         boolean blocked(long[] p, int attach, int d, boolean inAir) {
-            // (in the air near an end: its own wires don't count, uncached since they differ by route)
-            if (inAir && endsFree != null && nearEnd(p)) return Router.surfaceStepBlocked(endsFree, kind, p, attach, d, true);
             return ask(inAir ? 2 : 1, p, attach, d);
         }
 
@@ -957,6 +899,17 @@ final class SurfaceRouter {
 
         boolean knuckle(long[] p, int attach, int e) {
             return ask(5, p, attach, e);
+        }
+
+        /** Is the reach past p of a run on face attach arriving along d, at a corner along its edge, in the way
+         *  (Router.edgeReachBlocked)? */
+        boolean edgeReach(long[] p, int attach, int d) {
+            return ask(7, p, attach, d);
+        }
+
+        /** Is what holds a step from p along d solid (not a support part it rests on: Router.surfaceOnSolid)? */
+        boolean onSolid(long[] p, int attach, int d) {
+            return ask(6, p, attach, d);
         }
 
         private boolean ask(int pred, long[] p, int attach, int d) {
@@ -1043,7 +996,9 @@ final class SurfaceRouter {
                 case 2 -> Router.surfaceStepBlocked(s, kind, p, attach, d, true);
                 case 3 -> Router.solidBeyond(s, kind, p, attach, d, false);
                 case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
-                default -> Router.knuckleBlocked(s, kind, p, attach, d);
+                case 5 -> Router.knuckleBlocked(s, kind, p, attach, d);
+                case 7 -> Router.edgeReachBlocked(s, kind, p, attach, d);
+                default -> Router.surfaceOnSolid(s, kind, p, attach, d);
             };
         }
     }
@@ -1059,6 +1014,8 @@ final class SurfaceRouter {
         /** The end (a placement search's current aim; null between aims). */
         CableRouter.End b;
         final int lattice, attach0, lastDir, air0, pinLeave;
+        /** A resting step's surcharge (RouteKind.restSurcharge; 0 with rests off), read once a leg. */
+        final int rest;
         int pinArrive;
         /** A placement search (Placement): Dijkstra order (no heuristic, no block distances), a box of its own, the end
          *  changing as the player aims, the tree kept. */
@@ -1087,6 +1044,7 @@ final class SurfaceRouter {
             this.lastDir = lastDir;
             this.air0 = air0;
             lattice = kind.lattice();
+            rest = Rests.enabled ? RouteKind.restSurcharge() : 0;
             s = new long[]{a.x(), a.y(), a.z()};
             t = b == null ? s.clone() : new long[]{b.x(), b.y(), b.z()};
             lo = new long[3];
@@ -1156,7 +1114,11 @@ final class SurfaceRouter {
                     airCost = kind.airCost(nAir);
                     if (airCost < 0) return -7;
                     if (ask(2, p, attach, d)) return -8;
-                } else if (ask(1, p, attach, d)) return -8;
+                } else {
+                    if (ask(1, p, attach, d)) return -8;
+                    // (resting on a cable or pipe: dearer than a block, so a route runs beside a cable, not along its top)
+                    if (rest > 0 && !ask(6, p, attach, d)) airCost = rest;
+                }
                 // (a block entered: CableRouter.cell of p toward d and of q back toward p differ; only along d can they)
                 int ax = CableRouter.axis(d);
                 boolean entered = cellAlong(p[ax], d) != cellAlong(rq[ax], CableRouter.reverse(d));
@@ -1180,6 +1142,7 @@ final class SurfaceRouter {
             if (move == INNER) {
                 if (!wall) return -10;
                 if (!fits(p, d)) return -16;
+                if (edgeReachBlocked(p, attach, dir, d)) return -8;
                 rAttach = d;
                 rAir = air;
                 return (long) kind.bend() * UNIT;
@@ -1189,7 +1152,12 @@ final class SurfaceRouter {
                 // lifting off: up off the face, as if a wall stood straight ahead; only from a support, and only ahead (or
                 // anywhere at a leg's start, which has no way ahead: as a route arriving down onto it turns in there)
                 if (!(kind.airLimit() > 0 && air == 0 && (d == dir || k0 && dir < 0))) return -12;
+                // not at a leg's start on a support's edge toward the side the support goes on: that turn is round the
+                // edge, an outer corner (its knuckle, checked; Baughn 2026-12-03: from a logger's port on the edge of the
+                // block under it a lift-off went down the block's face, laid no knuckle, and its piece took no link)
+                if (k0 && dir < 0 && ask(4, p, attach, d) && !ask(4, p, attach, CableRouter.reverse(d))) return -17;
                 if (!fits(p, d)) return -16;
+                if (edgeReachBlocked(p, attach, dir, d)) return -8;
                 rAttach = d;
                 rAir = 0;
                 return (long) kind.bend() * UNIT;
@@ -1199,10 +1167,20 @@ final class SurfaceRouter {
             if (!ask(4, p, attach, CableRouter.reverse(d))) return -14;
             if (ask(5, p, attach, d)) return -15;
             if (!fits(p, CableRouter.reverse(d))) return -16;
+            // (inside a block the run before it reaches on past the corner; on a block's edge a knuckle joins them)
+            if (!(Math.floorMod(p[CableRouter.axis(d)], 16) == 0 && Math.floorMod(p[n], 16) == 0)
+                && edgeReachBlocked(p, attach, dir, CableRouter.reverse(d))) return -8;
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
             return (long) kind.bend() * UNIT;
+        }
+
+        /** Does a turn at p from face attach onto face to, arriving along dir, have the run before it reach on past p
+         *  into something (it runs along the corner's edge: Router.edgeReachBlocked)? */
+        boolean edgeReachBlocked(long[] p, int attach, int dir, int to) {
+            int a = CableRouter.axis(dir);
+            return dir >= 0 && a != CableRouter.axis(attach) && a != CableRouter.axis(to) && ask(7, p, attach, dir);
         }
 
         /**
@@ -1225,10 +1203,10 @@ final class SurfaceRouter {
             long bit = 1L << 6 * pred + d;
             if (w.memo != null) {
                 // with a placement cache: its own answers, the point's slot there kept in the record (one lookup a point;
-                // near a join, or for an air step near an end, which differ by route, the world is asked as before)
+                // near a join, which differs by route, the world is asked as before)
                 int slot = recSlot[rec];
                 if (slot == -2) slot = recSlot[rec] = w.memoSlot(p);
-                if (slot < 0 || pred == 2 && w.nearEnd(p) || !w.cache.covers(p)) return worldAsk(pred, p, attach, d);
+                if (slot < 0 || !w.cache.covers(p)) return worldAsk(pred, p, attach, d);
                 int at = 14 * slot + (attach + 1) * 2;
                 long[] b = w.memo.bits;
                 if ((b[at] & bit) != 0) {
@@ -1256,7 +1234,9 @@ final class SurfaceRouter {
                 case 2 -> w.blocked(p, attach, d, true);
                 case 3 -> w.wall(p, attach, d);
                 case 4 -> w.beyond(p, attach, d);
-                default -> w.knuckle(p, attach, d);
+                case 5 -> w.knuckle(p, attach, d);
+                case 7 -> w.edgeReach(p, attach, d);
+                default -> w.onSolid(p, attach, d);
             };
         }
 
@@ -1321,8 +1301,9 @@ final class SurfaceRouter {
         List<CableRouter.Step> bestAirTrail;
 
         /** Re-walk the moves of the settled states near the end (within an air stretch's reach), recording arrivals at it
-         *  through the air (states in the air being kept by no one). */
-        void scanAir() {
+         *  through the air (states in the air being kept by no one); only those that could beat settled (the cost of the
+         *  settled state at the end, or Long.MAX_VALUE) and the best arrival so far. */
+        void scanAir(long settled) {
             int r = (kind.airLimit() + 2 * lattice) / lattice;
             airExact.clear();   // (else the walks from before would be cut short where they were walked)
             for (int dx = -r; dx <= r; dx++)
@@ -1335,6 +1316,10 @@ final class SurfaceRouter {
                         for (int sub = 0; sub < SLOTS_PER_POINT; sub++) {
                             int n = nodeSlots[recNode[rec] + sub];
                             if (n < 0 || !closed[n]) continue;
+                            // (every arrival from n costs at least g + Manhattan's distance, as finish() bounds it: none
+                            // beats the settled answer or the best arrival so far, each kept only if strictly cheaper.
+                            // Near a route's join every walk asks the world uncached: 90% of an aim's time without this)
+                            if (g[n] + h(x, y, z, -1) >= Math.min(settled, bestAirG)) continue;
                             long[] pu = at(0);
                             pu[0] = x;
                             pu[1] = y;

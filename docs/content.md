@@ -34,6 +34,18 @@ architecture.md.
   across the track; a cart standing on it is a vessel on those flanges until it leaves; unpowered it holds the cart,
   powered it lets it go; a comparator reads 0 no cart, 1 no liquid, 2..14 by liquid, 15 at 90 %. The hidden
   `tank_cart_load` block is the cart's display block (its tank). Icons `tools/icons/vanilla/families/tank_carts.py`.
+- Pressure tank cars (`compat/trainmod`: `PressureTankCars.IRON`, `ALLOY`, items and entities `eln:iron_pressure_tank_car`
+  / `eln:alloy_pressure_tank_car`; Baughn 2026-12-07): jrddunbr's trainmod railcars (an optional dependency, registered
+  through its public `RailcarType` API only when it is loaded; build.gradle compiles against its API jar and copies the
+  full jar into run/mods, `-PelnNoTrainmod` runs without it). One vessel of 32 B (`oil/TankVessel`,
+  `TankDescriptor.bucketsVolume(32)`, the Iron or Alloy Tank's ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
+  whole train stands still with the car's centre over it; the station doesn't hold trains. Broken, its item carries its
+  contents (trainmod's state); a burst leaves nothing. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
+  the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Model: the checked library's
+  (src/cadmodels `TankCartParts.car`, item models `models/item/<name>`, the Tank Minecart's tank in two sections with
+  the middle clear for the station's post and hose arm); both item definitions (`items/<name>.json`, and
+  `items/<name>_body.json`, trainmod's placed model) point at it, its display transforms from
+  `models/item/pressure_tank_car_display.json` (`BlockModel.parent`).
   Details: porting-notes.md.
 - `src/main/java/mods/eln/client/ItemTooltips.java` (client): the descriptor's 1.12 `addInformation` lines on
   `ItemTooltipEvent`. A descriptor that throws is logged once, then skipped. Test: `gametest/cases/TooltipCases`.
@@ -66,7 +78,8 @@ a view of a `Reservoir`'s pooled volume), steam, and the fractions in `Oil.Cut` 
 oil, residue). `oil/OilWorldgen.java` registers the oil lake structure and its piece (`OilLakeStructure`,
 `OilLakePiece`; data `worldgen/structure/oil_lake.json`, `structure_set/oil_lakes.json`), tar sand (placed by the
 lakes) and well casing. Lake records are the saved data `eln:oil_reservoirs` (`ReservoirData`; codec fields
-`next_id`, `reservoirs`, `keys`), kept in step with the blocks by `Reservoirs`. Devices (oil pump, boiler,
+`next_id`, `reservoirs`, `keys`), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V 500 W, 230V
+1 kW, 400V 4 kW (Baughn 2026-12-07; `transparent_node@5204` `400v_oil_pump`, each within its own tier's cable), boiler,
 fractionating column, flare stack, electric heater, steam generator) are registered in `registry/batch/Wp10aContent`.
 Over half the lakes (a fixed roll on the lake's key) a small surface pond, its own reservoir `oil-pond:<lake>`, rimmed
 with tar sand, is dug once the chunks over the lake's middle are loaded, in new and old worlds alike (`oil/OilPonds`,
@@ -96,7 +109,7 @@ With no EA pipe on the flange, a device with a drawn outlet pushes its tank into
 (`fluid/FluidExport`: another mod's pipe, a column base, a flare stack, an EA tank), and every device offers its
 tanks on every face. Latex (the rubber chain, 2026-11-07): the 230V compressor (CompressorPortsElement) takes it in at its blue IN flange (back, 4 px up, 13 across) and presses it to Raw Rubber, and pushes the latex it presses from dandelions out of its red OUT flange (back, 9 px up); the Industrial Resin Collector (transparentnode/resincollector) pushes the latex it taps out of a flange on top (face centre). The Steam Cracker (transparentnode/steamcracker, 400 V, 4 kW) takes gasoline and steam at two blue flanges on its back (4 px up, at 4 and 12 across) and gives butadiene and natural gas out of two red flanges on its front (the same spots); its four tanks are fluid nodes (gasoline a breathing DeviceInlet, steam a sealed one, butadiene a sealed DeviceOutlet with a sump pump, natural gas a sealed gas-only one); it has no FluidExport fallback and no capability (the two outlets side by side would mix). The Polymeriser (transparentnode/polymeriser, 230 V, 1 kW) takes butadiene, liquid or vapour (a sealed DeviceInlet vessel; counted by mass), at a blue flange on its back, and with Soul Dust from above or the sides (one per 8) makes Raw Rubber (20 mB and 5 kJ each) into a hopper below. PipePlacer.portAt picks the port nearest the click where a face has several. The fuel heat furnace takes fuel on a flange low on its front into a two-bucket tank (gasoline,
 diesel, heavy oil, residue, crude). Crude cokes its burner (residue at half that rate), and a coked burner fires that
-much less: half after an hour at full power on crude, at most 90 % coked. A right click with wool cleans it. Burning
+much less: half after an hour at full power on crude, at most 90 % coked. A right click with wool cleans it and gives a carbon black per 10 % of coke cleaned off (Baughn 2026-12-04). Burning
 crude or residue puts out black smoke (Baughn 2026-11-03). Tests: `OilCases` oil_pump_into_pipe*, oil_on_pipes_*,
 fuel_furnace_coke.
 
@@ -106,7 +119,7 @@ window (a species without a boiling point, residue, is too heavy for any window)
 2 % of its power per 1 % outside the window (the fuel burns all the same: the heat goes out of the exhaust). Fuel whose
 coking index is over the device's balance fouls it, up to 90 %, at `FOUL_PER_INDEX` x (index - balance) per 2 h of full
 power; under the balance it clears at the same law; engines foul and clear 4 times slower (`ENGINE_SLOWER`, Baughn
-2026-11-15: time to consider a fix); wool cleans it at once; nothing is damaged. Balances: furnace burner 0.05, engines 0.02 (diesel with over 7 % heavy oil or 1 % residue fouls an engine). From
+2026-11-15: time to consider a fix); wool cleans it at once and gives a carbon black per 10 % of fouling (`FuelQuality.carbonFromCleaning`; Baughn 2026-12-05, engines too); nothing is damaged. Balances: furnace burner 0.05, engines 0.02 (diesel with over 7 % heavy oil or 1 % residue fouls an engine). From
 a class's choke index (Baughn 2026-11-23; per class 2026-11-24: piston engines can't run heavy oil) the fuel chokes an engine: it
 takes none and gives no power until the fuel in its vessel is diluted (piped full there is no room to: breaking it
 empties it); no damage, nothing saved (the rule reads the
@@ -220,6 +233,19 @@ downlinks and grid transformers are strung with (they refuse cable kits). A span
 resistance x its length; the poles' line is 11 kV, set by their insulators. Spans strung with kits before then load and
 keep their kits' tier. Pieces of one cross-section merge wherever they meet, as kits do.
 
+The pipe benders (`transparentnode/pipebender`, `eln:transparent_node@5696` `pipe_bender_48v` and `@5700`
+`pipe_bender_230v`; Baughn 2026-12-06, option A: the wire drawers' twin) bend plates into a pipe kit set to a chosen
+`PipeSpec` (size, wall) and length (1..64 blocks; fewer where a kit's capacity holds fewer: 28 blocks of XL standard).
+The metal is the plates' in its slot (`PipeKitRecipes.plateTier`), chosen when a kit starts: the 48 V machine (400 W)
+bends iron only, up to size 1.25; the 230 V machine (1.6 kW) iron and alloy, every size and XL. A plate puts
+`PipeKitRecipes.BENDER_STOCK_PER_PLATE` in the kit (a third less metal than by hand: iron 12 voxels of size-1 pipe, by
+hand 8; alloy 54, the old hand rate 36); energy 4 kJ a block of size-1 standard pipe, by the metal a block takes
+(`PipeBenderDescriptor.energyPerBlock`). Whole plates go into a buffer per metal (saved `iron`, `alloy`) that keeps the
+fraction; progress is `done` (blocks), and the pipe `size` (the size itself), `light`, `blocks`, `metal`. A kit of the
+same metal in the output slot with room is topped up and set to the pipe (`PipeKitItem.topUp`); anything else there
+waits. One kit a Start; Stop keeps the progress; changing the pipe or the length scraps it. Model
+`mods.eln.cad.models.PipeBender`; JEI `compat/jei/PipeBendingCategory`; GameTests `PipeBenderCases`.
+
 The servo layer (`robotics`, Baughn 2026-11-02: the servo layer first, 200 V only): the Linear Servo Drive (transparent
 node `eln:transparent_node@5504`, `linear_servo_drive`), `eln:servo_rail` and `eln:station_marker` (plain blocks with
 checked models, `ServoParts`), and the elevator car entity `eln:elevator_car` (not saved, not summonable). Recipes: the
@@ -277,7 +303,10 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
   Test: `guide_advancements_load`.
 - Tags: `ElnItemTags` puts EA items into the tags of their 1.12 ore names (`OreDictTags.EA_ENTRIES`), and each
   `c:group/x` into `c:group`: 34 `c:` item tag files. Tungsten is EA-private (1.12 `dictionary.tungsten` = false):
-  `eln:ores|ingots|dusts/tungsten`. Hand-written in `src/main/resources/data/`: `c:raw_materials/{lead,tungsten}`
+  `eln:ores|ingots|dusts/tungsten` (its dust is in `c:dusts/tungsten` too, which EA's recipes take). EA's Sulfur Dust is in `c:dusts/sulfur`.
+  EA's crafting recipes take dusts by their `c:dusts/x` tags, never as EA's items, so any mod's tagged dust works
+  (Baughn 2026-12-03; test `recipes_take_dusts_by_tag`); machine recipes match the same tags (`ElnMachineRecipes.tagsOf`).
+  Hand-written in `src/main/resources/data/`: `c:raw_materials/{lead,tungsten}`
   (note: `c:`, unlike the other tungsten tags), `minecraft:mineable/{pickaxe,shovel}`, fence/wall tags for voxel
   blocks that imitate them.
 - Loot tables: hand-written for the ores, `tar_sand` and `well_casing`. Device blocks are nodes and drop through node
@@ -300,7 +329,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 ## Config
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
-`balancing.batteryLifeFactor` (25), `fire.*` lags and kindle times, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4),
+`balancing.batteryLifeFactor` (25), `fire.*` lags and kindle times, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md),
 `probe.details`, `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)). It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).

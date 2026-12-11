@@ -33,7 +33,7 @@ public final class CablePlacer {
     /** The cable kit in RoutePlacer's one flow (a route's path: the router's steps). */
     static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f, false, true) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
             long[][] join = new long[1][];
             // (an old pinless fitting: the end is where its pin will be; it gets the pin only when the route lays, lay)
             CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
@@ -44,20 +44,23 @@ public final class CablePlacer {
         }
 
         @Override
-        RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
+        RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, KitSpec ks, CableRouter.End start, long[] startJoin,
                                                         List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return CablePlacer.route(view, tier, spec, start, startJoin, wps, end, endJoin, budgetMs);
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+        String lay(Level level, int tier, KitSpec ks, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return CablePlacer.lay(level, tier, spec, r.path(), player);
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+        String lay(Level level, int tier, KitSpec ks, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             List<long[]> joins = new ArrayList<>();
             if (r.startJoin() != null) joins.add(r.startJoin());
             if (r.endJoin() != null) joins.add(r.endJoin());
@@ -69,21 +72,23 @@ public final class CablePlacer {
         @Override
         RoutePlacer.Routed<List<CableRouter.Step>> validate(ServerLevel level, net.minecraft.world.entity.player.Player player, RoutePlacer.Plan plan,
                                                            CableRouter.End end, long[] endJoin, RoutePlacer.Routed<List<CableRouter.Step>> r) {
-            return validated(level, player, plan.tier, plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
+            return validated(level, player, plan.tier, (CableSpec) plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
         }
 
         @Override
-        boolean ownsPayment(CableSpec spec) {
-            return spec != null && spec.utility() != null;
+        boolean ownsPayment(KitSpec spec) {
+            return spec instanceof CableSpec cable && cable.utility() != null;
         }
 
         @Override
-        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, KitSpec ks) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return Laying.checkAlone(tier, spec, r.path());
         }
 
         @Override
-        List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+        List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, KitSpec ks) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             List<BlockPos> at = new ArrayList<>();
             List<CablePart> parts = new ArrayList<>();
             parts(tier, spec, r.path(), at, parts);
@@ -125,7 +130,7 @@ public final class CablePlacer {
 
         @Override
         boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
-            return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), kit.spec());
+            return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), (CableSpec) kit.spec());
         }
     };
 
@@ -172,6 +177,21 @@ public final class CablePlacer {
             @Override
             public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return RouteView.hard(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.bare(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return Rests.enabled ? RouteView.ground(view, x0, y0, z0, x1, y1, z1) : CablePlacer.solid(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return Rests.enabled && RouteView.support(view, x0, y0, z0, x1, y1, z1);
             }
 
             @Override
@@ -441,7 +461,7 @@ public final class CablePlacer {
      *  floor beside a junction). Hard things and wires are the space's (no wires in the cube); filled never in it. */
     static CableRouter.Space around(CableRouter.Space s, long[] p) {
         final int h = 4;
-        PipeRouter.Space free = RouteView.freeAround(s, p, h);
+        PipeRouter.Space free = RouteView.freeAround(s, p, h), freeBare = RouteView.freeAround(s::bare, p, h);
         // (the cube's solid voxels worked out once: asked per query, each voxel of a voxel block recomputed that block's
         // shapes, and a route from a cable spent 100 ms over 43 steps on the server thread: Baughn's slow start)
         boolean[] solidIn = new boolean[8 * h * h * h];
@@ -465,8 +485,30 @@ public final class CablePlacer {
             }
 
             @Override
+            public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+                if (freeBare.blocked(x0, y0, z0, x1, y1, z1)) return true;
+                long cx0 = Math.max(x0, p[0] - h), cx1 = Math.min(x1, p[0] + h), cy0 = Math.max(y0, p[1] - h), cy1 = Math.min(y1, p[1] + h),
+                    cz0 = Math.max(z0, p[2] - h), cz1 = Math.min(z1, p[2] + h);
+                for (long x = cx0; x < cx1; x++)
+                    for (long y = cy0; y < cy1; y++)
+                        for (long z = cz0; z < cz1; z++)
+                            if (solidIn[(int) (((x - p[0] + h) * 2 * h + (y - p[1] + h)) * 2 * h + (z - p[2] + h))]) return true;
+                return false;
+            }
+
+            @Override
             public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return s.solid(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.ground(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.support(x0, y0, z0, x1, y1, z1);
             }
 
             // (hard things and wires as the space has them, but the old cable's wires in the cube round the junction:
@@ -567,7 +609,15 @@ public final class CablePlacer {
             // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
             // dial was "not a place for a cable"): its pin (plan #653)
             if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier, join);
-            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, v.parts, clicked, met, tier, join);
+            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
+                CableRouter.End b = branchEnd(level, pos, v.parts, clicked, met, tier, join);
+                if (b != null || !Rests.enabled) return b;
+            }
+            // a support a cable may rest on (a pipe; a cable it doesn't branch from): its grown face nearest the click
+            if (idx >= 0 && Rests.enabled && Rests.support(v.parts.get(idx), v.hostBoxes())) {
+                CableRouter.End r = restEnd(pos, v.parts.get(idx), new double[]{hx * 16, hy * 16, hz * 16}, face.get3DDataValue());
+                if (r != null) return r;
+            }
             if (v.host != null) return surface(pos, face, hx, hy, hz);   // (the imitated stair's surface)
             return null;
         }
@@ -637,7 +687,8 @@ public final class CablePlacer {
         else for (VoxelPart vp : parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
         // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
         // past the 1.2-block limit (Baughn 2026-11-11)
-        cands.removeIf(c -> !supported(level, pos, c));
+        // (a cable resting on a support is held there too: a branch may start on it)
+        cands.removeIf(c -> !supported(level, pos, c) && !(Rests.enabled && c.resting()));
         long[] best = null;
         int bestFace = -1;
         double bd = Double.MAX_VALUE;
@@ -1001,6 +1052,52 @@ public final class CablePlacer {
         return endAt(level, pos, face, hit, eye, start, join, tier);
     }
 
+    /**
+     * A route end resting on a support part, clicked at met (block voxels) on the clicked face (3D value): on the face of
+     * its grown box (Rests.grown) facing that way, else the one nearest the click, not one on the block's face (a rest there is held by nothing: Router.held), at the lattice point
+     * nearest it, the cable lying against the support. Null if none.
+     */
+    static CableRouter.End restEnd(BlockPos pos, VoxelPart part, double[] met, int clicked) {
+        int[] best = null;
+        double bd = Double.MAX_VALUE;
+        for (int[] b : part.boxes()) {
+            double d = 0;
+            for (int a = 0; a < 3; a++) d += sq(Math.max(0, Math.max(b[a] - met[a], met[a] - b[a + 3])));
+            if (d < bd) {
+                bd = d;
+                best = b;
+            }
+        }
+        if (best == null) return null;
+        int[] g = Rests.grown(best);
+        // (the face facing the way the click came from, the clicked face's; else the nearest the click)
+        int face = -1;
+        double fd = Double.MAX_VALUE;
+        for (int f = 0; f < 6; f++) {
+            int a = CableRouter.axis(f);
+            int plane = f % 2 == 0 ? g[a] : g[a + 3];
+            if (plane == 0 || plane == 16) continue;
+            double d = f == clicked ? -1 : Math.abs(met[a] - plane);
+            if (d < fd) {
+                fd = d;
+                face = f;
+            }
+        }
+        if (face < 0) return null;
+        int n = CableRouter.axis(face);
+        long[] p = new long[3];
+        long[] base = {pos.getX() * 16L, pos.getY() * 16L, pos.getZ() * 16L};
+        for (int a = 0; a < 3; a++) {
+            if (a == n) p[a] = base[a] + (face % 2 == 0 ? g[a] : g[a + 3]);
+            else {   // (the lattice point nearest the click on the face; the box's middle if it is narrower than a step)
+                int lo = g[a] + Math.floorMod(-g[a], 2), hi = g[a + 3] - Math.floorMod(g[a + 3], 2);
+                int v = (int) Math.round(met[a] / 2) * 2;
+                p[a] = base[a] + (lo > hi ? (g[a] + g[a + 3]) / 2 / 2 * 2 : Math.max(lo, Math.min(hi, v)));
+            }
+        }
+        return new CableRouter.End(p[0], p[1], p[2], face ^ 1, -1);
+    }
+
     /** A lattice coordinate inside the block (not on its edge). */
     static int snap(double v) {
         int s = (int) Math.round(v / CableRouter.LATTICE) * CableRouter.LATTICE;
@@ -1250,7 +1347,43 @@ public final class CablePlacer {
         // (how its spans across the air hang: worked out once, now, and stored on the pieces; CableHang)
         CableHang.Laid hung = CableHang.laid(space(level), RouteKind.cable(tier, spec), steps);
         for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
+        java.util.function.BooleanSupplier debit = null;
+        if (spec != null && spec.utility() != null && player != null && !player.isCreative()) {
+            ItemStack spool = player.getMainHandItem();
+            int length = new CableRouter.Result(steps, null).length();
+            if (length <= 0 || pieces.stream().mapToInt(CableRouter.Piece::centerlineLength).sum() != length)
+                return mods.eln.i18n.I18N.tr("the route has an invalid length");
+            for (int i = 0; i < cps.size(); i++) cps.get(i).paid = pieces.get(i).centerlineLength();
+            debit = () -> player.getMainHandItem() == spool && AwgWireLength.debit(spec.utility(), spool, length);
+        }
         List<VoxelPart> parts = new ArrayList<>(cps);
+        // (the lay these pieces are, and the route's own ends: what its record pass may join; VoxelNode.midRouteOk)
+        Object lay = new Object();
+        long[] s0 = {steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
+        long[] s1 = {steps.get(steps.size() - 1).x(), steps.get(steps.size() - 1).y(), steps.get(steps.size() - 1).z()};
+        for (int i = 0; i < cps.size(); i++) {
+            CablePart c = cps.get(i);
+            c.lay = lay;
+            c.layEnds = 0;
+            BlockPos b = at.get(i);
+            int[][] e = c.isKnuckle() ? new int[][]{c.points, c.points} : c.ends();   // (a knuckle: its point, all its ports)
+            for (int k = 0; k < 2; k++) {
+                long x = b.getX() * 16L + e[k][0], y = b.getY() * 16L + e[k][1], z = b.getZ() * 16L + e[k][2];
+                // (within a cable's thickness of the route's start or finish: a knuckle at a pin, a piece cut at a face)
+                if (Math.max(Math.abs(x - s0[0]), Math.max(Math.abs(y - s0[1]), Math.abs(z - s0[2]))) <= 4
+                    || Math.max(Math.abs(x - s1[0]), Math.max(Math.abs(y - s1[1]), Math.abs(z - s1[2]))) <= 4) c.layEnds |= c.isKnuckle() ? 0xff : 1 << k;
+            }
+        }
+        try {
+            return layPieces(level, tier, at, parts, ends, joins, player, debit);
+        } finally {
+            for (CablePart c : cps) c.lay = null;
+        }
+    }
+
+    /** The rest of lay: an old fitting's pin given, the pieces laid. */
+    private static String layPieces(Level level, int tier, List<BlockPos> at, List<VoxelPart> parts, List<CableRouter.End> ends, List<long[]> joins,
+                                    net.minecraft.world.entity.player.Player player, java.util.function.BooleanSupplier debit) {
         List<VoxelNode.PinChange> old = new ArrayList<>();
         for (CableRouter.End e : ends) {
             if (e == null || !e.pin() || e.fit() == null || !DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) continue;
@@ -1264,15 +1397,6 @@ public final class CablePlacer {
             old.add(new VoxelNode.PinChange(v, f, e.fit().way()));
         }
         if (!old.isEmpty() && VoxelNode.pinsFit(old, at, parts) != null) return mods.eln.i18n.I18N.tr("its pin has no room there now");
-        java.util.function.BooleanSupplier debit = null;
-        if (spec != null && spec.utility() != null && player != null && !player.isCreative()) {
-            ItemStack spool = player.getMainHandItem();
-            int length = new CableRouter.Result(steps, null).length();
-            if (length <= 0 || pieces.stream().mapToInt(CableRouter.Piece::centerlineLength).sum() != length)
-                return mods.eln.i18n.I18N.tr("the route has an invalid length");
-            for (int i = 0; i < cps.size(); i++) cps.get(i).paid = pieces.get(i).centerlineLength();
-            debit = () -> player.getMainHandItem() == spool && AwgWireLength.debit(spec.utility(), spool, length);
-        }
         String err = Laying.layCable(level, at, parts, player, joins, debit);
         if (err != null) return err;
         if (old.isEmpty()) return null;

@@ -10,8 +10,9 @@ import net.minecraft.nbt.CompoundTag;
  * A furnace's flue (Baughn 2026-11-03): its hot smoke (eln:flue_gas) out of a pipe flange on top of its stack into an
  * EA pipe, or up the stack into the air if nothing is piped there. The furnace's load gets HEAT_SHARE of its fire's
  * power and the smoke carries SMOKE_SHARE of it over the ambient, so a heat exchanger on the flue gets back a fair bonus
- * ("20 % is about right, but an additional 15 % bonus on top"). A flue choked over CHOKED_PA vents at the furnace.
- * Piped, the smoke goes in as a source inside the fluid step (FluidDevice.Flow, gated shut over CHOKED_PA), not as a lump
+ * ("20 % is about right, but an additional 15 % bonus on top"). A plain flue (the coal oven's) choked over PLAIN_CHOKED_PA
+ * vents at the furnace, a chamber's over CHOKED_PA.
+ * Piped, the smoke goes in as a source inside the fluid step (FluidDevice.Flow, gated shut over its choke), not as a lump
  * between steps (todo #498): a small exchanger on the flue sees a steady stream.
  * <p>
  * A chamber (the fuel heat furnace's firebox, todo #504; Baughn: the burner must feel its exhaust's back-pressure): its
@@ -24,6 +25,12 @@ public final class Flue {
     public static final double HEAT_SHARE = 0.8, SMOKE_SHARE = 0.35;
     /** The smoke leaves the fire at this temperature (K). */
     public static final double SMOKE_K = 573.15, CHOKED_PA = 3e5;
+    /**
+     * A plain flue's smoke goes into its pipe only below this (Pa, absolute: 0.5 bar over the air; Baughn 2026-12-04,
+     * "C"): coal ovens sharing a flue with a fuel heat furnace pushed it to CHOKED_PA, over its Air Blower's head, and
+     * starved it (lashtear's turbine hall). The rest vents at the oven, as a choked flue always did.
+     */
+    public static final double PLAIN_CHOKED_PA = Water.P_ATM + 0.5e5;
     static final double VOLUME = 0.002;
     /**
      * A chamber's stack (m^3, laminar as every vent): wide enough that an unpiped firebox stays within a few Pa of the
@@ -41,7 +48,7 @@ public final class Flue {
     /** Smoke going up the stack into the air this step (burning, nothing piped): drawn as smoke. */
     public boolean smoking;
     /**
-     * Its smoke into the node, a source inside the fluid step (eln:flue_gas at SMOKE_K, shut over CHOKED_PA); null when
+     * Its smoke into the node, a source inside the fluid step (eln:flue_gas at SMOKE_K, shut over its choke); null when
      * the species isn't registered. Its device lists flows() as its fluidFlows. What a step cut short or a choked flue
      * didn't deliver is not carried: it went out at the furnace, as before (the smoke's heat is a bonus, booked nowhere).
      */
@@ -94,7 +101,7 @@ public final class Flue {
             stack.open = 1;
         } else if (id >= 2) {
             flow = FluidDevice.Flow.source(node, 0.5, id, SMOKE_K);
-            flow.maxPa = CHOKED_PA;
+            flow.maxPa = PLAIN_CHOKED_PA;
             flows = java.util.List.of(flow);
         } else {
             flow = null;
@@ -184,22 +191,29 @@ public final class Flue {
             var sp = SpeciesRegistry.get().byId(flow.shares.length - 1);
             flow.rate = piped && q > 0 ? q / Math.max(1, sp.hVapour(SMOKE_K) - sp.hVapour(ambientK)) : 0;
         }
+        if (!piped || q <= 0) choked = false;
         boolean was = smoking;
-        smoking = !piped && q > 0;
+        smoking = q > 0 && (!piped || choked);   // (choked, the smoke its pipe won't take goes up at the furnace)
         return smoking != was;
     }
+
+    /** A plain flue piped and choked: its pipe took under half its smoke last step (the rest went up at the furnace). */
+    public boolean choked;
 
     /** After a fluid step: nothing piped, what it held went up the stack (as the gas turbine's exhaust). */
     public void afterStep(double ambientK) {
         if (chamber) return;   // (its stack lets it out)
+        if (flow != null && flow.rate > 0) choked = flow.delivered < 0.5 * flow.rate;
         if (node != null && !piped()) node.fill(0, Water.P_ATM, ambientK);
     }
 
-    /** Jade's Flue line (both heat furnaces): "Piped, 1.20 bar" or "Open stack"; null before it has a node. */
+    /** Jade's Flue line (both heat furnaces): "Piped, 1.20 bar", "Piped, choked, 1.51 bar" or "Open stack"; null before it
+     *  has a node. */
     public String jade() {
         if (node == null) return null;
-        return piped() ? String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), FluidWorld.nodeFor(node).P() / 1e5)
-            : mods.eln.i18n.I18N.tr("Open stack");
+        if (!piped()) return mods.eln.i18n.I18N.tr("Open stack");
+        double p = FluidWorld.nodeFor(node).P() / 1e5;
+        return choked ? String.format(mods.eln.i18n.I18N.tr("Piped, choked, %.2f bar"), p) : String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), p);
     }
 
     public void write(CompoundTag nbt) {

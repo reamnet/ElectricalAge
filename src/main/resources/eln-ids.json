@@ -2219,6 +2219,12 @@
   "kind": "transparent_node",
   "name": "steam_injection_wellhead"
  },
+ "eln:transparent_node@5204": {
+  "descriptor": "OilPumpDescriptor",
+  "display": "400V Oil Pump",
+  "kind": "transparent_node",
+  "name": "400v_oil_pump"
+ },
  "eln:transparent_node@5248": {
   "descriptor": "ElectricHeaterDescriptor",
   "display": "48V Electric Heater",
@@ -2416,6 +2422,18 @@
   "display": "230V Wire Drawing Machine",
   "kind": "transparent_node",
   "name": "wire_drawing_machine_230v"
+ },
+ "eln:transparent_node@5696": {
+  "descriptor": "PipeBenderDescriptor",
+  "display": "48V Pipe Bender",
+  "kind": "transparent_node",
+  "name": "pipe_bender_48v"
+ },
+ "eln:transparent_node@5700": {
+  "descriptor": "PipeBenderDescriptor",
+  "display": "230V Pipe Bender",
+  "kind": "transparent_node",
+  "name": "pipe_bender_230v"
  },
  "eln:transparent_node@5888": {
   "descriptor": "IndustrialResinCollectorDescriptor",

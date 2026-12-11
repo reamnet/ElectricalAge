@@ -39,7 +39,7 @@ public final class StillPotCases {
         cases.add(new SpargeLayers());
         cases.add(new ValvesShutMidBoil());
         cases.add(new ShutInRelief());
-        cases.add(new BurstTakesGhosts());
+        cases.add(new BurstLeavesWreck());
         cases.add(new ResidueDrains());
         cases.add(new SecondPass());
         for (Glass.Row r : Glass.Row.values()) cases.add(new Glass(r));
@@ -841,7 +841,7 @@ public final class StillPotCases {
      * <li>CALM: 20 B of dead crude near its bubble point, 4 kW (a medium burner): it boils, Jade says what, the signal
      * reads its temperature at 1 V a 100 °C, and nothing is carried over;</li>
      * <li>OVERFIRE: the same at 25 kW (a big burner forced): it boils over, Jade says so, residue reaches the receiver, and
-     * the product chokes a Fuel Generator (over PISTON_CHOKE). Whether a whole overfired batch chokes a turbine
+     * the product chokes a Fuel Generator (coking ~0.14, over PISTON_CHOKE). Whether a whole overfired batch chokes a turbine
      * (the step-0 sketch: 0.26) needs the condenser: without one its vapour must all leave by the breather, the line
      * pressurises and, run longer, the network stalls;</li>
      * <li>RESIDUE: residue with a little heavy oil, 10 kW: "only residue left", then its watchdog burns it at its shell
@@ -941,12 +941,20 @@ public final class StillPotCases {
                 case OVERFIRE -> {
                     ctx.check("still pot: overfired it boils over, and Jade says so", maxEntrain > 0 && sawOver, String.format("%.4f g/s", 1000 * maxEntrain));
                     ctx.check("still pot: residue reached the receiver", r.liquid(sp("residue")) > 0.001, String.format("%.4f kg", r.liquid(sp("residue"))));
-                    // (a piston engine's limit, Baughn 2026-11-24: an overfired product (coking ~0.15) chokes a Fuel Generator; a
-                    // gas turbine only fouls on it, it keeps heavy oil. Fed as a pipe or buckets would: into its vessel)
+                    // (the vapour line's down-leg passes its liquid into the receiver by the counter-current exchange, as thick
+                    // oil can run: 2.5 g of residue. At water's rate whatever the liquid, before CoreStep.exchangeScale, 14 g)
+                    ctx.check("still pot: thick residue in the line doesn't swap down into the receiver at water's rate (under 6 g)",
+                        r.liquid(sp("residue")) < 0.006, String.format("%.4f kg", r.liquid(sp("residue"))));
+                    // (a piston engine's limit, Baughn 2026-11-24: an overfired product (coking 0.14 here) chokes a Fuel
+                    // Generator; a gas turbine only fouls on it, it keeps heavy oil. Fed as a pipe or buckets would: into its
+                    // vessel. This pins FuelQuality.PISTON_CHOKE: the product's rating against it, the generator's own reading
+                    // logged beside it)
                     for (int i = 2; i < r.speciesBound(); i++) if (r.liquid(i) > 0) EaUnits.add(gen.inlet.vessel, i, r.liquid(i), 293.15, false);
                     gen.inlet.vessel.update();
-                    ctx.check("still pot: what reached the receiver chokes a Fuel Generator", gen.choked(),
-                        rating == null ? "nothing" : String.format("coking %.3f, %s", rating.coking(), FuelQuality.describe(rating, FuelQuality.PISTON_CHOKE)));
+                    boolean takesNone = gen.inlet.feedId() < 0;
+                    ctx.check("still pot: what reached the receiver chokes a Fuel Generator", gen.choked() && rating != null && rating.choked(FuelQuality.PISTON_CHOKE),
+                        rating == null ? "nothing" : String.format("coking %.3f, %s; the generator %s", rating.coking(), FuelQuality.describe(rating, FuelQuality.PISTON_CHOKE),
+                            takesNone ? "takes none of it" : gen.choked() ? "chokes" : "runs"));
                 }
                 case RESIDUE -> {
                     ctx.check("still pot: boiled down to residue, Jade warns", sawResidueBeforeBurn, jade);
@@ -1084,16 +1092,16 @@ public final class StillPotCases {
     }
 
     /**
-     * A pot that bursts (past BURST_PA, its relief overwhelmed: here the failure itself, as the pot raises it) goes with
-     * its seven ghost blocks: no node left in any of its cells (a failure's destruction drops no block, so the ghosts
-     * stayed behind).
+     * A pot that bursts (past BURST_PA, its relief overwhelmed: here the failure itself, as the pot raises it) stays as a
+     * wreck with its seven ghost blocks (Wreck, Baughn 2026-12-02; it used to go, ghosts and all): a node in every one of
+     * its eight cells, the pot burnt and wrecked, out of the simulation.
      */
-    static final class BurstTakesGhosts extends PlumbingCases.Big {
+    static final class BurstLeavesWreck extends PlumbingCases.Big {
         StillPotElement pot;
         final List<BlockPos> cells = new java.util.ArrayList<>();
 
         public String id() {
-            return "still_pot_burst_takes_its_ghosts";
+            return "still_pot_burst_leaves_a_wreck";
         }
 
         public int ticks() {
@@ -1110,8 +1118,11 @@ public final class StillPotCases {
 
         public void measure(TestContext ctx) {
             int left = 0;
-            for (BlockPos q : cells) if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(q, ctx.level())) != null) left++;
-            ctx.check("still pot burst: it and its ghosts are gone (no node in its eight cells)", left == 0 && pot.node.isDestructing(), left + " left");
+            for (BlockPos q : cells) if (ctx.nodeAt(q) != null) left++;
+            ctx.check("still pot burst: a wreck stands in all eight cells, burnt and wrecked", left == 8 && !pot.node.isDestructing() && pot.isWrecked()
+                && pot.getBurnt() == mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, left + " left, wrecked " + pot.isWrecked());
+            ctx.check("still pot burst: its vessel let out to about 1 atm (TransparentNodeElement.onWrecked)",
+                Math.abs(pot.vessel.P() - mods.eln.sim.fluid.Water.P_ATM) < 0.1e5, String.format("%.2f bar", pot.vessel.P() / 1e5));
         }
     }
 

@@ -48,6 +48,7 @@ public class Wp10aContent implements ElnContent {
         registerColumn(83);
         registerAnvil(85);
         registerWireDrawing(88);
+        registerPipeBender(89);
         registerResinCollector(92);
         registerCarbonBlackBurner(93);
         registerDesulfuriser(94);
@@ -111,6 +112,20 @@ public class Wp10aContent implements ElnContent {
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor(
             TR_NAME(Type.NONE, "230V Wire Drawing Machine"), "wiredrawer230", MVU, 1600, meduimVoltageCableDescriptor,
             mods.eln.node.voxel.CableSpec.MM2.length - 1, 4, mods.eln.node.voxel.CableSpec.BLACK));
+    }
+
+    /**
+     * The pipe benders (Baughn 2026-12-06, option A: the wire drawers' twin, the group after theirs): pipe kits of any
+     * size and wall from plates; the 48 V one iron up to size 1.25, the 230 V one iron and alloy, every size and XL.
+     * Model mods.eln.cad.models.PipeBender.
+     */
+    public static void registerPipeBender(int id) {
+        transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
+            TR_NAME(Type.NONE, "48V Pipe Bender"), "pipebender48", LVU, 400, lowVoltageCableDescriptor,
+            mods.eln.transparentnode.pipebender.PipeBenderDescriptor.SMALL_MAX_INDEX, false));
+        transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
+            TR_NAME(Type.NONE, "230V Pipe Bender"), "pipebender230", MVU, 1600, meduimVoltageCableDescriptor,
+            mods.eln.node.voxel.PipeSpec.SIZES.length, true));
     }
 
     /** The electrical anvil (Baughn 2026-10-28): a workshop desk on 800 V; model mods.eln.cad.models.ElectricalAnvil. */
@@ -193,12 +208,16 @@ public class Wp10aContent implements ElnContent {
             mods.eln.oil.HeatExchangerDescriptor.SLICE_UA / 4, mods.eln.oil.HeatExchangerDescriptor.SIDE_VOLUME, "heatexchanger"));
     }
 
-    /** 26.x oil: the pump (on well casing; oil lakes and water). Model: mods.eln.cad.models.OilPump. */
+    /** 26.x oil: the pump (on well casing; oil lakes and water). Model: mods.eln.cad.models.OilPump. Each draws no more than
+     *  its own tier's cable carries (lashtear 2026-12-07: the 230V pump drew 4 kW on a 3 kW cable; Baughn: 1 kW). */
     public static void registerOilPump(int id) {
         transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "48V Oil Pump"),
-            LVU, 1000, lowVoltageCableDescriptor, "oilpump50v"));
+            LVU, 500, lowVoltageCableDescriptor, "oilpump50v"));
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "230V Oil Pump"),
-            MVU, 4000, meduimVoltageCableDescriptor, "oilpump200v"));
+            MVU, 1000, meduimVoltageCableDescriptor, "oilpump200v"));
+        // (Baughn 2026-12-07: the 230V pump's old 4 kW, on the High Voltage Cable's 5 kW, in a heftier body)
+        transparentNodeItem.addDescriptor(20 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "400V Oil Pump"),
+            HVU, 4000, highVoltageCableDescriptor, "oilpump400v"));
         // the steam injection wellhead (todo #138; Baughn 2026-10-30: enhanced recovery by steam, not water)
         transparentNodeItem.addDescriptor(16 + (id << 6), new mods.eln.oil.SteamInjectionDescriptor(TR_NAME(Type.NONE, "Steam Injection Wellhead"),
             "oilpump50v"));

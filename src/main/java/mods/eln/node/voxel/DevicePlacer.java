@@ -136,7 +136,8 @@ public final class DevicePlacer {
         double[] q = {h[0] * 16, h[1] * 16, h[2] * 16};
         Seg best = null;
         for (int i = 0; i < v.parts.size(); i++) {
-            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null) continue;
+            // (not a resting cable: a cut could take its pads and leave its pieces in mid-air; the device goes beside it)
+            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || c.resting()) continue;
             int[] p = c.points;
             for (int k = 0; k + 5 < p.length; k += 3) {
                 int a = -1;
@@ -236,6 +237,7 @@ public final class DevicePlacer {
                 x.u = c.u;
                 x.coreVoltages = c.coreVoltages;
                 x.t = c.t;
+                x.rests = c.restsUnder(x);   // (the rests under what each keeps)
             }
         return new Cut(seg.part, pa, pb, returned, true);
     }
@@ -251,7 +253,7 @@ public final class DevicePlacer {
         double[] q = {h[0] * 16, h[1] * 16, h[2] * 16};
         List<End> out = new ArrayList<>();
         for (int i = 0; i < v.parts.size(); i++) {
-            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null) continue;
+            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || c.resting()) continue;   // (a resting cable isn't trimmed either)
             int[] p = c.points;
             for (int end = 0; end < 2; end++) {
                 int e = end == 0 ? 0 : p.length - 3, f = end == 0 ? 3 : p.length - 6;
@@ -323,6 +325,7 @@ public final class DevicePlacer {
         t.u = c.u;
         t.coreVoltages = c.coreVoltages;
         t.t = c.t;
+        t.rests = c.restsUnder(t);
         int returned;
         if (c.paid < 0) returned = c.length() - t.length();
         else {

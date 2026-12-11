@@ -105,7 +105,12 @@ public final class CoreStep {
                 ce[k].kind = Network.Kind.FLOW;
                 continue;
             }
-            if (Math.abs(za - zb) > 1e-6) {
+            // (an exchange-only edge, no stream through it, takes no head: a junction's joins its floor to an arm's top, or
+            // an arm's foot to its top, on purpose; an upright valve's is level. Only a gap over the taller node's height
+            // is reported)
+            boolean exchangeOnly = e.k == 0 && e.exchange > 0;
+            double allowed = exchangeOnly ? Math.max(e.a.height, e.b.height) : 1e-6;
+            if (Math.abs(za - zb) > allowed) {
                 notLevel++;
                 String what = String.format("dz %.3f: %s %s at %.3f -> %s %s at %.3f (z %.3f / %.3f, h %.3f / %.3f)", za - zb,
                     e.kind, e.a.fixed ? "fixed" : "node", fa, e.b.fixed ? "fixed" : "node", e.b.lumpable ? "lump" : "", fb, e.a.z, e.b.z, e.a.height, e.b.height);
@@ -174,6 +179,27 @@ public final class CoreStep {
         double there = pk.liqMuAt(down.T());
         if (there == pk.liqMu || !(there > 0) || !Double.isFinite(there)) return pk.mu;
         return pk.mu + share * (there - pk.liqMu);
+    }
+
+    /**
+     * The exchange's share for the liquid at a's port (FluidEdge.exchange is set for water): Water.MU_L over its viscosity,
+     * held for the step, so a thick oil or a cold residue swaps no faster than it could run down on its own; water, 1
+     * exactly. The packet's window over the port weighs the layers; a port the window misses takes the layer nearest it
+     * (the exchange then moves next to nothing anyway).
+     */
+    static double exchangeScale(FluidEdge e, FluidNetwork.Packet pa) {
+        Flash st = e.a.state;
+        if (st == null || st.layers == 0) return 1;
+        double w = 0;
+        if (pa.window != null) for (int l = 0; l < pa.window.length && l < st.layers; l++) w += pa.window[l];
+        // (the packet's liquid viscosity is its window's sum of share x viscosity; a port the window misses: the layer
+        // nearest it, the top one if the port is above them all, else the bottom)
+        double mu = w > 0 ? pa.liqMu / w
+            : FluidNetwork.layerMu(st, e.portA >= e.a.level() ? st.layers - 1 : 0, e.a.T());
+        if (Double.isNaN(mu) || Double.isInfinite(mu)) return 0;   // (unknown or a solid: no swap)
+        if (mu <= 0) return 1;
+        double s = Water.MU_L / mu;
+        return Math.abs(s - 1) < 1e-9 ? 1 : Math.min(1, s);
     }
 
     /** The network's core, built or rebuilt as needed. */
@@ -291,8 +317,12 @@ public final class CoreStep {
     /** Back to the step's start, with nothing moved. */
     private void discard(double[][] m0, double[] u0) {
         restore(m0, u0);
-        for (Network.Edge c : ce) if (c != null && c.moved != null) java.util.Arrays.fill(c.moved, 0);
-        for (Network.Edge c : ceTop) if (c != null && c.moved != null) java.util.Arrays.fill(c.moved, 0);
+        for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
+            for (Network.Edge c : es) {
+                if (c == null) continue;
+                if (c.moved != null) java.util.Arrays.fill(c.moved, 0);
+                c.exLiquid = c.exVapour = 0;   // (within moved: none of it moved either)
+            }
     }
 
     /** A step that took many sub-steps (or hit the cap): written out once per network, as failures are. */
@@ -659,8 +689,10 @@ public final class CoreStep {
             double dp = e.a.pressureOver(e.portA, e.spanA) - e.b.pressureOver(e.portB, e.spanB) + e.boost;
             double dz = (e.a.z + e.portA * e.a.height) - (e.b.z + e.portB * e.b.height);
             FluidNetwork.Packet pa = FluidNetwork.packet(e.a, e.portA, e.spanA), pb = FluidNetwork.packet(e.b, e.portB, e.spanB);
+            c.exchange = e.exchange > 0 ? e.exchange * Math.max(0, e.open) * exchangeScale(e, pa) : 0;
             boolean fromA = dp + pa.rhoHead * Network.G * dz >= 0 || (e.oneWay() && !pipeOfPair[k]) || e.kind == FluidEdge.Kind.PUMP;
-            xl[k] = fromA ? pa.xl : pb.xl;
+            // (a gas-only edge's water is vapour, whatever its port sees, and so is a gas pump's: the core carries its gas draw)
+            xl[k] = e.gasOnly || e.kind == FluidEdge.Kind.PUMP && e.gas ? 0 : fromA ? pa.xl : pb.xl;
             double open = Math.max(0, e.open);
             if (pipeOfPair[k]) {
                 // (each of the opening's two pipes takes half its conductance, carrying what its own edge draws)
@@ -861,8 +893,12 @@ public final class CoreStep {
                 nodes.get(i).heat += p.heat0[i];
                 cn[i].wallJ = 0;
             }
-            for (Network.Edge c : ce) if (c != null) c.workJ = 0;
-            for (Network.Edge c : ceTop) if (c != null) c.workJ = 0;
+            for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
+                for (Network.Edge c : es)
+                    if (c != null) {
+                        c.workJ = 0;
+                        c.exLiquid = c.exVapour = 0;   // (belt and braces: failed()'s discard() has zeroed them)
+                    }
         }
         else if (net.stats.cut > cut0 || net.stats.substeps - sub0 > 64L * p.span) slow(dt, m0, u0, h0, net.stats.substeps - sub0);
         dt = tick;
@@ -909,8 +945,11 @@ public final class CoreStep {
                 mv = mv.clone();
                 for (int j = 0; j < mv.length; j++) mv[j] *= kept;
             }
-            r[0] += mv[0] * xl[k];
-            r[1] += mv[0] * (1 - xl[k]);
+            // (the exchange's water by its own phases: liquid down, vapour up; the streams' net by the upwind packet. Netted
+            // and split by one xl, a boiler's steam meter read the steam out less the condensate coming back)
+            double exL = c == null ? 0 : c.exLiquid * kept, exV = c == null ? 0 : c.exVapour * kept, streams = mv[0] - (exL - exV);
+            r[0] += streams * xl[k] + exL;
+            r[1] += streams * (1 - xl[k]) - exV;
             r[2] += mv[1];
             r[3] += mv[S];
             if (remS[k] == null || remS[k].length < size) remS[k] = remS[k] == null ? new double[size] : java.util.Arrays.copyOf(remS[k], size);

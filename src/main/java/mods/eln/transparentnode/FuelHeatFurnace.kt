@@ -718,10 +718,15 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         connect()
     }
 
-    /** Wool on a coked burner: it's cleaned, and the wool used (Baughn 2026-11-03). Otherwise the screen opens. */
+    /**
+     * Wool on a coked burner: it's cleaned, and the wool used (Baughn 2026-11-03); what came off gives carbon black
+     * (FuelQuality.carbonFromCleaning; Baughn 2026-12-04, "A").
+     * Otherwise the screen opens.
+     */
     override fun onBlockActivated(entityPlayer: Player?, side: Direction?, vx: Float, vy: Float, vz: Float): Boolean {
         val held = entityPlayer?.mainHandItem ?: return false
         if (coke <= 0.01 || !held.`is`(net.minecraft.tags.ItemTags.WOOL)) return false
+        mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(entityPlayer, coke)
         coke = 0.0
         if (!entityPlayer.isCreative) held.shrink(1)
         needPublish()

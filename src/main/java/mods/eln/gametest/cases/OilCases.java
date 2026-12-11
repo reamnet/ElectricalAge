@@ -45,6 +45,8 @@ public final class OilCases {
         cases.add(new SeparatorSound());
         cases.add(new Pump(false));
         cases.add(new Pump(true));
+        for (String[] row : RatedPump.ROWS) cases.add(new RatedPump(row[0], row[1]));
+        cases.add(new PumpTiers());
         cases.add(new Boiler());
         cases.add(new ColdBoilerOtherPipes());
         cases.add(new SteamTurbine());
@@ -972,7 +974,8 @@ public final class OilCases {
     /**
      * Baughn 2026-11-03: burning crude cokes the fuel heat furnace's burner, wool cleans it. Four big-burner furnaces at
      * full manual control: crude (its burner cokes, black smoke), gasoline (no coke), gasoline on a half-coked burner
-     * (half the heat of the clean one), and crude half coked, cleaned by a right click with wool (one used).
+     * (half the heat of the clean one), and crude half coked, cleaned by a right click with wool (one used), which gives a
+     * carbon black per 10 % of coke.
      */
     static final class Coke implements TestCase {
         mods.eln.transparentnode.FuelHeatFurnaceElement crude, clean, coked, wooled;
@@ -1030,9 +1033,13 @@ public final class OilCases {
                 }
             };
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 3));
+            double before = wooled.getCoke();
             boolean used = wooled.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
             ctx.check("oil: wool cleans a coked burner, one used", used && wooled.getCoke() == 0 && player.getMainHandItem().getCount() == 2,
                 used + ", " + wooled.getCoke() + ", " + player.getMainHandItem());
+            int carbon = player.getInventory().countItem(mods.eln.registry.ElnRegistry.CARBON_BLACK.get());
+            ctx.check("oil: and gives a carbon black per 10 % of coke cleaned off (Baughn 2026-12-04)",
+                before >= 0.5 && carbon == (int) Math.floor(before * 10 + 1e-9), String.format("%.3f coke, %d carbon black", before, carbon));
             boolean again = wooled.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
             ctx.check("oil: wool on a clean burner does nothing", !again && player.getMainHandItem().getCount() == 2, again + "");
         }
@@ -1621,14 +1628,7 @@ public final class OilCases {
             if (water) {
                 ctx.level().setBlock(under, Blocks.WATER.defaultBlockState(), 3);
             } else {
-                // (below the test floor is the structure's barrier layer: clear room for the lake, or it'd be a dam)
-                for (int dx = -1; dx <= 1; dx++)
-                    for (int dz = -1; dz <= 1; dz++) ctx.level().setBlock(under.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
-                int[] floor = new int[9], mask = new int[9];
-                java.util.Arrays.fill(floor, under.getY());
-                java.util.Arrays.fill(mask, 1);
-                r = mods.eln.oil.OilReservoirs.create(ctx.level(), null, under.getX() - 1, under.getZ() - 1, 3, 3, floor, mask, Long.MAX_VALUE);
-                Reservoirs.sweep(ctx.level(), r, under.getX() >> 4, under.getZ() >> 4);
+                r = lakeUnder(ctx, under);
                 before = r.amount();
             }
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
@@ -1642,14 +1642,165 @@ public final class OilCases {
             BlockPos under = ctx.at(2, 0, 1).below();
             ctx.line("oil: pump " + (water ? "water" : "lake") + ": " + got + " mB in 5 s, " + pump.getWaila() + ", at(under) "
                 + ReservoirData.get(ctx.level()).at(ctx.level(), under) + ", block under " + ctx.level().getBlockState(under) + ", casing " + ctx.level().getBlockState(ctx.at(2, 0, 1)));
+            // (Baughn 2026-12-07: casings were painfully hard to remove; no tool tag, so every tool mined them at hand speed)
+            var casingState = ctx.level().getBlockState(ctx.at(2, 0, 1));
+            ctx.check("well casing: pickaxe-mineable, an iron pickaxe mines and drops it", casingState.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)
+                && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).isCorrectToolForDrops(casingState)
+                && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).getDestroySpeed(casingState) > 1, casingState.toString());
             if (water) {
-                // 1000 W / (20 J/mB + lift) ~ 50 mB/s
+                // 500 W / (20 J/mB + lift) ~ 25 mB/s
                 ctx.check("oil: the pump draws water", fluid.isSame(net.minecraft.world.level.material.Fluids.WATER) && got > 100, got + " mB of " + fluid);
             } else {
                 ctx.check("oil: the pump draws crude", fluid.isSame(Oil.CRUDE.get()) && got > 15 && got < 60, got + " mB of " + fluid);
                 ctx.check("oil: the lake lost what the tank gained", before - r.amount() == got, (before - r.amount()) + " vs " + got);
                 ReservoirData.get(ctx.level()).remove(r);
             }
+        }
+    }
+
+    /** A full 3 x 3 oil lake one cell deep centred on `under` (below the test floor: its barrier layer cleared first). */
+    static Reservoir lakeUnder(TestContext ctx, BlockPos under) {
+        // (below the test floor is the structure's barrier layer: clear room for the lake, or it'd be a dam)
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) ctx.level().setBlock(under.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
+        int[] floor = new int[9], mask = new int[9];
+        java.util.Arrays.fill(floor, under.getY());
+        java.util.Arrays.fill(mask, 1);
+        Reservoir r = mods.eln.oil.OilReservoirs.create(ctx.level(), null, under.getX() - 1, under.getZ() - 1, 3, 3, floor, mask, Long.MAX_VALUE);
+        Reservoirs.sweep(ctx.level(), r, under.getX() >> 4, under.getZ() >> 4);
+        return r;
+    }
+
+    /**
+     * Each oil pump at its rated voltage through its own tier's cable (lashtear 2026-12-07: the 230V pump drew 4 kW on a
+     * 3 kW Medium Voltage Cable and burnt it; Baughn: the 230V pump to 1 kW): a minute pumping water (a source under its
+     * casing; drawn off through its fluid capability every tick, as a pipe would, so it never fills or stalls; crude's gas
+     * would bring its tank to its head within the minute), and neither the pump nor the cable burns, and it draws its
+     * nominal power, less its cable's drop, all the while (sampled every tick after its first look at the well), pumping
+     * at power / energy per mB.
+     */
+    static final class RatedPump implements TestCase {
+        static final String[][] ROWS = {
+            {"48V Oil Pump", "Low Voltage Cable"},
+            {"230V Oil Pump", "Medium Voltage Cable"},
+            {"400V Oil Pump", "High Voltage Cable"}};
+        final String pumpName, cableName;
+        mods.eln.oil.OilPumpElement pump;
+        mods.eln.node.six.SixNodeElement cable;
+        final double[] seen = {Double.MAX_VALUE, 0, 0};   // min, max, samples (W, after the first look at the well)
+        double hottest;   // the cable's highest temperature (K over ambient)
+        long ticks;
+        mods.eln.sim.IProcess sampler;
+
+        RatedPump(String pumpName, String cableName) {
+            this.pumpName = pumpName;
+            this.cableName = cableName;
+        }
+
+        public String id() {
+            return "oil_pump_rated_" + pumpName.substring(0, pumpName.indexOf('V')) + "v";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1260;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos casing = ctx.at(2, 0, 1);
+            ctx.level().setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
+            ctx.level().setBlock(casing.below(), Blocks.WATER.defaultBlockState(), 3);
+            Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
+            pump = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(pumpName), 2, 1);
+            double volts = ((mods.eln.sixnode.electricalcable.ElectricalCableDescriptor) mods.eln.Eln.sixNodeItem.getDescriptor(Ids.six(cableName))).electricalNominalVoltage;
+            cable = l.feed(ctx.at(2, 1, 1), pump.front.left(), Ids.six(cableName), volts)[1];
+            mods.eln.sim.ThermalLoad heat = TestContext.field(cable, "thermalLoad");
+            // (the first second: it finds its well; then it must run flat out)
+            BlockPos at = ctx.at(2, 1, 1);
+            mods.eln.Eln.simulator.addSlowProcess(sampler = t -> {
+                var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, null);
+                if (cap != null)
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        cap.extract(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 1_000_000, tx);
+                        tx.commit();
+                    }
+                hottest = Math.max(hottest, heat.getT());
+                if (++ticks < 40) return;
+                double p = pump.powerW();
+                seen[0] = Math.min(seen[0], p);
+                seen[1] = Math.max(seen[1], p);
+                seen[2]++;
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            mods.eln.Eln.simulator.removeSlowProcess(sampler);
+            double nominal = pump.nominalW(), s = ticks / 20.0;
+            ctx.line(String.format("%s: %.0f..%.0f W over %.0f samples (nominal %.0f W), %d mB in %.0f s; %s; cable %s", pumpName, seen[0], seen[1], seen[2],
+                nominal, pump.producedMb, s, pump.getWaila(), cable.getWaila()));
+            ctx.check(pumpName + ": a minute at its rated voltage, the pump does not burn", !pump.isBurnt(), "");
+            // (a cable over its warm limit burns once it has run up its overflow budget: the 230V pump's 4 kW took its
+            // Medium Voltage Cable there in under a minute, though not yet to burning)
+            double limit = ((mods.eln.sixnode.electricalcable.ElectricalCableElement) cable).descriptor.thermalWarmLimit;
+            ctx.check(pumpName + ": nor its " + cableName + ", which stays under its warm limit", !cable.isBurnt() && hottest < limit,
+                String.format("%.0f K over ambient, limit %.0f", hottest, limit));
+            // (the cable's drop takes a few %: 4 % on the Low Voltage Cable at its rated current)
+            ctx.check(pumpName + ": it draws its nominal power all the while (within 5 %, never over)", seen[2] > 1000 && seen[0] > 0.95 * nominal && seen[1] < 1.001 * nominal,
+                String.format("%.0f..%.0f W", seen[0], seen[1]));
+            // water at the power it drew / energy per mB (a block of casing), over the time it ran
+            double perMb = mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1), expect = seen[0] * (s - 2) / perMb;
+            ctx.check(pumpName + ": it pumps at its power's rate", pump.producedMb > 0.97 * expect && pump.producedMb < nominal * s / perMb,
+                String.format("%d mB, ~%.0f expected", pump.producedMb, expect));
+        }
+    }
+
+    /**
+     * The 400V pump (Baughn 2026-12-07: the 230V pump's old 4 kW) beside the 230V one (1 kW), each on its own lake at its
+     * rated voltage: it pumps four times the crude.
+     */
+    static final class PumpTiers implements TestCase {
+        mods.eln.oil.OilPumpElement mv, hv;
+        Reservoir rmv, rhv;
+
+        public String id() {
+            return "oil_pump_400v_four_times_230v";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        mods.eln.oil.OilPumpElement pump(TestContext ctx, Wp10aCases.Layout l, int dx, String name, String cable, double volts) {
+            BlockPos casing = ctx.at(dx, 0, 1);
+            ctx.level().setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
+            var p = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), dx, 1);
+            l.feed(ctx.at(dx, 1, 1), p.front.left(), Ids.six(cable), volts);
+            return p;
+        }
+
+        public void build(TestContext ctx) {
+            rmv = lakeUnder(ctx, ctx.at(2, 0, 1).below());
+            rhv = lakeUnder(ctx, ctx.at(6, 0, 1).below());
+            Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
+            mv = pump(ctx, l, 2, "230V Oil Pump", "Medium Voltage Cable", mods.eln.Eln.MVU);
+            hv = pump(ctx, l, 6, "400V Oil Pump", "High Voltage Cable", mods.eln.Eln.HVU);
+        }
+
+        public void measure(TestContext ctx) {
+            double ratio = hv.producedMb / (double) Math.max(1, mv.producedMb);
+            ctx.line(String.format("oil: 230V pump %d mB (%s), 400V pump %d mB (%s)", mv.producedMb, mv.getWaila(), hv.producedMb, hv.getWaila()));
+            ctx.check("oil: the 230V pump pumps crude at 1 kW", mv.nominalW() == 1000 && mv.producedMb > 50, mv.producedMb + " mB");
+            ctx.check("oil: the 400V pump pumps four times as much at 4 kW", hv.nominalW() == 4000 && ratio > 3.7 && ratio < 4.3,
+                String.format("%d vs %d mB, x%.2f", hv.producedMb, mv.producedMb, ratio));
+            ReservoirData.get(ctx.level()).remove(rmv);
+            ReservoirData.get(ctx.level()).remove(rhv);
         }
     }
 
@@ -4406,12 +4557,14 @@ public final class OilCases {
      * </ul>
      */
     static final class FlareNode implements TestCase {
-        static final String[] VARIANTS = {"live_gas", "flue", "legacy_tank"};
+        static final String[] VARIANTS = {"live_gas", "flue", "legacy_tank", "full"};
         final String variant;
         mods.eln.oil.FlareStackElement flare;
         mods.eln.oil.TankElement tank;
         double ng0;
         String legacy = "", told = "";
+        /** The full variant: liquid out of its tip (kg), the most gas over the air's pressure seen (Pa), its tip's flow out. */
+        double tipLiquid, fullDp, tipOut;
         boolean plume;
         java.util.Map<String, String> jade = java.util.Map.of();
 
@@ -4447,12 +4600,34 @@ public final class OilCases {
                     PipeCases.lay(ctx, ctx.at(2, 1, 1), 0, 0, 4, 8, 8, 4, 8, 8, 8, 8, 16, 8, 8);
                     mods.eln.sim.fluid.EaUnits.add(tank.vessel, ng(), 1.4 * tank.vessel.volume, tank.vessel.T(), true);
                     tank.vessel.update();
-                    ctx.after(1, () -> ng0 = ngIn(ctx));
+                    // (from before the first step, as the flare counts what it burns: the first ticks vent the most)
+                    ng0 = tank.vessel.vapour(ng()) + flare.vessel.vapour(ng());
                     ctx.after(60, () -> {   // (while it flows)
                         told = flare.burning();
                         plume = flare.plume();
                         jade = flare.getWaila();
                     });
+                }
+                case "full" -> {
+                    // (its vessel 99 % water with natural gas squeezed over it: the tip's relief vent would let it out,
+                    // but its float shuts it, and no liquid goes up the stack by the tip)
+                    flare = (mods.eln.oil.FlareStackElement) ctx.placeTransparent(8 + (83 << 6), ctx.at(1, 1, 1));
+                    var v = flare.vessel;
+                    double T = v.T();
+                    mods.eln.sim.fluid.EaUnits.add(v, mods.eln.sim.fluid.SpeciesRegistry.WATER, 0.99 * v.volume * mods.eln.sim.fluid.Water.RHO_L, T, false);
+                    mods.eln.sim.fluid.EaUnits.add(v, ng(), 0.004 * v.volume, T, true);
+                    v.update();
+                    for (int t = 0; t < 120; t++) {
+                        final int tt = t;
+                        ctx.after(t, () -> {
+                            var e = flare.tipEdge();
+                            if (e != null) {
+                                tipLiquid += Math.max(0, e.fLiquid) * 0.05;
+                                tipOut = Math.max(tipOut, e.flow);
+                            }
+                            fullDp = Math.max(fullDp, flare.vessel.P() - mods.eln.sim.fluid.Water.P_ATM);
+                        });
+                    }
                 }
                 case "legacy_tank" -> {
                     flare = (mods.eln.oil.FlareStackElement) ctx.placeTransparent(8 + (83 << 6), ctx.at(1, 1, 1));
@@ -4495,8 +4670,8 @@ public final class OilCases {
             switch (variant) {
                 case "live_gas" -> {
                     double gone = ng0 - ngIn(ctx), dp = flare.vessel.P() - mods.eln.sim.fluid.Water.P_ATM;
-                    String what = String.format("%.6f kg gone from the rig (of %.6f), %.6f kg burnt, flare at %+.0f Pa, %s", gone, ng0, flare.gasBurntKg, dp, flare.getWaila());
-                    // (by mass: only its tip's float vent lets gas out unburnt, and only over 300 Pa)
+                    String what = String.format("%.6f kg gone from the rig (of %.6f), %.6f kg burnt, flare at %+.0f Pa, tank at %+.0f Pa, %s", gone, ng0, flare.gasBurntKg, dp, tank.vessel.P() - mods.eln.sim.fluid.Water.P_ATM, flare.getWaila());
+                    // (by mass: whatever leaves by its tip burns; the vessel is held a few hundred Pa over the air)
                     ctx.check("flare stack: the natural gas piped in burns", gone > 0.3 * ng0 && flare.gasBurntKg > 0.95 * gone && flare.gasBurntKg < 1.01 * gone, what);
                     ctx.check("flare stack: its vessel doesn't fill up with gas", dp < 2000, what);
                 }
@@ -4507,6 +4682,11 @@ public final class OilCases {
                     ctx.check("flare stack: Jade says it lets the smoke off", jade.containsKey("Venting") && !jade.containsKey("Burning"), "" + jade);
                 }
                 case "legacy_tank" -> ctx.check("flare stack: an old save's tank of residue loads into its vessel", legacy.isEmpty(), legacy);
+                case "full" -> {
+                    String what = String.format("%.3g kg of liquid out of the tip, tip's most flow %.3g kg/s, the vessel up to %+.0f Pa", tipLiquid, tipOut, fullDp);
+                    ctx.check("flare stack: a full vessel's float keeps the liquid out of its tip", tipLiquid == 0, what);
+                    ctx.check("flare stack: with gas squeezed over it (the tip would vent it if the float were open)", fullDp > 2000, what);
+                }
             }
         }
     }

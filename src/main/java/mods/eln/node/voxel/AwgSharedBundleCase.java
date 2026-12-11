@@ -55,7 +55,7 @@ public final class AwgSharedBundleCase implements TestCase {
         click(player, start);
         var plan = RoutePlacer.plan(player.getUUID());
         ctx.check("multicore spool uses the ordinary route plan", plan != null && plan.kind == CablePlacer.ROUTE
-            && RouteSync.stateOf(plan).spec().utility() == wire, size);
+            && RouteSync.stateOf(plan).spec() instanceof CableSpec cable && cable.utility() == wire, size);
         click(player, end);
         click(player, end);
         ctx.check("the two-meter route debits one jacket length", wire.getRemainingLengthMeters(spool) == 2.125, size);

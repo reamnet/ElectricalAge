@@ -19,6 +19,12 @@ import java.util.List;
 public class BoilerDescriptor extends TransparentNodeDescriptor {
     public static final double J_PER_MB_WATER = 175, STEAM_PER_WATER = mods.eln.sim.fluid.EaUnits.STEAM_MB_PER_WATER_MB, BOIL_C = 100;
     final Obj3D obj;
+
+    /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
+    @Override
+    public Obj3D.Obj3DPart wreckShell() {
+        return obj == null ? null : obj.getPart("shell");
+    }
     /**
      * What sets a boiler's size (the Boiler's values; large() gives the Large Boiler's): the vessel (m3) and its rated
      * water (mB, the gauge glass's full mark); the shell's heat capacity (J/K), its wall into the water (K/W), its
@@ -105,7 +111,7 @@ public class BoilerDescriptor extends TransparentNodeDescriptor {
     /** The boiler, its gauge glass's water column at fill (0..1), its dial at celsius. */
     void draw(float fill, float celsius) {
         if (obj == null) return;
-        for (String part : new String[]{"main", "body", "furnace"}) {
+        for (String part : new String[]{"main", "shell", "body", "furnace"}) {
             var p = obj.getPart(part);
             if (p != null) p.draw();
         }

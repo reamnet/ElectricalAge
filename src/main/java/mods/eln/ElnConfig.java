@@ -18,7 +18,10 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     private static final ModConfigSpec.BooleanValue CONTACT_ARC_EFFECTS, CONTACT_ARC_DAMAGE;
     private static final ModConfigSpec.BooleanValue BATTERY_VENT_EFFECTS;
+    static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
+    static final ModConfigSpec.DoubleValue CABLE_REST_COST;
+    static final ModConfigSpec.BooleanValue CABLE_RESTS;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
     static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL;
@@ -95,6 +98,18 @@ public final class ElnConfig {
         CABLE_AIR_COST = b.comment("Cost of a cable voxel routed through the air, as a multiple of one lying on a support.",
                 "Higher keeps routes on floors and walls longer; 1 makes the air as cheap as a support.")
             .defineInRange("cableAirCost", 1.4, 1.0, 10.0);
+        CABLE_REST_COST = b.comment("Cost of a cable voxel resting on another cable or a pipe (cableRests), as a multiple of one on a block.",
+                "Above 1, a route crosses over a cable but runs beside it rather than along its top; below cableAirCost, a pipe",
+                "across a gap is still taken before the air.")
+            .defineInRange("cableRestCost", 1.3, 1.0, 10.0);
+        CABLE_RESTS = b.comment("Cables may rest on other cables and on pipes (flush on an even-sided one, else on a cream pad a voxel deep);",
+                "taking a support away breaks what rests on it into kits. Off: cables lie only on blocks, as before.")
+            .define("cableRests", false);
+        b.pop();
+        b.push("failure");
+        WRECKS_REPAIRABLE = b.comment("A machine wrecked by its own explosion (a burst tank or boiler, a blown battery) can be rebuilt in place with",
+                "one of the same machine. Off: a wreck only gives scrap when broken.")
+            .define("wrecksRepairable", false);
         b.pop();
         b.push("bike");
         BIKE_POWERED = b.comment("Electric Bike top speed under battery power, in blocks per second (an average horse is ~9.5).")
@@ -156,8 +171,8 @@ public final class ElnConfig {
         LAKE_SIZE = b.comment("Volume multiplier for newly generated underground oil lakes (increases depth while keeping the same footprint).")
             .defineInRange("sizeMultiplier", 2.0, 0.25, 5.0);
         FULL_AT = b.comment("Oil lake fill fraction at or below which natural seepage reaches maximum; above this it falls linearly to zero when full.").defineInRange("seepFullAt", 0.25, 0.0, 1.0);
-        SEEP_SHARE = b.comment("Maximum natural oil lake seepage rate, as a fraction of one 230 V Oil Pump's nominal rate (shared by all pumps on the lake).").defineInRange("seepMaxShare", 0.25, 0.0, 1.0);
-        STEAM_SHARE = b.comment("Maximum steam-boosted oil lake seepage rate, as a fraction of one 230 V Oil Pump's nominal rate.").defineInRange("seepSteamShare", 1.0, 0.0, 10.0);
+        SEEP_SHARE = b.comment("Maximum natural oil lake seepage rate, as a fraction of a 400 V (4 kW) Oil Pump's nominal rate (shared by all pumps on the lake).").defineInRange("seepMaxShare", 0.25, 0.0, 1.0);
+        STEAM_SHARE = b.comment("Maximum steam-boosted oil lake seepage rate, as a fraction of a 400 V (4 kW) Oil Pump's nominal rate.").defineInRange("seepSteamShare", 1.0, 0.0, 10.0);
         STEAM_PER_BUCKET = b.comment("Mass of injected steam (kg) required to boost oil lake seepage by one bucket of crude.")
             .defineInRange("steamKgPerBucket", 0.2, 0.001, 100.0);
         b.pop();
@@ -285,7 +300,10 @@ public final class ElnConfig {
         mods.eln.introspect.Introspect.remote = INTROSPECT_REMOTE.get();
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
+        mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
+        mods.eln.node.voxel.RouteKind.cableRestCost = CABLE_REST_COST.get();
+        mods.eln.node.voxel.Rests.enabled = CABLE_RESTS.get();
         mods.eln.sim.Fire.COAL.lag = COAL_LAG.get();
         mods.eln.sim.Fire.COAL.kindle = COAL_KINDLE.get();
         mods.eln.sim.Fire.OIL.kindle = OIL_LIGHT.get();

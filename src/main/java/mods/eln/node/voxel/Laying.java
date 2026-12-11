@@ -53,8 +53,8 @@ final class Laying {
                 && ve.getNode() instanceof VoxelNode n ? n : null;
             if (existing == null && Mimic.allowed(s)) {   // (through a stair, under a fence: clear of its own voxels)
                 for (int[] hb : Mimic.boxes(s, level, bp))
-                    for (int[] pb : part.boxes())
-                        if (overlap(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
+                    for (int[] pb : part.taken())
+                        if (VoxelNode.overlaps(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
             } else if (existing == null && !(s.isAir() || s.canBeReplaced())) return "a block is in the way at " + bp.toShortString();
             if (existing != null) {
                 String why;
@@ -84,9 +84,9 @@ final class Laying {
             // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
             if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
             if (part instanceof AwgCablePart a && other instanceof AwgCablePart b && a.joins(b)) continue;
-            for (int[] x : part.boxes())
-                for (int[] y : other.boxes())
-                    if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
+            for (int[] x : part.taken())
+                for (int[] y : other.taken())
+                    if (VoxelNode.overlaps(x, y)) return "the route crosses itself at " + bp.toShortString();
         }
         return null;
     }
@@ -161,6 +161,7 @@ final class Laying {
             String err = n.joinError(j.part(), j.x(), j.y(), j.z());
             if (err != null) return err;
         }
+        restsFor(level, at, parts);
         String err = check(level, at, parts, cableJoins);
         if (err != null) return err;
         // (each block the lay makes or changes, as it was: offered to claims and protections as a placement, below)
@@ -192,6 +193,8 @@ final class Laying {
             if (debit != null && !debit.getAsBoolean())
                 return mods.eln.i18n.I18N.tr("the spool cannot pay for this route");
             CableLinks.laid(at, parts);
+            for (BlockPos pos : new java.util.LinkedHashSet<>(at))
+                if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) CableLinks.changed(n);
             committed = true;
             return null;
         } finally {
@@ -200,15 +203,90 @@ final class Laying {
         }
     }
 
+    /**
+     * The rests of the cable pieces laid into existing voxel blocks (CablePart.rests: what each lies on there, Rests.of),
+     * with cables resting on supports on ([cables] cableRests). The route's own pieces are no support for each other: they
+     * aren't in yet.
+     */
+    static void restsFor(Level level, List<BlockPos> at, List<? extends VoxelPart> parts) {
+        if (!Rests.enabled) return;
+        // (a block beside the lay is asked only if loaded: it is never loaded for this)
+        restsFor(at, parts, p -> level.isLoaded(p) && level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
+            ? new Existing(n.groundCopy(), n.parts, n.hostBoxes()) : null);
+    }
+
+    /** A voxel block a lay goes into, as it is: its ground (Rests.ground), parts and what is left of its imitated block. */
+    record Existing(java.util.BitSet ground, List<VoxelPart> parts, List<int[]> hostBoxes) {
+    }
+
+    /** restsFor over blocks as given (null: no voxel block there yet). */
+    static void restsFor(List<BlockPos> at, List<? extends VoxelPart> parts, java.util.function.Function<BlockPos, Existing> blocks) {
+        // (the route's own pieces and the pads given so far, per block: two pieces meeting at a corner over a support may
+        // both want its corner voxel for a pad; the first keeps it, the later pad goes)
+        java.util.Map<BlockPos, java.util.BitSet> taken = new java.util.HashMap<>();
+        for (int i = 0; i < parts.size(); i++)
+            for (int[] b : parts.get(i).boxes()) VoxelNode.fill(taken.computeIfAbsent(at.get(i), k -> new java.util.BitSet(4096)), b);
+        for (int i = 0; i < parts.size(); i++) {
+            Existing n = parts.get(i) instanceof CablePart ? blocks.apply(at.get(i)) : null;
+            // (a piece on a block face in a new block may still rest on a support across that face)
+            if (n == null && parts.get(i) instanceof CablePart cf && cf.onBlockFace()) n = new Existing(new java.util.BitSet(4096), List.of(), List.of());
+            if (n != null) {
+                CablePart c = (CablePart) parts.get(i);
+                BlockPos here = at.get(i);
+                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes(), f -> blocks.apply(here.relative(net.minecraft.core.Direction.from3DDataValue(f))));
+                java.util.BitSet t = taken.get(at.get(i));
+                List<Integer> keep = new ArrayList<>();
+                for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {
+                    int[] box = java.util.Arrays.copyOfRange(r, k, k + 6);
+                    if (r[k + 6] != 0) {
+                        box = padFree(box, c, t);
+                        if (box == null) continue;
+                        java.util.BitSet want = new java.util.BitSet(4096);
+                        VoxelNode.fill(want, box);
+                        t.or(want);
+                        for (int v = 0; v < 6; v++) r[k + v] = box[v];
+                    }
+                    for (int v = 0; v < CablePart.REST; v++) keep.add(r[k + v]);
+                }
+                c.rests = keep.stream().mapToInt(Integer::intValue).toArray();
+            }
+        }
+    }
+
+    /** The pad, or its half along the cable that is clear of taken (a corner voxel another piece's pad holds), or null. */
+    private static int[] padFree(int[] pad, CablePart c, java.util.BitSet taken) {
+        java.util.BitSet want = new java.util.BitSet(4096);
+        VoxelNode.fill(want, pad);
+        if (!want.intersects(taken)) return pad;
+        int n = CablePart.normalAxis(c.face), along = -1;
+        List<int[]> boxes = c.boxes();
+        int[] q = c.points;
+        for (int i = 0; i < boxes.size(); i++) {   // (the axis its segment runs along over the pad)
+            int[] b = boxes.get(i);
+            boolean over = true;
+            for (int a = 0; a < 3 && over; a++) if (a != n) over = b[a] <= pad[a] && pad[a + 3] <= b[a + 3];
+            if (!over) continue;
+            // (from the segment's points, not the box's longer side: a riser as long as the cable is wide has a square
+            // box, and halving across it lost the pad where a corner's piece took a voxel: RestPropertyTest)
+            for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;
+        }
+        if (along < 0 || pad[along + 3] - pad[along] < 2) return null;
+        for (int half = 0; half < 2; half++) {
+            int[] h = pad.clone();
+            if (half == 0) h[along + 3] = h[along] + 1;
+            else h[along] = h[along + 3] - 1;
+            java.util.BitSet w = new java.util.BitSet(4096);
+            VoxelNode.fill(w, h);
+            if (!w.intersects(taken)) return h;
+        }
+        return null;
+    }
+
     /** Drop only parts owned by this transaction. An existing voxel block stays even if empty. */
     static void takeBack(Level level, BlockPos pos, VoxelPart part, boolean newNode) {
         if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return;
         int idx = n.parts.indexOf(part);
         if (idx >= 0 && n.removePart(idx, false) && newNode) n.removeEmptyBlock();
-    }
-
-    static boolean overlap(int[] a, int[] b) {
-        return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
     }
 
     /** For tests: lay these parts with a failure forced at index failAt (as if placing it failed). */

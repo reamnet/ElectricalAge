@@ -14,7 +14,7 @@ import mods.eln.sixnode.electricalcable.UtilityCableDescriptor;
  * voltage presets lose a smaller share a block, as in life (Baughn's Q2). The insulation trips at 1.3 x its voltage, the
  * copper burns at 1.2 x its rated current, as every EA cable.
  */
-public record CableSpec(int mm2, int colour, UtilityCableDescriptor utility) {
+public record CableSpec(int mm2, int colour, UtilityCableDescriptor utility) implements KitSpec {
     /** Utility spools use the standard power connection class. Their ratings come from the descriptor. */
     public static final int UTILITY_TIER = 1;
 

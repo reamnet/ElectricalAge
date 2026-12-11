@@ -24,6 +24,10 @@ public final class DumpSpace implements CableRouter.Space {
     private final BitSet solid, blocked;
     /** Hard and wire voxels (CableRouter.Space.hard, wires), or null in a dump from before them (then: blocked). */
     private BitSet hard, wires;
+    /** Blocked voxels that aren't a cable piece's (CableRouter.Space.bare; a version 3 dump's), or null. */
+    private BitSet bare;
+    /** Supports' ground (CableRouter.Space.ground: Rests; a version 3 dump's), or null; used only while Rests.enabled. */
+    private BitSet ground;
     /** Queries answered, and those whose box reached outside the dump. */
     public long calls, outside;
 
@@ -45,6 +49,13 @@ public final class DumpSpace implements CableRouter.Space {
         return this;
     }
 
+    /** Give it bare and ground voxels (a version 3 dump's), same indexing. */
+    public DumpSpace withBareGround(BitSet bare, BitSet ground) {
+        this.bare = bare;
+        this.ground = ground;
+        return this;
+    }
+
     /** The bit index of a voxel (dump-relative): x major, then y, then z (numpy shape (nx, ny, nz), C order). */
     public int index(int x, int y, int z) {
         return (x * ny + y) * nz + z;
@@ -61,6 +72,8 @@ public final class DumpSpace implements CableRouter.Space {
             d.get(2).getAsInt(), bits(dir.resolve(files.get("solid").getAsString())), bits(dir.resolve(files.get("blocked").getAsString())));
         if (files.has("hard")) ds.hard = bits(dir.resolve(files.get("hard").getAsString()));
         if (files.has("wires")) ds.wires = bits(dir.resolve(files.get("wires").getAsString()));
+        if (files.has("bare")) ds.bare = bits(dir.resolve(files.get("bare").getAsString()));
+        if (files.has("ground")) ds.ground = bits(dir.resolve(files.get("ground").getAsString()));
         return ds;
     }
 
@@ -116,6 +129,53 @@ public final class DumpSpace implements CableRouter.Space {
     @Override
     public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
         return hard == null ? blocked(x0, y0, z0, x1, y1, z1) : any(hard, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Every voxel solid or a support's ground (a version 3 dump's bitmap, while Rests.enabled); else solid. */
+    @Override
+    public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (ground == null || !Rests.enabled || solid(x0, y0, z0, x1, y1, z1)) return solid(x0, y0, z0, x1, y1, z1);
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null || c[6] == 1) return false;
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++)
+                for (int z = c[2]; z < c[5]; z++) {
+                    int i = index(x, y, z);
+                    if (!ground.get(i) && !solid(ox + x, oy + y, oz + z, ox + x + 1, oy + y + 1, oz + z + 1)) return false;
+                }
+        return true;
+    }
+
+    /** A support's own voxel in the box: a version 3 dump's ground that is in the way (a support's voxels; pads, its other
+     *  in-the-way ground, never lie in a dump taken with rests off), while Rests.enabled. */
+    @Override
+    public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (ground == null || !Rests.enabled) return false;
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null) return false;
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (ground.get(i) && blocked.get(i)) return true;
+            }
+        return false;
+    }
+
+    /** Blocked by something that isn't a cable piece: a version 3 dump's own bitmap; before it, blocked voxels that
+     *  aren't wires (wires: cables and pin contacts, which are rarely in the way of anything else). */
+    @Override
+    public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (bare != null) return any(bare, x0, y0, z0, x1, y1, z1);
+        if (wires == null) return blocked(x0, y0, z0, x1, y1, z1);
+        calls++;
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null) return false;
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (blocked.get(i) && !wires.get(i)) return true;
+            }
+        return false;
     }
 
     @Override

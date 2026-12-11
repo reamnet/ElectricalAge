@@ -9,6 +9,8 @@
     "eln:arc_metal_block",
     "eln:nuclear_ore",
     "eln:deepslate_nuclear_ore",
-    "eln:tank_loading_station"
+
+    "eln:tank_loading_station",
+    "eln:well_casing"
   ]
 }

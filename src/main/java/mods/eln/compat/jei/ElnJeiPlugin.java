@@ -75,10 +75,8 @@ public class ElnJeiPlugin implements IModPlugin {
         if (!JeiPages.resins().isEmpty()) registration.addRecipeCategories(new ResinCategory(gui, JeiPages.collector()));
         if (!JeiPages.anneals().isEmpty()) registration.addRecipeCategories(new AnnealCategory(gui, JeiPages.furnace()));
         if (!JeiPages.draws().isEmpty()) registration.addRecipeCategories(new WireDrawingCategory(gui, JeiPages.drawers().getLast()));
-        if (!JeiPages.oilSteps().isEmpty()) {
-            registration.addRecipeCategories(new ProcessingCategory(gui, ProcessingCategory.OIL, "jei.eln.oil_rubber",
-                JeiPages.oilSteps().getFirst().machine()));
-        }
+        if (!JeiPages.bends().isEmpty()) registration.addRecipeCategories(new PipeBendingCategory(gui, JeiPages.benders().getLast()));
+        if (!JeiPages.oilSteps().isEmpty()) registration.addRecipeCategories(new ProcessingCategory(gui, ProcessingCategory.OIL, "jei.eln.oil_rubber", JeiPages.oilSteps().getFirst().machine()));
         registration.addRecipeCategories(new ProcessingCategory(gui, ProcessingCategory.NUCLEAR,
             "jei.eln.nuclear_processing", Eln.findItemStack("Nuclear Rod Former", 1)));
     }
@@ -99,6 +97,7 @@ public class ElnJeiPlugin implements IModPlugin {
         registration.addRecipes(ResinCategory.TYPE, JeiPages.resins());
         registration.addRecipes(AnnealCategory.TYPE, JeiPages.anneals());
         registration.addRecipes(WireDrawingCategory.TYPE, JeiPages.draws());
+        registration.addRecipes(PipeBendingCategory.TYPE, JeiPages.bends());
         registration.addRecipes(ProcessingCategory.OIL, JeiPages.oilSteps());
         registration.addRecipes(ProcessingCategory.NUCLEAR, JeiPages.nuclearSteps());
         // what no recipe makes (ores, oil, fuel cuts, a blown fuse, a print, creative-only items): an information page
@@ -138,6 +137,7 @@ public class ElnJeiPlugin implements IModPlugin {
         if (!JeiPages.resins().isEmpty()) registration.addCraftingStation(ResinCategory.TYPE, JeiPages.collector());
         if (!JeiPages.anneals().isEmpty()) registration.addCraftingStation(AnnealCategory.TYPE, JeiPages.furnace());
         for (ItemStack m : JeiPages.drawers()) registration.addCraftingStation(WireDrawingCategory.TYPE, m);
+        for (ItemStack m : JeiPages.benders()) registration.addCraftingStation(PipeBendingCategory.TYPE, m);
         for (var st : JeiPages.oilSteps()) registration.addCraftingStation(ProcessingCategory.OIL, st.machine());
         registration.addCraftingStation(ProcessingCategory.NUCLEAR, Eln.findItemStack("Nuclear Centrifuge", 1));
         registration.addCraftingStation(ProcessingCategory.NUCLEAR, Eln.findItemStack("Nuclear Rod Former", 1));

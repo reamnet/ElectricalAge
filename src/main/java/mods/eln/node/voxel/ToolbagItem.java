@@ -65,11 +65,14 @@ public class ToolbagItem extends Item implements PipeTool {
     }
 
     /**
-     * A kind of kit: a pipe tier, or a cable tier with a power cable's cross-section and colour (-1 for the others).
+     * A kind of kit: a cable tier with a power cable's cross-section and colour (-1 for the others), or pipe of a metal
+     * (tier 0 iron, 1 alloy) with a size (mm2: PipeSpec.sizeIndex) and wall (colour: 1 light, 0 standard). The bag's
+     * pipe kits are its stock of their metal (Kind.of: size and wall -1); what it lays is the chosen kind's size and
+     * wall (Baughn 2026-12-05: one kit per metal, the pipe a setting).
      */
     public record Kind(boolean pipe, int tier, int mm2, int colour) {
         static Kind of(ItemStack kit) {
-            if (kit.getItem() instanceof PipeKitItem p) return new Kind(true, p.tier, -1, -1);
+            if (kit.getItem() instanceof PipeKitItem p) return new Kind(true, p.metalTier(), -1, -1);
             if (kit.getItem() instanceof CableKitItem c) return cable(c.tier, CableKitItem.specOf(kit));
             return null;
         }
@@ -80,12 +83,28 @@ public class ToolbagItem extends Item implements PipeTool {
         }
 
         CableSpec spec() {
-            return mm2 < 0 ? null : new CableSpec(mm2, colour);
+            return pipe || mm2 < 0 ? null : new CableSpec(mm2, colour);
+        }
+
+        /** A pipe kind laying spec. */
+        public static Kind pipe(PipeSpec spec) {
+            return new Kind(true, spec.alloy() ? 1 : 0, spec.sizeIndex(), spec.light() ? 1 : 0);
+        }
+
+        /** What a pipe kind lays (a stock kind, size -1: its metal's old pipe). */
+        public PipeSpec pipeSpec() {
+            if (!pipe) return null;
+            return mm2 < 0 ? PipeSpec.ofTier(tier) : new PipeSpec(PipeSpec.sizeAt(mm2), tier >= 1, colour == 1);
+        }
+
+        /** The stock a pipe kind lays from (its metal's kits), else itself. */
+        public Kind stock() {
+            return pipe ? new Kind(true, tier, -1, -1) : this;
         }
 
         /** The kind's first-ring name: a pipe's, or a cable's voltage or kind. */
         public String first() {
-            if (pipe) return new String[]{"Iron pipe", "Alloy pipe", "Large pipe"}[Math.max(0, Math.min(2, tier))];
+            if (pipe) return tier >= 1 ? "Alloy pipe" : "Iron pipe";
             return switch (tier) {
                 case 0 -> "Signal";
                 case 1, 2, 3, 4, CablePart.KV -> CableSpec.voltsLabel(tier);
@@ -96,6 +115,7 @@ public class ToolbagItem extends Item implements PipeTool {
 
         /** Its cross-section ("2.5 mm²"), or "". */
         public String size() {
+            if (pipe) return mm2 < 0 ? "" : PipeSpec.sizeLabel(PipeSpec.sizeAt(mm2));
             if (mm2 < 0) return "";
             double m = CableSpec.MM2[mm2];
             return (m == Math.floor(m) ? String.valueOf((int) m) : String.valueOf(m)) + " mm²";
@@ -103,11 +123,12 @@ public class ToolbagItem extends Item implements PipeTool {
 
         /** Its colour's name, or "". */
         public String colourName() {
+            if (pipe) return colour < 0 ? "" : colour == 1 ? "light wall" : "standard wall";
             return colour < 0 ? "" : net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
         }
 
         public String label() {
-            if (pipe) return first();
+            if (pipe) return mm2 < 0 ? first() : first() + ", " + size() + ", " + colourName();
             if (mm2 < 0) return first() + " cable";
             return first() + ", " + size() + ", " + colourName();
         }
@@ -117,7 +138,10 @@ public class ToolbagItem extends Item implements PipeTool {
         }
 
         static Kind of(int[] a) {
-            return a == null || a.length != 4 ? null : new Kind(a[0] == 1, a[1], a[2], a[3]);
+            if (a == null || a.length != 4) return null;
+            // (a bag set to the old large alloy pipe: alloy, XL light)
+            if (a[0] == 1 && a[1] >= 2) return pipe(PipeSpec.LARGE_ALLOY);
+            return new Kind(a[0] == 1, a[1], a[2], a[3]);
         }
     }
 
@@ -148,7 +172,7 @@ public class ToolbagItem extends Item implements PipeTool {
     /** The bag's kits of its chosen kind as one supply; null if none is chosen or it holds none of it. */
     public static KitSupply supply(ItemStack bag) {
         Kind k = selected(bag);
-        if (k == null || !kinds(bag).containsKey(k)) return null;
+        if (k == null || !kinds(bag).containsKey(k.stock())) return null;
         return supply(bag, k);
     }
 
@@ -159,22 +183,24 @@ public class ToolbagItem extends Item implements PipeTool {
             }
 
             public int tier() {
-                return kind.tier();
+                return kind.pipe() ? kind.pipeSpec().legacyTier() : kind.tier();
             }
 
-            public CableSpec spec() {
-                return kind.spec();
+            public KitSpec spec() {
+                return kind.pipe() ? kind.pipeSpec() : kind.spec();
             }
 
             public int length() {
-                return kinds(bag).getOrDefault(kind, 0);
+                int held = kinds(bag).getOrDefault(kind.stock(), 0);
+                return kind.pipe() ? PipeStock.voxels(held, kind.pipeSpec()) : held;
             }
 
             public void take(int len) {
                 var c = contents(bag);
+                if (kind.pipe()) len = PipeStock.stock(len, kind.pipeSpec());   // (pipe: the stock that much takes)
                 for (int k = 0; k < KITS && len > 0; k++) {
                     ItemStack s = c.get(k);
-                    if (!kind.equals(Kind.of(s))) continue;
+                    if (!kind.stock().equals(Kind.of(s))) continue;
                     int have = KitItem.length(s), t = Math.min(have, len);
                     len -= t;
                     if (have - t <= 0) c.set(k, ItemStack.EMPTY);
@@ -277,7 +303,7 @@ public class ToolbagItem extends Item implements PipeTool {
                 openRadial(p, bag, c);
                 return;
             }
-            if (!kinds(bag).containsKey(k)) {
+            if (!kinds(bag).containsKey(k.stock())) {
                 KitPreview.note(p, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", k.label()));
                 return;
             }
@@ -305,7 +331,7 @@ public class ToolbagItem extends Item implements PipeTool {
         if (idx < 0) return null;
         VoxelPart part = n.parts.get(idx);
         if (part instanceof CablePart cp) return Kind.cable(cp.tier, cp.spec);
-        if (part instanceof PipePart pp) return new Kind(true, pp.tier, -1, -1);
+        if (part instanceof PipePart pp) return Kind.pipe(pp.spec);
         return null;
     }
 
@@ -322,11 +348,33 @@ public class ToolbagItem extends Item implements PipeTool {
         RoutePlacer.touch(p.getUUID(), p.level().getGameTime());   // (the radial open isn't idleness)
         if (start != null) PENDING.put(p.getUUID(), start);
         else PENDING.remove(p.getUUID());
+        sendRadial(p, routing, selected(bag), kinds);
+    }
+
+    /**
+     * A pipe kit's own radial (sneak-right-click in the air with the kit: PipeKitItem.use): the Toolbag's, with its
+     * one metal and the size and wall rings (Baughn 2026-12-05: the pipe a kit lays is a setting on it). The choice
+     * comes back as the bag's does (choice) and sets the kit.
+     */
+    public static void openKitRadial(ServerPlayer p, ItemStack kit) {
+        if (!(kit.getItem() instanceof PipeKitItem)) return;
+        Map<Kind, Integer> kinds = new LinkedHashMap<>();
+        kinds.put(Kind.of(kit), KitItem.length(kit));
+        sendRadial(p, RADIAL_KIT, Kind.pipe(PipeKitItem.specOf(kit)), kinds);
+    }
+
+    /** The radial's mode byte: the bag's, the bag's with a route on (Undo, Cancel), a lone pipe kit's. */
+    public static final int RADIAL_BAG = 0, RADIAL_ROUTING = 1, RADIAL_KIT = 2;
+
+    static void sendRadial(ServerPlayer p, boolean routing, Kind sel, Map<Kind, Integer> kinds) {
+        sendRadial(p, routing ? RADIAL_ROUTING : RADIAL_BAG, sel, kinds);
+    }
+
+    static void sendRadial(ServerPlayer p, int mode, Kind sel, Map<Kind, Integer> kinds) {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bos)) {
             out.writeByte(mods.eln.Eln.packetToolbagRadial);
-            out.writeBoolean(routing);
-            Kind sel = selected(bag);
+            out.writeByte(mode);
             for (int v : sel == null ? new int[]{-2, -2, -2, -2} : sel.ints()) out.writeByte(v);
             out.writeShort(kinds.size());
             for (var e : kinds.entrySet()) {
@@ -350,6 +398,14 @@ public class ToolbagItem extends Item implements PipeTool {
 
     public static void choice(ServerPlayer p, int action, Kind kind) {
         ItemStack bag = p.getMainHandItem();
+        // (a pipe kit's own radial: the pipe it lays, of its metal)
+        if (bag.getItem() instanceof PipeKitItem k && action == CHOOSE && kind != null && kind.pipe() && kind.tier() == k.metalTier()) {
+            PipeSpec spec = kind.pipeSpec();
+            if (!spec.equals(PipeKitItem.specOf(bag))) RoutePlacer.drop(p.getUUID());   // (a route of the old pipe ends)
+            PipeKitItem.setSpec(bag, spec);
+            p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Pipe kit: %1$", kind.label())));
+            return;
+        }
         if (!(bag.getItem() instanceof ToolbagItem) || !(p.level() instanceof ServerLevel level)) return;
         Click pending = PENDING.remove(p.getUUID());
         RoutePlacer.touch(p.getUUID(), level.getGameTime());
@@ -361,7 +417,7 @@ public class ToolbagItem extends Item implements PipeTool {
             } else RoutePlacer.undo(p, level);
             return;
         }
-        if (kind == null || !kinds(bag).containsKey(kind)) {
+        if (kind == null || !kinds(bag).containsKey(kind.stock())) {
             KitPreview.note(p, mods.eln.i18n.I18N.tr("Kit not in toolbag"));
             return;
         }
@@ -418,10 +474,14 @@ public class ToolbagItem extends Item implements PipeTool {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
                                 java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
-        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Can place or remove cables")).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Can place or remove cables and pipes")).withStyle(net.minecraft.ChatFormatting.GRAY));
         var kinds = kinds(stack);
         for (var e : kinds.entrySet()) {
             int v = e.getValue();
+            if (e.getKey().pipe()) {   // (pipe: its metal's stock)
+                out.accept(Component.literal(e.getKey().label() + ": " + mods.eln.i18n.I18N.tr("%1$ of size-1 pipe", KitItem.blocksText(v / PipeSpec.UNITS))).withStyle(net.minecraft.ChatFormatting.GRAY));
+                continue;
+            }
             String blocks = v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks") : String.format("%.1f blocks", v / 16.0);
             out.accept(Component.literal(e.getKey().label() + ": " + blocks).withStyle(net.minecraft.ChatFormatting.GRAY));
         }

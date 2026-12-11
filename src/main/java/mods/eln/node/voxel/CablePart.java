@@ -222,8 +222,79 @@ public final class CablePart extends VoxelPart {
      *  (CableMarks draws only links). Not saved; by identity. */
     final java.util.Set<int[]> unlinked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
+    /**
+     * What it rests on (Baughn 2026-12-02: cables may lie on other cables and on pipes; a support taken away breaks them
+     * into kits): per rest REST ints {x0, y0, z0, x1, y1, z1, pad}, block-local, the layer of voxels just under one of its
+     * stretches (on its face's side). pad 1: the support lies a voxel beyond, and the layer is a cream insulator pad, which
+     * this piece occupies and draws; pad 0: it lies flush on the support, which fills the layer. A piece on a block-face
+     * plane may rest flush on a support in the next block (Baughn 2026-12-04): that rest's layer lies one voxel outside
+     * 0..16 (across). Written when it is laid (Rests.of); checked against the supports when parts go (Rests.lost). NBT
+     * "rest", those across a face "restx"; published after the marks.
+     */
+    public int[] rests = NO_RESTS;
+    public static final int REST = 7;
+    static final int[] NO_RESTS = new int[0];
+
+    /** Is rest i (its first int's index) across a block face: its layer in the next block, one voxel outside 0..16? */
+    static boolean across(int[] r, int i) {
+        for (int a = 0; a < 6; a++) if (r[i + a] < 0 || r[i + a] > 16) return true;
+        return false;
+    }
+
+    /** rests split into {in its block, across a face}. */
+    static int[][] splitRests(int[] r) {
+        java.util.List<Integer> in = new ArrayList<>(), out = new ArrayList<>();
+        for (int i = 0; i + REST <= r.length; i += REST)
+            for (int k = 0; k < REST; k++) (across(r, i) ? out : in).add(r[i + k]);
+        return new int[][]{in.stream().mapToInt(Integer::intValue).toArray(), out.stream().mapToInt(Integer::intValue).toArray()};
+    }
+
+    /** Does it rest on anything (a support part under it)? */
+    public boolean resting() {
+        return rests.length > 0;
+    }
+
+    /** Its pads' boxes (the rests a voxel off their support). */
+    public List<int[]> pads() {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i + REST <= rests.length; i += REST)
+            if (rests[i + 6] != 0) out.add(java.util.Arrays.copyOfRange(rests, i, i + 6));
+        return out;
+    }
+
+    /** Its boxes and its pads: what it takes of the block (one part per voxel). The conductor is boxes() alone. */
+    @Override
+    public List<int[]> taken() {
+        if (rests.length == 0) return boxes();
+        List<int[]> out = new ArrayList<>(boxes());
+        out.addAll(pads());
+        return out;
+    }
+
+    /** The rests of this piece that lie under piece (a cut's or trim's: the stretches it keeps). */
+    int[] restsUnder(CablePart piece) {
+        if (rests.length == 0 || piece == null) return NO_RESTS;
+        int n = normalAxis(face);
+        java.util.List<Integer> keep = new ArrayList<>();
+        for (int i = 0; i + REST <= rests.length; i += REST)
+            for (int[] b : piece.boxes()) {
+                boolean over = true;
+                for (int a = 0; a < 3 && over; a++) if (a != n) over = rests[i + a] < b[a + 3] && b[a] < rests[i + a + 3];
+                if (over) {   // (cut to what lies under the piece: a pad never overhangs a trimmed end)
+                    for (int k = 0; k < REST; k++) {
+                        int v = rests[i + k];
+                        if (k < 6 && k % 3 != n) v = k < 3 ? Math.max(v, b[k]) : Math.min(v, b[k]);
+                        keep.add(v);
+                    }
+                    break;
+                }
+            }
+        return keep.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */
     public void copyStateFrom(CablePart c) {
+        rests = c.rests;
         id = c.id;
         burnt = c.burnt;
         paid = c.paid;
@@ -252,9 +323,18 @@ public final class CablePart extends VoxelPart {
      *  published otherwise. */
     public int endsJoined = 3;
 
+    /**
+     * While a route is being laid (CablePlacer.lay): the lay it belongs to (by identity), and which of its ends (bits 0,
+     * 1) are the route's own ends, its start or finish. Its record pass then writes joints only toward pieces of the same
+     * lay and at or near those ends, not for what its body merely touches on the way (VoxelNode.midRouteOk). Not saved;
+     * cleared when the lay is done.
+     */
+    Object lay;
+    int layEnds;
+
     /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
      *  joins two runs laid apart (CableLinks.JOIN). Best effort: not saved, so a block reloaded between the lay and the
-     *  connect that records the join (a neighbour not loaded yet) loses it, and that joint shows no butt sleeve. */
+     *  connect that records the join (a neighbour not loaded yet) loses it, and that joint is saved without JOIN. */
     int joinEnds;
 
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */
@@ -320,7 +400,7 @@ public final class CablePart extends VoxelPart {
     /** The point c moved to the block's boundary toward direction d (3D value). */
     static int[] edge(int[] c, int d) {
         int[] e = c.clone();
-        int axis = d / 2 == 0 ? 1 : d / 2 == 1 ? 2 : 0;
+        int axis = CableRouter.axis(d);
         e[axis] = d % 2 == 0 ? 0 : 16;
         return e;
     }
@@ -361,11 +441,6 @@ public final class CablePart extends VoxelPart {
             case 2, 3 -> 2;
             default -> 0;
         };
-    }
-
-    /** The axis of a direction (3D value): 0 x, 1 y, 2 z. */
-    static int axis(int dir) {
-        return normalAxis(dir);
     }
 
     /** The attachment face's plane coordinate: 0 for down/north/west, 16 for up/south/east. */
@@ -419,6 +494,13 @@ public final class CablePart extends VoxelPart {
         if (y == 0 || y == 16) n++;
         if (z == 0 || z == 16) n++;
         return n;
+    }
+
+    /** Does it lie on its block's face (its plane is the face), not on a plane off it (an air run, a stair's step)? A
+     *  knuckle wraps an edge: no. */
+    public boolean onBlockFace() {
+        if (isKnuckle()) return false;
+        return points[normalAxis(face)] == (face % 2 == 0 ? 0 : 16);
     }
 
     /** The boxes its cross-section sweeps, one per straight piece (or one for a knuckle). */
@@ -552,6 +634,13 @@ public final class CablePart extends VoxelPart {
         if (hang != null) tag.putIntArray("hang", hang);
         if (hang2 != null) tag.putIntArray("hang2", hang2);
         writeJoints(tag, true);
+        // (rests across a block face under their own key: an older jar ignores them, rather than breaking the piece on a
+        // box outside its block)
+        if (rests.length > 0) {
+            int[][] split = splitRests(rests);
+            if (split[0].length > 0) tag.putIntArray("rest", split[0]);
+            if (split[1].length > 0) tag.putIntArray("restx", split[1]);
+        }
         tag.putDouble("u", u);
         if (coreVoltages != null)
             tag.putLongArray("coreVoltages", java.util.Arrays.stream(coreVoltages).mapToLong(Double::doubleToLongBits).toArray());
@@ -603,6 +692,13 @@ public final class CablePart extends VoxelPart {
         tag.getList("j").ifPresent(l -> {
             for (int i = 0; i < l.size(); i++) l.getIntArray(i).filter(a -> a.length >= 2).ifPresent(a -> p.joints.add(a));
         });
+        int[] rs = tag.getIntArray("rest").orElse(null), rx = tag.getIntArray("restx").orElse(null);
+        if (rs == null || rs.length % REST != 0) rs = NO_RESTS;
+        if (rx == null || rx.length % REST != 0) rx = NO_RESTS;
+        if (rs.length + rx.length > 0) {
+            p.rests = java.util.Arrays.copyOf(rs, rs.length + rx.length);
+            System.arraycopy(rx, 0, p.rests, rs.length, rx.length);
+        }
         p.u = tag.getDoubleOr("u", 0);
         if (p.spec != null && p.spec.utility() != null && !p.spec.utility().getActsAsSingleConductor())
             tag.getLongArray("coreVoltages").filter(bits -> bits.length == p.spec.utility().getConductorCount())
@@ -634,6 +730,10 @@ public final class CablePart extends VoxelPart {
         int nm = Math.min(255, marks.length / CableMarks.SIZE);   // (a byte's worth; more never happens in a block)
         out.writeByte(nm);
         out.write(marks, 0, nm * CableMarks.SIZE);
+        // what it rests on (pads drawn), a slot of its own after the marks
+        int nr = Math.min(255, rests.length / REST);
+        out.writeByte(nr);
+        for (int i = 0; i < nr * REST; i++) out.writeByte(rests[i]);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
@@ -668,6 +768,13 @@ public final class CablePart extends VoxelPart {
             if (in.available() >= nm * CableMarks.SIZE) {
                 p.marks = new byte[nm * CableMarks.SIZE];
                 in.readFully(p.marks);
+            }
+        }
+        if (in.available() >= 1) {
+            int nr = in.readUnsignedByte();
+            if (in.available() >= nr * REST) {
+                p.rests = new int[nr * REST];
+                for (int i = 0; i < p.rests.length; i++) p.rests[i] = in.readByte();
             }
         }
         if ((b & 0x80) != 0) p.burnt = mods.eln.sim.process.destruct.FailureCause.OVERHEAT;

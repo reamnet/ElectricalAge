@@ -7,7 +7,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 
 | Item | 26.x | Where |
 |---|---|---|
-| Loader | NeoForge `26.3.0.75-beta`, pinned (`minecraft_version_range=[26.3]`); a beta, bump deliberately | `gradle.properties` |
+| Loader | NeoForge `26.3.0.119`, pinned (`minecraft_version_range=[26.3]`; Incognito runs .119, and trainmod needs .115 or later); bump deliberately | `gradle.properties` |
 | Java | 25 toolchain (Mojang ships 25); JDK 21 also needed by the NeoForge runs | `build.gradle`, `flake.nix` |
 | Kotlin | 2.4.21 stdlib **jarJar'd** in the mod jar (also commons-math3). No Kotlin for Forge dependency: KFF 6.3.0 stops at 26.2. NeoForge picks the newest copy if several mods ship it | `build.gradle`; guarded by `gametest/KotlinRuntimeCase.kt` |
 | Names | Mojang (26.x is unobfuscated) | |
@@ -299,13 +299,16 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   at rest is a one-way edge, which passes nothing at or under balance: machine vents are a gas-out and an air-in pair.
   A plain edge to the atmosphere airs a vessel out (`FluidCoreTest.communicatingVesselsLevelOut` uses the pair).
 - Flare stack on a fluid node: its 4-bucket tank is a fluid node behind its front flange (half way up; buckets put
-  any species in). Its tip passes every gas over the air's pressure between steps, each species by its share: natural
-  gas and oil vapours burn, steam and air just go up, so a flare burns all the gas a pipe brings (the 1.12 tank took
-  250 mB/s of anything and backed up). Liquids still burn at up to 250 mB/s, the bottom layer whole; water boils away.
-  A float vent on its tip relieves a step's surge (gas only) and a vacuum breaker lets air in as liquid burns down.
+  any species in). Its tip is a gas-only relief vent inside the fluid step, holding the vessel a few hundred Pa over the air,
+  each species by its share: natural gas and oil vapours burn, steam and air just go up, so a flare burns all the gas
+  a pipe brings (the 1.12 tank took 250 mB/s of anything and backed up). Liquids still burn at up to 250 mB/s, between
+  steps, the bottom layer whole; water boils away. The tip's float shuts it as the liquid nears the top, and a vacuum
+  breaker lets air in as liquid burns down. (The tip let the gas out between steps until 2026-12-05: beside a plant
+  stepped in the background it read a pressure a step old and vented in pulses every other step, which cost the
+  plant's solver its whole iteration limit on those steps and held its furnaces' flues near their choke.)
   What goes up it without burning shows as what it is (`anim.Plume`): water as steam, a furnace's flue gas as smoke
   (Baughn 2026-11-13; it showed nothing, having no fluid to name it by).
-  `oil_flare_live_gas`, `oil_flare_flue`, `oil_flare_legacy_tank`.
+  `oil_flare_live_gas`, `oil_flare_flue`, `oil_flare_legacy_tank`, `oil_flare_full`.
 - Fuel heat furnace on a fluid node (Baughn 2026-11-10: "mixed on the machines"; real numbers): its 2-bucket tank is a
   fluid node (flange 4 px up on its front; buckets put any species' liquid in). Its breather on top is two vents: gas
   out (gas only, its float shut once the liquid nears the top) and air in (a vacuum breaker), each opening only past
@@ -350,6 +353,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   4.18 - 0.47 = 3.71 kW net slowed; the 16 kW plant with four blowers 15.77 - 5.05 = 10.72 kW net. Its own CAD model
   (AirBlower) and icon; placeholder recipe. GameTests `air_blower_blocked_outlet_stalls`,
   `hp_plant_furnace_fired_blowers`, `hp_plant_midgame_one_blower`, `_low`, `hp_plant_full_blowers_16kw`.
+- A coal oven's (stone heat furnace's) piped flue takes its smoke only up to 0.5 bar over the air (`Flue.PLAIN_CHOKED_PA`;
+  Baughn 2026-12-04, "C"); past that it vents at the oven, as a flue choked at 3 bar did before. Coal ovens sharing a
+  flue with a fuel heat furnace pushed it to 3 bar, over the Air Blower's head, and starved the furnace (lashtear's turbine
+  hall). A fuel furnace's own chamber still chokes at 3 bar. GameTest `heat_furnace_flue_choke`.
 - Fuel heat furnace as a combustion chamber (todo #504/#503; Baughn 2026-11-17: the burner must feel its exhaust's
   back-pressure for the Air Blower to be realistic; flanges on the sides or back, not the front). Its flue's node is
   now its firebox: air comes in by natural draught (a tiny gas pump from the room, 1 x the air of the burner's setting
@@ -409,7 +416,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   reaches its outlet, and lets nothing back in (a gas-only, one-way vent: `Network.Edge.gasOnly`).
   `pipe_purge_valve_bleeds_the_gas`, `pipe_purge_valve_keeps_the_liquid`.
 - Pipe Breather Valve (refinery M2, Baughn 2026-11-24: a third item on the safety valve's part): a purge valve's float
-  out and a vacuum breaker in, at the air's pressure +-300 Pa (FlareStackElement's tip pair), no setting, no whistle or
+  out and a vacuum breaker in, at the air's pressure +-300 Pa (as FlareStackElement's tip was before 2026-12-05), no setting, no whistle or
   jet (shapeless: purge valve + iron bars; green cap). A still's receiver fills and drains at 1 atm behind it; a purge
   valve there pulls the still under vacuum and holds the product in the condenser. Natural gas leaves through it too
   (Baughn: "a good way to lose natural gas"; the tooltip says to pipe it to a flare or a gas tank). Fit it on top of a
@@ -448,7 +455,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   the Large Alloy Pipe (tier 2) drawn and taking 6, 16 x the alloy's inner area (Baughn): volume 16 x, conductance
   32 x (d^2.5, turbulent; the network's linear form would give d^4), 40 / 120 bar. Fittings sized from the pipe's grid width;
   ones saved before (their "at" arrays held 4 or 6, no "g" key) load at 2. LP turbine, HP exhaust, plant condenser
-  and tank ports take a large pipe (PipePart.LARGE_END_K). Kit: 8 alloy plates in a ring. `PipeSizeCases`,
+  and tank ports take a large pipe (PipePart.LARGE_END_K). Kit: 8 alloy plates in a ring (until 2026-12-05: since then
+  an alloy kit set to XL light, PipeSpec.LARGE_ALLOY; the ring recipe is gone; since 2026-12-06 alloy kits come only
+  from the 230V Pipe Bender). `PipeSizeCases`,
   `shaft_plant_large_crossover_full_flow` (42 g/s, HP 13.7 + LP 15.0 kW on one shaft, 33 m/s in the crossover).
 - Shaft redo, part 4 (Baughn 2026-10-29). Gas Turbine (same id, GasTurbineElement): fuel (FuelRegistry's gasoline,
   gas and diesel lists, by energy per mB: e.g. gasoline 1.74 kJ/mB, diesel 2.64, natural gas 2.43) from a 16-bucket tank
@@ -521,8 +530,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   `6402`-`6404` beside the probes) anywhere on a floor, wall or ceiling of a voxel block, its centre on the pipe
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit
   route starts or ends at the port when the device is clicked (`PipePlacer.devicePort`), and the pipe ends capped
-  there. It reads the run of the pipe through or ending at its port, same modes, full scales, right-click stepping and
-  0-5 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
+  there. It reads the run of the pipe through or ending at its port, same modes and output as before; a right-click opens
+  its screen: the reading and a full-scale slider (Baughn 2026-11-27; 2-100 bar, 50-500 C, 1-100 % wet), where an
+  empty-hand right-click stepped through a few; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
   sim is unchanged; breaking it drops the sensor item and leaves the pipe (the player's own, paid for from the kit).
   Chosen over a stub the device would lay and own: a free stub dropped a pipe kit when mined (free pipe each place and
   break), had to reach a block face with free space to start a route, and lost its identity once a route joined it.
@@ -590,6 +600,17 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   out of the code on 2026-11-23, Baughn: none were left on the server), the Modbus TCP server.
 - New in 26.x: oil (lakes, tar sand, pumps, heaters, boiler, column, flare stack), pipes and the fluid core, steam
   turbines, voxel cables (see voxel-cables.md), cable kits, chisel, item capabilities on machines (`ItemCapabilityCases`).
+- The Portable Electrical Mining Drill's 3x3 mode digs the 3 x 3 square one block deep across the face dug from, as
+  other mods' mining hammers (Lashtear 2026-12-02, Baughn's OK): 1.12 dug a world-aligned 3 x 2 x 3 box (two layers
+  when digging down). The face is the last one clicked on that block (`DrillFaces`), else the look axis (`DrillCases`).
+- Exploding machines (pressure vessels, big batteries, capacitor banks, overspeed) leave a wreck instead of vanishing
+  (Baughn 2026-12-02; `Wreck`, `WreckCases`): 1.12's explosion removed the block and dropped nothing. The blast is as
+  before; the wreck says what destroyed it on a right-click and gives iron/copper nuggets when broken; config
+  `failure.wrecksRepairable` (default off) allows a rebuild with one of the same machine. Burnt devices draw under a
+  translucent ash texture instead of 1.12's near-black soot multiply. A tank box bursts whole (Baughn 2026-12-04, todo
+  #710: one tear for the box): every block is wrecked by the one blast and remembers the box (saved `wreckBox`), so its
+  lowest corner draws one torn shell over all of it; a block of it broken or rebuilt breaks the box up into one-block
+  wrecks (`WreckCases` `wreck_tank_box_bursts_whole`).
 - Lamp sockets keep monsters from spawning naturally within 9 blocks (Manhattan) only while lit (Baughn 2026-10-27;
   1.12 did it for every socket, lit or not). 1.12 deleted every new monster in range, which also took mobs from spawn
   eggs, soul gems, spawners and summons; 26.x refuses only NATURAL spawns, at the spawn position check (nero
@@ -1106,6 +1127,27 @@ In the port:
   screen; a click with the wrench key held never places (a device that can't turn says nothing); pipe tools (kits,
   valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
   still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
+- **The 230V Oil Pump no longer burns its cable** (lashtear 2026-12-07). It drew 4 kW on the 3 kW Medium Voltage Cable
+  (1.2 x is its most), so at its rated voltage the cable overheated and burnt. Baughn: 1 kW, pumping a quarter as fast
+  (same energy per mB); the 48V Oil Pump halved to 500 W (Baughn 2026-12-08, it ran its Low Voltage Cable at its full
+  rated current). Lakes seep as before: their yardstick (`OilRecovery.pumpRate`) keeps the 4 kW it had.
+  GameTests `oil_pump_rated_*` (each pump a minute at its rated voltage through its own tier's cable: neither burns,
+  the cable stays under its warm limit, the pump draws its nominal power less the cable's drop).
+  The **400V Oil Pump** (new, Baughn 2026-12-07) takes over the 4 kW rate on the High Voltage Cable (5 kW), in a heftier
+  model (HV orange); recipe: the 230V pump with two more Advanced Electrical Motors, a piston, alloy plates and copper
+  cable. `oil_pump_rated_400v`, `oil_pump_400v_four_times_230v`.
+- **A steam riser's condensate runs back into its boiler** (Baughn 2026-12-08). A pipe standing on a device's top
+  port (or coming down onto one, or one vessel on another) met it through one plain edge, so the steam rising through it
+  held the condensate up until its head beat the ~0.2 bar the steam took: his Large Boiler's riser stood 62 % full
+  and filling. Such a coupling, two point ports across a horizontal face, now carries the fluid core's counter-current
+  exchange (`FluidWorld.EXCHANGE_PER_K`, 10 x its conductance): the upper side's liquid runs down while the lower's gas
+  comes up, whatever the pressure flow does (~1.1 g/s on his riser, three times what its walls condense). Replayed
+  from his plant's dump, the riser empties in about eight minutes instead of filling up and spilling into the turbine
+  (`ReplayTest.boilerRiserDrainsThroughTheExchange`). GameTests `large_boiler_riser_drains_into_the_boiler` (under 1 %
+  at three minutes; 38 % and filling without), `pipe_sealed_riser_drains_into_a_tank`. An upright valve (as far open as
+  it is) and a junction's vertical arm pass it too (`pipe_sealed_riser_drains_through_a_valve`). It goes as water's
+  viscosity over the liquid's, so thick oil and cold residue barely swap; a boiler's steam meter counts the steam going
+  up, not that less the condensate coming back.
 
 ## Deferred
 
@@ -1140,14 +1182,14 @@ on 1.7.10) onto 26.x.
 - Oil lakes (todo #138, Baughn 2026-10-30, after Argon's review): new lakes are `oilLakes.sizeMultiplier` (2) times as
   big, all by depth (same footprint; the scale is saved in the lake's structure piece, 1 for older lakes). An oil lake
   refills by seepage lerped by its fill (Baughn 2026-11-11, "so it's easier to tell what's going on"): none when full,
-  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 230V oil pump's nominal rate (~7.8 mB/s) at `seepFullAt` (25 %)
+  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 4 kW (400V) oil pump's nominal rate (~7.8 mB/s; the 230V pump's until it went to 1 kW on 2026-12-07) at `seepFullAt` (25 %)
   full and below. (Until 2026-11-11: 18 % below a 20 % tail, refilling only up to the tail; the new config keys keep the
   old defaults out of existing configs.) The seepage goes into the lake (Baughn 2026-11-08: more pumps don't mean more
   oil), caught up lazily by game time in closed form (`seep_time` per lake in `eln:oil_recovery`), so a lake left alone
   refills, ever more slowly, towards full. Surface ponds (`oil-pond:`) don't refill (Baughn 2026-11-08). GameTest
   `oil_lake_refills_by_fill`. Steam pushed down a second well casing through the Steam Injection Wellhead
   (`eln:transparent_node@5200`, new; above the casing's head of crude, ~0.08 bar a block) pays for crude at
-  `steamKgPerBucket` (0.2 kg), which raises the seepage by the same lerp to `seepSteamShare` (100 %) of a pump's rate
+  `steamKgPerBucket` (0.2 kg), which raises the seepage by the same lerp to `seepSteamShare` (100 %) of a 4 kW pump's rate
   (credit per lake in SavedData `eln:oil_recovery`, at most a pump tank's worth). Water lakes still run dry. Residue is a
   fuel for the fuel heat furnace (~41.7 MJ/l); heavy oil already was. GameTests `oil_lake_seepage`, `oil_lake_steam`,
   `oil_lake_weak_steam`, `oil_heavy_cuts_burn`, `oil_lake_sizes`.
@@ -1470,3 +1512,23 @@ length mismatch, alongside a valid paid part, through repeated load/save cycles.
   operator to start and keep running. Dry generation, steam backpressure and uneven rods feed the existing
   fictional instability meter. Board-driven equipment automation pauses in this mode. AZ-5, deliberate Stop,
   authorization, structure checks and paid fuel exchanges still apply. GameTest `nuclear_operator_manual_supply`.
+- Pipe sizes and kit stock (Baughn 2026-12-05, the pipe bender). Pipes and junctions carry a PipeSpec (size 0.5..2 or
+  XL, iron or alloy, standard or light wall) instead of a tier; the old three keep their numbers. Pipe kits hold stock
+  of one metal (voxels of size-1 pipe) and lay the size and wall set on them; old kits keep what they held. Saves: pipes
+  and junctions add "size"/"alloy"/"light" only for a new size ("tier" stays the nearest old kind); pipe kits add
+  "pipeStock" (stock format), "pipeSize", "pipeLight".
+- Pipe benders (new, Baughn 2026-12-06, option A; `transparentnode/pipebender`): the wire drawers' twin for pipe. A
+  48V (iron, up to size 1.25) and a 230V machine (iron and alloy, every size and XL) bend plates into a kit of a set
+  size, wall and length at a third less metal than by hand. See content.md. Alloy pipe now comes only from the 230V
+  machine: the alloy plates' hand recipe for pipe kits is gone, and alloy plates no longer click into a kit; iron's
+  stays for bootstrapping (Baughn). Unrolling a kit gives a plate for what a plate puts in on the bender, either metal.
+- Transporter destinations (Baughn 2026-12-06: a list like Waystones, and coordinates). The typed destination name is
+  gone: the screen lists every other transporter in the dimension (nearest first, with distance and energy for what
+  stands in the booth), and a last row jumps to the X/Y/Z typed below it. A jump to coordinates is off by a Gaussian
+  with sigma = 10 % of the distance on x and z, and on y min(a third of the climb, 1 % of the distance) (Baughn), then
+  lands on the nearest safe ground in that column
+  (`TeleportLanding`: no lava, fire or cobweb, head out of liquid, a sturdy floor or water); with none after eight
+  tries (one a tick) the trip is called off. Under a roof (the Nether) the search stays below it. The power-failure
+  scatter (up to 1000 blocks, 1.12) lands on safe ground too, or leaves the entity in the booth. Same energy as a transporter trip, same dimension only. Names may repeat now (a target
+  is a transporter's floor). The screen shows why a start failed. Saves: "targetKind" and "targetX/Y/Z"; an old
+  "targetName" becomes the one transporter of that name once it is loaded.

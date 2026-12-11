@@ -35,13 +35,29 @@ def verify_archive(candidate, prior):
         after = json.loads(jar.read("eln-ids.json"))
         source = json.loads(Path("src/main/resources/eln-ids.json").read_text())
         assert after == source and all(after.get(key) == value for key, value in before.items())
-        assert set(after) - set(before) == {
-            "eln:shared_item@7897", "eln:transparent_node@5340", "eln:transparent_node@5344",
-        }
+        additions = {"eln:shared_item@7897", "eln:transparent_node@5340", "eln:transparent_node@5344"}
+        sync_upstream = os.environ.get("ELN_RUV2_UPSTREAM")
+        retired = RETIRED_RECIPES
+        if sync_upstream:
+            subprocess.run(["git", "merge-base", "--is-ancestor", sync_upstream, revision], check=True)
+            previous = "dc48f79343f609e4225c2624e5d84e020abed884"
+            old_ids, new_ids = [
+                json.loads(subprocess.check_output(["git", "show", f"{commit}:src/main/resources/eln-ids.json"]))
+                for commit in (previous, sync_upstream)
+            ]
+            upstream_additions = set(new_ids) - set(old_ids)
+            assert all(after.get(key) == new_ids[key] for key in upstream_additions)
+            additions |= upstream_additions
+            retired |= {"data/eln/recipe/pipe_kit_alloy.json", "data/eln/recipe/pipe_kit_large_alloy.json"}
+            custom = json.loads(subprocess.check_output([
+                "git", "show", "01515f945728db9333bf0c603c303c201cca3b27:src/main/resources/eln-ids.json"
+            ]))
+            assert all(after.get(key) == value for key, value in custom.items())
+        assert set(after) - set(before) == additions
         paths = set(jar.namelist())
         protected = {name for name in aps.namelist() if re.match(r"(?:data/eln/|assets/eln/(?:items|blockstates)/)", name)}
-        assert protected - paths == RETIRED_RECIPES, sorted(protected - paths)
-        assert not RETIRED_RECIPES & paths
+        assert protected - paths == retired & protected, sorted(protected - paths)
+        assert not retired & paths
         for path in ("assets/eln/items/fault_indicator.json", "assets/eln/items/fault_indicator_pole.json",
                      "data/eln/recipe/fault_indicator.json", "data/eln/recipe/recover_fault_indicator.json",
                      "data/eln/tags/block/nuclear_sandbox_breakable.json", "META-INF/neoforge.mods.toml",
@@ -78,7 +94,8 @@ def packaged(candidate, fixtures, output, selection, sandbox, *companions):
         f"instability = {enabled}\nmeltdown = {enabled}\nblastEffects = {effects}\n"
         f"blockDamageLimit = {amount}\ndebrisCount = {amount}\ncontaminationTicks = {amount * 50}\n"
     )
-    args = json.loads((fixtures / "build/nuclear-queue-b/package-runtime.json").read_text())
+    runtime = Path(os.environ.get("ELN_PACKAGE_RUNTIME", fixtures / "build/nuclear-queue-b/package-runtime.json"))
+    args = json.loads(runtime.read_text())
     assert all(Path(path).is_file() and "/build/classes/" not in path and "/build/resources/" not in path
                for path in args[args.index("-cp") + 1].split(os.pathsep))
     args = [arg for arg in args if not arg.startswith("-XX:ActiveProcessorCount=")]

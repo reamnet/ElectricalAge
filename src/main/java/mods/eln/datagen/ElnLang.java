@@ -42,10 +42,18 @@ public class ElnLang extends LanguageProvider {
         mods.eln.nuclear.NuclearLang.EN_US.forEach(this::add);
         add("item.eln.electric_bike.tooltip", "Not a motorcycle");   // (Baughn)
         // the Tank Loading Station (Baughn 2026-11-25, todo #611)
-        add("item.eln.tank_loading_station.tip1", "Rail station that couples stopped Tank Minecarts to side pipes.");
-        add("item.eln.tank_loading_station.tip2", "Unpowered holds the cart; redstone releases it.");
-        add("item.eln.tank_loading_station.tip3", "Comparator: 0 no cart, 1 empty, up to 15 at 90% liquid.");
+        // (it docks Tank Minecarts and, with trainmod, pressure tank cars: the text names neither alone)
+        add("item.eln.tank_loading_station.tip1", "Rail station that couples a stopped tank cart or car to side pipes.");
+        add("item.eln.tank_loading_station.tip2", "Unpowered it holds a minecart; redstone releases it. Trains brake themselves.");
+        add("item.eln.tank_loading_station.tip3", "Comparator: 0 nothing docked, 1 empty, up to 15 at 90% liquid.");
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
+        // the pressure tank cars (Baughn 2026-12-07; trainmod railcars, compat/trainmod): literal keys, so the file is the
+        // same whether trainmod is loaded or not
+        for (String tier : new String[]{"Iron", "Alloy"}) {
+            String id = tier.toLowerCase(java.util.Locale.ROOT) + "_pressure_tank_car";
+            add("item.eln." + id, tier + " Pressure Tank Car");
+            add("entity.eln." + id, tier + " Pressure Tank Car");
+        }
         add("container.eln.electric_bike", "Bike Trunk");
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
         add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");
@@ -166,6 +174,7 @@ public class ElnLang extends LanguageProvider {
         add("gui.eln.chisel.brush", "Chisel brush");
         add("gui.eln.toolbag.shears", "Shears");
         add("gui.eln.toolbag.radial", "Toolbag");
+        add("gui.eln.pipe_kit.radial", "Pipe Kit");
         add("item.eln.handbook.no_guideme", "The Ledger's pages are blank: it needs the GuideME mod.");
         // JEI (compat/jei/ResinCategory)
         add("jei.eln.tree_resin_collector", "Tree Resin Collector");
@@ -198,6 +207,10 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.wire_drawing.big", "230V machine only, %s kJ");
         add("jei.eln.wire_drawing.how", "Set gauge, voltage and colour in the machine GUI.");
         add("jei.eln.machine.old_480v_arc_furnace", "Old 480V Arc Furnace");
+        add("jei.eln.pipe_bending", "Pipe Bending");
+        add("jei.eln.pipe_bending.either", "48V or 230V bender, %s kJ");
+        add("jei.eln.pipe_bending.big", "230V bender only, %s kJ");
+        add("jei.eln.pipe_bending.how", "Set size, wall and length in the machine GUI.");
         add("jei.eln.machine.macerator", "Macerator");
         add("jei.eln.machine.compressor", "Compressor");
         add("jei.eln.machine.plate_machine", "Plate Machine");
@@ -308,7 +321,7 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.info.polymeriser", "Converts butadiene and Soul Dust into Raw Rubber (230 V, 1 kW). Outputs to a hopper below or on right-click.");
         add("jei.eln.info.steam_cracker", "Cracks gasoline with steam into butadiene and natural gas (400 V, 4 kW). Both outlets must be piped; stalls if either backs up.");
         add("jei.eln.info.industrial_resin_collector", "Powered latex tap (230 V): ten times faster than a Tree Resin Collector, and three times faster on a Rubber Fig.");
-        add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
+        add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude; a little comes off a coked Fuel Heat Furnace burner, a fouled Fuel Generator or a fouled gas turbine cleaned with wool. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
         add("jei.eln.info.latex", "Tapped by an Industrial Resin Collector or pressed from dandelions in a 230V Compressor. Press 250 mB into Raw Rubber in a 230V Compressor.");
         for (var c : mods.eln.oil.Oil.Cut.values()) {
             add("fluid.eln." + c.id, c.display);

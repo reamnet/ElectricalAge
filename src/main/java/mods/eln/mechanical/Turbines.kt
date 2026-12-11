@@ -25,9 +25,12 @@ open class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamT
     SimpleShaftDescriptor(baseName, ShaftSteamTurbineElement::class, null) {
     override val obj = obj
     override val static = if (spec == SteamTurbineSpec.LARGE) arrayOf(obj.getPart("Cowl"), obj.getPart("Stand")).requireNoNulls()
-        else arrayOf(obj.getPart("main"))
+        else listOfNotNull(obj.getPart("main"), obj.getPart("shell")).toTypedArray()
     override val rotating = if (spec == SteamTurbineSpec.LARGE) arrayOf(obj.getPart("Shaft"), obj.getPart("Fan")).requireNoNulls()
         else arrayOf(obj.getPart("rotor"))
+
+    /** Its casing, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
+    override fun wreckShell(): mods.eln.misc.Obj3D.Obj3DPart? = obj.getPart("shell")
 
     fun spec() = spec
 

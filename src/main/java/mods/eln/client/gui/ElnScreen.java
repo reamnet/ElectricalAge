@@ -92,6 +92,13 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
         return addRenderableWidget(new EaGauge(leftPos + r.x(), topPos + r.y(), r.w(), r.h(), fraction, text, amberFrom, redFrom));
     }
 
+    /** A pick list (EaList) filling a canvas's layout place. */
+    protected EaList list(String id, java.util.function.Supplier<java.util.List<EaList.Row>> rows, java.util.function.IntSupplier chosen,
+                          java.util.function.IntConsumer choose) {
+        var r = rect("canvas", id);
+        return addRenderableWidget(new EaList(leftPos + r.x(), topPos + r.y(), r.w(), r.h(), rows, chosen, choose));
+    }
+
     /** An area drawn by the screen (screen coordinates passed to the painter). */
     protected void canvas(String id, java.util.function.BiConsumer<GuiGraphicsExtractor, mods.eln.gui.layout.Layout.Rect> painter) {
         var r = rect("canvas", id);
@@ -223,6 +230,13 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     protected final java.util.List<Runnable> refreshers = new java.util.ArrayList<>();
+
+    /** A widget greyed while busy (a setting whose change would scrap the work in progress: the wire drawer, the pipe
+     *  bender; Baughn 2026-11-08). */
+    protected <W extends net.minecraft.client.gui.components.AbstractWidget> W lockedWhile(java.util.function.BooleanSupplier busy, W w) {
+        refreshers.add(() -> w.active = !busy.getAsBoolean());
+        return w;
+    }
 
     @Override
     protected void containerTick() {

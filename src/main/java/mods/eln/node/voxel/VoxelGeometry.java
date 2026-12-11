@@ -79,11 +79,14 @@ public final class VoxelGeometry {
         boolean[] adapters = new boolean[6];
         for (VoxelPart part : parts) if (part instanceof AdapterPart a) adapters[a.face] = true;
         List<int[]> cableBoxes = new ArrayList<>();
+        java.util.Map<CablePart, CableKnees.Chain> knees = CableKnees.chains(parts);
         for (VoxelPart part : parts) {
             int first = m.solids.size();
-            draw(m, part, parts, lugs, adapters, cableBoxes);
+            draw(m, part, parts, lugs, adapters, cableBoxes, knees);
             // each part is a body of its own: its solids hang together (Checker.connectivity)
-            for (int i = first; i < m.solids.size(); i++) if (m.solids.get(i).body == null) m.solids.get(i).body = part;
+            // (a knee chain's pieces are one body: the sweep is its first piece's)
+            Object body = part instanceof CablePart cp && knees.containsKey(cp) ? knees.get(cp).pieces().get(0) : part;
+            for (int i = first; i < m.solids.size(); i++) if (m.solids.get(i).body == null) m.solids.get(i).body = body;
         }
         fittings(m, parts);
         return m;
@@ -96,7 +99,7 @@ public final class VoxelGeometry {
      */
     static void fittings(Model m, List<VoxelPart> parts) {
         java.util.Map<Integer, Integer> ends = new java.util.HashMap<>();
-        java.util.Map<Integer, Integer> tierAt = new java.util.HashMap<>();
+        java.util.Map<Integer, PipeSpec> specAt = new java.util.HashMap<>();
         java.util.Set<Integer> junctions = new java.util.HashSet<>();
         for (VoxelPart p : parts) if (p instanceof JunctionPart j) junctions.add(j.x << 10 | j.y << 5 | j.z);
         for (VoxelPart p : parts)
@@ -104,12 +107,12 @@ public final class VoxelGeometry {
                 for (int[] e : pipe.innerEnds()) {
                     int k = e[0] << 10 | e[1] << 5 | e[2];
                     ends.merge(k, 1, Integer::sum);
-                    tierAt.merge(k, pipe.tier, Math::min);
+                    specAt.merge(k, pipe.spec, PipeSpec::junctionOf);
                 }
         for (var en : ends.entrySet()) {
             if (en.getValue() < 3 || junctions.contains(en.getKey())) continue;
             int k = en.getKey();
-            JunctionPart shown = new JunctionPart(k >> 10, k >> 5 & 31, k & 31, tierAt.get(k));
+            JunctionPart shown = new JunctionPart(k >> 10, k >> 5 & 31, k & 31, specAt.get(k));
             box(m, shown.boxes().get(0), PIPE[shown.tier]).named("pipe junction (old)").rgb(0.82f, 0.82f, 0.86f);
         }
     }
@@ -172,8 +175,12 @@ public final class VoxelGeometry {
         List<int[]> out = new ArrayList<>();
         int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]), z = (int) Math.round(p[2]);
         if (parts == null || x != p[0] || y != p[1] || z != p[2]) return out;
+        int along = alongAt(c, p);
         for (VoxelPart vp : parts)
-            if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z)) out.add(boxAt(o, p));
+            // (a branch across c, not c's own continuation: a butt joint's other half would stretch the sleeve over its
+            // whole length (Baughn 2026-12-03, two lays joined mid-block))
+            if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z) && alongAt(o, p) != along)
+                out.add(boxAt(o, p));
         return out;
     }
 
@@ -358,7 +365,8 @@ public final class VoxelGeometry {
         return c.boxes().get(segAt(c, p));
     }
 
-    static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes) {
+    static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes,
+                     java.util.Map<CablePart, CableKnees.Chain> knees) {
         {
             if (part instanceof ValvePart v) valve(m, v);
             else if (part instanceof SafetyValvePart sv) safetyValve(m, sv, parts);
@@ -382,11 +390,153 @@ public final class VoxelGeometry {
             } else if (part instanceof CablePart c) {
                 // (insulation: a power cable's spec colour (Baughn 2026-11-06), else black; burnt: the char sprite)
                 // (the field bus: violet, as real Profibus cable is)
-                int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
-                cable(m, c, argb, jacket(c), cableBoxes, parts);
+                int argb = cableArgb(c);
+                CableKnees.Chain chain = knees.get(c);
+                if (chain == null) cable(m, c, argb, jacket(c), cableBoxes, parts);
+                else {
+                    // (a knee chain: drawn once, by its first piece, as one swept bend; its boxes still trim later ones)
+                    if (chain.pieces().get(0) == c) sweep(m, chain.drawn(), c.tierInfo().width(), c.tierInfo().height(), jacket(c), argb, chain.v());
+                    cableBoxes.addAll(c.boxes());
+                }
                 marks(m, c, lugs, parts);
+                pads(m, c, parts);
             }
         }
+    }
+
+    /** The cream of a resting cable's insulator pads (look C, 2026-12-02). */
+    static final int PAD = rgb(0.93f, 0.89f, 0.76f);
+    /** The glue's grooves, a shade darker (pads). */
+    static final int PAD_GROOVE = rgb(0.80f, 0.76f, 0.64f);
+
+    /**
+     * A resting cable's glue (Baughn 2026-12-04: the pads "basically represent glue"; the hollow under a crossing filled,
+     * ribbed, cream, from the top of what it crosses up to the cable): along each of its boxes, every voxel of the layer
+     * just under it (on its face's side) that no part takes and that has a support's voxel just beyond, drawn as a cream
+     * block, every other one a groove set in from the cable's sides. A pad of the old look is one such voxel pair; the
+     * records (CablePart.rests) and what they occupy are unchanged. Down to the support's drawn surface (a thin pipe is
+     * drawn narrower than the voxels it takes: PipePart.DRAWN).
+     */
+    static void pads(Model m, CablePart c, List<VoxelPart> parts) {
+        if (!c.resting() || c.isKnuckle()) return;
+        int n = CablePart.normalAxis(c.face);
+        boolean up = c.face % 2 == 0;   // (the cable lies on the glue's +n side)
+        List<int[]> taken = new ArrayList<>(), supports = new ArrayList<>(), piped = new ArrayList<>();
+        java.util.Map<int[], Double> deeperOf = new java.util.IdentityHashMap<>();
+        for (VoxelPart q : parts) {
+            // (another part's own voxels and pads; this cable's own pads are where its glue goes)
+            taken.addAll(q == c ? q.boxes() : q.taken());
+            // (for the drawing, any cable but a knuckle: this cable's own rests vouch for the contact, and a cable on a
+            // step is held by its host's boxes, which aren't known here)
+            if (q != c && (q instanceof PipePart || q instanceof JunctionPart || q instanceof CablePart o && !o.isKnuckle()))
+                for (int[] b : q.boxes()) {
+                    supports.add(b);
+                    deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - pipe.drawn()) / 2 : 0.0);
+                    if (q instanceof PipePart) piped.add(b);
+                }
+        }
+        List<int[]> boxes = c.boxes();
+        int[] q = c.points;
+        // (voxel by voxel, each once: a bend's corner square is walked by both segments)
+        java.util.Set<Integer> done = new java.util.HashSet<>();
+        // (not under a hung span: the cable is drawn along its sag there, away from its boxes)
+        List<CablePart.Drawn> hung = c.drawn();
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] b = boxes.get(i);
+            int along = -1;
+            for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;
+            if (along < 0) continue;
+            int w = 3 - n - along;
+            int layer = up ? b[n] - 1 : b[n + 3];
+            if (layer < 0 || layer >= 16) continue;
+            for (int t = b[along]; t < b[along + 3]; t++) {
+                int[] v = new int[6];
+                v[along] = t;
+                v[along + 3] = t + 1;
+                v[w] = b[w];
+                v[w + 3] = b[w + 3];
+                v[n] = layer;
+                v[n + 3] = layer + 1;
+                if (anyOverlap(taken, v)) continue;
+                double[] onLine = {q[3 * i], q[3 * i + 1], q[3 * i + 2]};
+                onLine[along] = t + 0.5;
+                if (onHung(c, hung, onLine, 0.5)) continue;
+                // (the cells across not yet glued, the longest run of them: at a bend the other segment has the rest)
+                int best0 = -1, best1 = -1, run0 = -1;
+                for (int k = b[w]; k <= b[w + 3]; k++) {
+                    int[] cell = v.clone();
+                    cell[w] = k;
+                    boolean free = k < b[w + 3] && !done.contains(VoxelNode.voxel(cell[0], cell[1], cell[2]));
+                    if (free && run0 < 0) run0 = k;
+                    if (!free && run0 >= 0) {
+                        if (k - run0 > best1 - best0) {
+                            best0 = run0;
+                            best1 = k;
+                        }
+                        run0 = -1;
+                    }
+                }
+                if (best0 < 0) continue;
+                boolean sideLo = best0 == b[w], sideHi = best1 == b[w + 3];
+                v[w] = best0;
+                v[w + 3] = best1;
+                int[] beyond = v.clone();
+                beyond[n] += up ? -1 : 1;
+                beyond[n + 3] += up ? -1 : 1;
+                double deeper = -1;
+                double[] reach = {Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE};   // (the support's drawn extent)
+                for (int[] sb : supports)
+                    if (VoxelNode.overlaps(sb, beyond)) {
+                        double dd = deeperOf.get(sb);
+                        deeper = Math.max(deeper, dd);
+                        reach[0] = Math.min(reach[0], sb[along] + dd);
+                        reach[1] = Math.max(reach[1], sb[along + 3] - dd);
+                        reach[2] = Math.min(reach[2], sb[w] + dd);
+                        reach[3] = Math.max(reach[3], sb[w + 3] - dd);
+                    }
+                if (deeper < 0) continue;
+                boolean groove = (t & 1) == 1;
+                double[] lo = {v[0], v[1], v[2]}, hi = {v[3], v[4], v[5]};
+                // (no wider or longer than the support's drawn shape: no lip over a thin pipe's sides)
+                lo[along] = Math.max(lo[along], reach[0]);
+                hi[along] = Math.min(hi[along], reach[1]);
+                lo[w] = Math.max(lo[w], reach[2]);
+                hi[w] = Math.min(hi[w], reach[3]);
+                // (in from the cable's sides, and from the block's faces, where pipes draw their flanges: no face in a
+                // plane of theirs, by more than the checker's tolerance)
+                if (sideLo) lo[w] = Math.max(lo[w], v[w] + 0.08);
+                if (sideHi) hi[w] = Math.min(hi[w], v[w + 3] - 0.08);
+                if (groove) {   // (set in from the glue's own width, so a narrow one over a thin pipe keeps its ribs)
+                    double g = Math.min(0.3, (hi[w] - lo[w]) / 4);
+                    if (sideLo) lo[w] += g;
+                    if (sideHi) hi[w] -= g;
+                }
+                // (a pipe ending on the block face draws its flange there, a voxel deep)
+                double faceLo = 0.08, faceHi = 0.08;
+                for (int[] pb : piped)
+                    if (VoxelNode.overlaps(pb, beyond)) {
+                        if (pb[along] == 0) faceLo = 1.08;
+                        if (pb[along + 3] == 16) faceHi = 1.08;
+                    }
+                lo[along] = Math.max(lo[along], faceLo);
+                hi[along] = Math.min(hi[along], 16 - faceHi);
+                if (hi[along] - lo[along] < 0.05 || hi[w] - lo[w] < 0.05) continue;
+                for (int k = v[w]; k < v[w + 3]; k++) {
+                    int[] cell = v.clone();
+                    cell[w] = k;
+                    done.add(VoxelNode.voxel(cell[0], cell[1], cell[2]));
+                }
+                // (0.02 off the cable's underside: back to back with it, the two faces would fight)
+                if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
+                boxD(m, lo, hi, PLAIN).named("rest pad").argb(groove ? PAD_GROOVE : PAD);
+            }
+        }
+    }
+
+    /** Does box v overlap one of boxes? */
+    static boolean anyOverlap(List<int[]> boxes, int[] v) {
+        for (int[] b : boxes) if (VoxelNode.overlaps(b, v)) return true;
+        return false;
     }
 
     // --- the parts ---
@@ -801,6 +951,12 @@ public final class VoxelGeometry {
         }
     }
 
+    /** A cable's jacket colour: a power cable's spec colour (Baughn 2026-11-06), else black; the field bus violet, as
+     *  real Profibus cable is; a burnt one's char sprite untinted. */
+    static int cableArgb(CablePart c) {
+        return c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
+    }
+
     /**
      * A cable: its boxes, textured as six-node cables are (CableRender): the strip of the texture's left half centred
      * on u = 1/4, across the cable on top and running down its sides, v along it.
@@ -821,7 +977,12 @@ public final class VoxelGeometry {
                 along = p[k] != p[k - 3] ? 0 : p[k + 1] != p[k - 2] ? 1 : 2;
                 n = CablePart.normalAxis(c.face);
             }
-            int[] bx = trim(boxes.get(i).clone(), along, drawn);
+            int[] raw = boxes.get(i).clone();
+            if (!c.isKnuckle() && hung.isEmpty()) {
+                if (i == 0) cornerFill(c, 0, raw, along, parts);
+                if (i == boxes.size() - 1) cornerFill(c, 1, raw, along, parts);
+            }
+            int[] bx = trim(raw, along, drawn);
             if (bx == null) continue;
             drawn.add(bx);
             int w = 3 - along - n;
@@ -829,6 +990,11 @@ public final class VoxelGeometry {
             boolean knuckle = c.isKnuckle();
             double top = c.isKnuckle() || CablePart.plane(c.face) == 0 ? bx[n + 3] : bx[n];
             final int alongF = along;
+            // a riser no longer than the cable is thick (a climb over a support, a step up a stair): its sides take the
+            // stripes of the runs either side, along its normal, not up it (Baughn: garbled stripes on a VHV crossing)
+            int segLenUv = knuckle ? 0 : Math.abs(p[3 * (i + 1)] - p[3 * i]) + Math.abs(p[3 * (i + 1) + 1] - p[3 * i + 1]) + Math.abs(p[3 * (i + 1) + 2] - p[3 * i + 2]);
+            boolean riser = !knuckle && boxes.size() == 1 && segLenUv <= Math.max(c.tierInfo().height(), 2) * 2 && along != n;
+            final double riserTop = bx[along + 3];
             UvMap uv = f -> {
                 // (the face's axis from its normal: a sagging cable's faces are a mesh's, a little tilted)
                 int fa = Math.abs(f.nx) >= Math.abs(f.ny) && Math.abs(f.nx) >= Math.abs(f.nz) ? 0 : Math.abs(f.ny) >= Math.abs(f.nz) ? 1 : 2;
@@ -837,8 +1003,16 @@ public final class VoxelGeometry {
                     double[] v = {f.xyz[3 * j], f.xyz[3 * j + 1], f.xyz[3 * j + 2]};
                     double u, vv = v[along] / 16;
                     double depth = Math.abs(top - v[n]);
-                    if (knuckle) u = 0.25 + (v[w] - cw) / 32;   // (a knuckle: just the strip)
-                    else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
+                    if (knuckle) {
+                        // (a knuckle round an outer corner: the strip across the cable, which here runs along the edge (its
+                        // `along`), so the stripes go on round the corner from both runs; its two ends are the sides)
+                        double ck = (bx[along] + bx[along + 3]) / 2.0, hk = (bx[along + 3] - bx[along]) / 2.0;
+                        u = fa == along ? 0.25 + Math.signum(v[along] - ck) * hk / 32 : 0.25 + (v[along] - ck) / 32;
+                        vv = 0.5;
+                    } else if (fa == w && riser) {
+                        u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + Math.abs(riserTop - v[along]) / 16);
+                        vv = v[n] / 16;
+                    } else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
                     else u = 0.25 + (v[w] - cw) / 32;
                     if (fa == along && !knuckle) vv = 0.5 - depth / 16;
                     out[2 * j] = (float) clamp01(u);
@@ -895,6 +1069,33 @@ public final class VoxelGeometry {
         }
     }
 
+    /**
+     * Box b of c's end segment (along its axis) reaching on past end e by half c's width where another piece of the same
+     * cable on the same face turns off from that end, as a piece's own bends do (CablePart.boxes): two pieces meeting
+     * at a corner (a join between two lays) otherwise leave a notch at its outside and overlap inside it, where the
+     * overlap z-fights (Baughn 2026-12-03, an odd-width HV on Incognito). trim() then cuts the later box back.
+     */
+    static void cornerFill(CablePart c, int e, int[] b, int along, List<VoxelPart> parts) {
+        if (parts == null || (c.endsJoined >> e & 1) == 0) return;
+        int[] q = c.points, pt = c.ends()[e];
+        int j = e == 0 ? 3 : q.length - 6;
+        double dir = Math.signum(pt[along] - q[j + along]);
+        for (VoxelPart vp : parts) {
+            if (vp == c || !(vp instanceof CablePart o) || o.isKnuckle() || o.face != c.face || !o.sameCable(c)) continue;
+            int[][] oe = o.ends();
+            for (int k = 0; k < 2; k++) {
+                if (oe[k][0] != pt[0] || oe[k][1] != pt[1] || oe[k][2] != pt[2]) continue;
+                int[] r = o.points;
+                int jj = k == 0 ? 3 : r.length - 6;
+                if (r[jj + along] != oe[k][along]) continue;   // (it goes on along the same axis: no corner)
+                int width = c.tierInfo().width(), lo = width / 2, hi = width - width / 2;
+                if (dir > 0) b[along + 3] = Math.max(b[along + 3], Math.min(16, pt[along] + hi));
+                else if (dir < 0) b[along] = Math.min(b[along], Math.max(0, pt[along] - lo));
+                return;
+            }
+        }
+    }
+
     /** How far an end without a joint stops short of a block face it butts (voxels). */
     static final double SHORT_AT_FACE = 0.5;
     /** How far an end without a joint stops short of another cable's body it lies on (voxels). */
@@ -904,7 +1105,8 @@ public final class VoxelGeometry {
      * Where c's ends that have no joint are drawn to (Baughn 2026-12-02: touching but unjoined must look unjoined): per
      * end {segment index, the new end along its axis, outward sign}, or null where it is drawn as it lies. An end on the
      * block's boundary stops SHORT_AT_FACE short of it, an end inside another cable's box here SHORT_AT_BODY short of
-     * that box (a branch merely touching a run). Only drawn: its boxes, routes and connections stay.
+     * that box (a branch merely touching a run), unless that piece of the same cable has a joined end beside it (a lay's
+     * own corner, its joint recorded on the other side only). Only drawn: its boxes, routes and connections stay.
      */
     static double[][] shortEnds(CablePart c, List<VoxelPart> parts) {
         double[][] out = new double[2][];
@@ -919,6 +1121,8 @@ public final class VoxelGeometry {
             if (end == 0 || end == 16) to = end - dir * SHORT_AT_FACE;
             for (VoxelPart vp : parts) {
                 if (vp == c || !(vp instanceof CablePart o)) continue;
+                // (a lay's own corner: the next piece's joined end lies on this one's line, and this end has none)
+                if (o.sameCable(c) && joinedEndNear(o, c, q[i], q[i + 1], q[i + 2], c.tierInfo().height())) continue;
                 for (int[] ob : o.boxes()) {
                     boolean in = true;
                     for (int a = 0; a < 3; a++) if (q[i + a] < ob[a] || q[i + a] > ob[a + 3]) in = false;
@@ -930,6 +1134,18 @@ public final class VoxelGeometry {
             if (!Double.isNaN(to)) out[e] = new double[]{e == 0 ? 0 : q.length / 3 - 2, to, dir};
         }
         return out;
+    }
+
+    /** Has o an end with a joint within d of (x, y, z) on every axis, lying on c's centre line, the two meeting as a
+     *  lay's own corner does (CableKnees.knee: square, in the plane of the thickness; single straight pieces only)? */
+    static boolean joinedEndNear(CablePart o, CablePart c, int x, int y, int z, int d) {
+        if (!CableKnees.eligible(o) || !CableKnees.eligible(c)) return false;
+        int[][] ends = o.ends();
+        for (int e = 0; e < 2; e++)
+            if ((o.endsJoined >> e & 1) != 0 && c.passes(ends[e][0], ends[e][1], ends[e][2]) && Math.abs(ends[e][0] - x) <= d && Math.abs(ends[e][1] - y) <= d && Math.abs(ends[e][2] - z) <= d)
+                for (int ec = 0; ec < 2; ec++)
+                    if (CableKnees.knee(CableKnees.end(o, e), CableKnees.end(c, ec), d) != null) return true;
+        return false;
     }
 
     /** The jacket sprite of c: its tier's, with a dark rim painted along the edges of a cable as wide as c (Baughn
@@ -966,6 +1182,12 @@ public final class VoxelGeometry {
      * top and down the sides, v along the length).
      */
     static void sweep(Model m, CablePart.Drawn d, double width, double height, Identifier sprite, int argb) {
+        sweep(m, d, width, height, sprite, argb, null);
+    }
+
+    /** sweep, with v per node given (0..1 of the sprite; null: the arc length, a sprite every 16 voxels). With v given
+     *  (a knee chain, CableKnees) a normal's length stretches the section along it: a mitre's node. */
+    static void sweep(Model m, CablePart.Drawn d, double width, double height, Identifier sprite, int argb, double[] vAt) {
         double[][] p = d.pts();
         int n = p.length;
         if (n < 2) return;
@@ -978,25 +1200,23 @@ public final class VoxelGeometry {
             double dot = nr[0] * t[i][0] + nr[1] * t[i][1] + nr[2] * t[i][2];
             nn[i] = unit(new double[]{nr[0] - dot * t[i][0], nr[1] - dot * t[i][1], nr[2] - dot * t[i][2]});
             bb[i] = cross(t[i], nn[i]);
+            if (vAt != null) {
+                double len = Math.sqrt(nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2]);
+                nn[i] = new double[]{nn[i][0] * len, nn[i][1] * len, nn[i][2] * len};
+            }
             if (i > 0) s[i] = s[i - 1] + Math.sqrt(sq3(p[i], p[i - 1]));
         }
         double half = width / 2;
-        // Straight boxes allocate the extra voxel of an odd width to the positive
-        // across axis. Carry that same offset through every ring, including rings
-        // shared by different blocks. Reversing the tangent also reverses bb, so
-        // choose the sign in block axes rather than in the direction of travel.
         double[][] origins = new double[n][3];
         for (int i = 0; i < n; i++) {
-            double[] across = bb[i];
-            int axis = 0;
-            for (int j = 1; j < 3; j++)
-                if (Math.abs(across[j]) > Math.abs(across[axis])) axis = j;
-            double offset = Math.copySign(half - Math.floor(half), across[axis]);
-            for (int j = 0; j < 3; j++) origins[i][j] = p[i][j] + offset * across[j];
+            int across = Math.abs(bb[i][0]) >= Math.abs(bb[i][1]) && Math.abs(bb[i][0]) >= Math.abs(bb[i][2])
+                ? 0 : Math.abs(bb[i][1]) >= Math.abs(bb[i][2]) ? 1 : 2;
+            // Upstream knee chains are already centered; only hung spans need the positive-axis odd-width offset.
+            double shift = vAt == null && Math.round(width) % 2 == 1 ? 0.5 * Math.signum(bb[i][across]) : 0;
+            for (int j = 0; j < 3; j++) origins[i][j] = p[i][j] + shift * bb[i][j];
         }
         Mesh mesh = new Mesh(null);
         List<float[]> uvs = new ArrayList<>();
-        // corners: (across c, height h) at node i
         java.util.function.BiFunction<Integer, double[], double[]> at = (i, ch) -> new double[]{
             origins[i][0] + bb[i][0] * ch[0] + nn[i][0] * ch[1], origins[i][1] + bb[i][1] * ch[0] + nn[i][1] * ch[1], origins[i][2] + bb[i][2] * ch[0] + nn[i][2] * ch[1]};
         double[][] ring = {{-half, 0}, {half, 0}, {half, height}, {-half, height}};
@@ -1015,8 +1235,10 @@ public final class VoxelGeometry {
                 float[] uv = new float[8];
                 for (int k = 0; k < 4; k++) {
                     uv[2 * k] = (float) clamp01(u[k]);
-                    uv[2 * k + 1] = (float) clamp01(ss[k] / 16 % 1);
+                    uv[2 * k + 1] = (float) clamp01(vAt != null ? vAt[k == 0 || k == 3 ? i : i + 1] : ss[k] / 16 % 1);
                 }
+                // (a knee's inner side, of radius 0: its faces there have no area)
+                if (area(q) < 1e-9) continue;
                 addQuad(mesh, uvs, q, uv, mid);
             }
         }
@@ -1037,10 +1259,27 @@ public final class VoxelGeometry {
         mesh.named("cable (hanging)").argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
     }
 
+    /** Quad q's area (as two triangles). */
+    static double area(double[][] q) {
+        double a = 0;
+        for (int k = 1; k <= 2; k++) {
+            double[] u = {q[k][0] - q[0][0], q[k][1] - q[0][1], q[k][2] - q[0][2]}, v = {q[k + 1][0] - q[0][0], q[k + 1][1] - q[0][1], q[k + 1][2] - q[0][2]};
+            double[] c = cross(u, v);
+            a += Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) / 2;
+        }
+        return a;
+    }
+
     /** Add quad q to mesh, wound to face away from point inside, with its corners' uv (reordered with it). */
     static void addQuad(Mesh mesh, List<float[]> uvs, double[][] q, float[] uv, double[] inside) {
-        double[] e1 = {q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]}, e2 = {q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]};
-        double[] nr = cross(e1, e2);
+        // (Newell's normal: right for a quad with two corners in one, as a knee's inner side has)
+        double[] nr = new double[3];
+        for (int k = 0; k < 4; k++) {
+            double[] a = q[k], b = q[(k + 1) % 4];
+            nr[0] += (a[1] - b[1]) * (a[2] + b[2]);
+            nr[1] += (a[2] - b[2]) * (a[0] + b[0]);
+            nr[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        }
         double[] mid = {(q[0][0] + q[2][0]) / 2 - inside[0], (q[0][1] + q[2][1]) / 2 - inside[1], (q[0][2] + q[2][2]) / 2 - inside[2]};
         if (nr[0] * mid[0] + nr[1] * mid[1] + nr[2] * mid[2] >= 0) {
             mesh.poly(q[0], q[1], q[2], q[3]);
@@ -1055,9 +1294,17 @@ public final class VoxelGeometry {
         return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
     }
 
+    /** v made unit length; a zero-length v (under 1e-12) gives up, {0, 1, 0}. The one helper (REVIEW.md). */
     static double[] unit(double[] v) {
+        return unit(v, UP);
+    }
+
+    static final double[] UP = {0, 1, 0};
+
+    /** v made unit length, or a copy of fallback for a zero-length v (a caller that must stay off up names its own). */
+    static double[] unit(double[] v, double[] fallback) {
         double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        return l < 1e-12 ? new double[]{0, 1, 0} : new double[]{v[0] / l, v[1] / l, v[2] / l};
+        return l < 1e-12 ? fallback.clone() : new double[]{v[0] / l, v[1] / l, v[2] / l};
     }
 
     static double sq3(double[] a, double[] b) {

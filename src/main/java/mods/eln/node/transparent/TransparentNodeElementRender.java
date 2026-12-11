@@ -25,6 +25,12 @@ public abstract class TransparentNodeElementRender {
         return null;
     }
 
+    /**
+     * Client devices whose render reaches past their block (renderBounds not null), added on publish (main thread);
+     * TransparentNodeRender draws them while their own section is not drawn, and drops those that stopped reaching.
+     */
+    static final java.util.Set<TransparentNodeEntity> REACHING = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     public TransparentNodeEntity tileEntity;
     public Direction front;
     public boolean grounded;
@@ -74,6 +80,8 @@ public abstract class TransparentNodeElementRender {
     /** The element burnt out (see TransparentNodeElement.burn); TransparentNodeRender scorches it. */
     public boolean burnt;
     public final mods.eln.transparentnode.cord.CordDisplay cordDisplay = new mods.eln.transparentnode.cord.CordDisplay();
+    /** ... and wrecked by its own explosion (Wreck): drawn blown apart (GlFrame.wreck). */
+    public boolean wrecked;
 
     public void networkUnserialize(DataInputStream stream) {
         try {
@@ -83,6 +91,7 @@ public abstract class TransparentNodeElementRender {
             burnt = (b & TransparentNodeElement.HEADER_BURNT) != 0;
             if ((b & TransparentNodeElement.HEADER_CORD) != 0) cordDisplay.read(stream);
             else cordDisplay.clear();
+            wrecked = (b & TransparentNodeElement.HEADER_WRECKED) != 0;
         } catch (IOException e) {
 
             e.printStackTrace();
@@ -175,6 +184,20 @@ public abstract class TransparentNodeElementRender {
             e.printStackTrace();
         }
 
+    }
+
+    /** The id and several ints (a position). */
+    public void clientSendInts(Byte id, int... values) {
+        try {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            DataOutputStream stream = new DataOutputStream(bos);
+            preparePacketForServer(stream);
+            stream.writeByte(id);
+            for (int v : values) stream.writeInt(v);
+            sendPacketToServer(bos);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     public void clientSendInt(Byte id, int str) {

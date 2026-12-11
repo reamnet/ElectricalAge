@@ -40,7 +40,7 @@ public final class AwgSpoolCompatibilityCase implements TestCase {
                 player.setItemInHand(InteractionHand.MAIN_HAND, spool);
                 var supply = KitSupply.held(player);
                 ctx.check("saved spool settings preserve identity and use the official cable plan",
-                    supply != null && supply.spec().utility() == wire && RoutePlacer.of(supply) == CablePlacer.ROUTE
+                    supply != null && supply.spec() instanceof CableSpec cable && cable.utility() == wire && RoutePlacer.of(supply) == CablePlacer.ROUTE
                         && before.equals(ItemNbt.get(spool)) && wire.getRemainingLengthMeters(spool) == 4.125, wire.name);
             }
             var wire = wires.getFirst();
@@ -77,7 +77,7 @@ public final class AwgSpoolCompatibilityCase implements TestCase {
         click(player, ctx.at(4, 0, z));
         var plan = RoutePlacer.plan(player.getUUID());
         ctx.check("held spool starts the official cable plan with a client-syncable profile",
-            plan != null && plan.kind == CablePlacer.ROUTE && RouteSync.stateOf(plan).spec().utility() == wire,
+            plan != null && plan.kind == CablePlacer.ROUTE && RouteSync.stateOf(plan).spec() instanceof CableSpec cable && cable.utility() == wire,
             wire.name);
         click(player, ctx.at(6, 0, z)); click(player, ctx.at(6, 0, z));
         var route = ctx.voxelAt(ctx.at(5, 1, z));

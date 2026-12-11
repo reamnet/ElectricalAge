@@ -135,8 +135,8 @@ public final class JeiAuditCases {
             public void measure(TestContext ctx) {
                 List<Way> ways = ways(ctx);
                 Set<Item> hidden = mods.eln.compat.JeiPages.hidden();
-                // The fork retains two legacy heat turbines. Upstream adds a hidden six-node 1 kV descriptor.
-                int expectHidden = 39 + (net.neoforged.fml.ModList.get().isLoaded("stasisdelvers") ? 0 : 1);
+                // The fork retains two legacy heat turbines. Upstream also hides the legacy large alloy pipe kit.
+                int expectHidden = 40 + (net.neoforged.fml.ModList.get().isLoaded("stasisdelvers") ? 0 : 1);
                 ctx.check("the hidden items are all found", hidden.size() == expectHidden, hidden.size() + " items");
                 ctx.check("the 1 kV descriptor is hidden while its kit is available",
                     hidden.stream().anyMatch(item -> itemName(item).equals("1kv_cable")), "missing eln:1kv_cable");
@@ -265,6 +265,13 @@ public final class JeiAuditCases {
             if (!d.extra().isEmpty()) slots.add(one(d.extra()));
             slots.add(drawers);
             ways.add(new Way("wire drawing", slots, one(d.out())));
+        }
+        // pipe bending (Baughn 2026-12-06): the 48 V machine's examples by either machine, the rest by the 230 V one
+        List<ItemStack> benders = mods.eln.compat.JeiPages.benders();
+        for (var b : mods.eln.compat.JeiPages.bends()) {
+            Set<Item> by = new LinkedHashSet<>();
+            for (int k = b.small() ? 0 : benders.size() - 1; k < benders.size(); k++) by.addAll(one(benders.get(k)));
+            ways.add(new Way("pipe bending", List.of(one(b.plates()), by), one(b.out())));
         }
         // Item outputs from processing inputs and a station. Oil fluids arrive by pipe.
         var processing = new ArrayList<>(mods.eln.compat.JeiPages.oilSteps());

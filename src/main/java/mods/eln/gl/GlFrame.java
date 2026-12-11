@@ -188,6 +188,9 @@ public final class GlFrame {
     private static final ArrayList<Batch> POOL = new ArrayList<>();
     private static int poolUsed;
 
+    /** Render frames begun so far (main thread). */
+    public static long renderFrame;
+
     /** A new render frame: every batch handed out before has been drawn. */
     public static void beginRenderFrame() {
         beginRenderFrame(System.nanoTime());
@@ -196,6 +199,7 @@ public final class GlFrame {
     /** A new render frame at the given time in nanoseconds (tests set their own clock for {@link Bake}). */
     public static void beginRenderFrame(long nanos) {
         poolUsed = 0;
+        renderFrame++;
         BakeStats.frame();
         Bake.frame(nanos);
     }
@@ -252,6 +256,9 @@ public final class GlFrame {
 
     void reset(Matrix4f pose, Matrix3f normal) {
         depth = 0;
+        wreck = 0;
+        listDepth = 0;
+        tearing.clear();
         if (pose != null) stack[0].set(pose);
         else stack[0].identity();
         if (normal != null) baseNormal.set(normal);
@@ -334,7 +341,10 @@ public final class GlFrame {
     }
 
     static synchronized void deleteLists(int list, int range) {
-        for (int i = 0; i < range; i++) LISTS.remove(list + i);
+        for (int i = 0; i < range; i++) {
+            LISTS.remove(list + i);
+            CENTRES.remove(list + i);
+        }
     }
 
     void newList(int list, boolean execute) {
@@ -350,6 +360,7 @@ public final class GlFrame {
         if (rec == null) return;
         synchronized (GlFrame.class) {
             LISTS.put(recList, rec);
+            CENTRES.remove(recList);
         }
         rec = null;
         if (recExecute) callList(recList);
@@ -363,6 +374,131 @@ public final class GlFrame {
             ops = LISTS.get(list);
         }
         if (ops == null) return;
+        if (wreck != 0 && listDepth == 0) {
+            var shell = tearing.get(list);
+            if (shell != null) {   // (a burst vessel's shell: torn open in place, Tear; scorched already, so no ash over it)
+                // (drawn whole for its first list; its other face groups' lists are in it)
+                if (!soot && list == tearFirst) {
+                    float[] q = Tear.mesh(shell, wreck, trianglesOf(shell));
+                    emit(q, q.length, true);
+                }
+            } else wreckPart(list, ops);
+            return;
+        }
+        listDepth++;
+        try {
+            replayOps(ops);
+        } finally {
+            listDepth--;
+        }
+    }
+
+    /**
+     * Draw a wreck's next part (Wreck; Baughn 2026-12-02, "L1": the device's own model blown apart, no new art): the
+     * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, never
+     * down), tilted 8 to 25 degrees and crumpled about its centre; about one small part in six is gone. Seeded by the device and the
+     * part (its list), so every frame and the ash pass draw it alike.
+     */
+    private void wreckPart(int list, List<Object> ops) {
+        float[] c = centre(list, ops);
+        long h = mix(wreck ^ list * 0xC2B2AE3D27D4EB4FL);   // (by the part itself: parts drawn or not with the device's state don't reshuffle the rest)
+        if (c[3] < 64 && (h & 0xFF) < 42) return;   // (a small part, lost)
+        float r1 = ((h >>> 8) & 0xFFFF) / 65535f, r2 = ((h >>> 24) & 0xFFFF) / 65535f, r3 = ((h >>> 40) & 0xFFFF) / 65535f;
+        float len = (float) Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+        float dx = len > 0.05f ? c[0] / len : r1 - 0.5f, dy = len > 0.05f ? c[1] / len : 0, dz = len > 0.05f ? c[2] / len : r2 - 0.5f;
+        dx += (r2 - 0.5f) * 0.6f;
+        dz += (r3 - 0.5f) * 0.6f;
+        float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        float dist = 0.04f + 0.16f * r1;
+        if (dl > 0) {
+            dx = dx / dl * dist;
+            dy = Math.max(0, dy / dl * dist);   // (never down: a base pushed into the floor smeared its ash over it)
+            dz = dz / dl * dist;
+        }
+        // tilted 8 to 25 degrees, and crumpled: squashed by a sixteenth to a fifth in height, bulged a little across (a device that is
+        // one big part, a tank's shell, read as whole when it only moved: AdventurAgent 2026-12-02)
+        float angle = (float) Math.toRadians((r3 < 0.5f ? -1 : 1) * (8 + 34 * Math.abs(r3 - 0.5f)));
+        float squash = 1 - (0.06f + 0.14f * r2), bulge = 1 + 0.08f * r1;
+        Matrix4f m = stack[depth];
+        Matrix4f saved = new Matrix4f(m);
+        m.translate(c[0] + dx, c[1] + dy, c[2] + dz).rotate(angle, r1 - 0.5f, 0.3f, r2 - 0.5f).scale(bulge, squash, bulge)
+            .translate(-c[0], -c[1], -c[2]);
+        listDepth++;
+        try {
+            replayOps(ops);
+        } finally {
+            listDepth--;
+            m.set(saved);
+        }
+    }
+
+    /** The mean of a display list's vertices and their count {x, y, z, n} (list space), cached per list. */
+    private static float[] centre(int list, List<Object> ops) {
+        synchronized (GlFrame.class) {
+            float[] c = CENTRES.get(list);
+            if (c != null) return c;
+        }
+        double x = 0, y = 0, z = 0;
+        int n = 0;
+        for (Object op : ops)
+            if (op instanceof Prim p && !p.lines)
+                for (int i = 0; i < p.floats; i += STRIDE) {
+                    x += p.quads[i];
+                    y += p.quads[i + 1];
+                    z += p.quads[i + 2];
+                    n++;
+                }
+        float[] c = n == 0 ? new float[]{0, 0, 0, 0} : new float[]{(float) (x / n), (float) (y / n), (float) (z / n), n};
+        synchronized (GlFrame.class) {
+            CENTRES.put(list, c);
+        }
+        return c;
+    }
+
+    static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** Draw as a wreck, seeded by seed (0: whole; it also forgets the shell to tear). */
+    public void wreck(long seed) {
+        wreck = seed;
+        if (seed == 0) tearing.clear();
+    }
+
+    /** While a wreck: the display lists of this part (a burst vessel's shell) are drawn torn open (Tear); null: none. */
+    public void tear(mods.eln.misc.Obj3D.Obj3DPart shell) {
+        tearing.clear();
+        tearFirst = 0;
+        if (shell == null) return;
+        int[] ids = shell.listIds();
+        for (int id : ids) tearing.put(id, shell);
+        if (ids.length > 0) tearFirst = ids[0];
+    }
+
+    private int tearFirst;
+
+    private final Map<Integer, mods.eln.misc.Obj3D.Obj3DPart> tearing = new HashMap<>();
+    private static final Map<mods.eln.misc.Obj3D.Obj3DPart, List<float[]>> TRIANGLES = new java.util.IdentityHashMap<>();
+
+    /** A part's triangles with texture coordinates (cached: models don't change in a session). */
+    private static List<float[]> trianglesOf(mods.eln.misc.Obj3D.Obj3DPart part) {
+        synchronized (TRIANGLES) {
+            return TRIANGLES.computeIfAbsent(part, p -> {
+                List<float[]> out = new ArrayList<>();
+                p.trianglesUv(out);
+                return out;
+            });
+        }
+    }
+
+    private long wreck;
+    private int listDepth;
+    private static final Map<Integer, float[]> CENTRES = new HashMap<>();
+
+    @SuppressWarnings("unchecked")
+    private void replayOps(List<Object> ops) {
         for (Object op : ops) {
             if (op instanceof Prim p) {
                 if (p.lines) {
@@ -424,7 +560,7 @@ public final class GlFrame {
     }
 
     // ---- attributes
-    private static int argb(float r, float g, float b, float a) {
+    static int argb(float r, float g, float b, float a) {
         return (clamp(a) << 24) | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
     }
 

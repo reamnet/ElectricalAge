@@ -29,7 +29,7 @@ public final class CableHang {
 
     /** The route as a dense polyline: points on the lattice (corners repeated), the normal away from the support at
      *  each point, arc length, and per segment whether it lies on a support. */
-    record Route(List<double[]> pts, List<double[]> nrm, double[] s, boolean[] supported) {
+    record Route(List<double[]> pts, List<double[]> nrm, double[] s, boolean[] supported, boolean[] rest) {
         int n() {
             return pts.size();
         }
@@ -68,7 +68,7 @@ public final class CableHang {
     /** The route of steps as a dense polyline (CableRouter.Step points, attach faces). */
     static Route route(CableRouter.Space space, RouteKind kind, List<CableRouter.Step> steps) {
         List<double[]> pts = new ArrayList<>(), nrm = new ArrayList<>();
-        List<Boolean> sup = new ArrayList<>();
+        List<Boolean> sup = new ArrayList<>(), rest = new ArrayList<>();
         int lattice = kind.lattice();
         for (int i = 0; i < steps.size(); i++) {
             CableRouter.Step b = steps.get(i);
@@ -83,12 +83,15 @@ public final class CableHang {
                 pts.add(new double[]{b.x(), b.y(), b.z()});
                 nrm.add(away(b.attach()));
                 sup.add(true);
+                rest.add(false);
                 continue;
             }
             long[] p = {a.x(), a.y(), a.z()};
             long len = Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + Math.abs(b.z() - a.z());
             for (long t = 0; t < len; t += lattice) {
-                sup.add(Router.surfaceSupported(space, kind, p, b.attach(), d));
+                boolean on = Router.surfaceSupported(space, kind, p, b.attach(), d);
+                sup.add(on);
+                rest.add(on && !Router.surfaceOnSolid(space, kind, p, b.attach(), d));
                 for (int j = 0; j < 3; j++) p[j] += CableRouter.DV[d][j] * lattice;
                 pts.add(new double[]{p[0], p[1], p[2]});
                 nrm.add(away(b.attach()));
@@ -97,8 +100,10 @@ public final class CableHang {
         double[] s = new double[pts.size()];
         for (int i = 1; i < s.length; i++) s[i] = s[i - 1] + dist(pts.get(i - 1), pts.get(i));
         boolean[] sp = new boolean[sup.size()];
+        boolean[] rs = new boolean[rest.size()];
         for (int i = 0; i < sp.length; i++) sp[i] = sup.get(i);
-        return new Route(pts, nrm, s, sp);
+        for (int i = 0; i < rs.length; i++) rs[i] = rest.get(i);
+        return new Route(pts, nrm, s, sp, rs);
     }
 
     /** The unit vector from a cable on face attach toward its body (away from its support). */
@@ -131,6 +136,24 @@ public final class CableHang {
         return out;
     }
 
+    /** The longest drop drawn as routed, not hung (voxels). */
+    static final double SHORT_DROP = 4;
+
+    /**
+     * Is span sp a short vertical drop or rise (every segment in it straight up or down, SHORT_DROP or less in all)? Drawn as
+     * routed: hung, its lowest-energy curve is a slant from the top to the floor beyond, where a cable stepping off what
+     * it crossed hangs straight down (AdventurAgent 2026-12-03: an LV climb's descent beside the run, at a block face).
+     */
+    static boolean shortDrop(Route r, double[] sp) {
+        if (sp[1] - sp[0] > SHORT_DROP + 1e-9) return false;
+        for (int i = 0; i + 1 < r.pts().size(); i++) {
+            if (r.s()[i] < sp[0] - 1e-9 || r.s()[i + 1] > sp[1] + 1e-9 || r.s()[i + 1] - r.s()[i] < 1e-9) continue;
+            double[] a = r.pts().get(i), b = r.pts().get(i + 1);
+            if (a[0] != b[0] || a[2] != b[2]) return false;
+        }
+        return true;
+    }
+
     /** Every span of the route, hung: the lowest-energy curve found for it (none where nothing fits: drawn as routed). */
     public static List<Hang> hangs(CableRouter.Space space, RouteKind kind, List<CableRouter.Step> steps) {
         Route r = route(space, kind, steps);
@@ -138,7 +161,14 @@ public final class CableHang {
         List<Hang> out = new ArrayList<>();
         java.util.Map<Long, Boolean> seen = new java.util.HashMap<>();
         for (int k = 0; k < sp.size(); k++) {
+            if (shortDrop(r, sp.get(k))) continue;
             double lo = k == 0 ? 0 : sp.get(k - 1)[1], hi = k + 1 < sp.size() ? sp.get(k + 1)[0] : r.length();
+            // (it never peels off a rest: a stretch on a support part keeps its pads under it)
+            for (int i = 0; i < r.rest().length; i++)
+                if (r.rest()[i]) {
+                    if (r.s()[i + 1] <= sp.get(k)[0]) lo = Math.max(lo, r.s()[i + 1]);
+                    if (r.s()[i] >= sp.get(k)[1]) hi = Math.min(hi, r.s()[i]);
+                }
             Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height());
             if (h != null) out.add(h);
         }
@@ -214,8 +244,8 @@ public final class CableHang {
      *  and a wedge showed: Baughn, AdventurAgent). */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
-        double[] t0 = unit(sub(r.at(Math.min(r.length(), from + 0.5)), r.at(Math.max(0, from - 0.5))));
-        double[] t1 = unit(sub(r.at(Math.min(r.length(), to + 0.5)), r.at(Math.max(0, to - 0.5))));
+        double[] t0 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), r.at(Math.max(0, from - 0.5))));
+        double[] t1 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), r.at(Math.max(0, to - 0.5))));
         int n = (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
         List<double[]> out = new ArrayList<>();
         for (int i = 0; i <= n; i++) {
@@ -230,7 +260,7 @@ public final class CableHang {
                 double[] d = new double[3];
                 for (int c = 0; c < 3; c++) d[c] = d00 * p0[c] + d10 * ha * t0[c] + d01 * p1[c] + d11 * hb * t1[c];
                 d[1] -= sag * 16 * (2 * u * (1 - u) * (1 - u) - 2 * u2 * (1 - u));
-                tan.add(unit(d));
+                tan.add(VoxelGeometry.unit(d));
             }
         }
         return out;
@@ -252,7 +282,7 @@ public final class CableHang {
             e += (E_GRAVITY * ((p[1] + q[1]) / 2 - y0) + E_TENSION) * ds;
         }
         for (int i = 1; i < n; i++) {
-            double[] d0 = unit(sub(c.get(i), c.get(i - 1))), d1 = unit(sub(c.get(i + 1), c.get(i)));
+            double[] d0 = VoxelGeometry.unit(sub(c.get(i), c.get(i - 1))), d1 = VoxelGeometry.unit(sub(c.get(i + 1), c.get(i)));
             double cos = Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2]));
             double turn = Math.acos(cos), ds = (dist(c.get(i), c.get(i - 1)) + dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
@@ -350,7 +380,7 @@ public final class CableHang {
             double fa = (a - h.from()) / (h.to() - h.from()) * n, fb = (b - h.from()) / (h.to() - h.from()) * n;
             cp.add(chainAt(h.pts(), fa));
             cn.add(chainAt(h.nrm(), fa));
-            ct.add(unit(chainAt(tan, fa)));
+            ct.add(VoxelGeometry.unit(chainAt(tan, fa)));
             for (int i = 0; i <= n; i++) {
                 double t = h.from() + (h.to() - h.from()) * i / n;
                 if (t > a + 1e-9 && t < b - 1e-9) {
@@ -361,7 +391,7 @@ public final class CableHang {
             }
             cp.add(chainAt(h.pts(), fb));
             cn.add(chainAt(h.nrm(), fb));
-            ct.add(unit(chainAt(tan, fb)));
+            ct.add(VoxelGeometry.unit(chainAt(tan, fb)));
             if (reversed) {
                 java.util.Collections.reverse(cp);
                 java.util.Collections.reverse(cn);
@@ -374,7 +404,8 @@ public final class CableHang {
             for (int i = 0; i < cp.size(); i++) {
                 double[] t = ct.get(i), nr = cn.get(i);
                 double dot = nr[0] * t[0] + nr[1] * t[1] + nr[2] * t[2];
-                double[] sq = unit(new double[]{nr[0] - dot * t[0], nr[1] - dot * t[1], nr[2] - dot * t[2]});
+                // (the normal off the tangent; fallback x, not up: on a vertical drop up is the tangent)
+                double[] sq = VoxelGeometry.unit(new double[]{nr[0] - dot * t[0], nr[1] - dot * t[1], nr[2] - dot * t[2]}, X);
                 for (int c = 0; c < 3; c++) out.add((int) Math.round((cp.get(i)[c] - base[c]) * 8));
                 for (int c = 0; c < 3; c++) out.add((int) Math.round(sq[c] * 64));
                 for (int c = 0; c < 3; c++) out.add((int) Math.round(t[c] * 64));
@@ -407,10 +438,7 @@ public final class CableHang {
         return best;
     }
 
-    static double[] unit(double[] v) {
-        double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        return l < 1e-12 ? new double[]{1, 0, 0} : new double[]{v[0] / l, v[1] / l, v[2] / l};
-    }
+    private static final double[] X = {1, 0, 0};
 
     /** The chain's point at fractional node index f (linear between nodes). */
     static double[] chainAt(List<double[]> chain, double f) {

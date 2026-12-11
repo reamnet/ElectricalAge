@@ -32,8 +32,13 @@ public final class CableMarks {
      *  a ferrule at end arg (a terminal); a lug at end arg (a machine beside: a lug if it has a terminal plate there,
      *  else a ferrule). */
     public static final int SLEEVE = 0, BRIDGE = 1, FERRULE = 2, LUG = 3;
-    /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on (a JOIN continuation
-     *  across a face); the client leaves that face open, back to back with the other half. */
+    /** Not a joint drawn, a hint for the bend (CableKnees): this piece, lying on a block face, turns at end arg onto the
+     *  lay's next piece across that face (an outer corner on the blocks' boundary: a TOUCH flagged OWN). Point: the end.
+     *  Older clients draw nothing for it. */
+    public static final int KNEE = 4;
+    /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on; the client leaves that
+     *  face open, back to back with the other half. Nothing derives it since joins are fused (Baughn 2026-12-03); the
+     *  drawing is kept in case butt sleeves come back. */
     public static final int BUTT_HALF = 1;
     /** How near an end (voxels along the face) a terminal's point makes it the end's ferrule rather than a tap's clamp. */
     static final int AT_END = 2;
@@ -77,7 +82,8 @@ public final class CableMarks {
             for (int[] j : c.joints) {
                 if (!counts(c, j)) continue;
                 int kind = CableLinks.kind(j), end = j[1];
-                if (kind == CableLinks.SPLICE && j[2] == 0 && j[3] == 0 && j[4] == 0 && j.length >= 9)
+                // (a branch's splice; not a lay's own corner, OWN: a riser reaching past the next run's end)
+                if (kind == CableLinks.SPLICE && (j[0] & CableLinks.OWN) == 0 && j[2] == 0 && j[3] == 0 && j[4] == 0 && j.length >= 9)
                     for (CablePart t : pieces)
                         if (t.id == j[5] && !t.isKnuckle() && sleeved.add(t.face + ":" + j[6] + "," + j[7] + "," + j[8]))
                             by.get(t).add(SLEEVE, 0, j[6], j[7], j[8]);
@@ -85,12 +91,8 @@ public final class CableMarks {
                 if ((kind == CableLinks.CONT || kind == CableLinks.SPLICE) && (end == 0 || end == 1)) {
                     b.ends |= 1 << end;
                     if (kind == CableLinks.CONT) contsAt[end]++;
-                    // two runs laid apart, joined end to end: a butt sleeve at the point (each block its half across a face)
-                    if (kind == CableLinks.CONT && (j[0] & CableLinks.JOIN) != 0) {
-                        int[] pt = c.ends()[end];
-                        boolean across = j[2] != 0 || j[3] != 0 || j[4] != 0;
-                        if (sleeved.add(c.face + ":" + pt[0] + "," + pt[1] + "," + pt[2])) b.add(SLEEVE, across ? BUTT_HALF : 0, pt[0], pt[1], pt[2]);
-                    }
+                    // (two runs laid apart and joined end to end are fused: no sleeve; Baughn 2026-12-03: "unnecessary without
+                    // at least a Y")
                 }
             }
             if (c.isKnuckle()) continue;
@@ -98,7 +100,11 @@ public final class CableMarks {
                 if (!counts(c, j)) continue;
                 int end = j[1];
                 switch (CableLinks.kind(j)) {
-                    case CableLinks.TOUCH -> bridge(node, c, j, b);
+                    case CableLinks.TOUCH -> {
+                        // (a lay's own corner across the face: no band, but the piece on the face learns where it turns)
+                        if ((j[0] & CableLinks.OWN) != 0) knee(node, c, j, b);
+                        else bridge(node, c, j, b);
+                    }
                     case CableLinks.TERM_ELEMENT, CableLinks.TERM_FITTING -> {
                         if (!node.terminalJoins(c, j)) continue;
                         if (end == 0 || end == 1) atEnd(c, end, contsAt, sleeved, b, FERRULE);
@@ -230,6 +236,52 @@ public final class CableMarks {
         if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) return null;
         var d = mods.eln.misc.Direction.fromEnumFacing(net.minecraft.core.Direction.getNearest(dx, dy, dz, null));
         return node.getNeighbor(d) instanceof VoxelNode v ? v : null;
+    }
+
+    /**
+     * OWN TOUCH joint j of c (the lay's own corner across a face): c's end nearest the other piece's body is joined (it
+     * is not drawn short); and if c lies on the face toward the other piece, turning onto it as an outer corner does
+     * (CableKnees.knee: square, in the plane of the thickness), a KNEE hint at that end.
+     */
+    static void knee(VoxelNode node, CablePart c, int[] j, Builder b) {
+        if (c.isKnuckle()) return;
+        int[] off = {j[2], j[3], j[4]};
+        int fa = off[0] != 0 ? 0 : off[1] != 0 ? 1 : 2, plane = off[fa] > 0 ? 16 : 0;
+        VoxelNode o = neighbour(node, off[0], off[1], off[2]);
+        if (o == null) return;
+        CablePart other = null;
+        for (VoxelPart p : o.parts) if (p instanceof CablePart t && t.id == j[5]) other = t;
+        if (other == null || other.isKnuckle()) return;
+        // (the other's box seen from here: shifted by the offset)
+        int[][] ends = c.ends();
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int e = 0; e < 2; e++)
+            for (int[] ob : other.boxes()) {
+                double d = 0;
+                for (int a = 0; a < 3; a++) {
+                    double lo = ob[a] + 16 * off[a], hi = ob[a + 3] + 16 * off[a], v = ends[e][a];
+                    d += v < lo ? lo - v : v > hi ? v - hi : 0;
+                }
+                if (d < bd) {
+                    bd = d;
+                    best = e;
+                }
+            }
+        if (best < 0) return;
+        b.ends |= 1 << best;
+        if (CablePart.normalAxis(c.face) != fa || c.points[fa] != plane || !CableKnees.eligible(c) || !CableKnees.eligible(other)) return;
+        CableKnees.End mine = CableKnees.end(c, best);
+        boolean turns = false;
+        for (int eo = 0; eo < 2 && !turns; eo++) {
+            CableKnees.End theirs = CableKnees.end(other, eo);
+            double[] q = theirs.q().clone();
+            for (int a = 0; a < 3; a++) q[a] += 16 * off[a];
+            turns = CableKnees.knee(mine, new CableKnees.End(other, eo, q, theirs.d(), theirs.nn()), c.tierInfo().height()) != null;
+        }
+        if (!turns) return;
+        int face = net.minecraft.core.Direction.getNearest(off[0], off[1], off[2], null).get3DDataValue();
+        b.add(KNEE, best | face << 1, ends[best][0], ends[best][1], ends[best][2]);
     }
 
     /** TOUCH joint j of c: c's half of a band across the two bodies, at the middle of the stretch where they touch. */

@@ -11,6 +11,7 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `VoxelNode` | server | `extends SixNode implements FluidDevice`; uuid `"v"` (registered in `Eln.java` via `NodeManager.registerUuid`). Holds `parts`, a `used` voxel BitSet, `legacy` (six-node NBT for revert), `host` (imitated BlockState), `carved` |
 | `VoxelPart` | both | Base of the parts; `read`/`deserialize` dispatch on `kind` |
 | `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal, Field Bus, then 1 kV at index 7, appended: tiers are stored by index in kits, windings and packets; compare power tiers by `CableSpec.rank`, voltage order `CableSpec.POWER_TIERS`) |
+| `PipeSpec` | both | What a pipe is (Baughn 2026-12-05, the pipe bender): size (0.5..2 or XL, in iron bores), iron or alloy, standard or light wall; volume, conductance, wall and ratings all come from it. The old tiers are `PipeSpec.ofTier` (iron 1, alloy 1.5, large alloy = alloy XL light), with their exact numbers (`PipeSpecTest`) |
 | `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); fitted by the pipe sensor items again since plan #653 step 2, several to a block: Pipe sensors on pipes); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
 | `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
@@ -124,7 +125,10 @@ from the joints (below); the rules above only record them:
   `getSideConnectionMask`, its loads and `busPortAt` answer from the joints, whichever side connects
   (`tryConnectTwoNode` from the voxel block, `TransparentNode` and `MachineNode` from theirs), and a machine's face pins
   link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
-  joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine or low-level circuit hosted
+  joint is recorded outside an edit's record pass (`recordNeighbour`), and only for a cable lying on the block's face of
+  that edge (`CablePart.onBlockFace`): the edge rule checks no height, so a raised cable (an air run, a cable on a
+  stair's step) ending at the machine's face was wired to it when laid (`LinksCases`: `links_edge_floor_links`, `links_edge_face_pin_floor_links`, `links_edge_face_pin_air_no_link`,
+  `links_edge_air_no_link`). A Machine API machine or low-level circuit hosted
   at a position for the first time counts as placed (new, moved, or saved before: `eln:machine`'s `hostedAt`, the
   `eln:hosted` attachment; `HostFaces.placed`); one back with its chunk, or swapped in place with its data, is not, and
   its retirement then keeps the joints (`HostFaces.unloading`: the chunk unloaded, `ChunkEvent.Unload` that tick, or
@@ -144,6 +148,14 @@ from the joints (below); the rules above only record them:
   placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. Removals forget whether
   or not the blocks are in the simulation: a device broken beside a block Stasis froze still takes its joints there.
   `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
+- **A laid route records only its own joints:** while `CablePlacer.lay` lays a route its pieces carry the lay
+  (`CablePart.lay`) and which of their ends are the route's start or finish (`layEnds`: within 4 voxels of them, a
+  knuckle's every port). Their record pass keeps a joint only between pieces of the lay, at a route end (the join, a
+  device, a pin, a fitting, a machine there), or touching something within `VoxelNode.ROUTE_END_REACH` (6) voxels of
+  one (`midRouteOk`: a touch, a pin's or a fitting's contact); what the body merely touches on the way (a wide cable
+  across a face, a pin's or fitting's contact passed over) is dropped. Placing a device or fitting, a cut, a block
+  recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
+  saved) and records all it touches when the neighbour joins. GameTests `links_lay_*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
   unloaded or a block entity there: a Machine API machine or circuit hosted a tick later; `mayHostLater`). It keeps, per face, what the edit made (`deferred`: its pieces,
@@ -324,7 +336,11 @@ descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDevic
   device, for a route's start and its finish (laid with `lay`; the piece ends capped at the port). `KitPreview` does
   the same.
 - The element reads `VoxelNode.pipeAt(port)` (any pipe through or ending at the port) via `FluidWorld.nodeFor` each
-  slow step, no fluid of its own; `PipeSensorPart.reading/nextScale/name/unit` are shared with the fitted sensor.
+  slow step, no fluid of its own; `PipeSensorPart.reading/name/unit` are shared with the fitted sensor.
+- A right-click opens its screen (`PipeTransmitterScreen`, `gui/pipe_sensor.json`; Baughn 2026-11-27): the reading,
+  and the full scale on a slider or typed (`PipeSensorPart.scaleRange`: 2-100 bar, 50-500 C, 1-100 % wet; the packet
+  and a save clamped to it). The element publishes full scale, reading and connection, the reading at most twice a
+  second and only when it changed. The fitted sensor still steps its full scale on an empty-hand right-click.
 
 ## Safety, purge and breather valves: on a pipe, on its end, on a tank
 
@@ -451,9 +467,9 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   one). Another kit on an old fitting ends on the floor under it, as before; on a pinned one it has no end. A route to a
   fitting's pin that finds no path says "Can't reach: pin out of reach; the wrench turns it"; other failures (too far
   or tangled, a leg before it) keep their words.
-- **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
-  up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
-  voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
+- **Reach** (Baughn 2026-11-29, Q3 (c); since 2026-11-30 the plain air rule): a pin is an ordinary end for the air
+  limit (Routers, air runs), so a pipe up to 2 blocks (32 voxels) over a floor or out from a wall can be wired straight
+  from it. `cable_air_reach_to_pin`: from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
 - **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
   step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
@@ -498,9 +514,12 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   `"parts"` (count), `"p<i>"` (one compound per part, `"kind"` + the part's keys).
 - `CablePart`: `"tier"` (descriptor name), `"face"`, `"pts"`, `"burnt"` (FailureCause name), `"conv"` (laid by the
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
-  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links).
+  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"rest"` (what it rests on,
+  7 ints a rest: Resting cables; absent: nothing, so older saves are as they were), `"restx"` (its rests across a block
+  face, flush on a support in the next block, the layer one voxel outside 0..16; older jars ignore it).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
-- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
+- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`; a pipe that is none of the old three also
+  `"size"`, `"alloy"`, `"light"` (its `PipeSpec`; `"tier"` is then the nearest old kind, so an older jar loads it as that). `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
   `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
@@ -622,6 +641,12 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases).
+- A lift-off at a leg's first point is refused where it would turn round the support's edge toward the side the support
+  goes on (`Leg.legal`, "round the support's edge: an outer corner"): that turn is the outer-corner move, its knuckle
+  box checked and its knuckle laid. Before, from a device's port on the edge of the block under it, a route lifted off
+  down the block's face, laid no knuckle, and its first piece began in the block diagonal to the device and took no link
+  (Baughn 2026-12-03, a data logger at 211 72 212; GameTest `cable_from_a_logger_port_on_a_block`, and
+  `cable_up_the_back_to_a_device_*`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).
@@ -632,10 +657,14 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
   as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
   supported step, or an inner corner onto a wall). No bends in the air. In the air a step's own voxels must be free and
-  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`) and wires
-  (`Space.wires`, `VoxelNode.wireBoxes`: cable pieces and device and fitting pin contacts, which today's contact rules
-  would wire a touching cable to); it may pass beside and over pipes and other parts (one part per voxel; D3). Near a
-  route's ends wires don't count (`World.END_NEAR`: what it connects to). An air piece is an ordinary flat piece whose
+  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`); it may pass
+  beside and over pipes and other parts (one part per voxel; D3). On a support the clearance is kept from what is in
+  the way but no cable (`Space.bare`: `VoxelNode.bareCopy`, the client's from its publish). Cables keep no clearance
+  from cables or pins' contacts, in the air or on a support (Baughn 2026-12-02: with links explicit and joints drawn,
+  the no-adjacent rule goes): they lie directly beside and on each other. `Space.wires` is read only by the space
+  checks and dumps now. What a route's body touches on the way is not joined: its record pass writes joints only
+  between its own pieces and at or near its ends (Stored links). Under the rules (`linksFrozen` off, or an older jar)
+  such contact links, so rolling back joins cables laid side by side, over pins or over fittings' contacts. An air piece is an ordinary flat piece whose
   plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes on its face
   (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
 - Ends have no direction (Baughn 2026-11-30, "these are voxels; why do they have orientation?"): an end is a point on a
@@ -671,6 +700,65 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   2026-11-25: given to the last arm, they squeezed its run to thousands of bar). Over its arms' rating an arm at it
   bursts. Old saves' coinciding ends (no part) stay lumped until the phase 3 converter.
   `FluidWorld` reports any node under `MIN_RELIABLE_VOLUME` (1e-6 m^3) once (Baughn). Tests: `JunctionCases`.
+
+## Resting cables (`Rests`; config `[cables] cableRests`, default off)
+
+Baughn 2026-12-02: cables may run across the top of other cables and rest on pipes ("superglued to pipes in spots"),
+with links explicit (frozen) and joints drawn; taking a support away breaks what rests on it into kits (Q2, 2026-12-01).
+- **Cost:** a step resting on a support costs `cableRestCost` times one on a block (config, default 1.3; Baughn
+  2026-12-03: a route rode along a cable's top where it could run beside it). Keep it under `cableAirCost`, so a pipe
+  across a gap is still taken before the air (`RestPreviewTest.routeRunsBesideACableNotOnIt`).
+- **Supports:** pipes, junctions, and cable pieces held where they lie (on their block's face, resting, or on what is
+  left of an imitated block: `Rests.held`); never a cable crossing the air (air allowances don't chain) nor a knuckle.
+  Not fittings, adapters, devices or machines.
+- **Ground:** each support's boxes grown to the even voxels round them (the cable lattice), in its block; their voxels
+  that are the support's own, free, or a pad (`Rests.ground`; the server's `VoxelNode.groundCopy`, the client's from the
+  publish, `RouteView.Voxels.ground`, worked out when first asked and kept with the block's route data:
+  `VoxelNode.routeVoxels` by its `stamp`). `CableRouter.Space.ground(box)`: every voxel solid or ground (default: solid;
+  on only while `cableRests`); `Space.support(box)`: a support's own voxel in it. A step is held (`Router.held`, from
+  `surfaceSupported`) by solid, or by ground with a support's voxel in its layer (flush) or the layer beyond (a pad's), as
+  `Rests.of` records a rest: a grown box's corner alone holds no step, but a corner's one-voxel probe (`solidBeyond`)
+  takes it, so a cable turns round a support's grown edge. On a plane that is a block face, whose layer below is the next
+  block's, solid holds, or a support there flush (no pad across a face; Baughn 2026-12-04, see "A climb meeting a block
+  face" under the cable look). So a
+  cable lies along a support's top, side or underside, climbs onto it by an inner corner and leaves by an outer corner as
+  over a slab, may cross a floor cable (it couldn't before: an air stretch may not bend), and an air stretch is measured
+  from a rest. On an even-sided support (a 2- or 4-high cable) it lies flush; on an odd one (pipes, 1-high cables) the
+  next lattice plane is a voxel off and a pad fills the layer (Baughn: no forced stand-off, "pads are fine").
+- **Rests:** `Laying.restsFor` gives each piece laid into a voxel block its rests (`Rests.of`: per stretch on ground
+  that isn't solid, flush: one record; a voxel off: pads 2 voxels long, one in the middle of a short stretch, at both ends
+  and every 8 voxels on a long one; where another piece of the same lay already has a pad's voxel, the half of it
+  clear of that, else none). `CablePart.rests`
+  (NBT `"rest"`, published after the marks); `CablePart.taken()` (its boxes and pads) is what it occupies (used voxels,
+  canAdd, the pick, the shape), `boxes()` stays the conductor (links, marks, meters). A cut or trim keeps the rests under
+  each piece (`restsUnder`); a recolour keeps them.
+- **Breaking:** at the end of every `VoxelNode.changed()` (every way a part leaves: a player, the shears, `removePart`,
+  a junction pruned, a lay taken back, a revert), `settleRests` finds pieces whose rest lost its support (`Rests.lost`:
+  no cable piece, pipe or junction beyond a pad, or in a flush rest's layer), and with them the air stretch that leaned
+  on them through CONT and SPLICE joints, here and in the voxel blocks beside, up to a piece held where it lies or ending
+  at a terminal; they are removed and dropped as kits where they lay, a block's kits poured together. Chains fall the
+  same way. A voxel block broken whole drops its resting pieces with its other parts. DevicePlacer's trial cuts don't
+  call `changed()`. A walk stops at a block whose chunk isn't loaded (the simulation runs there, but no kit can be dropped):
+  an air stretch there stays as it is.
+- **Drawn:** `VoxelGeometry.pads`: glue (Baughn 2026-12-04: "the pads basically represent glue"): every voxel of the layer
+  just under a resting cable that no part takes and that has a support's voxel just beyond is drawn cream, every other
+  one a darker groove set in from the cable's sides, down to a pipe's drawn surface. So a crossing's saddle, a run along
+  a pipe and the sides of a climb over one read as glued along their whole contact; flush rests show none. Drawing only:
+  the rest records and the pad voxels they take are as before; glue is drawn along any supported stretch of a resting
+  piece, but only the recorded rests bind it (break it when their support goes).
+  `CableHang` counts rests as supports and never peels a hung span back off one (`Route.rest`).
+- Turning `cableRests` off keeps what is laid: existing rests, their pads drawn and taking their voxels, and the break
+  when a support goes. Only new routes stop resting.
+- A creative player taking a support away breaks what rests on it with no kits, as the support itself drops none.
+- A click with a cable kit on a support (a pipe; a cable it doesn't branch from) starts, waypoints or finishes on it:
+  `CablePlacer.restEnd`, on the grown face facing the click.
+- A pipe joining a pipe a cable rests on may overlap, round the join point, only the pipe it joins and the junction there,
+  not the resting cable or its pads; a new junction's body must be clear too (`VoxelNode.joinError`).
+- No device goes on a resting cable (`VoxelNode.placeFace` reads `CablePlacer.supported`, solid only); a branch may start
+  on one (`branchEnd`).
+- Tests: `RestsTest`, `RestRouteTest` (the climb over a floor cable by replay and by search), GameTests `RestCases`
+  (`rest_lay_*`, `rest_break_*`, `rest_keep_other_part`, `rest_refuse_into_pad`, `rest_off_no_rest`). The route lab's v3
+  dumps carry bare and ground bitmaps (`VoxelDump`, `DumpSpace`).
 
 ## Laying and the kit UX
 
@@ -743,11 +831,25 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
 
 ## Toolbag
 
+- **Pipe kits hold stock** (Baughn 2026-12-05, the pipe bender; `PipeKitItem`): one kit per metal (iron, alloy; the old
+  large alloy kit item is an alloy kit set to XL light, converted when a player carries it: `KitItem.tick`). Its
+  `kitLen` is stock: voxels of size-1 standard pipe of its metal, up to `PipeKitItem.CAPACITY` 16384 (`KitItem.capacityOf`;
+  cable and track kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
+  default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
+  Toolbag's radial with one metal). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
+  `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Iron plates put a block of iron pipe in by hand
+  (`PipeKitRecipes.stockPerBlock`: 16 voxels; alloy plates make no kit by hand since 2026-12-06: alloy pipe comes only
+  from the 230V Pipe Bender, `PipeKitRecipes.handPlateTier`); a kit unrolls a plate for what a plate puts in on a pipe bender
+  (`BENDER_STOCK_PER_PLATE`: iron 12, alloy 54 voxels; the best rate, so plates never come back more). A pipe broken gives its stock back set
+  to it (`PipeKitItem.forPipe`). Kits saved before stock (no `pipeStock`) held voxels of their own pipe (`oldStock`).
+  Kits of one metal merge whatever their settings. Test `pipe_kit_stock`.
 - `ToolbagItem` (`eln:toolbag`; Baughn 2026-11-18, todos #510/#517): a bag of cable and pipe kits used in place of a
   kit. Its contents are a `DataComponents.CONTAINER` of `SLOTS` 16: kit slots 0..14 (three rows of five; cable and pipe
   kits only) and `SHEARS_SLOT` 15 (vanilla shears: the cutting below). `ToolbagMenu` /
   client `ToolbagScreen` as the battery belt's (written back on every change, its hotbar slot locked). The chosen kind
-  (`Kind`: pipe or cable tier, a power cable's mm² index and colour) is in its custom data (`toolbagKind`).
+  (`Kind`: a cable tier with a power cable's mm² index and colour, or pipe of a metal with a size index and wall) is in
+  its custom data (`toolbagKind`). Its pipe kits are stock of their metal (`Kind.stock`); a pipe kind lays its size and
+  wall from it, and the radial's rings for a metal are every size and both walls.
 - Placers read the main hand through `KitSupply` (a kit, or the bag's kits of its chosen kind taken together:
   `ToolbagItem.supply`, its length their sum, `take` from the first slots on, emptied kits removed).
 - Right-click: the air opens it (sneaking: the radial); a cable or pipe (no route on) takes its kind (a cable laid
@@ -911,18 +1013,44 @@ the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTIN
 Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud on the thin tiers (half the old sleeve's, Baughn: too
 bulky), more on the thick ones (`proud`: a quarter of the thickness; Baughn: on VHV, thermal, bus and 1 kV the joint
 didn't cover the joint), reaching 0.75 voxel past a branch's sides and over its top (`branchBoxes`, `coverAt`), with a
-tinned ring round its middle (brass sleeve on the 1 kV twist). Two runs laid apart and joined end to end get a butt
-sleeve (each block its half across a face): the continuation recorded at a laid route's own end is flagged
-`CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect then records
-there); consecutive pieces of one lay are not. Saved with the joint. Joints from before the flag, and those an adopted
-save's rules recorded, can't be told apart and show no butt sleeve (decided: no mark rather than a sleeve on every old
-run's block faces).
+tinned ring round its middle (brass sleeve on the 1 kV twist); `branchBoxes` takes in branches across the cable only, not
+its own continuation. Two runs laid apart and joined end to end are fused: no sleeve (Baughn 2026-12-03: sleeves are
+unnecessary without at least a Y; until then a butt sleeve). The continuation recorded at a laid route's own end is
+still flagged `CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect
+then records there) and saved with the joint; nothing draws from it now.
+A lay's own corners draw nothing: the joints between consecutive pieces of one lay are flagged `CableLinks.OWN`
+(an outer corner's riser reaches past the next run's end, so that end lies on its line, a SPLICE), and only a SPLICE
+without it, a real branch, takes a sleeve (AdventurAgent 2026-12-03: a climb over a cable read as a junction;
+`RestCases` `rest_lay_cross_cable`, `rest_lay_flush`). Corners laid before the flag keep their sleeves until relaid.
 A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's
 half leaves out its face on the block face (back to back with the other half's). A continuation (CONT) draws nothing. An end without a joint is
 drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
 on; boxes, routes and links are as laid. Every jacket's sprite has a dark rim along its edges for its width
 (`textures/block/cable/rim/<base>_<width>.png`, written by `tools/cable_rim_sprites.py`, checked by
-`CableRimSpriteTest`), so bodies side by side read as two. Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
+`CableRimSpriteTest`), so bodies side by side read as two; the plain bases (cable, thermal) also carry near-black stripes
+along the cable, 80:20 (Baughn 2026-12-03: every cable striped, so a crossing shows which way each runs; VHV keeps its
+own, the 1 kV cable its twist). Where a cable climbs (over a cable it rests on, up a step, from the floor up a wall),
+`CableKnees` joins the single-segment pieces of a block meeting at right angles in the plane of the thickness
+(a joint at one end of each knee, no other piece at its corner) into one chain drawn by `VoxelGeometry.sweep`: a knee
+over the top is rounded at half the thickness (inner corner sharp) so the stripes bend round it; a knee at the foot
+(bending toward the cable's back) is mitred, so the cable hugs what it climbs (Baughn: a climb drawn as boxes read as a
+stub on a four-way hub; a rounded foot left a void). Only drawn; boxes, picks and links are the pieces' own. A knee
+without room for its radius splits the chain there; pieces with several segments, hung or with an end drawn short stay
+boxes (`RestPreviewTest.climbIsOneSweptBend`, `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`).
+A climb meeting a block face (AdventurAgent 2026-12-03): a lay's consecutive pieces across a face whose ends don't meet
+(the riser lies on the face, reaching past the run's end) are joined by a TOUCH flagged `OWN` (`CableLinks.laid`), which
+draws no bridge band; `CableMarks` gives the riser a `KNEE` hint (end, face), from which `CableKnees` adds the leg up to
+the face so its top knee rounds in its own block. A riser on a block face rests on a support across that face, flush in the layer under it (Baughn 2026-12-04: rests may cross a block
+face; the block border had made the data layout a game rule): `Rests.of` records it (its layer one voxel outside 0..16,
+NBT `restx`), `Router.held` and `Router.solidBeyond` hold a step on a face plane on a support there, flush only (no pad
+across a face), and `VoxelNode.settleRests` wakes the blocks beside that rest across a face, so taking the support
+away breaks them (`RestCases` `rest_lay_flush_edge_low`, `rest_break_support_across`, `rest_break_whole_across`; a
+block broken whole wakes them from `onBreakBlock`). Not woken: a block in a chunk that isn't loaded, and blocks beside
+one the converter's revert takes back (it removes the node first); those break at their next change. A drop that stands a voxel off
+the face (an odd-sided run) is still a free span, drawn as routed when short (`CableHang.shortDrop`). The OWN touch also
+marks both pieces' ends at the corner joined (not drawn short). The riser's contact with the run it crossed links nothing
+(frozen links). A cut drops body joints, so cutting the riser loses the OWN touch, as with any TOUCH.
+Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
 confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
 (`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show
 nothing, and that end is drawn short). The server derives the marks after every connect (and its voxel neighbours'
@@ -958,7 +1086,7 @@ previews `CableLookPreviewTest`.
   `pipe_join_mid_run`, `pipe_kit_crafting`, `pipe_burst_vents`, `pipe_valve`, `pipe_adapter_capability`,
   `pipe_valve_by_player`, `pipe_kit_pickup_merges`.
 - `gametest/cases/PipeTransmitterCases.java`: `pipe_transmitter_floor_pressure` (a route laid to the port, pressure,
-  volts on its signal cable, Jade, scale step kept by NBT), `pipe_transmitter_wall_temperature` (wall, signal pin down,
+  volts on its signal cable, Jade, the screen's full scale clamped and kept by NBT), `pipe_transmitter_wall_temperature` (wall, signal pin down,
   temperature; a ceiling one not connected), `pipe_transmitter_break_and_refuse` (lattice snap, drop, pipe stays,
   refused in mid-air and on a pipe), `pipe_transmitter_joins_a_run` (a route from its port joins a run mid-way), `pipe_transmitter_lab_fixes` (beside or under a
   pipe, aim, a second route refused, Jade's headline, the creative tab).

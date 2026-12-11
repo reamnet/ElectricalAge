@@ -136,6 +136,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
         mods.eln.gametest.cases.LinksCases.addTo(l);
+        mods.eln.gametest.cases.RestCases.addTo(l);
         mods.eln.gametest.cases.CableMarkCases.addTo(l);
         mods.eln.gametest.cases.Wp9bCases.addTo(l);
         mods.eln.gametest.cases.Wp9cCases.addTo(l);
@@ -145,6 +146,7 @@ public final class ElnGameTests {
         l.add(new mods.eln.sixnode.electricalvumeter.MulticolorVuMeterCase());
         mods.eln.gametest.cases.Wp10aCases.addTo(l);
         mods.eln.gametest.cases.Wp10bCases.addTo(l);
+        mods.eln.gametest.cases.TeleporterCases.addTo(l);
         mods.eln.gametest.cases.WorldSensorCases.addTo(l);
         mods.eln.gametest.cases.Wp11Cases.addTo(l);
         mods.eln.gametest.cases.MachineApiCases.addTo(l);
@@ -154,6 +156,8 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.PipeHeaterCases.addTo(l);
         mods.eln.gametest.cases.TankItemCases.addTo(l);
         mods.eln.gametest.cases.TankCartCases.addTo(l);
+        // (the pressure tank cars are trainmod railcars: only with trainmod, which build.gradle copies into run/mods)
+        if (net.neoforged.fml.ModList.get().isLoaded("trainmod")) mods.eln.gametest.cases.PressureTankCarCases.addTo(l);
         mods.eln.gametest.cases.ShaftPlantCases.addTo(l);
         mods.eln.gametest.cases.HpPlantCases.addTo(l);
         mods.eln.gametest.cases.StillPotCases.addTo(l);
@@ -211,6 +215,8 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.HeadlampCases.addTo(l);
         mods.eln.gametest.cases.BurnChainCases.addTo(l);
         mods.eln.gametest.cases.BurntCases.addTo(l);
+        mods.eln.gametest.cases.WreckCases.addTo(l);
+        mods.eln.gametest.cases.DrillCases.addTo(l);
         mods.eln.gametest.cases.TooltipCases.addTo(l);
         mods.eln.gametest.cases.TurretCases.addTo(l);
         mods.eln.gametest.cases.DimensionCases.addTo(l);
@@ -229,11 +235,13 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.BikeCases.addTo(l);
         mods.eln.gametest.cases.AnvilCases.addTo(l);
         mods.eln.gametest.cases.WireDrawingCases.addTo(l);
+        mods.eln.gametest.cases.PipeBenderCases.addTo(l);
         mods.eln.gametest.cases.CapacitorBankCases.addTo(l);
         mods.eln.gametest.cases.IncandescenceCases.addTo(l);
         mods.eln.gametest.cases.HandbookCases.addTo(l);
         mods.eln.gametest.cases.JeiAuditCases.addTo(l);
         mods.eln.gametest.cases.RecipeClashCases.addTo(l);
+        mods.eln.gametest.cases.DustTagCases.addTo(l);
         mods.eln.gametest.cases.KitDeviceCases.addTo(l);
         mods.eln.gametest.cases.HubRenderCases.addTo(l);
         mods.eln.gametest.cases.ArmourEnchantCases.addTo(l);
@@ -511,7 +519,15 @@ public final class ElnGameTests {
      */
     static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints",
         "links_frozen_contact_no_link", "links_deferred_scope_unrelated_edit_no_link",
-        "cable_marks_tee", "cable_marks_touch", "cable_marks_pin");
+        "cable_marks_tee", "cable_marks_touch", "cable_marks_pin",
+        // (a laid route's body touching a fitting's pin, a wide cable across a face, a device pin: only its ends record)
+        "links_lay_air_over_fitting_pin_no_link", "links_lay_wide_parallel_across_face_no_link", "links_lay_across_device_pin_no_link",
+        // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
+        "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
+
+    /** Cases whose contact on purpose is gone by the end (the support it touched taken away), so the networks agree
+     *  again, but the rules found it while it lasted. */
+    static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across", "rest_break_whole_across");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it
@@ -525,7 +541,7 @@ public final class ElnGameTests {
         for (var e : mods.eln.node.voxel.Unwritten.events())
             if (e.dim() == dim && e.time() >= started && bounds.contains(e.x() + .5, e.y() + .5, e.z() + .5))
                 found.add((e.found() ? "found " : "dropped ") + e.x() + "," + e.y() + "," + e.z() + " " + e.what());
-        if (LINKS_BY_CONTACT.contains(id)) {
+        if (LINKS_BY_CONTACT.contains(id) || CONTACT_THEN_GONE.contains(id)) {
             ctx.check("links: contact the edits didn't write (intended here)", true, found.size() + " finding(s)");
             return;
         }

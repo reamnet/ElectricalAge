@@ -948,7 +948,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             'd', findItemStack("Dielectric"),
             'c', findItemStack("Copper Cable"),
             'C', "plateCopper",
-            'D', findItemStack("Coal Dust"),
+            'D', "dustCoal",
             's', dictCheapChip);
     }
 
@@ -1100,6 +1100,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         // itemIngredient), and the Tank Loading Station that fills and empties them: a powered rail under a hopper
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.IRON_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Iron Tank"));
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.ALLOY_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Alloy Tank"));
+        pressureTankCars();
         addRecipe(stack(mods.eln.registry.ElnRegistry.TANK_STATION_ITEM.get()),
             "iHi",
             " R ",
@@ -1325,6 +1326,28 @@ public final class ElnRecipes extends ElnRecipesBase {
             'C', findItemStack("Copper Cable"),
             'p', stack(Items.CHARCOAL),
             'I', "ingotCopper");
+    }
+
+    /**
+     * The pressure tank cars (Baughn 2026-12-07, a placeholder): trainmod's Flatcar and four empty tanks of the tier
+     * (a filled tank is no ingredient, itemIngredient), loaded only with trainmod (neoforge:mod_loaded). Datagen runs
+     * with trainmod (build.gradle copies it into run/mods); without it the recipes can't be written, which fails datagen
+     * rather than dropping them.
+     */
+    static void pressureTankCars() {
+        var flatcar = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.fromNamespaceAndPath("trainmod", "flatcar"));
+        if (!net.neoforged.fml.ModList.get().isLoaded("trainmod") || flatcar.isEmpty()) {
+            problems.add(section + ": trainmod is not loaded (trainmod:flatcar): the pressure tank car recipes need it");
+            return;
+        }
+        ICondition[] trainmod = {new net.neoforged.neoforge.common.conditions.ModLoadedCondition("trainmod")};
+        for (boolean alloy : new boolean[]{false, true})
+            addRecipeIf(stack(mods.eln.compat.trainmod.PressureTankCars.of(alloy).item().get()), trainmod,
+                " T ",
+                "TFT",
+                " T ",
+                'T', findItemStack(alloy ? "Alloy Tank" : "Iron Tank"),
+                'F', stack(flatcar.get()));
     }
 
     /**
@@ -1821,6 +1844,7 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeGeneral() {
+        // (sulfur by its tag, a TagKey: EA fills c:dusts/sulfur itself, so the recipe needs no tag_empty condition)
         // the rubber chain (Baughn 2026-11-07): resin smelts to raw rubber, which smelts to 1 Rubber as resin did; mixed
         // with sulfur and the soul dust activator into a compound, it vulcanises to twice that
         addSmelting(treeResin.parentItem,
@@ -1829,14 +1853,14 @@ public final class ElnRecipes extends ElnRecipesBase {
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.RUBBER_COMPOUND.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
-            stack(mods.eln.registry.ElnRegistry.SULFUR_DUST.get()), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()));
+            mods.eln.misc.OreDictTags.tag("dustSulfur"), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()));
         // (the compound vulcanises only in the Electrical Furnace, held at its temperature: ElectricalFurnaceProcess.TREATMENTS)
         // carbon black as a filler (Baughn 2026-11-07, option A): the same compound with a Carbon Black vulcanises to 11;
         // and it is a black dye
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.CARBON_BLACK_COMPOUND.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
-            stack(mods.eln.registry.ElnRegistry.SULFUR_DUST.get()), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()),
+            mods.eln.misc.OreDictTags.tag("dustSulfur"), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()),
             stack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get()));
         addShapelessRecipe(stack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("black_dye"))),
             stack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get()));
@@ -2201,10 +2225,11 @@ public final class ElnRecipes extends ElnRecipesBase {
             'D', findItemStack("Dielectric"));
         // Optimal: a nanocrystalline core (iron, silicon, a little copper and tungsten for niobium, an alloy former),
         // field-annealed in the Magnetizer (ElnMachineRecipes.recipeMagnetizer)
+        // any mod's dusts by their c: tags (Baughn 2026-12-03), tungsten too (EA's is in c:dusts/tungsten as well)
         addShapelessRecipe(findItemStack("Nanocrystalline Core Blank"),
-            findItemStack("Iron Dust"), findItemStack("Iron Dust"), findItemStack("Iron Dust"), findItemStack("Iron Dust"),
-            findItemStack("Silicon Dust"), findItemStack("Silicon Dust"), findItemStack("Copper Dust"),
-            findItemStack("Tungsten Dust"), findItemStack("Alloy Plate"));
+            "dustIron", "dustIron", "dustIron", "dustIron",
+            "dustSilicon", "dustSilicon", "dustCopper",
+            "dustTungsten", findItemStack("Alloy Plate"));
     }
 
     public static void recipeIngot() {
@@ -2216,7 +2241,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             "dustIron",
             "dustIron",
             "dustCoal",
-            dictTungstenDust);
+            "dustTungsten"); // any mod's tungsten dust (Baughn 2026-12-03), not the private eln: tag
 
         var lapis = findItemStack("Lapis Dust");
         addShapelessRecipe(findItemStack("Inert Canister"),
@@ -2946,6 +2971,17 @@ public final class ElnRecipes extends ElnRecipesBase {
             'P', stack(Blocks.PISTON),
             'W', stack(mods.eln.oil.OilWorldgen.WELL_CASING_ITEM.get()),
             'I', "ingotAlloy");
+        // the 400V pump (Baughn 2026-12-07: heftier, 4 kW): the 230V pump built up, two more motors (four times its power)
+        // and a second piston in an alloy-plate frame, with copper cable for its heavier feed
+        addRecipe(findItemStack("400V Oil Pump", 1),
+            "APA",
+            "cOc",
+            "AEA",
+            'O', findItemStack("230V Oil Pump"),
+            'c', findItemStack("Advanced Electrical Motor"),
+            'P', stack(Blocks.PISTON),
+            'E', findItemStack("Copper Cable"),
+            'A', "plateAlloy");
 
         // electric heaters: heating corps around a thermal cable out of the back; the boiler: a kettle on a thermal face
         addRecipe(findItemStack("48V Electric Heater", 1),
@@ -3232,6 +3268,27 @@ public final class ElnRecipes extends ElnRecipesBase {
             'C', dictAdvancedChip,
             'c', findItemStack("Advanced Electrical Motor"),
             'd', stack(Items.DIAMOND),
+            'D', "plateAlloy");
+
+        // the pipe benders (Baughn 2026-12-06): a piston (the upper roll's press) between two motors
+        addRecipe(findItemStack("48V Pipe Bender", 1),
+            "IpI",
+            "cMc",
+            "IRI",
+            'M', findItemStack("Machine Block"),
+            'c', findItemStack("Electrical Motor"),
+            'p', stack(Items.PISTON),
+            'I', stack(Items.IRON_INGOT),
+            'R', stack(Items.REDSTONE));
+
+        addRecipe(findItemStack("230V Pipe Bender", 1),
+            "DpD",
+            "cMc",
+            "DCD",
+            'M', findItemStack("Advanced Machine Block"),
+            'C', dictAdvancedChip,
+            'c', findItemStack("Advanced Electrical Motor"),
+            'p', stack(Items.PISTON),
             'D', "plateAlloy");
 
         addRecipe(findItemStack("48V Magnetizer", 1),

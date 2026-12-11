@@ -31,7 +31,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
     }
 
     @Override
-    RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
+    RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
         long[][] join = new long[1][];
         // Endpoint selection uses only the descriptor profile; payment always uses the live held spool in lay.
         var at = CablePlacer.endForSupply(level, pos, face, hit, eye, start, join, KitSupply.awg(ItemStack.EMPTY, wire));
@@ -40,7 +40,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
     }
 
     @Override
-    RoutePlacer.Routed<CableRouter.Result> route(RouteView view, int tier, CableSpec spec, CableRouter.End start,
+    RoutePlacer.Routed<CableRouter.Result> route(RouteView view, int tier, KitSpec spec, CableRouter.End start,
                                                 long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
                                                 long[] endJoin, long budgetMs) {
         var space = CablePlacer.space(view);
@@ -50,7 +50,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
         return new RoutePlacer.Routed<>(path.error, path.length(), path, startJoin, endJoin);
     }
 
-    @Override boolean ownsPayment(CableSpec spec) { return true; }
+    @Override boolean ownsPayment(KitSpec spec) { return true; }
 
     @Override
     RoutePlacer.Routed<CableRouter.Result> cached(RoutePlacer.Plan plan, CableRouter.End end, long[] join) {
@@ -65,7 +65,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
     }
 
     @Override
-    String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<CableRouter.Result> route,
+    String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<CableRouter.Result> route,
                long[] startJoin, long[] endJoin, Player player) {
         var supply = KitSupply.held(player);
         if (supply == null || supply.wire() != wire) return "The AWG spool changed";
@@ -79,7 +79,7 @@ final class AwgRouteSpec extends RoutePlacer.Spec<CableRouter.Result> {
     }
 
     @Override
-    List<int[]> boxes(RoutePlacer.Routed<CableRouter.Result> route, int tier, CableSpec spec) {
+    List<int[]> boxes(RoutePlacer.Routed<CableRouter.Result> route, int tier, KitSpec spec) {
         var boxes = new ArrayList<int[]>();
         var kind = AwgCablePart.routeKind(wire);
         for (var piece : CableRouter.pieces(route.path().steps, kind.width(), kind.height())) {

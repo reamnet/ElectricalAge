@@ -229,9 +229,12 @@ public final class Router {
 
     /**
      * The cable's cross-section swept from p one step along d (world voxels), with its clearance (on the support side
-     * too for a step in the air). In the air the clearance is kept only from hard things and wires: the cable's own
-     * voxels must be free, and it may pass beside or over pipes and other parts (one part per voxel; Baughn 2026-11-30,
-     * D3), but not touch a cable or a pin's contact, which would wire it.
+     * too for a step in the air). Its own voxels must be free. On a support the clearance is kept from what is in the
+     * way but no cable (Space.bare); in the air only from hard things, so it may pass beside or over pipes and other
+     * parts (one part per voxel; Baughn 2026-11-30, D3). Cables lie directly beside and on each other, and over pins'
+     * contacts (Baughn 2026-12-02: the no-adjacent rule goes): frozen links come only from joints, and a laid route
+     * records them only between its pieces and at its ends (VoxelNode.midRouteOk). Under the rules (linksFrozen off)
+     * such contact links.
      */
     static boolean surfaceStepBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d, boolean inAir) {
         int lattice = kind.lattice(), width = kind.width(), height = kind.height(), clearance = kind.clearance();
@@ -250,8 +253,7 @@ public final class Router {
             lo[n] = p[n] - height - clearance;
             hi[n] = p[n] + under;
         }
-        if (!inAir) return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
-        if (space.hard(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || space.wires(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
+        if (inAir ? space.hard(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.bare(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
         // (the cable's own voxels)
         long[] ol = lo.clone(), oh = hi.clone();
         ol[w] = p[w] - width / 2;
@@ -266,8 +268,39 @@ public final class Router {
         return space.blocked(ol[0], ol[1], ol[2], oh[0], oh[1], oh[2]);
     }
 
-    /** Is what's under a step from p along d solid (one voxel deep on attach's side, the cable's width)? */
+    /**
+     * May a cable on plane `plane` (its coordinate on the normal axis) lie on the box: ground (solid, or a support's:
+     * Space.ground). On a block's face the layer is the next block's: there it lies on a support only flush, a support's
+     * voxel in the layer itself (no pad across a face; Rests.of; Baughn 2026-12-04: rests may cross a face).
+     */
+    static boolean held(CableRouter.Space space, long plane, int axis, int away, long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (space.solid(x0, y0, z0, x1, y1, z1)) return true;
+        if (Math.floorMod(plane, 16) == 0) return space.ground(x0, y0, z0, x1, y1, z1) && space.support(x0, y0, z0, x1, y1, z1);
+        if (!space.ground(x0, y0, z0, x1, y1, z1)) return false;
+        // (on a support: one of its voxels in the layer (flush) or in the layer beyond it, away from the cable (a pad's): as
+        // Rests.of records a rest, so no step is held by a grown box's corner alone)
+        if (space.support(x0, y0, z0, x1, y1, z1)) return true;
+        long[] lo = {x0, y0, z0}, hi = {x1, y1, z1};
+        lo[axis] += away;
+        hi[axis] += away;
+        return space.support(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
+    /** Is what's under a step from p along d held (one voxel deep on attach's side, the cable's width: held)? */
     static boolean surfaceSupported(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        long[] b = under(kind, p, attach, d);
+        int n = CableRouter.axis(attach);
+        return held(space, p[n], n, attach % 2 == 0 ? -1 : 1, b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
+
+    /** surfaceSupported by what is solid alone, not a support part's ground (CableHang keeps rests from peeling). */
+    static boolean surfaceOnSolid(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        long[] b = under(kind, p, attach, d);
+        return space.solid(b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
+
+    /** The voxel layer under a step from p along d, the cable's width across: {x0, y0, z0, x1, y1, z1}. */
+    static long[] under(RouteKind kind, long[] p, int attach, int d) {
         int width = kind.width(), lattice = kind.lattice();
         int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
         long[] lo = new long[3], hi = new long[3];
@@ -277,7 +310,7 @@ public final class Router {
         hi[w] = p[w] + (width - width / 2);
         lo[n] = attach % 2 == 0 ? p[n] - 1 : p[n];
         hi[n] = lo[n] + 1;
-        return space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        return new long[]{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]};
     }
 
     /** One voxel beyond p along e, the cable's width across: on the cable's side (a wall there?) or the support's side
@@ -300,12 +333,46 @@ public final class Router {
             lo[n] = p[n] - height;
             hi[n] = p[n];
         }
-        return space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        // (the support's side: a cable on the plane p[n]; the cable's side: a wall it may turn up onto, on the plane p[ea])
+        // (a corner's probe of one voxel: a grown box's corner counts, so a cable turns round a support's grown edge; the
+        // steps either side are held only beside the support itself: surfaceSupported)
+        // (on a block face, a support across it counts flush only, as held has it)
+        long plane = supportSide ? p[n] : p[ea];
+        if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
+        return Math.floorMod(plane, 16) == 0 ? space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) && space.support(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+            : space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
-    /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner) with clearance. */
+    /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner): free, and its clearance
+     *  free of what is in the way but no cable (Space.bare, as a step on a support). */
     static boolean knuckleBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int e) {
-        int width = kind.width(), height = kind.height(), clearance = kind.clearance();
+        return knuckleBox(space, kind, p, attach, e, kind.clearance(), true) || knuckleBox(space, kind, p, attach, e, 0, false);
+    }
+
+    /**
+     * The reach of a run on face attach arriving at p along d past p, at a corner along whose edge it runs (an inner
+     * corner, a lift-off, an outer corner inside a block): CableRouter.pieces stretches it by the half of its width on
+     * d's side (alongEdge), its own cross-section, to meet the next run's. Its step swept only up to p
+     * (surfaceStepBlocked). Is any of those voxels in the way? (Merge queue #179-#182: a cable rising under a top slab's
+     * overhang turned onto the slab's corner as a wall, its riser's stretch inside the slab.)
+     */
+    static boolean edgeReachBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        int width = kind.width(), height = kind.height();
+        int h = d % 2 == 1 ? width - width / 2 : width / 2;
+        if (h == 0) return false;
+        int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
+        long[] lo = new long[3], hi = new long[3];
+        lo[along] = d % 2 == 1 ? p[along] : p[along] - h;
+        hi[along] = lo[along] + h;
+        lo[w] = p[w] - width / 2;
+        hi[w] = p[w] + (width - width / 2);
+        lo[n] = attach % 2 == 0 ? p[n] : p[n] - height;
+        hi[n] = lo[n] + height;
+        return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
+    private static boolean knuckleBox(CableRouter.Space space, RouteKind kind, long[] p, int attach, int e, int clearance, boolean bare) {
+        int width = kind.width(), height = kind.height();
         int n = CableRouter.axis(attach), ea = CableRouter.axis(e), w = 3 - n - ea;
         long[] lo = new long[3], hi = new long[3];
         lo[w] = p[w] - width / 2 - clearance;
@@ -314,10 +381,10 @@ public final class Router {
         else { lo[n] = p[n] - height - clearance; hi[n] = p[n]; }
         if (e % 2 == 1) { lo[ea] = p[ea]; hi[ea] = p[ea] + height + clearance; }
         else { lo[ea] = p[ea] - height - clearance; hi[ea] = p[ea]; }
-        return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        return bare ? space.bare(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
-    // --- FREE kinds (pipes): directions 0..5 = -x +x -y +y -z +z (PipeRouter.D) ---
+    // --- FREE kinds (pipes): directions are faces, as the cables' (CableRouter.DV, axis) ---
 
     /** A route through the middle of blocks from start through the waypoints to end; off-lattice ports jog onto it. */
     static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
@@ -355,11 +422,11 @@ public final class Router {
         if (e.dir() < 0) return null;
         int lattice = kind.lattice();
         long[] p = {e.x(), e.y(), e.z()};
-        int along = e.dir() / 2;
+        int along = CableRouter.axis(e.dir());
         boolean off = false;
         for (int a = 0; a < 3; a++) if (Math.floorMod(p[a], lattice) != 0) off = true;
         if (!off || Math.floorMod(p[along], lattice) != 0) return null;
-        long[] q = {p[0] + PipeRouter.D[e.dir()][0] * lattice, p[1] + PipeRouter.D[e.dir()][1] * lattice, p[2] + PipeRouter.D[e.dir()][2] * lattice};
+        long[] q = {p[0] + CableRouter.DV[e.dir()][0] * lattice, p[1] + CableRouter.DV[e.dir()][1] * lattice, p[2] + CableRouter.DV[e.dir()][2] * lattice};
         if (segmentBlocked(space, kind, p, q)) return null;
         // the cross axes' lattice points either side, nearest first
         int[] cross = new int[2];
@@ -450,11 +517,11 @@ public final class Router {
                 for (int d = 0; d < 6; d++) {
                     if (k.equals(k0) && leaveDir >= 0 && d != leaveDir) continue;   // (leave a port straight out)
                     if (k.dir() >= 0 && d == (k.dir() ^ 1)) continue;               // (no doubling back)
-                    long[] q = {p[0] + PipeRouter.D[d][0] * lattice, p[1] + PipeRouter.D[d][1] * lattice, p[2] + PipeRouter.D[d][2] * lattice};
+                    long[] q = {p[0] + CableRouter.DV[d][0] * lattice, p[1] + CableRouter.DV[d][1] * lattice, p[2] + CableRouter.DV[d][2] * lattice};
                     if (out(q, lo, hi)) continue;
                     // a run stays inside blocks: it crosses a face plane, never runs in one (or it would straddle two)
                     boolean inPlane = false;
-                    for (int x = 0; x < 3; x++) if (x != d / 2 && Math.floorMod(q[x], 16) == 0) inPlane = true;
+                    for (int x = 0; x < 3; x++) if (x != CableRouter.axis(d) && Math.floorMod(q[x], 16) == 0) inPlane = true;
                     if (inPlane) continue;
                     if (freeStepBlocked(space, kind, p, d)) continue;
                     long g = g0 + lattice + (k.dir() >= 0 && k.dir() != d ? kind.bend() : 0) + (freeSupported(space, kind, q, d) ? 0 : kind.unsupported())
@@ -473,11 +540,11 @@ public final class Router {
     static boolean freeStepBlocked(PipeRouter.Space space, RouteKind kind, long[] p, int dir) {
         long h = kind.width() / 2;
         int lattice = kind.lattice();
-        long[] q = {p[0] + PipeRouter.D[dir][0] * lattice, p[1] + PipeRouter.D[dir][1] * lattice, p[2] + PipeRouter.D[dir][2] * lattice};
+        long[] q = {p[0] + CableRouter.DV[dir][0] * lattice, p[1] + CableRouter.DV[dir][1] * lattice, p[2] + CableRouter.DV[dir][2] * lattice};
         long[] lo = new long[3], hi = new long[3];
         for (int a = 0; a < 3; a++) {
             // across the bore; along the move only the step itself (a pipe leaving a device's face doesn't reach into it)
-            long e = a == dir / 2 ? 0 : h;
+            long e = a == CableRouter.axis(dir) ? 0 : h;
             lo[a] = Math.min(p[a], q[a]) - e;
             hi[a] = Math.max(p[a], q[a]) + e;
         }
@@ -488,7 +555,7 @@ public final class Router {
     static boolean freeSupported(PipeRouter.Space space, RouteKind kind, long[] q, int d) {
         long h = kind.width() / 2;
         int rest = kind.rest();
-        int along = d / 2;
+        int along = CableRouter.axis(d);
         for (int side = 0; side < 3; side++) {
             if (side == along) continue;
             for (int sgn = -1; sgn <= 1; sgn += 2) {

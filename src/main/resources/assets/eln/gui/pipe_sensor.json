@@ -1,0 +1,28 @@
+{
+ "column": [
+  {
+   "text": "title",
+   "sample": "Pipe Steam Quality Sensor"
+  },
+  {
+   "text": "reading",
+   "sample": "Reading: 100.00 bar absolute"
+  },
+  {
+   "text": "scale",
+   "sample": "Full scale: 100 % wet at 5.00V"
+  },
+  {
+   "field": "scaleField",
+   "sample": "    500.0"
+  },
+  {
+   "slider": "scale",
+   "sample": [
+    "    "
+   ],
+   "fill": true
+  }
+ ],
+ "gap": 4
+}
