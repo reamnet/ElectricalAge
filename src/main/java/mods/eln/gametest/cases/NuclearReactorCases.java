@@ -417,8 +417,9 @@ public final class NuclearReactorCases {
 
         @Override
         public void measure(TestContext ctx) {
-            String result = String.format(Locale.ROOT, "%.3f mB/s out of reactor, %.3f mB/s used by turbine, %.3f W, heater %+.3f K",
-                peakSteam, peakExhaust, peakWatts, heater.thermal.Tc - initialHeaterTemperature);
+            String result = String.format(Locale.ROOT,
+                "%.3f mB/s out of reactor, %.3f mB/s used by turbine, %.3f W, heater %+.3f K, peak inlet %.2f bar",
+                peakSteam, peakExhaust, peakWatts, heater.thermal.Tc - initialHeaterTemperature, peakInlet / 1e5);
             ctx.check("reactor steam drives an existing turbine and delivers electrical power to the heater",
                 peakSteam > 0 && peakExhaust > 0 && peakWatts > 0.1 && heater.thermal.Tc > initialHeaterTemperature
                     && !turbine.isBurnt() && !heater.isBurnt(), result);
@@ -2089,7 +2090,7 @@ public final class NuclearReactorCases {
 
             ctx.after(4, () -> {
                 ctx.check("new reactor starts genuinely empty", reactor.status().water() == 0, reactor.status().toString());
-                var kit = mods.eln.node.voxel.PipeKitItem.kit(1, 16 * 24);
+                var kit = mods.eln.node.voxel.PipeKitItem.kitVoxels(1, 16 * 24);
                 var material = mods.eln.node.voxel.KitSupply.of(kit);
                 try {
                     ctx.kitClick(player, material, pumpPos, UP, Vec3.atCenterOf(pumpPos).relative(UP, 0.5), false);

@@ -641,6 +641,9 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
     public List<Link> fluidLinks() { return connected ? fluid.links() : List.of(); }
 
     @Override
+    public List<Vent> fluidVents() { return connected && !breachedHousing ? fluid.vents() : List.of(); }
+
+    @Override
     public void beforeFluidStep(double dt) {
         fluid.beforeStep(dt);
         var prior = work.state();

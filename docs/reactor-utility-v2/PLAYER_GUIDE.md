@@ -15,13 +15,15 @@ Click the Rod Former's solid frame to open its inventory. If a processor stays i
 
 Use the 400 V Reactor Feed Pump, short Large Alloy Pipe runs and the 400 V Industrial Steam Turbine. The new turbine is rated at 64 kW with its native governor and a matched load. The feed pump uses up to 1.6 kW at nominal voltage. Power its initial water fill from a separate source. Fit a 12 bar pipe relief valve and leave the water and steam channels open before starting. The turbine's built-in 14 bar relief protects the inlet during a pressure surge. The turbine meter shows when it vents, and the board reports a steam limit.
 
+Use a **230 V Pipe Bender** to make the Large Alloy Pipe run. Feed it Alloy Plates and select **XL** with the **Light** wall. Existing Large Alloy Pipe kits keep their material and convert to the equivalent setting when carried.
+
 | Fuel grade | Small-plant thermal rating | Industrial thermal rating |
 | --- | ---: | ---: |
 | 1 | 40 kW | 200 kW |
 | 2 | 80 kW | 400 kW |
 | 3 | 120 kW | 600 kW |
 
-The 48 V and 230 V Steam Turbines retain their 1 kW and 4 kW ratings. A compatible industrial steam train selects the higher rating when a fresh assembly loads. A charge that was already loaded retains its original rating and remaining energy after an upgrade. Use the board's rated thermal reading to confirm the selected profile.
+The 48 V and 230 V Steam Turbines retain their 1 kW and 4 kW ratings. On the compact plant, the reactor's steam outlet has a 20 bar backup relief. It vents excess vapor into the atmosphere. Fit the normal 12 bar pipe relief for the working steam line. A compatible industrial steam train selects the higher rating when a fresh assembly loads. A charge that was already loaded retains its original rating and remaining energy after an upgrade. Use the board's rated thermal reading to confirm the selected profile.
 
 Start with a Programmable Load Bank at 400 V. The dedicated test used 15 kW for Grade 1, 30 kW for Grade 2 and 45 kW for Grade 3 as load settings. Increase the load in steps while watching electrical watts and voltage. Use the turbine's nameplate and measured current to size conductors and breakers. A full 64 kW at 400 V is 160 A. A smaller load can reach its setpoint before the reactor reaches full thermal power. [Measured plant balance](../aps/BALANCE.md#industrial-reactor-generation)
 

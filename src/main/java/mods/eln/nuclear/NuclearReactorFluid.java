@@ -22,6 +22,7 @@ final class NuclearReactorFluid {
     private static final double INDUSTRIAL_PAUSE_HEAT_K = 750;
     private static final double INDUSTRIAL_SOURCE_HEADROOM_BAR = 8;
     private static final double LEGACY_PORT_K = 6e-11;
+    private static final double LEGACY_OUTLET_RELIEF_PA = 20e5;
     private static final double INDUSTRIAL_PORT_K = PipePart.LARGE_END_K;
     private static final double MAX_INTAKE_KG = 0.03;
     private static final double VESSEL_VOLUME = 0.008;
@@ -33,6 +34,8 @@ final class NuclearReactorFluid {
     private final FluidNode dome;
     private final FluidDevice.Link legacyCheck, industrialCheck;
     private FluidDevice.Link steamCheck;
+    private final FluidDevice.Vent legacyOutletRelief;
+    private final List<FluidDevice.Vent> legacyVents;
     private double steamRate;
     private double coolantRate;
 
@@ -43,6 +46,12 @@ final class NuclearReactorFluid {
         legacyCheck = new FluidDevice.Link(vessel, 1, dome, 1, LEGACY_PORT_K).kind(FluidEdge.Kind.CHECK);
         industrialCheck = new FluidDevice.Link(vessel, 1, dome, 1, INDUSTRIAL_PORT_K).kind(FluidEdge.Kind.CHECK);
         steamCheck = legacyCheck;
+        // Leave headroom below the compact turbine's 25 bar protection with the upstream condensate return.
+        legacyOutletRelief = new FluidDevice.Vent(dome, 1, 2 * LEGACY_PORT_K);
+        legacyOutletRelief.open = 1;
+        legacyOutletRelief.gasOnly = true;
+        legacyOutletRelief.setPa = LEGACY_OUTLET_RELIEF_PA;
+        legacyVents = List.of(legacyOutletRelief);
     }
 
     List<FluidDevice.FluidPort> ports(NuclearReactorFootprint footprint, boolean industrial) {
@@ -56,6 +65,12 @@ final class NuclearReactorFluid {
     }
 
     List<FluidDevice.Link> links() { return List.of(steamCheck); }
+
+    List<FluidDevice.Vent> vents() { return industrial() ? List.of() : legacyVents; }
+
+    private boolean outletEdge(FluidEdge edge) {
+        return edge != steamCheck.edge && edge != legacyOutletRelief.edge;
+    }
 
     boolean setIndustrial(boolean industrial) {
         var check = industrial ? industrialCheck : legacyCheck;
@@ -86,7 +101,7 @@ final class NuclearReactorFluid {
     }
     double coolantRate() { return coolantRate; }
     boolean inletConnected() { return !FluidWorld.edgesOf(feed).isEmpty(); }
-    boolean outletConnected() { return FluidWorld.edgesOf(dome).stream().anyMatch(edge -> edge != steamCheck.edge); }
+    boolean outletConnected() { return FluidWorld.edgesOf(dome).stream().anyMatch(this::outletEdge); }
     FluidNode equipmentPort(boolean inlet) { return inlet ? feed : dome; }
 
     boolean fillWaterBucket() {
@@ -121,7 +136,7 @@ final class NuclearReactorFluid {
         shell.integrateEnergy(-vessel.wallJ);
         double vapour = 0;
         for (FluidEdge edge : FluidWorld.edgesOf(dome)) {
-            if (edge != steamCheck.edge) vapour += edge.a == dome ? edge.fVapour : -edge.fVapour;
+            if (outletEdge(edge)) vapour += edge.a == dome ? edge.fVapour : -edge.fVapour;
         }
         steamRate = Math.max(0, vapour) / EaUnits.KG_PER_MB_STEAM;
     }
