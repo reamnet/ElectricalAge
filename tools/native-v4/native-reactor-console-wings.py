@@ -86,9 +86,15 @@ def observe(window, observer):
     game.rcon(f"tp {game.observer} 1192 96 1207")
 
 
-def capture_dashboard(window):
+def capture_dashboard(window, exercise_valves=False):
     main.open_console(window, wing=1)
     main.dash_click(window, 379, 42)
+    if exercise_valves:
+        main.dash_click(window, 40, 96)
+        fluid.valve_settings(.95, 1)
+        main.dash_click(window, 110, 96)
+        fluid.valve_settings(1, 1)
+        report["dashboard_valve_steps"] = [95, 100]
     main.capture(window, "dashboard-wing-controls")
     game.keys(window, ["{ESC}"])
 
@@ -178,7 +184,7 @@ def run_fluid_fuel_event(child, window, observer):
     assert number("sandbox_sequence.progress") > 0
     assert '"RUNNING"' not in v2.data("nuclear.state")
     rotated_console_clicks(window)
-    capture_dashboard(window)
+    capture_dashboard(window, exercise_valves=True)
     capture_cabinet(window)
     report["module"] = fluid.module_data("settings")
 
@@ -235,6 +241,10 @@ def run_auxiliary(child, window):
     report["physical"]["load_minus_5"] = soon(load_value, 42750, tolerance=350)
     key(window, 8, True)
     report["physical"]["load_plus_5"] = soon(load_value, 45000, tolerance=350)
+    # Prove operator Stop before waiting on screenshots or equipment-ownership changes.
+    press(window, 8, -9)
+    game.wait_for(child, f"data get block {v2.REACTOR} last_shutdown", 'reason: "OPERATOR_STOP"', 8)
+    game.capture(game.builder, window, "protected-stop")
     key(window, 9)
     auto = [main.field("equipment." + role) for role in roles]
     assert all("automatic_operator:" in link for link in auto), auto
@@ -246,9 +256,6 @@ def run_auxiliary(child, window):
     report["physical"]["equipment_manual"] = manual
     capture_dashboard(window)
     capture_cabinet(window)
-    press(window, 8, -9)
-    assert 'reason: "OPERATOR_STOP"' in v2.data("last_shutdown")
-    game.capture(game.builder, window, "protected-stop")
     report["equipment"] = {"pump": pump_value(), "turbine": turbine_value()}
 
 
