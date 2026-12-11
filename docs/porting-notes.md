@@ -1509,8 +1509,8 @@ length mismatch, alongside a valid paid part, through repeated load/save cycles.
   and ends just over the axis on both). The plate machine's rolls and the shaft rotors have their origins at 0 and
   are unchanged.
 - **Manual reactor operation in the opt-in sandbox** keeps low-water alarms visible while allowing the
-  operator to start and keep running. Dry generation, steam backpressure and uneven rods feed the existing
-  fictional instability meter. Board-driven equipment automation pauses in this mode. AZ-5, deliberate Stop,
+  operator to start and keep running. The optional fictional event progresses through its separately armed Overdrive control.
+  Board-driven equipment automation pauses in this mode. AZ-5, deliberate Stop,
   authorization, structure checks and paid fuel exchanges still apply. GameTest `nuclear_operator_manual_supply`.
 - Pipe sizes and kit stock (Baughn 2026-12-05, the pipe bender). Pipes and junctions carry a PipeSpec (size 0.5..2 or
   XL, iron or alloy, standard or light wall) instead of a tier; the old three keep their numbers. Pipe kits hold stock

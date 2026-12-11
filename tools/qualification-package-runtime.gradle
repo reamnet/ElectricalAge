@@ -1,0 +1,25 @@
+// Export the current ModDevGradle runtime for standalone, exact-JAR acceptance.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register('exportQualificationRuntime') {
+        dependsOn root.tasks.named('createMinecraftArtifacts')
+        doLast {
+            def run = root.tasks.named('runClient').get()
+            def libraries = run.classpathProvider.files.findAll { it.isFile() && it.name.endsWith('.jar') }
+            def neo = root.findProperty('neo_version')
+            if (!libraries.any { it.name == "minecraft-patched-${neo}.jar" } ||
+                !libraries.any { it.name == "neoforge-${neo}-universal.jar" }) {
+                throw new GradleException("Packaged launcher is missing the pinned NeoForge ${neo} runtime")
+            }
+            def into = root.file(root.property('elnPackageRuntime'))
+            into.parentFile.mkdirs()
+            def java = run.javaLauncher.get().executablePath.asFile.absolutePath
+            def args = [java, '-Xmx2G', '-XX:ActiveProcessorCount=2',
+                '--sun-misc-unsafe-memory-access=allow', '--enable-native-access=ALL-UNNAMED',
+                '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED',
+                '--add-exports', 'jdk.naming.dns/com.sun.jndi.dns=java.naming',
+                '-cp', libraries.collect { it.absolutePath }.join(File.pathSeparator), 'net.neoforged.devlaunch.Main']
+            into.text = groovy.json.JsonOutput.toJson(args) + '\n'
+        }
+    }
+}

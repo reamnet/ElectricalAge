@@ -39,6 +39,7 @@ def verify_archive(candidate, prior):
         sync_upstream = os.environ.get("ELN_RUV2_UPSTREAM")
         retired = RETIRED_RECIPES
         if sync_upstream:
+            assert digest(prior) == APS_HASH
             subprocess.run(["git", "merge-base", "--is-ancestor", sync_upstream, revision], check=True)
             previous = "dc48f79343f609e4225c2624e5d84e020abed884"
             old_ids, new_ids = [
@@ -56,7 +57,7 @@ def verify_archive(candidate, prior):
         assert set(after) - set(before) == additions
         paths = set(jar.namelist())
         protected = {name for name in aps.namelist() if re.match(r"(?:data/eln/|assets/eln/(?:items|blockstates)/)", name)}
-        assert protected - paths == retired & protected, sorted(protected - paths)
+        assert protected - paths == retired, sorted(protected - paths)
         assert not retired & paths
         for path in ("assets/eln/items/fault_indicator.json", "assets/eln/items/fault_indicator_pole.json",
                      "data/eln/recipe/fault_indicator.json", "data/eln/recipe/recover_fault_indicator.json",
@@ -64,6 +65,17 @@ def verify_archive(candidate, prior):
                      "assets/eln/items/industrial_steam_turbine.json", "assets/eln/items/reactor_feed_pump.json",
                      "data/eln/recipe/400v_industrial_steam_turbine.json", "data/eln/recipe/400v_reactor_feed_pump.json"):
             assert jar.read(path), path
+        if sync_upstream:
+            model = "assets/eln/model/nuclear_main_console"
+            obj = jar.read(f"{model}/nuclear_main_console.obj")
+            origins = jar.read(f"{model}/nuclear_main_console.txt")
+            assert jar.read(f"{model}/tex.png").startswith(b"\x89PNG\r\n\x1a\n")
+            wing_parts = (
+                "water_open water_close water_up water_down steam_open steam_close steam_up steam_down "
+                "load_fuel take_spent auto_refuel spent_extract pump_up pump_down turbine_up turbine_down "
+                "load_up load_down equipment_auto equipment_manual event_arm event_pause event_up event_down"
+            ).split()
+            assert all(f"control_{part}".encode() in obj and f"control_{part}".encode() in origins for part in wing_parts)
         assert not any(name.startswith(("world/", "run/", "logs/")) or name.endswith("server.properties") for name in paths)
         licenses = sorted(name for name in aps.namelist() if not name.endswith("/")
                           and name.startswith(("assets/eln/licenses/", "META-INF/licenses/")))
@@ -186,8 +198,41 @@ def verify_destruction_fluid_evidence(candidate, native, restart, disabled):
     print(f"Native fluid module and fictional hazard evidence matches {sha}")
 
 
+
+WING_ACTIONS = {
+    "water_open", "water_close", "water_minus_5", "water_plus_5",
+    "steam_open", "steam_close", "steam_minus_5", "steam_plus_5",
+    "load_fuel", "take_spent", "auto_refuel", "spent_extract",
+    "pump_minus_5", "pump_plus_5", "turbine_minus_5", "turbine_plus_5",
+    "load_minus_5", "load_plus_5", "equipment_auto", "equipment_manual",
+    "arm_event", "pause_event", "event_minus_5", "event_plus_5",
+}
+
+
+def verify_wings_evidence(candidate, results):
+    expected = digest(candidate)
+    actions = set()
+    for phase in ("fluids", "auxiliary"):
+        path = results / f"wings-{phase}"
+        current = json.loads((path / "wing-results.json").read_text())
+        restored = json.loads((results / f"wings-{phase}-restart/wing-results.json").read_text())
+        assert current["jar_sha256"] == restored["jar_sha256"] == expected
+        assert restored["persisted"] and restored["console"] == current["console"]
+        actions.update(current["physical"])
+        for shot in ("full-console", "bottom-left-wing", "bottom-right-wing", "dashboard-wing-controls"):
+            assert (path / f"Stage08A-{shot}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        if phase == "fluids":
+            assert current["observer_denied"] and current["dashboard_valve_steps"] == [95, 100]
+            assert sorted(current["new_console_orientations"]) == ["east", "north", "south"]
+    assert actions == WING_ACTIONS, (WING_ACTIONS - actions, actions - WING_ACTIONS)
+    print(f"All 24 physical controls, dashboard, four orientations and dedicated restart verified for {expected}")
+
+
 if __name__ == "__main__":
     action, *args = sys.argv[1:]
+    if action == "wings-evidence":
+        verify_wings_evidence(*map(Path, args))
+        sys.exit(0)
     if action == "archive":
         verify_archive(*map(Path, args))
     elif action == "packaged":
