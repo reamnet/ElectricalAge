@@ -261,7 +261,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             var part = mesh.getPart(control.part());
             if (part == null) continue;
             var indicator = NuclearConsoleWings.indicator(control, state.readings, state.equipment, state.fluid, state.hasModule);
-            if (!indicator.enabled() && !indicator.selected()) GL11.glColor3f(.57f, .61f, .62f);
+            if (!indicator.enabled() && !indicator.selected()) GL11.glColor3f(.73f, .76f, .77f);
             if (state.motion.pressed == control.ordinal()) state.motion.push.slide(part, .024f, 0, 0);
             else part.draw();
             UtilsClient.glDefaultColor();
@@ -293,7 +293,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
     private static void wingStrip(double center, String line) {
         int width = Minecraft.getInstance().font.width(line);
         float scale = Math.min(.0052f, 13.7f / (16 * width));
-        panelText(1.94, 3.51, center - width * scale * 8, line, scale, 0xa8ded5);
+        panelText(1.36, 3.51, center - width * scale * 8, line, scale, 0xa8ded5);
     }
 
     private static void panelText(double x, double y, double z, String text, float scale, int color) {

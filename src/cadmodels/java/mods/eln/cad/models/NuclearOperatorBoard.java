@@ -103,7 +103,7 @@ public final class NuclearOperatorBoard {
         main.add(box(2.14, 2.78, z - 7.62, 2.58, 16.66, z + 7.62, "castiron"));
         main.add(box(2.06, 15.58, z - 7.38, 2.23, 16.50, z + 7.38, "darksteel"));
         NuclearVisuals.label(main, controls, 'w', 2.02, 16.37, z, .13);
-        main.add(box(1.98, 2.88, z - 7.38, 2.23, 3.62, z + 7.38, "rubber"));
+        main.add(box(1.40, 2.88, z - 7.38, 2.23, 3.62, z + 7.38, "rubber"));
     }
 
     private static void wingControl(NodeModel model, List<Mesh> main, Control control) {

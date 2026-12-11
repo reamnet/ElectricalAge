@@ -57,16 +57,16 @@ final class NuclearConsoleWings {
         int opening = opening(control);
         if (board.hasFluidModule()) {
             var module = board.fluidModule(player.level());
-            if (module == null) return UNAVAILABLE;
+            if (module == null) return FIELD_UNAVAILABLE;
             int action = opening >= 0 ? channel * NuclearFluidModule.CHANNEL_COMMANDS
                 + (opening == 0 ? NuclearFluidModule.CLOSED : NuclearFluidModule.OPEN) : module.stepCommand(channel, step(control));
-            return dispatch(player, board, access, NuclearOperatorCommand.FLUID_ACTION, action);
+            return fieldFeedback(dispatch(player, board, access, NuclearOperatorCommand.FLUID_ACTION, action));
         }
         if (!NuclearReactorControls.tryOperatorAction(player, NuclearOperatorCommand.WING_CONTROL)) return RATE_LIMIT;
         var result = opening >= 0 ? board.equipment().command(player, reactor, role, opening, false)
             : board.equipment().nudge(player, reactor, role, step(control));
         if (result == ACCEPTED) board.equipmentChanged();
-        return result;
+        return fieldFeedback(result);
     }
 
     private static NuclearCommandFeedback equipment(ServerPlayer player, NuclearBoardEntity board,
@@ -87,7 +87,7 @@ final class NuclearConsoleWings {
             }
         }
         if (result == ACCEPTED) board.equipmentChanged();
-        return result;
+        return fieldFeedback(result);
     }
 
     static Indicator indicator(Control control, NuclearInstrumentation state, List<Reading> equipment,
@@ -98,7 +98,7 @@ final class NuclearConsoleWings {
             var reading = equipment.get(role.ordinal());
             if (NuclearEquipmentLinks.valveRole(role)) {
                 var valve = fluid.valve(role == Role.INLET ? 0 : 1);
-                if (hasModule && !fluid.available()) return new Indicator(UNAVAILABLE, false);
+                if (hasModule && !fluid.available()) return new Indicator(FIELD_UNAVAILABLE, false);
                 if (hasModule && !fluid.remote()) return new Indicator(FLUID_LOCAL, false);
                 int opening = opening(control);
                 boolean opened = hasModule ? valve.open() : reading.requested() > 0;
@@ -126,13 +126,17 @@ final class NuclearConsoleWings {
         if (automatic && state.manualSandbox()) return new Indicator(MANUAL_SANDBOX, false);
         var ready = AUXILIARIES.stream().map(role -> equipment.get(role.ordinal()))
             .filter(reading -> reading.status() == NuclearEquipmentLinks.Status.READY).toList();
-        return new Indicator(ready.isEmpty() ? UNAVAILABLE : ACCEPTED,
+        return new Indicator(ready.isEmpty() ? FIELD_UNAVAILABLE : ACCEPTED,
             !ready.isEmpty() && ready.stream().allMatch(reading -> reading.automatic() == automatic));
+    }
+
+    private static NuclearCommandFeedback fieldFeedback(NuclearCommandFeedback status) {
+        return status == UNAVAILABLE ? FIELD_UNAVAILABLE : status;
     }
 
     private static NuclearCommandFeedback equipmentStatus(NuclearEquipmentLinks.Status status, boolean switchOnly) {
         return switch (status) {
-            case UNLINKED, UNAVAILABLE -> UNAVAILABLE;
+            case UNLINKED, UNAVAILABLE -> FIELD_UNAVAILABLE;
             case DISCONNECTED -> DISCONNECTED;
             case EXTERNAL -> EXTERNAL;
             case READY -> switchOnly ? UNSUPPORTED : ACCEPTED;

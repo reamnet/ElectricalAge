@@ -542,7 +542,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
 
     private void dashboard(GuiGraphicsExtractor g, NuclearInstrumentation state, int mouseX, int mouseY) {
         if (wingDeck) {
-            dashboardWings(g, state);
+            dashboardWings(g, state, mouseX, mouseY);
             dashboardOperation(g, state);
             return;
         }
@@ -632,7 +632,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             rejected ? RED : state.has(NuclearInstrumentation.READY) || running(state) ? ACCENT : AMBER);
     }
 
-    private void dashboardWings(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+    private void dashboardWings(GuiGraphicsExtractor g, NuclearInstrumentation state, int mouseX, int mouseY) {
         dashHeading(g, POWER_COLUMN, 54, "fuel_fluid_controls", BLUE);
         dashHeading(g, RODS_COLUMN, 54, "aux_event_controls", AMBER);
         dashHeading(g, SAFETY_COLUMN, 54, "command_actual", ACCENT);
@@ -646,10 +646,16 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             var status = moduleValve ? valve.status() : reading.status();
             int requested = moduleValve ? valve.requested() : reading.requested();
             int actual = moduleValve ? valve.actual() : reading.actual();
-            Component value = status == NuclearEquipmentLinks.Status.READY || status == NuclearEquipmentLinks.Status.EXTERNAL
-                ? main("position_pair", requested, actual) : equipmentText(key(status));
+            Component value = switch (status) {
+                case READY, EXTERNAL -> main("position_pair", requested, actual);
+                case UNLINKED -> NuclearPanelEntity.Link.UNLINKED.text();
+                case UNAVAILABLE -> label("unavailable_short");
+                case DISCONNECTED -> label("disconnected");
+            };
             text(g, equipmentText(role.key()), SAFETY_COLUMN + 2, y, 56, MUTED);
             right(g, value, SAFETY_COLUMN + COLUMN_WIDTH - 2, y, 74, status == NuclearEquipmentLinks.Status.READY ? ACCENT : AMBER);
+            if (isHovering(SAFETY_COLUMN, y - 1, COLUMN_WIDTH, 10, mouseX, mouseY))
+                g.setTooltipForNextFrame(equipmentText(key(status)), mouseX, mouseY);
             y += 12;
         }
         text(g, module.available() ? main(module.remote() ? "module_remote" : "module_local")
