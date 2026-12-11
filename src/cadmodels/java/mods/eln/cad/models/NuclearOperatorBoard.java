@@ -61,7 +61,11 @@ public final class NuclearOperatorBoard {
         display(main, BoardLayout.OPERATIONS_DISPLAY, "paint_green");
         display(main, BoardLayout.SUPPLIES_DISPLAY, "brass");
         NuclearVisuals.label(main, "AUX", 'e', 14.43, 13.25, -8, .16);
-        for (Control control : Control.values()) control(model, main, control);
+        for (Control control : Control.values()) {
+            if (control.wing()) {
+                if (wide) wingControl(model, main, control);
+            } else control(model, main, control);
+        }
         for (Gauge gauge : Gauge.values()) gauge(model, main, gauge.part(), gauge.y, gauge.z, gauge.stencil);
         for (Lamp lamp : Lamp.values()) lamp(model, main, lamp.part(), lamp.y, lamp.z, lamp.stencil, lamp.finish, 2.15);
         for (int bank = 0; bank <= BoardLayout.MASTER; bank++) {
@@ -78,15 +82,15 @@ public final class NuclearOperatorBoard {
                 3.24, BoardLayout.ROD_MIDPOINT + .26, z + .62, bank == BoardLayout.MASTER ? "led_amber" : "led_green")));
         }
         if (wide) {
-            wing(main, BoardLayout.POWER_WING, "POWER", "paint_green");
-            wing(main, BoardLayout.SERVICES_WING, "SERVICES", "brass");
+            wing(main, BoardLayout.POWER_WING, "POWER", "FUEL AND FLUIDS", "paint_green");
+            wing(main, BoardLayout.SERVICES_WING, "SERVICES", "AUXILIARY AND EVENT", "brass");
         }
         model.part("main", main);
         checkEnvelope(model, box(0, 0, wide ? -32 : -16, 16, 32, wide ? 48 : 32, "steel"));
         return model;
     }
 
-    private static void wing(List<Mesh> main, double z, String heading, String trim) {
+    private static void wing(List<Mesh> main, double z, String heading, String controls, String trim) {
         main.add(box(1.4, 0, z - 7.96, 15, 2.7, z + 7.96, "darksteel"));
         main.add(box(2.5, 2.7, z - 7.96, 14, 17.7, z + 7.96, "paint"));
         main.add(box(4, 17.7, z - 7.85, 13, 29.6, z + 7.85, "darksteel"));
@@ -96,12 +100,23 @@ public final class NuclearOperatorBoard {
         main.add(box(3.58, 29.43, z - 7.62, 3.70, 29.64, z + 7.62, trim, "w")
             .layer(1).free("painted console wing stripe"));
         NuclearVisuals.label(main, heading, 'w', 3.48, 30.40, z, .185);
-        main.add(box(2.2, 7.04, z - 6.9, 2.58, 13.84, z + 6.9, "castiron"));
-        NuclearVisuals.label(main, "DASHBOARD", 'w', 2.14, 11.3, z, .175);
-        for (int i = 0; i < 4; i++) {
-            double y = 3.4 + .71 * i;
-            main.add(box(2.35, y, z - 5.2, 2.55, y + .22, z + 5.2, "louvre"));
-        }
+        main.add(box(2.14, 2.78, z - 7.62, 2.58, 16.66, z + 7.62, "castiron"));
+        main.add(box(2.06, 15.58, z - 7.38, 2.23, 16.50, z + 7.38, "darksteel"));
+        NuclearVisuals.label(main, controls, 'w', 2.02, 16.37, z, .13);
+        main.add(box(1.98, 2.88, z - 7.38, 2.23, 3.62, z + 7.38, "rubber"));
+    }
+
+    private static void wingControl(NodeModel model, List<Mesh> main, Control control) {
+        double y = control.y, z = control.z, h = control.halfHeight(), w = control.halfWidth();
+        double face = control.front();
+        main.add(box(1.87, y - h - .10, z - w - .18, 2.21, y + h + .10, z + w + .18, "darksteel"));
+        var cap = new ArrayList<>(List.of(box(face, y - h, z - w, 1.93, y + h, z + w, control.finish)));
+        double glyph = Math.min(.184, (2 * w - .38) / (4 * control.stencil.length() - 1));
+        NuclearVisuals.label(cap, control.stencil, 'w', face - .016, y + 2.5 * glyph, z, glyph);
+        model.part(control.part(), cap);
+        model.origin(control.part(), 2, y, z);
+        model.part(control.lamp(), List.of(box(1.84, y + .89, z - .53, 2.17, y + 1.04, z + .53,
+            control.wingRow >= 10 ? "led_amber" : "led_green")));
     }
 
     private static void checkEnvelope(NodeModel model, Mesh envelope) {

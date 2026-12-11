@@ -120,9 +120,12 @@ public final class NuclearOperatorCases {
                     part != null && part.cell() == cell && part.controller(ctx.level()) == board, String.valueOf(pos));
             }
             for (var control : Control.values()) {
+                if (control.wing() && !device.main()) continue;
                 var hit = hit(ctx, root, front, control);
                 ctx.check("native outline selects " + control, hit != null
                     && NuclearBoardBlock.control(ctx.level().getBlockState(hit.getBlockPos()), hit) == control, String.valueOf(hit));
+                if (control.wing()) ctx.check("the matching wing cap is in the packaged model",
+                    Eln.obj.getObj(device.id).getPart(control.part()) != null, control.part());
             }
             ctx.level().destroyBlock(blocked, true);
             var drops = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(root).inflate(3),
@@ -697,7 +700,8 @@ public final class NuclearOperatorCases {
         var local = new Vec3(0, control.y / 16 - .5, control.z / 16 - .5);
         var start = Vec3.atCenterOf(center).add(front.rotateFromXN(local.add(-1, 0, 0)));
         var end = Vec3.atCenterOf(center).add(front.rotateFromXN(local.add(.45, 0, 0)));
-        int cell = (int) (control.y / 16) * 3 + (int) Math.floor(control.z / 16) + 1;
+        int cell = control.wing() ? (control.wingRow < 6 ? 6 : 7)
+            : (int) (control.y / 16) * 3 + (int) Math.floor(control.z / 16) + 1;
         var pos = NuclearBoardGeometry.at(center, front, cell);
         var state = ctx.level().getBlockState(pos);
         return state.getShape(ctx.level(), pos).clip(start, end, pos);

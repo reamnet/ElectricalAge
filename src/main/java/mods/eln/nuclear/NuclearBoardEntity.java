@@ -218,6 +218,11 @@ public final class NuclearBoardEntity extends BlockEntity {
     }
 
     void press(ServerPlayer player, BlockPos access, Control control) {
+        if (control.wing()) {
+            var result = pressWing(player, access, control);
+            if (result != NuclearCommandFeedback.ACCEPTED) player.sendOverlayMessage(result.text());
+            return;
+        }
         var reactor = operator(player, access);
         var feedback = NuclearCommandFeedback.UNAUTHORIZED;
         boolean accepted = false;
@@ -244,7 +249,7 @@ public final class NuclearBoardEntity extends BlockEntity {
                 case AZ5 -> NuclearOperatorCommand.AZ5;
                 case RESET -> NuclearOperatorCommand.RESET;
                 case ACK -> NuclearOperatorCommand.ACKNOWLEDGE;
-                case LAMP_TEST, MENU -> null;
+                default -> null;
             };
             if (command != null) {
                 var readings = reactor.instruments();
@@ -272,6 +277,21 @@ public final class NuclearBoardEntity extends BlockEntity {
                 : feedback.text());
             return;
         }
+        animatePress(player, access, control);
+    }
+
+    NuclearCommandFeedback pressWing(ServerPlayer player, BlockPos access, Control control) {
+        if (!device().main() || !control.wing()) return NuclearCommandFeedback.UNSUPPORTED;
+        var reactor = operator(player, access);
+        if (reactor == null) return link == NuclearPanelEntity.Link.LINKED
+            ? NuclearCommandFeedback.UNAUTHORIZED : NuclearCommandFeedback.UNAVAILABLE;
+        if (!NuclearEquipmentLinks.canControlAt(player, access)) return NuclearCommandFeedback.UNAUTHORIZED;
+        var result = NuclearConsoleWings.apply(player, this, access, reactor, control);
+        if (result == NuclearCommandFeedback.ACCEPTED) animatePress(player, access, control);
+        return result;
+    }
+
+    private void animatePress(ServerPlayer player, BlockPos access, Control control) {
         pressSerial++;
         pressed = control.ordinal();
         player.level().playSound(null, access, ElnSounds.event("eln:nuclear_control_click"), SoundSource.BLOCKS, .55f, 1);

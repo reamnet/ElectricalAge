@@ -34,6 +34,7 @@ final class NuclearBoardGeometry {
             }
             COLLISION[cell] = ModelHitbox.fromPixels(List.copyOf(boxes));
             for (Control control : Control.values()) {
+                if (!controlAtCell(control, cell)) continue;
                 double z = control.z - left;
                 double y = control.y - row * 16;
                 if (z + control.halfWidth() <= 0 || z - control.halfWidth() >= 16
@@ -53,6 +54,10 @@ final class NuclearBoardGeometry {
     }
 
     static boolean floor(int cell) { return cell < 3 || cell == 6 || cell == 7; }
+
+    private static boolean controlAtCell(Control control, int cell) {
+        return !control.wing() || cell == (control.wingRow < 6 ? 6 : 7);
+    }
 
     static BlockPos offset(Direction front, int cell) {
         int[] offset = {0, floor(cell) ? 0 : 1, column(cell)};
@@ -83,7 +88,7 @@ final class NuclearBoardGeometry {
         double x = 8 + 16 * relative.dot(modelX);
         double y = 8 + 16 * relative.y;
         for (Control control : Control.values()) {
-            if (x <= control.front() + .01 && Math.abs(z - control.z) <= control.halfWidth() + 1e-4
+            if (controlAtCell(control, cell) && x <= control.front() + .01 && Math.abs(z - control.z) <= control.halfWidth() + 1e-4
                 && Math.abs(y - control.y) <= control.halfHeight() + 1e-4) return control;
         }
         return null;

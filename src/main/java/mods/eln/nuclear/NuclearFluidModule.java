@@ -154,6 +154,10 @@ public final class NuclearFluidModule extends BlockEntity {
         if (selector < 2) return selector * CHANNEL_COMMANDS + (open[selector] ? CLOSED : OPEN);
         int channel = (selector - 2) / 2;
         int step = selector % 2 == 0 ? -5 : 5;
+        return stepCommand(channel, step);
+    }
+
+    int stepCommand(int channel, int step) {
         return channel * CHANNEL_COMMANDS + Math.clamp(settings[channel] + step, 0, 100);
     }
 

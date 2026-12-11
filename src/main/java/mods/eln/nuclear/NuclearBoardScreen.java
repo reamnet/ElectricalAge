@@ -4,6 +4,7 @@ import mods.eln.api.Meters;
 import mods.eln.client.gui.EaSlider;
 import mods.eln.nuclear.hazard.NuclearSandbox;
 import mods.eln.nuclear.hazard.NuclearSandboxSequence.Stage;
+import mods.eln.nuclear.layout.BoardLayout.Control;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -39,9 +40,11 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     private static final String BOARD = "eln.nuclear.board.";
 
     private final EnumMap<NuclearOperatorCommand, AbstractWidget> controls = new EnumMap<>(NuclearOperatorCommand.class);
+    private final EnumMap<Control, ConsoleButton> wingControls = new EnumMap<>(Control.class);
     private final EnumMap<Page, ConsoleButton> tabs = new EnumMap<>(Page.class);
     private final List<AbstractWidget> pageControls = new ArrayList<>();
     private Page page;
+    private boolean wingDeck;
     private FluidPage fluidPage = FluidPage.CIRCUIT;
     private NuclearFluidControls fluidControls;
     private ConsoleButton sandboxOverdrive;
@@ -73,6 +76,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             topPos = (height - DASH_HEIGHT) / 2;
         }
         controls.clear();
+        wingControls.clear();
         tabs.clear();
         pageControls.clear();
         fluidControls = null;
@@ -95,6 +99,13 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
                 tab.select(page == candidate);
                 tabs.put(candidate, tab);
                 x += candidate.width + 1;
+            }
+            if (wide()) {
+                var deck = button(main(wingDeck ? "plant_view" : "wing_controls"), 329, 33, 87, 18, () -> {
+                    wingDeck = !wingDeck;
+                    rebuildBoardWidgets();
+                });
+                deck.selected = wingDeck;
             }
             pageWidgets();
         }
@@ -175,6 +186,18 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         command(NuclearOperatorCommand.STOP, 54, 210, 43);
         command(NuclearOperatorCommand.MANUAL, 100, 210, 53);
         command(NuclearOperatorCommand.AUTOMATIC, 156, 210, 43);
+        if (wingDeck) {
+            for (var control : NuclearConsoleWings.CONTROLS) {
+                int x = (control.wingRow < 6 ? POWER_COLUMN : RODS_COLUMN) + (control.right() ? 67 : 0);
+                int y = 66 + control.wingRow % 6 * 21;
+                var button = pageButton(Component.literal(control.stencil), x, y, 66, 18,
+                    () -> send(NuclearOperatorCommand.WING_CONTROL, control.ordinal()));
+                button.warning = control.wingRow >= 10;
+                button.navigation = true;
+                wingControls.put(control, button);
+            }
+            return;
+        }
         command(NuclearOperatorCommand.LOAD_ASSEMBLY, 8, 177, 40);
         command(NuclearOperatorCommand.TAKE_SPENT, 51, 177, 39);
         command(NuclearOperatorCommand.TOGGLE_REFUEL, 93, 177, 49);
@@ -375,6 +398,22 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             refreshValve(dashboardWater, fluid, 0);
             refreshValve(dashboardSteam, fluid, 1);
         }
+        if (!wingControls.isEmpty() && panel != null) refreshWingControls(state, panel);
+    }
+
+    private void refreshWingControls(NuclearInstrumentation state, NuclearBoardEntity panel) {
+        for (var entry : wingControls.entrySet()) {
+            var control = entry.getKey();
+            var button = entry.getValue();
+            var indicator = NuclearConsoleWings.indicator(control, state, panel.equipmentReadings(), panel.fluidReadings(), panel.hasFluidModule());
+            boolean authorized = menu.operator() && (control.wingRow >= 4 || !panel.hasFluidModule() || menu.fluidOperator());
+            boolean toggle = control == Control.AUTO_REFUEL
+                || control == Control.SPENT_EXTRACT;
+            button.selected = indicator.selected();
+            button.active = authorized && indicator.enabled() && (toggle || !button.selected);
+            button.setTooltip(Tooltip.create(!authorized ? NuclearCommandFeedback.UNAUTHORIZED.text()
+                : !indicator.enabled() ? indicator.status().text() : button.selected && !toggle ? main("already_set") : button.getMessage()));
+        }
     }
 
     private void refreshValve(ConsoleButton button, NuclearFluidModule.Readings fluid, int channel) {
@@ -502,6 +541,11 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
     }
 
     private void dashboard(GuiGraphicsExtractor g, NuclearInstrumentation state, int mouseX, int mouseY) {
+        if (wingDeck) {
+            dashboardWings(g, state);
+            dashboardOperation(g, state);
+            return;
+        }
         int power = POWER_COLUMN, rods = RODS_COLUMN, protection = SAFETY_COLUMN;
         var generation = state.generation();
         var load = equipmentReading(NuclearEquipmentLinks.Role.LOAD);
@@ -577,11 +621,45 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
             g.setTooltipForNextFrame(sandboxStatus(state).copy().append("\n").append(main("secondary_effects",
                 enabled((state.sandboxEffects() & 64) != 0), enabled((state.sandboxEffects() & 512) != 0))), mouseX, mouseY);
 
+        dashboardOperation(g, state);
+    }
+
+    private void dashboardOperation(GuiGraphicsExtractor g, NuclearInstrumentation state) {
         text(g, main("last_stop", main("trip." + key(state.trip()))), 204, 211, 153,
             state.has(NuclearInstrumentation.EMERGENCY) ? RED : TEXT);
         boolean rejected = menu.result() < 0;
         text(g, rejected ? menu.feedback() : dashboardStatus(state), 204, 221, 153,
             rejected ? RED : state.has(NuclearInstrumentation.READY) || running(state) ? ACCENT : AMBER);
+    }
+
+    private void dashboardWings(GuiGraphicsExtractor g, NuclearInstrumentation state) {
+        dashHeading(g, POWER_COLUMN, 54, "fuel_fluid_controls", BLUE);
+        dashHeading(g, RODS_COLUMN, 54, "aux_event_controls", AMBER);
+        dashHeading(g, SAFETY_COLUMN, 54, "command_actual", ACCENT);
+        var panel = menu.panel();
+        var module = dashboardFluid();
+        int y = 67;
+        for (var role : NuclearEquipmentLinks.Role.values()) {
+            var reading = equipmentReading(role);
+            var valve = role == NuclearEquipmentLinks.Role.INLET ? module.inlet() : module.outlet();
+            boolean moduleValve = panel != null && panel.hasFluidModule() && NuclearEquipmentLinks.valveRole(role);
+            var status = moduleValve ? valve.status() : reading.status();
+            int requested = moduleValve ? valve.requested() : reading.requested();
+            int actual = moduleValve ? valve.actual() : reading.actual();
+            Component value = status == NuclearEquipmentLinks.Status.READY || status == NuclearEquipmentLinks.Status.EXTERNAL
+                ? main("position_pair", requested, actual) : equipmentText(key(status));
+            text(g, equipmentText(role.key()), SAFETY_COLUMN + 2, y, 56, MUTED);
+            right(g, value, SAFETY_COLUMN + COLUMN_WIDTH - 2, y, 74, status == NuclearEquipmentLinks.Status.READY ? ACCENT : AMBER);
+            y += 12;
+        }
+        text(g, module.available() ? main(module.remote() ? "module_remote" : "module_local")
+            : main(panel != null && panel.hasFluidModule() ? "module_offline" : "direct_valves"), SAFETY_COLUMN + 2, 132, 130, MUTED);
+        text(g, main("refueling", refuelState(state)), SAFETY_COLUMN + 2, 145, 130, TEXT);
+        text(g, main("spent_cycles", state.fuel().spent(), state.fuel().spentCapacity(), state.fuel().cycles()),
+            SAFETY_COLUMN + 2, 157, 130, TEXT);
+        text(g, state.has(NuclearInstrumentation.SANDBOX_ENABLED)
+            ? main("event_level", state.sandboxIntensity(), state.sandboxProgress()) : main("sandbox_off"),
+            SAFETY_COLUMN + 2, 174, 130, AMBER);
     }
 
     private Component dashboardStatus(NuclearInstrumentation state) {

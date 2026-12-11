@@ -279,13 +279,42 @@ public final class NuclearEquipmentLinks {
         if (auto && reactor.manualSandbox()) return NuclearCommandFeedback.MANUAL_SANDBOX;
         var link = links.get(role);
         var target = resolve(player.level(), role);
+        var permission = controlPermission(player, reactor, role, link, target);
+        if (permission != NuclearCommandFeedback.ACCEPTED) return permission;
+        double setting = auto && role == Role.LOAD ? reactor.instruments().output() / 100.0 : value / 100.0;
+        return applySetting(player, role, setting, auto, link, target);
+    }
+
+    private NuclearCommandFeedback applySetting(ServerPlayer player, Role role, double setting, boolean auto, Link link, Target target) {
+        if (!target.set(setting, auto, link.loadCeiling())) return NuclearCommandFeedback.UNSUPPORTED;
+        links.put(role, new Link(link.position(), link.identity(), link.part(), auto ? player.getUUID() : null, link.loadCeiling()));
+        return NuclearCommandFeedback.ACCEPTED;
+    }
+
+    NuclearCommandFeedback nudge(ServerPlayer player, NuclearReactorController reactor, Role role, int step) {
+        var link = links.get(role);
+        var target = resolve(player.level(), role);
+        var permission = controlPermission(player, reactor, role, link, target);
+        if (permission != NuclearCommandFeedback.ACCEPTED) return permission;
+        if (target.device() instanceof ValvePart valve && valve.mode == ValvePart.ON_OFF) return NuclearCommandFeedback.UNSUPPORTED;
+        int setting = Math.clamp(percent(target.requested(link.loadCeiling())) + step, 0, 100);
+        return applySetting(player, role, setting / 100.0, false, link, target);
+    }
+
+    NuclearCommandFeedback manual(ServerPlayer player, NuclearReactorController reactor, Role role) {
+        var link = links.get(role);
+        var permission = controlPermission(player, reactor, role, link, resolve(player.level(), role));
+        if (permission != NuclearCommandFeedback.ACCEPTED) return permission;
+        links.put(role, new Link(link.position(), link.identity(), link.part(), null, link.loadCeiling()));
+        return NuclearCommandFeedback.ACCEPTED;
+    }
+
+    private NuclearCommandFeedback controlPermission(ServerPlayer player, NuclearReactorController reactor, Role role,
+                                                       Link link, Target target) {
         if (link == null || target == null) return NuclearCommandFeedback.UNAVAILABLE;
         if (!canControlAt(player, link.position())) return NuclearCommandFeedback.UNAUTHORIZED;
         if (!connected(player.level(), reactor, role, target)) return NuclearCommandFeedback.DISCONNECTED;
         if (target.external()) return NuclearCommandFeedback.EXTERNAL;
-        double setting = auto && role == Role.LOAD ? reactor.instruments().output() / 100.0 : value / 100.0;
-        if (!target.set(setting, auto, link.loadCeiling())) return NuclearCommandFeedback.UNSUPPORTED;
-        links.put(role, new Link(link.position(), link.identity(), link.part(), auto ? player.getUUID() : null, link.loadCeiling()));
         return NuclearCommandFeedback.ACCEPTED;
     }
 

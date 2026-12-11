@@ -114,17 +114,23 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
             || menu.containerId != request.window() || !menu.session.equals(request.session()) || !menu.stillValid(player)) return false;
         var command = NuclearOperatorCommand.read(request.command());
         var status = command == null || !command.valid(request.value()) ? NuclearCommandFeedback.INVALID
-            : menu.apply(player, command, request.value());
+            : apply(player, menu.owner, menu.access, command, request.value());
         boolean accepted = status == NuclearCommandFeedback.ACCEPTED;
+        if (accepted && command != NuclearOperatorCommand.WING_CONTROL && command != NuclearOperatorCommand.LAMP_TEST)
+            player.level().playSound(null, menu.access, ElnSounds.event("eln:nuclear_control_click"), SoundSource.BLOCKS, .4f, 1);
         int sequence = Math.abs(menu.result.get()) % 16000 + 1;
         menu.result.set(accepted ? sequence : -sequence);
         menu.feedback.set(status.ordinal());
         return accepted;
     }
 
-    private NuclearCommandFeedback apply(ServerPlayer player, NuclearOperatorCommand command, int value) {
+    static NuclearCommandFeedback apply(ServerPlayer player, NuclearBoardEntity owner, BlockPos access,
+                                        NuclearOperatorCommand command, int value) {
+        var device = owner.device();
         if (!device.board() && !(device == NuclearBoardContent.Device.EMERGENCY && command == NuclearOperatorCommand.AZ5))
             return NuclearCommandFeedback.UNSUPPORTED;
+        if (command == NuclearOperatorCommand.WING_CONTROL)
+            return owner.pressWing(player, access, Control.values()[value]);
         if (command == NuclearOperatorCommand.LAMP_TEST && owner.canManage(player, access)) {
             owner.press(player, access, Control.LAMP_TEST);
             return NuclearCommandFeedback.ACCEPTED;
@@ -176,7 +182,6 @@ public final class NuclearBoardMenu extends AbstractContainerMenu {
             default -> { }
         }
         if (!reactor.apply(command, value, true)) return reactor.rejection(command);
-        player.level().playSound(null, access, ElnSounds.event("eln:nuclear_control_click"), SoundSource.BLOCKS, .4f, 1);
         owner.serverTick();
         return NuclearCommandFeedback.ACCEPTED;
     }

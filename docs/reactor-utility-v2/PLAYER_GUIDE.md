@@ -52,6 +52,25 @@ The Main Console opens on **Dashboard** when the GUI viewport is at least 426 ×
 
 The secondary tabs give the full limit and alarm lists, extended fuel estimates, equipment linking, full valve readouts, hazard settings and history. The physical power wing meters requested heat, actual heat, attributable net electricity and linked load. The services wing meters water reserve and intake and reports steam activity, alarms or event progress.
 
+#### Physical control wings
+
+Stand in front of the cabinet and use the engraved cap. The center desk retains reactor Start, Stop, mode, rods, demand, limit and safety controls. The two upper screens and the center **SCREEN** key open the dashboard. Open **Wing controls** on the Dashboard for a clickable copy of the two lower wings and their live settings. **Plant overview** returns to the main readings. **Fluids** still handles commissioning and precise valve or equipment adjustments.
+
+| Row from the top | Left wing | Right wing |
+| --- | --- | --- |
+| 1 | **Water Open** and **Water Close** switch the water inlet. | **Pump −5%** and **Pump +5%** change the commissioned pump speed. |
+| 2 | **Water −5%** and **Water +5%** adjust the water setting. | **Turbine −5%** and **Turbine +5%** change the commissioned turbine throttle. |
+| 3 | **Steam Open** and **Steam Close** switch the steam outlet. | **Load −5%** and **Load +5%** change the Programmable Load Bank request as a percentage of its commissioned ceiling. |
+| 4 | **Steam −5%** and **Steam +5%** adjust the steam setting. | **Equip. Auto** hands the available pump, turbine and load to board automation. **Equip. Manual** releases them at their current settings. |
+| 5 | **Load Fuel** transfers one held assembly to the reserve. **Take Spent** transfers one spent assembly to your inventory when extraction is enabled. | **Arm Event** starts or resumes the fictional sandbox event at 25% intensity. **Pause Event** stops progression while the stage still permits a pause. |
+| 6 | **Auto Refuel** toggles refueling for the selected reactor mode. **Spent Extract** toggles the reactor's extraction permission. | **Event −5%** and **Event +5%** change the armed event's intensity. |
+
+The blue water and copper steam buttons use an authorized linked module in **Remote**. Closing one valve preserves its own preset. Adjust that preset while closed, then reopen to apply it. With no module linked, the wing controls separately commissioned native inlet and outlet valves. Direct Open and Close use 100% and 0%. A native two-position valve accepts only the switches. The five-point keys clamp to 0–100%. The bottom strips show commanded and actual percentages for water, steam, pump, turbine and load. A dash indicates an unavailable measurement.
+
+The grey equipment keys require commissioned, connected equipment and permission at the equipment itself. A setting adjustment puts that device under manual board control. Equipment Auto and Manual apply to the available pump, turbine and load independently of the reactor's mode. A wired signal or native regulator keeps its existing authority. In Manual Sandbox, automatic equipment management is blocked. The amber event group requires the server's sandbox and instability options. Select Manual Sandbox before arming. Lowering intensity from 5% to 0% pauses the event when the stage allows it. The red guarded **AZ-5** remains on the center desk.
+
+Selected keys have a lit indicator. An accepted click depresses the cap and flashes its lamp. Dimmed caps indicate unavailable actions. A rejected physical click reports its reason above the hotbar. The Dashboard also shows disabled reasons on hover. Existing Main Consoles gain the controls in place and keep their links.
+
 ### Compact board and detail pages
 
 The board uses three solid floor blocks and a two-block-high, three-block-wide space. Sneak-use its kit on the reactor housing or a hatch to copy the address before placing it. Press **SCREEN** or use the face away from a button to open the menu. **Linked reactor at** and its coordinates confirm the address. **Unlinked** calls for binding. A stored but unavailable address can indicate range, a different level, or an unloaded or missing reactor. Access appears in the upper right. Read-only viewers can inspect every tab.

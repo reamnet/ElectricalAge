@@ -18,23 +18,49 @@ public final class BoardLayout {
         MASTER_UP(8, 3, "ALL+", "steel"), MASTER_DOWN(8, 8, "ALL-", "darksteel"),
         HOLD(8, 13, "HOLD", "led_amber"),
         AZ5(13, 25, "AZ-5", "red"), RESET(8, 19, "RESET", "steel"),
-        ACK(8, 24, "ACK", "led_amber"), LAMP_TEST(8, 29, "TEST", "blue");
+        ACK(8, 24, "ACK", "led_amber"), LAMP_TEST(8, 29, "TEST", "blue"),
+        WATER_OPEN(0, false, "WATER OPEN", "paint_blue"), WATER_CLOSE(0, true, "WATER CLOSE", "paint_blue"),
+        WATER_DOWN(1, false, "WATER -5%", "paint_blue"), WATER_UP(1, true, "WATER +5%", "paint_blue"),
+        STEAM_OPEN(2, false, "STEAM OPEN", "copper"), STEAM_CLOSE(2, true, "STEAM CLOSE", "copper"),
+        STEAM_DOWN(3, false, "STEAM -5%", "copper"), STEAM_UP(3, true, "STEAM +5%", "copper"),
+        LOAD_FUEL(4, false, "LOAD FUEL", "paint_green"), TAKE_SPENT(4, true, "TAKE SPENT", "paint_green"),
+        AUTO_REFUEL(5, false, "AUTO REFUEL", "paint_green"), SPENT_EXTRACT(5, true, "SPENT EXTRACT", "paint_green"),
+        PUMP_DOWN(6, false, "PUMP -5%", "steel"), PUMP_UP(6, true, "PUMP +5%", "steel"),
+        TURBINE_DOWN(7, false, "TURBINE -5%", "steel"), TURBINE_UP(7, true, "TURBINE +5%", "steel"),
+        LOAD_DOWN(8, false, "LOAD -5%", "steel"), LOAD_UP(8, true, "LOAD +5%", "steel"),
+        EQUIPMENT_AUTO(9, false, "EQUIP. AUTO", "steel"), EQUIPMENT_MANUAL(9, true, "EQUIP. MANUAL", "steel"),
+        EVENT_ARM(10, false, "ARM EVENT", "brass"), EVENT_PAUSE(10, true, "PAUSE EVENT", "brass"),
+        EVENT_DOWN(11, false, "EVENT -5%", "brass"), EVENT_UP(11, true, "EVENT +5%", "brass");
 
         public final double y, z;
         public final String stencil, finish;
+        public final int wingRow;
 
         Control(double y, double z, String stencil, String finish) {
+            this(y, z, stencil, finish, -1);
+        }
+
+        Control(int row, boolean right, String stencil, String finish) {
+            this(14.35 - (row % 6) * 1.98, (row < 6 ? POWER_WING : SERVICES_WING) + (right ? 3.79 : -3.79),
+                stencil, finish, row);
+        }
+
+        Control(double y, double z, String stencil, String finish, int wingRow) {
             this.y = y;
             this.z = z;
             this.stencil = stencil;
             this.finish = finish;
+            this.wingRow = wingRow;
         }
 
-        public double halfHeight() { return this == AZ5 ? 1.55 : .70; }
-        public double halfWidth() { return this == AZ5 ? 2.65 : 1.00; }
-        public double front() { return this == AZ5 ? .8 : 1.55; }
+        public boolean wing() { return wingRow >= 0; }
+        public boolean right() { return z > (wingRow < 6 ? POWER_WING : SERVICES_WING); }
+        public double halfHeight() { return this == AZ5 ? 1.55 : wing() ? .75 : .70; }
+        public double halfWidth() { return this == AZ5 ? 2.65 : wing() ? 3.30 : 1.00; }
+        public double front() { return this == AZ5 ? .8 : wing() ? 1.49 : 1.55; }
         public boolean toggle() { return this == FUEL || this == WASTE; }
         public String part() { return "control_" + name().toLowerCase(java.util.Locale.ROOT); }
+        public String lamp() { return "lamp_" + part(); }
     }
 
     /** Top half instruments. Each has its own CAD needle, scale and label. */

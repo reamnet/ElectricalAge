@@ -434,7 +434,8 @@ public final class NuclearReactorController extends BlockEntity implements Fluid
                 operation.acknowledge(currentAlarms());
                 yield true;
             }
-            case FLUID_ACTION, SANDBOX_INTENSITY, LAMP_TEST, EQUIPMENT_LINK, EQUIPMENT_UNLINK, EQUIPMENT_SET, EQUIPMENT_AUTO, LOAD_ASSEMBLY, TAKE_SPENT -> false;
+            case FLUID_ACTION, SANDBOX_INTENSITY, LAMP_TEST, EQUIPMENT_LINK, EQUIPMENT_UNLINK, EQUIPMENT_SET, EQUIPMENT_AUTO,
+                LOAD_ASSEMBLY, TAKE_SPENT, WING_CONTROL -> false;
         };
         if (accepted) {
             if (fuelWait != null && !operation.autoRefuel()) {

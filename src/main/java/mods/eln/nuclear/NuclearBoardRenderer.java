@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.WeakHashMap;
 
 public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBoardEntity, NuclearBoardRenderer.State> {
@@ -34,7 +35,9 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         Direction front;
         NuclearBoardContent.Device device;
         NuclearInstrumentation readings;
-        NuclearEquipmentLinks.Reading load;
+        List<NuclearEquipmentLinks.Reading> equipment;
+        NuclearFluidModule.Readings fluid;
+        boolean hasModule;
         Motion motion;
         boolean test;
         boolean root;
@@ -104,7 +107,9 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         state.device = board.device();
         state.test = board.lampTest();
         state.readings = board.instruments();
-        state.load = board.equipmentReadings().get(NuclearEquipmentLinks.Role.LOAD.ordinal());
+        state.equipment = board.equipmentReadings();
+        state.fluid = board.fluidReadings();
+        state.hasModule = board.hasFluidModule();
         state.motion = motions.computeIfAbsent(board, ignored -> new Motion());
         state.motion.update(board, state.readings);
         if (board.getLevel() != null) {
@@ -123,7 +128,11 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
             UtilsClient.glDefaultColor();
             boolean flash = System.nanoTime() / 250_000_000L % 2 == 0;
             draw(state.device, state.readings, state.motion, state.test, flash);
-            if (state.device.main()) drawConsoleWings(state.readings, state.load);
+            if (state.device.main()) {
+                drawWingControls(model(state.device), state);
+                drawConsoleWings(state.readings, state.equipment.get(NuclearEquipmentLinks.Role.LOAD.ordinal()));
+                drawWingSettings(state);
+            }
         } finally {
             GlFrame.close();
         }
@@ -134,6 +143,7 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         var mesh = model(device);
         mesh.getPart("main").draw();
         for (Control control : Control.values()) {
+            if (control.wing() && motion != null) continue;
             var part = mesh.getPart(control.part());
             if (part == null) continue;
             if (motion != null && control.toggle()) motion.toggles[control == Control.FUEL ? 0 : 1].rotate(part, -26, 26, 0, 0, 1);
@@ -244,6 +254,46 @@ public final class NuclearBoardRenderer implements BlockEntityRenderer<NuclearBo
         boardText(23.1, fluids, "OUT " + (state.has(NuclearInstrumentation.STEAM_FLOWING) ? "FLOW" : "IDLE"), green);
         boardText(20.8, fluids, state.sandboxProgress() > 0 ? "EVENT " + state.sandboxProgress() + "%"
             : "ALARMS " + Integer.bitCount(state.alarms()), state.sandboxProgress() > 0 || state.alarms() != 0 ? amber : green);
+    }
+
+    private static void drawWingControls(Obj3D mesh, State state) {
+        for (var control : NuclearConsoleWings.CONTROLS) {
+            var part = mesh.getPart(control.part());
+            if (part == null) continue;
+            var indicator = NuclearConsoleWings.indicator(control, state.readings, state.equipment, state.fluid, state.hasModule);
+            if (!indicator.enabled() && !indicator.selected()) GL11.glColor3f(.57f, .61f, .62f);
+            if (state.motion.pressed == control.ordinal()) state.motion.push.slide(part, .024f, 0, 0);
+            else part.draw();
+            UtilsClient.glDefaultColor();
+            Led.draw(mesh.getPart(control.lamp()), state.test || indicator.selected()
+                || state.motion.pressed == control.ordinal() && state.motion.duration > 0);
+        }
+    }
+
+    private static void drawWingSettings(State state) {
+        String water = wingSetting(state, NuclearEquipmentLinks.Role.INLET);
+        String steam = wingSetting(state, NuclearEquipmentLinks.Role.OUTLET);
+        String pump = wingSetting(state, NuclearEquipmentLinks.Role.PUMP);
+        String turbine = wingSetting(state, NuclearEquipmentLinks.Role.TURBINE);
+        String load = wingSetting(state, NuclearEquipmentLinks.Role.LOAD);
+        wingStrip(BoardLayout.POWER_WING, "W " + water + "   S " + steam);
+        wingStrip(BoardLayout.SERVICES_WING, "P " + pump + "  T " + turbine + "  L " + load);
+    }
+
+    private static String wingSetting(State state, NuclearEquipmentLinks.Role role) {
+        if (state.hasModule && NuclearEquipmentLinks.valveRole(role)) {
+            var valve = state.fluid.valve(role == NuclearEquipmentLinks.Role.INLET ? 0 : 1);
+            return valve.connected() ? valve.requested() + "/" + valve.actual() : "--";
+        }
+        var reading = state.equipment.get(role.ordinal());
+        return reading.status() == NuclearEquipmentLinks.Status.READY || reading.status() == NuclearEquipmentLinks.Status.EXTERNAL
+            ? reading.requested() + "/" + reading.actual() : "--";
+    }
+
+    private static void wingStrip(double center, String line) {
+        int width = Minecraft.getInstance().font.width(line);
+        float scale = Math.min(.0052f, 13.7f / (16 * width));
+        panelText(1.94, 3.51, center - width * scale * 8, line, scale, 0xa8ded5);
     }
 
     private static void panelText(double x, double y, double z, String text, float scale, int color) {
