@@ -219,6 +219,21 @@ def soon(read, expected, tolerance=0, seconds=12):
     raise AssertionError((read.__name__, expected, actual))
 
 
+def supply_water(window):
+    source = v2.plant.source
+    feet, face = (1208.7, 96, 1196.5), game.hit(source, dx=1)
+    for _ in range(2):
+        game.stock(game.builder, 8, "eln:diesel_bucket")
+        game.use(game.builder, window, feet, face, ["8", "USE"])
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        watts = industrial.circuit(industrial.describe(v2.plant.pump), "load")
+        if watts >= 500:
+            return watts
+        time.sleep(.5)
+    raise AssertionError(f"The retained feed pump received only {watts} W after player refueling")
+
+
 def run_auxiliary(child, window):
     v2.control.wait_cooled(child)
     link_pump(window)
@@ -234,6 +249,12 @@ def run_auxiliary(child, window):
         key(window, row, True)
         report["physical"][role + "_plus_5"] = soon(read, initial)
 
+    # Replenish the separate diesel supply consumed by the retained installation's cooldown.
+    report["pump_supply_w"] = supply_water(window)
+    # A short load-setpoint test needs far less heat than the previous industrial benchmark.
+    for _ in range(4):
+        press(window, 12, -13)
+    assert number("operator.demand") == 27
     press(window, 8, -13)
     game.wait_for(child, f"data get block {v2.REACTOR} nuclear.state", '"RUNNING"', 10)
     soon(load_value, 45000, tolerance=350, seconds=50)
