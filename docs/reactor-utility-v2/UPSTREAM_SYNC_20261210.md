@@ -17,9 +17,17 @@ The merge resolved 29 overlapping files. The common route specification, geometr
 
 Both previous archives passed their recorded SHA-256 checks in the original refinement worktree. The Main Console archive retains `1bea128356ec609cc2f6ec7405cba7ff196fb39a6483f1f23307ef61335e859a`. The production archive retains `99210c364b4aec36f56dd184f70b2bdf9f4b6d4f068f6b3ff82764759e6e97da`. The original worktree, its logs and its archives remain in place.
 
+## Focused integration fixes
+
+The rotated feed-pump fixture now supplies its original 24 blocks of alloy pipe through the upstream voxel-to-stock helper. Its native placement and water-fill assertions are unchanged. Upstream condensate behavior also put the small-plant turbine above its existing 25 bar protection threshold. The compact reactor outlet now uses the native gas-only relief at 20 bar. The fluid solver removes the vented mass and heat, and the board's steam-flow reading excludes the vent. The industrial reactor and turbine retain their existing operating limits, electrical ratings and fuel accounting.
+
+The first merged candidate passed the 166-case dedicated routing and equipment selection, archive inspection, and a second datagen pass with no tracked changes. A packaged Minecraft client on 26.3.0.119 opened the five-block console from an existing plant save and used the physical water decrement and increment controls. The commanded and actual inlet openings moved from 100% to 95% and back, with the outlet setting still 100%. Screenshots and server readings are in the focused run's `native-console-smoke/` directory.
+
+Follow `.gradle/eln-upstream-sync-20261210/latest-focused`, `latest-nuclear-fixes` and `latest-final` within that same directory for the merge checkpoint, targeted rerun and final focused candidate. The stage-specific `.exit` and `.log` files record completed checks.
+
 ## Standalone qualification
 
-From Ubuntu on the established Minecraft acceptance desktop, run the following from a clean integration worktree after reviewing the focused results. The runtime export uses the pinned build's Gradle classpath. The previous NeoForge runtime belongs to the archived candidates. Keep the older fixture worktrees and native worlds at their established sibling paths.
+From the established Ubuntu/WSLg Minecraft acceptance desktop, run the following from a clean integration worktree after reviewing the focused results. The runtime export uses the pinned build's Gradle classpath. The previous NeoForge runtime belongs to the archived candidates. Keep the older fixture worktrees and native worlds at their established sibling paths. The native replay uses the existing PowerShell interop and X11 input tooling. Set `ELN_QUALIFICATION_OFFLINE=1` when the pinned dependencies are already cached.
 
 ```bash
 cd "$HOME/projects/electrical-age-port/ElectricalAge-upstream-sync-20261210"

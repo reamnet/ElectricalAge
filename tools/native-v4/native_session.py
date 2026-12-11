@@ -25,8 +25,11 @@ tool = importlib.machinery.SourceFileLoader("mctest", str(original / "tools/mcte
 runtime = Path(os.environ.get("ELN_PACKAGE_RUNTIME", original / "build/nuclear-queue-b/package-runtime.json"))
 args = json.loads(runtime.read_text())
 cp_idx = args.index("-cp") + 1
-args[cp_idx] = os.pathsep.join(part for part in args[cp_idx].split(os.pathsep) if "/guideme/" not in part)
-base = [a for a in args if a != "-Xmx2G" and a != "-XX:ActiveProcessorCount=4"]
+libraries = [part for part in args[cp_idx].split(os.pathsep) if "/guideme/" not in part]
+args[cp_idx] = os.pathsep.join(libraries)
+patched_minecraft, = [Path(part).stem for part in libraries if Path(part).name.startswith("minecraft-patched-")]
+neo_version = patched_minecraft.removeprefix("minecraft-patched-")
+base = [a for a in args if a != "-Xmx2G" and not a.startswith("-XX:ActiveProcessorCount=")]
 server = run / "server"
 server.mkdir()
 resume = os.environ.get("ELN_V4_RESUME_WORLD")
@@ -181,7 +184,7 @@ def start_client(name, instance_name=None):
             options[i] = f"{key}:{limited[key]}"
     (instance / "options.txt").write_text("\n".join(options) + "\n")
     asset_cache = Path(os.environ["GRADLE_USER_HOME"]) / "caches/neoformruntime/assets"
-    child = launch(instance, ["net.neoforged.fml.startup.Client", "--version", "26.3.0.75-beta",
+    child = launch(instance, ["net.neoforged.fml.startup.Client", "--version", neo_version,
                               "--assetIndex", "34", "--assetsDir", str(asset_cache),
                               "--quickPlayMultiplayer", f"127.0.0.1:{port}", "--username", name,
                               "--width", "864", "--height", "486"], "2G")
