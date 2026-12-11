@@ -421,6 +421,7 @@ nuclearrodformer/nuclearrodformer.obj
 
 nuclearreactor/nuclearreactor.obj
 nuclear_advanced_board/nuclear_advanced_board.obj
+nuclear_main_console/nuclear_main_console.obj
 nuclear_alarm_panel/nuclear_alarm_panel.obj
 nuclear_emergency_station/nuclear_emergency_station.obj
 nuclear_monitor/nuclear_monitor.obj

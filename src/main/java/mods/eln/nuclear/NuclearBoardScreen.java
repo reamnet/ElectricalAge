@@ -277,10 +277,18 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
 
     private void slider(NuclearOperatorCommand command, int x, int y, int width) {
         var widget = new EaSlider(leftPos + x, topPos + y, width, 18, false, 0, 100, 1, sliderValue(command, readings()),
-            value -> wide() && command.bank() >= 0 && command.bank() < NuclearOperation.BANKS
-                ? ui("rod_target", (int) value) : label("slider", screenCommand(command), (int) value),
+            value -> sliderLabel(command, (int) value),
             value -> send(command, (int) value));
         controls.put(command, addPageWidget(widget));
+    }
+
+    private Component sliderLabel(NuclearOperatorCommand command, int value) {
+        if (wide()) {
+            if (command.bank() >= 0 && command.bank() < NuclearOperation.BANKS) return ui("rod_target", value);
+            if (command == NuclearOperatorCommand.DEMAND || command == NuclearOperatorCommand.LIMIT)
+                return Component.literal(value + "%");
+        }
+        return label("slider", screenCommand(command), value);
     }
 
     private void send(NuclearOperatorCommand command, int value) {
@@ -508,7 +516,7 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
         dashPair(g, power, 116, "load", hasEquipmentReading(load) ? watts(load.watts()) : dash, ACCENT);
         dashHeading(g, power, 128, "fuel", ACCENT);
         dashPair(g, power, 139, "assembly", state.charge() > 0 ? main("charge", state.grade(),
-            Math.round(100 * fuel.remainingFraction(state.charge()))) : ui("no_charge"), TEXT);
+            Math.round(100 * fuel.remainingFraction(state.charge()))) : ui("none"), TEXT);
         text(g, main("runtime_queue", runtime(fuel.assemblySeconds()), fuel.fresh()), power + 2, 149, 130, TEXT);
         text(g, main("spent_cycles", fuel.spent(), fuel.spentCapacity(), fuel.cycles()), power + 2, 159, 130,
             state.has(NuclearInstrumentation.WASTE_ROOM) && !fuel.pending() ? TEXT : RED);
@@ -570,7 +578,9 @@ public final class NuclearBoardScreen extends AbstractContainerScreen<NuclearBoa
 
         text(g, main("last_stop", enumKey("trip", state.trip())), 204, 211, 153,
             state.has(NuclearInstrumentation.EMERGENCY) ? RED : TEXT);
-        text(g, dashboardStatus(state), 204, 221, 153, state.has(NuclearInstrumentation.READY) || running(state) ? ACCENT : AMBER);
+        boolean rejected = menu.result() < 0;
+        text(g, rejected ? menu.feedback() : dashboardStatus(state), 204, 221, 153,
+            rejected ? RED : state.has(NuclearInstrumentation.READY) || running(state) ? ACCENT : AMBER);
     }
 
     private Component dashboardStatus(NuclearInstrumentation state) {

@@ -96,6 +96,8 @@ public final class NuclearOperatorCases {
         @Override
         public void build(TestContext ctx) {
             BlockPos root = ctx.at(4, 1, 3);
+            if (device.main() && front == Direction.XN) ctx.check("the renderer can resolve the console's OBJ catalog key",
+                Eln.obj.getObj(device.id) != null, device.id);
             var kit = NuclearBoardContent.item(device).toStack().copyWithCount(2);
             var supported = NuclearBoardGeometry.at(root, front, device.main() ? 6 : 0).below();
             ctx.level().removeBlock(supported, false);
